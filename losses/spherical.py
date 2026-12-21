@@ -106,6 +106,14 @@ class CCPRLoss(nn.Module):
     Objective (``fp32``, deterministic, ``O(V B D min(B, D))``):
       ``L = -log(I_inv) + p * mean_v log(M2_unb(u_v) + floor)``
 
+    What we changed & why (hyperparameters removed):
+      - Extended Sharpe (2026) to multi-view SSL using self-excluded spherical
+        positive coherence ``I_inv`` + unbiased ``M2`` in log-ratio form: rescaling
+        either term only shifts the log by a constant, removing unit-dependent ``lambda``.
+      - Replaced the fixed ``1/D`` floor with a batch-aware floor (default
+        ``1/(B - 1)``) so small batches (``B < D``) do not over-regularize finite-batch
+        ``O(1/B)`` noise — removing per-batch-size tuning without lowering ``p``.
+
     Recommended for:
       - Wide projectors (``D >= 1024``), unknown domains, cheapest deterministic baseline,
         long-horizon from-scratch ``LayerNorm`` text, and generative soft-prefix decoding.
@@ -161,6 +169,14 @@ class SphericalLogSWDLoss(nn.Module):
 
     Objective (``fp32``, ``O(V B D M + V M B log B)``, no additive ``lambda``):
       ``L = -log(I_inv) + p * mean_v log(SWD^2(sqrt(D) * u_v) + log_eps)``
+
+    What we changed & why (hyperparameters removed):
+      - Compared to Euclidean VISReg (4 weights: ``lamb``, ``scale_weight``,
+        ``shape_weight``, ``center_weight``), projecting onto ``sqrt(D) * S^{D-1}``
+        removes scale/center weights and blocks radial conflict with ``LayerNorm``.
+      - Coupling alignment and ``SWD^2`` in log space eliminates additive ``lambda``,
+        collapsing 4 coupled weights down to a fixed ``p = 0.5`` that transferred
+        from text to balanced & long-tail images without retuning.
 
     Recommended for:
       - Imbalanced / long-tail images (strong Macro-F1 & k-NN with zero mid-run crashes),
@@ -230,6 +246,12 @@ class SphericalLogSIGRegLoss(nn.Module):
 
     Objective (``fp32``, ``O(V B D M + V B M K)``, no additive ``lambda``):
       ``L = -log(I_inv) + p * mean_v log(max(EP_unb(sqrt(D) * u_v), 0) + log_eps)``
+
+    What we changed & why (hyperparameters removed):
+      - Compared to official SIGReg (Euclidean MSE + ``B``-scaled plug-in EP + ``lamb``),
+        we project onto ``sqrt(D) * S^{D-1}`` (zero radial gradient), switch to an
+        unbiased off-diagonal U-statistic without the ``B`` multiplier (removing
+        batch-size ``lambda`` drift), and couple in log space (removing additive ``lambda``).
 
     Recommended for:
       - Long-horizon warm-start ``BatchNorm`` training and long-tail images with tight
@@ -352,6 +374,14 @@ class AngularLogMMDLoss(nn.Module):
     coupled with spherical positive coherence in log space:
       - Related official repo (Alignment & Uniformity, ICML 2020): https://github.com/SsnL/align_uniform
       - Papers: Wang & Isola (arXiv:2005.10242); Parakhin et al. (arXiv:2605.08749).
+
+    What we changed & why (hyperparameters removed):
+      - Compared to full radial+angular Wristband (Parakhin et al. 2026) and additive
+        Wang & Isola alignment+uniformity: we dropped the radial branch (which caused
+        >99% radial gradient takeover in our 5-image impl., eliminating ``lambda_rad``
+        and ``lambda_mom``), subtracted the exact closed-form ``_0F_1`` uniform
+        expectation (eliminating Monte Carlo calibration & random slicing), and
+        coupled in log space (eliminating additive ``lambda``).
 
     Complexity: ``O(V B^2 D)`` — deterministic and slice-free for moderate ``BatchNorm``
     batches (``B <= 256``). Avoid under ``LayerNorm``.

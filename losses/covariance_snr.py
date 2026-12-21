@@ -205,6 +205,14 @@ class MMSELWLoss(nn.Module):
       ``L = (1 / D) * tr((Sigma_W_tilde + S_B)^{-1} Sigma_W_tilde) in (0, 1]``
     with zero balance weight ``lambda`` and global scale invariance.
 
+    What we changed & why (hyperparameters removed):
+      - Replaced additive invariance + covariance penalties (which need a balance
+        weight ``lambda``) with a single dimensionless SNR ratio in ``(0, 1]`` so
+        easy high-SNR directions saturate naturally without tuning ``lambda``.
+      - Added closed-form object-clustered Ledoit-Wolf shrinkage on ``Sigma_W``
+        only (detached ``alpha_lw``, differentiable ``mu_w``) to eliminate manual
+        ridge/jitter tuning ``eps`` and survive ``B * V <= D`` singularities.
+
     Recommended default for:
       - Pretrained / warm-start encoders, tokenized text, ``LayerNorm`` projectors,
         and small batches (``B <= 32``) whenever projector width ``D <= 512``.
@@ -275,6 +283,12 @@ class LogDetSNRLoss(nn.Module):
     ``MMSELWLoss``). Pairs especially well with train-fitted z-scoring or 2-crop
     augmentation-noise whitening for frozen k-NN readouts; watch gradient clipping
     on from-scratch image training.
+
+    What we changed & why (hyperparameters removed):
+      - Replaced additive invariance + log-det weights and fixed jitter ``eps``
+        (as in CorInfoMax / W-MSE variants) with a single scale-invariant
+        log-ratio + analytical object-clustered Ledoit-Wolf shrinkage on ``Sigma_W``,
+        removing both ``lambda`` and manual covariance jitter tuning.
     """
 
     def __init__(

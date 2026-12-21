@@ -35,13 +35,17 @@ class SharedGaussianizationLoss(nn.Module):
     *Shared Gaussianization*, https://arxiv.org/abs/2610.10299 (Eq. 10 & Prop. 5).
     No official code repository was published at the time of writing.
 
-    Adaptation notes:
-      - Extended to ``V >= 2`` views: ``u_bar_b = mean_v(z_{v,b} / ||z_{v,b}||)``,
-        rescaled by an independent chi-distributed radius ``r_b = ||eta_b||_2``
-        (``eta_b ~ N(0, I_D)``), and tested via symmetric trapezoidal Epps-Pulley
-        quadrature on ``[-t_max, t_max]`` with an **unclamped** off-diagonal
-        U-statistic (negative finite-sample batch values are unbiased and valid).
-      - Zero balance weight ``lambda``; scales linearly in width ``D`` (``O(VBD + BDM + BMK)``).
+    Adaptation notes & hyperparameters removed:
+      - Extended Zhao et al. (2026) from 2 views to arbitrary ``V >= 2`` views:
+        ``u_bar_b = mean_v(z_{v,b} / ||z_{v,b}||)``, rescaled by an independent
+        chi-distributed radius ``r_b = ||eta_b||_2`` (``eta_b ~ N(0, I_D)``), and
+        tested via deterministic symmetric trapezoidal Epps-Pulley quadrature on
+        ``[-t_max, t_max]`` with an **unclamped** off-diagonal U-statistic, fixed
+        ``batch_scale = 1.0``, and isolated RNG streams.
+      - Because view disagreement shrinks ``||u_bar_b||``, one Gaussianity test
+        enforces both alignment and spread with **zero ``lambda``**; fixed quadrature
+        knots + unclamped U-statistic remove frequency-sampling tuning and match
+        tuned ``SIGReg`` (``lambda = 0.02``) on balanced from-scratch images untuned.
 
     Recommended for:
       - Balanced images from scratch (``BatchNorm``, large batch ``B >= 256``) where you
