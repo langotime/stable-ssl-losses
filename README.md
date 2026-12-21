@@ -248,4 +248,42 @@ Before trusting a new SSL run, log:
 
 ---
 
+## 8. Drop-In PyTorch Implementations
+
+Every loss in this guide is implemented in [`losses/`](losses/) with **PyTorch as the only dependency** and a single unified contract: pass `views` of shape `(V, B, D)` (`V` augmented views, `B` examples, `D` projector width without final normalization) and get back a `float32` scalar loss (AMP autocast is disabled internally where needed):
+
+```python
+import torch
+from losses import MMSELWLoss, build_loss
+
+views = torch.randn(4, 128, 256, requires_grad=True)  # (V, B, D)
+
+# Use directly or swap any loss by name in 1 line:
+criterion = MMSELWLoss()                              # or build_loss("cc_pr", floor="exact_b1")
+loss, metrics = criterion(views, return_metrics=True) # metrics: alpha_lw, chol_retry_count, etc.
+loss.backward()
+```
+
+| Loss | Module & Class | Provenance | Precision | Official / Upstream Reference Repo |
+| :--- | :--- | :--- | :---: | :--- |
+| **`MMSE-LW`** | [`losses/covariance_snr.py`](losses/covariance_snr.py) · `MMSELWLoss` | `[Our formulation]` | `fp64` | Classical MANOVA Pillai's trace + cluster LW *(no single upstream repo)* |
+| **`Log-Det SNR`** | [`losses/covariance_snr.py`](losses/covariance_snr.py) · `LogDetSNRLoss` | `[Our formulation]` | `fp64` | Classical Wilks' $\Lambda$ + cluster LW *(no single upstream repo)* |
+| **`CC-PR`** | [`losses/spherical.py`](losses/spherical.py) · `CCPRLoss` | `[Adapted]` | `fp32` | [Sharpe (2026)](https://coherence.greenloom.org/papers/the-platonic-manifold.pdf); FroSSL link: [OFSkean/frossl](https://github.com/OFSkean/frossl) |
+| **`Spherical log-SWD`** | [`losses/spherical.py`](losses/spherical.py) · `SphericalLogSWDLoss` | `[Our formulation]` | `fp32` | Uses 1D SWD from [altoslabs/visreg](https://github.com/altoslabs/visreg) |
+| **`Spherical log-SIGReg`** | [`losses/spherical.py`](losses/spherical.py) · `SphericalLogSIGRegLoss` | `[Our formulation]` | `fp32` | Uses Epps–Pulley CF test from [galilai-group/lejepa](https://github.com/galilai-group/lejepa) |
+| **`Angular Log-MMD`** | [`losses/spherical.py`](losses/spherical.py) · `AngularLogMMDLoss` | `[Our formulation]` | `fp64` | Wang & Isola kernel (`t=2/3`): [SsnL/align_uniform](https://github.com/SsnL/align_uniform) |
+| **`Shared Gaussianization`** | [`losses/gaussian.py`](losses/gaussian.py) · `SharedGaussianizationLoss` | `[Adapted]` | `fp64` | Paper: [arXiv:2610.10299](https://arxiv.org/abs/2610.10299) *(no official repo published yet)* |
+| **`SIGReg`** | [`losses/gaussian.py`](losses/gaussian.py) · `SIGRegLoss` | `[Paper]` | `fp32` | Official: [galilai-group/lejepa](https://github.com/galilai-group/lejepa) · [stable-pretraining](https://github.com/galilai-group/stable-pretraining) |
+| **`VISReg`** | [`losses/gaussian.py`](losses/gaussian.py) · `VISRegLoss` | `[Paper]` | `fp32` | Official: [altoslabs/visreg](https://github.com/altoslabs/visreg) |
+| **`InfoNCE` / `SimCLR`** | [`losses/contrastive.py`](losses/contrastive.py) · `InfoNCELoss` | `[Paper]` | `fp32` | Official: [google-research/simclr](https://github.com/google-research/simclr) |
+
+Run the included CPU verification suite (shapes, `bf16` autocast safety, scale invariance, zero radial gradients, and small-batch singularity rescue):
+
+```bash
+pip install -e .
+pytest tests/
+```
+
+---
+
 *Want exact equations, per-loss precision rules, numerical stability tricks, and copy-pasteable engineering guardrails for an AI coding agent? Use the companion **[Agent Technical Playbook](AGENT_PROMPT.md)**.*

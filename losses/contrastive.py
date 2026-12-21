@@ -1,0 +1,65 @@
+"""Contrastive baseline — Multi-view InfoNCE / SimCLR NT-Xent loss (fp32).
+
+Provenance: ``[Paper]`` Chen et al. (ICML 2020), *A Simple Framework for Contrastive
+Learning of Visual Representations (SimCLR)*, https://arxiv.org/abs/2002.05709;
+Oord et al. (2018), *InfoNCE*, https://arxiv.org/abs/1807.03748.
+
+Official repository:
+  - https://github.com/google-research/simclr
+
+Recommended when you have clean known negatives (many distinct classes / instance-level
+retrieval). Watch out for false-negative collisions when class count is small.
+"""
+
+from __future__ import annotations
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+from ._common import autocast_device_type, validate_views
+
+
+class InfoNCELoss(nn.Module):
+    """Multi-view InfoNCE / NT-Xent contrastive loss on ``views: (V, B, D)``.
+
+    For each anchor view ``(v, b)``, treats all other views ``(v' != v, b)`` of the
+    same example as positives and all views of other examples ``b' != b`` as negatives
+    (excluding self-similarity ``(v, b)`` from the denominator).
+    """
+
+    def __init__(self, *, temperature: float = 0.1) -> None:
+        super().__init__()
+        if temperature <= 0.0:
+            raise ValueError(f"temperature must be > 0, got {temperature}")
+        self.temperature = float(temperature)
+
+    def forward(
+        self,
+        views: torch.Tensor,
+        *,
+        return_metrics: bool = False,
+    ) -> torch.Tensor | tuple[torch.Tensor, dict[str, torch.Tensor]]:
+        """Compute multi-view InfoNCE / NT-Xent loss on projected views ``(V, B, D)``."""
+        n_views, bsz, dim = validate_views(views)
+        dev_type = autocast_device_type(views)
+
+        with torch.amp.autocast(device_type=dev_type, enabled=False):
+            z_hat = F.normalize(views.float(), p=2, dim=-1, eps=1e-6)
+            flat = z_hat.reshape(n_views * bsz, dim)  # (V*B, D)
+            logits = (flat @ flat.T) / self.temperature  # (V*B, V*B)
+
+            n_total = n_views * bsz
+            labels = torch.arange(bsz, device=flat.device).repeat(n_views)
+            self_mask = torch.eye(n_total, device=flat.device, dtype=torch.bool)
+            pos_mask = (labels.unsqueeze(0) == labels.unsqueeze(1)) & ~self_mask
+
+            logits = logits.masked_fill(self_mask, float("-inf"))
+            log_probs = F.log_softmax(logits, dim=-1)
+            loss = -log_probs[pos_mask].mean()
+
+        if return_metrics:
+            with torch.no_grad():
+                pos_cos = (flat @ flat.T)[pos_mask].mean()
+            return loss, {"pos_cos_mean": pos_cos}
+        return loss
