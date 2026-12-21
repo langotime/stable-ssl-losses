@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 862" width="1440" height="862">
+  <defs>
+    <style>
+      text {
+        font-family: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Display", "Segoe UI", Helvetica, Arial, sans-serif;
+      }
+    </style>
+    <filter id="shadow" x="-5%" y="-8%" width="110%" height="122%">
+      <feDropShadow dx="0" dy="3" stdDeviation="6" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <filter id="shadow-strong" x="-5%" y="-10%" width="110%" height="130%">
+      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#0F172A" flood-opacity="0.12"/>
+    </filter>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#D97706"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0D9488"/>
+    </marker>
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#4F46E5"/>
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1440" height="862" fill="#F8FAFC"/>
+
+  <!-- Header -->
+  <text x="56" y="62" font-size="31" font-weight="700" letter-spacing="-0.4" fill="#0F172A">SSL Anti-Collapse Loss Decision Tree</text>
+  <text x="56" y="92" font-size="16.5" font-weight="400" fill="#475569">Practical routing from zero-sweep defaults to specialized objectives</text>
+
+  <!-- Step 0 Root Node -->
+  <g filter="url(#shadow-strong)">
+    <rect x="410.0" y="126.0" width="620.0" height="54.0" rx="12" fill="#1E293B"/>
+<text x="720.0" y="159.3" text-anchor="middle" font-size="18" font-weight="600" fill="#FFFFFF">Step 0: Do your augmentations preserve target semantics?</text>
+  </g>
+
+  <!-- Connector: Root -> Left (NO) -->
+  <path d="M 720 180 L 720 198 Q 720 208 710 208 L 288 208 Q 278 208 278 218 L 278 264"
+        fill="none" stroke="#D97706" stroke-width="2.2" marker-end="url(#arrow-amber)"/>
+  <rect x="250.0" y="218.0" width="56.0" height="26.0" rx="7" fill="#D97706"/>
+<text x="278.0" y="235.6" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">NO</text>
+
+  <!-- Connector: Root -> Right (YES) -->
+  <path d="M 720 180 L 720 198 Q 720 208 730 208 L 948 208 Q 958 208 958 218 L 958 292"
+        fill="none" stroke="#0D9488" stroke-width="2.2" marker-end="url(#arrow-teal)"/>
+  <rect x="866.0" y="232.0" width="184.0" height="28.0" rx="7" fill="#0F766E"/>
+<text x="958.0" y="250.6" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">YES (Multi-View SSL)</text>
+
+  <!-- Left Amber Card: Skip Multi-View Invariance -->
+  <g filter="url(#shadow)">
+    <rect x="56" y="270" width="444" height="142" rx="14" fill="#FFFBEB" stroke="#F59E0B" stroke-width="1.5"/>
+  </g>
+  <text x="80" y="302" font-size="18.5" font-weight="700" fill="#92400E">Skip Multi-View Invariance</text>
+  <text x="80" y="327" font-size="14.5" font-weight="400" fill="#334155">Use masked or future latent prediction:</text>
+  <rect x="80.0" y="340.0" width="396.0" height="34.0" rx="8" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1"/>
+<text x="278.0" y="361.9" text-anchor="middle" font-size="14" font-weight="700" fill="#92400E">I-JEPA  ·  V-JEPA  ·  LeWorldModel  ·  MAE</text>
+  <text x="80" y="396" font-size="13" fill="#64748B">e.g., video, world models, raw medical or sensor time series</text>
+
+  <!-- Step 1 Decision Node -->
+  <g filter="url(#shadow)">
+    <rect x="688" y="298" width="540" height="56" rx="12" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.4"/>
+    <text x="958" y="332" text-anchor="middle" font-size="17.5" font-weight="600" fill="#0F172A">Start with a general default, or target a specific regime?</text>
+  </g>
+
+  <!-- Connector: Step 1 -> Left Panel (General) -->
+  <path d="M 958 354 L 958 426 Q 958 436 948 436 L 392 436 Q 382 436 382 446 L 382 496"
+        fill="none" stroke="#0D9488" stroke-width="2.2" marker-end="url(#arrow-teal)"/>
+  <rect x="334.0" y="452.0" width="96.0" height="26.0" rx="7" fill="#0D9488"/>
+<text x="382.0" y="469.4" text-anchor="middle" font-size="12.5" font-weight="700" fill="#FFFFFF">GENERAL</text>
+
+  <!-- Connector: Step 1 -> Right Panel (Specialized) -->
+  <path d="M 958 354 L 958 426 Q 958 436 968 436 L 1048 436 Q 1058 436 1058 446 L 1058 496"
+        fill="none" stroke="#4F46E5" stroke-width="2.2" marker-end="url(#arrow-indigo)"/>
+  <rect x="1000.0" y="452.0" width="116.0" height="26.0" rx="7" fill="#4F46E5"/>
+<text x="1058.0" y="469.4" text-anchor="middle" font-size="12.5" font-weight="700" fill="#FFFFFF">SPECIALIZED</text>
+
+  <!-- Bottom Panels -->
+  <rect x="56" y="502" width="652" height="286" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2" filter="url(#shadow)"/>
+  <clipPath id="clip_56_502"><rect x="56" y="502" width="652" height="286" rx="14"/></clipPath><rect x="56" y="502" width="652" height="6" fill="#0D9488" clip-path="url(#clip_56_502)"/>
+  <rect x="80.0" y="524.0" width="236.0" height="30.0" rx="7" fill="#0D9488"/>
+<text x="198.0" y="543.7" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">General Zero-Sweep Defaults</text>
+  <text x="330" y="544" font-size="13" font-style="italic" fill="#64748B">general → specific</text>
+  <text x="80" y="607.3" font-size="14.5" font-weight="500" fill="#1E293B">Safe default across norms &amp; small batches (D ≤ 512)</text>
+  <rect x="566.0" y="587.3" width="118.0" height="30.0" rx="8" fill="#0D9488"/>
+<text x="625.0" y="607.1" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">MMSE-LW</text>
+  <line x1="534.0" y1="602.3" x2="556.0" y2="602.3" stroke="#0D9488" stroke-width="1.8" stroke-linecap="round"/><polyline points="550.0,597.8 556.0,602.3 550.0,606.8" fill="none" stroke="#0D9488" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="80" y1="636.7" x2="684" y2="636.7" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="80" y="676.0" font-size="14.5" font-weight="500" fill="#1E293B">Wide projector (D ≥ 1024) or cheapest baseline</text>
+  <rect x="588.0" y="656.0" width="96.0" height="30.0" rx="8" fill="#0D9488"/>
+<text x="636.0" y="675.7" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">CC-PR</text>
+  <line x1="556.0" y1="671.0" x2="578.0" y2="671.0" stroke="#0D9488" stroke-width="1.8" stroke-linecap="round"/><polyline points="572.0,666.5 578.0,671.0 572.0,675.5" fill="none" stroke="#0D9488" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="80" y1="705.3" x2="684" y2="705.3" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="80" y="744.7" font-size="14.5" font-weight="500" fill="#1E293B">Balanced images from scratch (BN, large batch)</text>
+  <rect x="480.0" y="724.7" width="204.0" height="30.0" rx="8" fill="#0D9488"/>
+<text x="582.0" y="744.4" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">Shared Gaussianization</text>
+  <line x1="448.0" y1="739.7" x2="470.0" y2="739.7" stroke="#0D9488" stroke-width="1.8" stroke-linecap="round"/><polyline points="464.0,735.2 470.0,739.7 464.0,744.2" fill="none" stroke="#0D9488" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="732" y="502" width="652" height="286" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2" filter="url(#shadow)"/>
+  <clipPath id="clip_732_502"><rect x="732" y="502" width="652" height="286" rx="14"/></clipPath><rect x="732" y="502" width="652" height="6" fill="#4F46E5" clip-path="url(#clip_732_502)"/>
+  <rect x="756.0" y="524.0" width="246.0" height="30.0" rx="7" fill="#4F46E5"/>
+<text x="879.0" y="543.7" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">Regime-Specialized Objectives</text>
+  <text x="1016" y="544" font-size="13" font-style="italic" fill="#64748B">*requires λ / τ tuning</text>
+  <text x="756" y="598.8" font-size="14.5" font-weight="500" fill="#1E293B">Imbalanced / long-tail images</text>
+  <rect x="1080.0" y="578.8" width="280.0" height="30.0" rx="8" fill="#4F46E5"/>
+<text x="1220.0" y="598.5" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">Spherical log-SWD (no λ) / VISReg*</text>
+  <line x1="1048.0" y1="593.8" x2="1070.0" y2="593.8" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round"/><polyline points="1064.0,589.2 1070.0,593.8 1064.0,598.2" fill="none" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="756" y1="619.5" x2="1360" y2="619.5" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="756" y="650.2" font-size="14.5" font-weight="500" fill="#1E293B">Long warm-start runs (10k+ steps, BN)</text>
+  <rect x="1064.0" y="630.2" width="296.0" height="30.0" rx="8" fill="#4F46E5"/>
+<text x="1212.0" y="650.0" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">Spherical log-SWD / log-SIGReg (no λ)</text>
+  <line x1="1032.0" y1="645.2" x2="1054.0" y2="645.2" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round"/><polyline points="1048.0,640.8 1054.0,645.2 1048.0,649.8" fill="none" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="756" y1="671.0" x2="1360" y2="671.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="756" y="701.8" font-size="14.5" font-weight="500" fill="#1E293B">Peak balanced images (BN, large batch)</text>
+  <rect x="1208.0" y="681.8" width="152.0" height="30.0" rx="8" fill="#4F46E5"/>
+<text x="1284.0" y="701.5" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">SIGReg (tuned λ)</text>
+  <line x1="1176.0" y1="696.8" x2="1198.0" y2="696.8" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round"/><polyline points="1192.0,692.2 1198.0,696.8 1192.0,701.2" fill="none" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="756" y1="722.5" x2="1360" y2="722.5" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="756" y="753.2" font-size="14.5" font-weight="500" fill="#1E293B">Clean known negatives (instance retrieval)</text>
+  <rect x="1192.0" y="733.2" width="168.0" height="30.0" rx="8" fill="#4F46E5"/>
+<text x="1276.0" y="753.0" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">InfoNCE / SimCLR*</text>
+  <line x1="1160.0" y1="748.2" x2="1182.0" y2="748.2" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round"/><polyline points="1176.0,743.8 1182.0,748.2 1176.0,752.8" fill="none" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Footer Legend -->
+  <line x1="56" y1="812" x2="1384" y2="812" stroke="#E2E8F0" stroke-width="1"/>
+  <circle cx="446" cy="836" r="5" fill="#0D9488"/>
+  <text x="458" y="841" font-size="13.5" fill="#475569">Zero-sweep defaults</text>
+  <circle cx="628" cy="836" r="5" fill="#4F46E5"/>
+  <text x="640" y="841" font-size="13.5" fill="#475569">Specialized / tuned</text>
+  <circle cx="808" cy="836" r="5" fill="#D97706"/>
+  <text x="820" y="841" font-size="13.5" fill="#475569">Outside multi-view invariance</text>
+</svg>
