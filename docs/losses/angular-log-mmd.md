@@ -66,13 +66,29 @@ $$\mathcal{L}_{\text{ang-mmd}} = -\log\max(I_{\text{inv}}, 10^{-6}) + \frac{p}{V
 
 ### Built-In Finite-Sample Batch Damping (V-Statistic Bias)
 
-For independent uniform rows, the $B$ diagonal terms are one and every off-diagonal term has expectation $c$. The expected squared discrepancy is
+**What changes with batch size?** For one view with $B\ge2$ unit rows, write $k_{ij}=k_\kappa(u_i,u_j)$, $c=E_{\mathrm{unif}}(D,\kappa)$ and $\varepsilon>0$ for `log_eps`. Each self-pair contributes one. Separating those $B$ terms gives the following identity in exact arithmetic, without any sampling assumption.
 
-$$\mathbb{E}_{\text{unif}}\!\big[\mathrm{MMD}^2_V\big] = \frac{1 - E_{\text{unif}}(D, \kappa)}{B} \approx \frac{0.735}{B} \quad (D = 256, \kappa = 4/3).$$
+$$U=\frac{1}{B(B-1)}\sum_{i\ne j} k_{ij}-c,\qquad
+R=\mathrm{MMD}^2_V=\frac{B-1}{B}U+\frac{1-c}{B}.$$
 
-> **Lean** · [`StableSSL.Angular.expected_raw`](../../lean/StableSSL/Angular.lean) needs only unit rows and the common off-diagonal expectation. Correlated samples can change this expectation.
+Factoring out $(B-1)/B$ exposes the shift in the off-diagonal statistic.
 
-At $B=128$ the expected contribution is about $0.0057$. At $B=32$ it is about $0.0230$, so the **mean input to the log** with `log_eps=0.01` is about $0.033$. The actual lower bound on that input is $0.01$.
+$$\log(R+\varepsilon)=\log\frac{B-1}{B}+\log(U+f_B),\qquad
+f_B=\frac{1-c}{B-1}+\frac{B\varepsilon}{B-1}.$$
+
+The first log is constant for a fixed batch size. The per-view weight on $dU$ in the loss is $p/[V(U+f_B)]$. The diagonal alone adds $(1-c)/(B-1)$ to $U$ in this denominator. At the same $U$ this damps the weight more in smaller batches. For $D=256$, $\kappa=4/3$ and `log_eps=0.01`, the total shift $f_B$ is about $0.0340$ at $B=32$ and $0.0159$ at $B=128$.
+
+> **Lean** · This derivation combines [`StableSSL.sum_excluding_self`](../../lean/StableSSL/Common.lean), [`StableSSL.Angular.raw_nonneg`](../../lean/StableSSL/Angular.lean) and the [log derivative](../glossary.md#spherical-log-coupling).
+
+**What the mean tells you.** With iid uniform rows, $\mathbb E U=0$ and $\mathbb E R=(1-c)/B$. For the same example the mean is $0.0230$ at $B=32$ and $0.0057$ at $B=128$. Individual batches can have $U<0$, so $R$ can fall below this mean. The clamp guarantees $R+\varepsilon\ge\varepsilon$. To estimate the average gradient weight, average the reciprocal over observations. Plugging in the mean can underestimate it by Jensen's inequality.
+
+$$\mathbb E\!\left[\frac{1}{R+\varepsilon}\right]\ge\frac{1}{\mathbb E R+\varepsilon}.$$
+
+The inequality is strict when $R$ varies across batches.
+
+> **Lean** · [`StableSSL.Angular.expected_raw`](../../lean/StableSSL/Angular.lean) needs only unit rows and the common off-diagonal expectation. Correlated samples can change that expectation.
+
+**Hypothesis.** This damping may help stabilize small-batch training. Whether adapting `log_eps` to $B$ and $D$ improves on the fixed default is an open experimental question.
 
 ### Relation to CC-PR
 
@@ -145,7 +161,7 @@ loss.backward()
   - Mixed precision: run the pairwise Gram matrix, `exp`, and `_0F_1` baseline subtraction strictly in **`fp64`** under **`@torch.compiler.disable`**; positive coherence and outer log run in **`fp32`** (AMP disabled internally).
   - Leave the dot-product Gram matrix `u @ u.T` **unclamped** so near-identical pairs retain smooth gradients (clipping can change gradients when numerical error takes a dot product outside `[-1, 1]`).
   - Validate positive finite `t_kernel` and raise if `_0F_1` fails to converge within 512 terms (default `t_kernel = 2/3, D >= 2` converges in `<= 32` terms).
-  - Keep both the V-statistic diagonal (`i == j`) and explicit `log_eps = 0.01`.
+  - Keep the diagonal and `log_eps = 0.01`. When changing batch size, check the [effective shift](#built-in-finite-sample-batch-damping-v-statistic-bias) before attributing a change in gradient weight to training instability. Estimate weights per view before averaging.
 - **Minimal regression check:** Verify `_spherical_gaussian_uniform_expectation(dim=2, kappa=4/3)` matches `exp(-4/3) * I_0(4/3)` to `< 1e-12`, verify finite loss/grad on `(4, 64, 128)`, and verify per-sample scale invariance above the normalization floor.
 - **Returned metrics vs. external diagnostics:**
   - *Returned by `criterion(..., return_metrics=True)`:* `i_inv`, `mmd2_mean`.
