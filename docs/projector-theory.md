@@ -25,3 +25,29 @@ Gram equality means a linear isometry between the spans of the centered rows car
 **Use it.** On held-out matched rows log the three norms in the inequality alongside both feature scales. On large sets use the same sampled rows for all terms and recenter the subset. Divide each norm by the state count to compare root mean square entry errors across sample sizes. This is a diagnostic on the measured states, without a generalization bound. [Xue et al., Theorem 3.8](https://arxiv.org/pdf/2403.11391) exhibit feature retention under a specific diagonal nonlinear model. [λ-JEPA](https://arxiv.org/pdf/2609.35288) reports low backbone effective rank despite projector regularization. Neither observation licenses replacing one Gram by the other.
 
 [Lean proof](../lean/StableSSL/Projectors/Transfer.lean) · `centered_sum`, `centered_linear`, `row_span`, `gram_iff_isometry`, `transfer`, `transfer_iff`, `residual`, `distance_error`, `centered_distance`, `failures` · [CPU checks](../tests/test_projector_transfer.py)
+
+## 2. When is a separate training head necessary?
+
+**Contract.** First freeze the features. For an anchor $x$, another view $y$ and a different state $z$, require
+
+$$
+\|g(x)-g(y)\|\le\varepsilon,\qquad \|g(x)-g(z)\|\ge m,\qquad m>0,\quad\varepsilon\ge0.
+$$
+
+Choose these distances from the intended information contract. They are not statistical pass criteria. For example, a timing shift may leave a trend unchanged while remaining valuable for localization. Preserving the shift at the input of the head means keeping $x,y$ distinguishable. The second inequality separately prevents collapse at the output. If a full encoder is trainable and allowed to forget timing, it may already produce features satisfying both inequalities directly. A soft loss may also tolerate disagreement.
+
+**Which map can do this?** Identity works exactly when the original distances satisfy both constraints. If the semantic contrast is no longer than the positive difference and $m>\varepsilon$, even arbitrary uniform rescaling fails. On $(0,0),(1,0),(0,1)$, reading the second coordinate achieves zero positive distance and unit semantic distance. Swap the roles and the first coordinate works. Each task has a fixed solution. No single function can solve both simultaneously with those margins. Task information is needed to choose the map. It can come from prior knowledge or fitting. Existence gives no optimizer guarantee.
+
+**Rule out an entire class.** Form positive differences $u_i$ from features that should agree. If a semantic difference satisfies $v=\sum_i a_i u_i$, every affine head meeting those constraints obeys
+
+$$
+m\le\|Wv\|\le\varepsilon\sum_i |a_i|.
+$$
+
+Bias cancels. A strict violation rules out even an optimized affine head. Smaller coefficient sums yield stronger certificates. Check the reconstruction residual first. For bounded $W$ and $v=\sum_i a_i u_i+r$, the triangle inequality adds at most $\|W\|_{\rm op}\|r\|$ to the right side, so a large gain can invalidate an approximate certificate.
+
+**Sharp example.** Bring the views at $1,-1$ together while keeping the anchor $1$ separated from zero. Every affine head in every width has positive distance exactly twice the semantic distance. At $\varepsilon=2m$ scaling by $m$ works. Below that, first take $m=1$. A two-unit ReLU head $g(t)=\max(t,0)+\max(-t,0)$ achieves $(0,1)$ and is 1-Lipschitz. For arbitrary $m>0$ multiply that head by $m$. The resulting Lipschitz constant $m$ is minimal because the anchor and zero are one unit apart. Nonlinearity is necessary in this example, learning its weights is optional.
+
+**Interpretation.** [DirectCLR, Table 1](https://arxiv.org/pdf/2110.09348) studies a fixed coordinate restriction during training. [Bordes et al., Figure 6](https://arxiv.org/pdf/2206.13378) compare layers within each run. [Ouyang et al., Theorems 3.1–3.2](https://arxiv.org/pdf/2503.00507) study information under conditional independence and information-flow assumptions. A lower bound that becomes weaker for identity cannot establish that actual performance declines. A suitably chosen scalar linear projection can separate finitely many distinct points. Whole-subspace recovery is a stronger requirement.
+
+[Lean proof](../lean/StableSSL/Projectors/Necessity.lean) · `feasible`, `constant_fails`, `identity_iff`, `uniform_obstruction`, `task_order`, `incompatible`, `linear_margin`, `residual_margin`, `affine_obstruction`, `affine_boundary`, `fold`, `scaled_fold` · [CPU checks](../tests/test_projector_necessity.py)
