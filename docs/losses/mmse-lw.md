@@ -106,7 +106,7 @@ Both slopes are strictly negative if any centroids differ. Together with the [ze
 
 For $\gamma_i\to\infty$ that mode's contribution to the **expansion slope** tends to zero for MMSE and to $-1/D$ for Log-Det. A small MMSE slope can therefore reflect strong signal. Compare centroid spread $\mathrm{tr}(S_B)/D$ with `mu_w` and check `alpha_lw` and `chol_retry_count` before diagnosing collapse. In floating point, rounding can obscure even the sign of a nearly zero slope.
 
-> **Lean** · [`StableSSL.Covariance.scale_centroids`, `StableSSL.Covariance.centroid_slopes`, `StableSSL.Covariance.centroid_descent`, `StableSSL.Covariance.scatter_zero_iff`, `StableSSL.Covariance.coincident_slopes`, `StableSSL.Covariance.high_snr`](../../lean/StableSSL/Shrinkage.lean) use the [`StableSSL.Covariance.scaled_spectrum`](../../lean/StableSSL/Covariance.lean).
+> **Lean** · [`StableSSL.Covariance.scale_centroids`, `StableSSL.Covariance.centroid_slopes`, `StableSSL.Covariance.centroid_descent`, `StableSSL.Covariance.scatter_zero_iff`, `StableSSL.Covariance.coincident_slopes`, `StableSSL.Covariance.high_snr`](../../lean/StableSSL/Shrinkage.lean), with the expansion slopes derived from [`StableSSL.Covariance.scaled_spectrum`](../../lean/StableSSL/Covariance.lean).
 
 ### Helmert contrasts and direct centering
 
