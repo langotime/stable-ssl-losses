@@ -48,3 +48,5 @@ recipe, including its weight. The original four LeJEPA presets are unchanged.
 Read `last_terms` for the final training batch alongside frozen diagnostics.
 See the [model-side data and training guide](https://github.com/langotime/lenepa-milets-2026/blob/e1620dcb1524445d8f62e17316ffbae0b5ad7739/STABLE_SSL.md)
 for the objective, local arrays, checkpoint compatibility and interpretation.
+
+[Native LeJEPA P0 protocol and launcher](P0.md)
