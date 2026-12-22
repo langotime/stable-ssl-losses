@@ -1,6 +1,7 @@
 module
 
 public import StableSSL.Common
+public import StableSSL.TieCredit
 public import StableSSL.Anchors
 public import StableSSL.Covariance
 public import StableSSL.Helmert

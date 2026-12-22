@@ -135,6 +135,8 @@ def main(argv: list[str] | None = None) -> int:
             )
             ps.add_argument("--save-checkpoint-dir", type=Path, default=None)
         if suite_name == "text":
+            ps.add_argument("--dataset-v2", type=Path, help="Verified local Dataset v2 directory")
+            ps.add_argument("--dataset-v2-test", action="store_true", help="Score the final test gallery")
             ps.add_argument("--corpus-path", type=Path, default=None)
             ps.add_argument("--anchor-npz-path", type=Path, default=None)
             ps.add_argument(
@@ -210,7 +212,13 @@ def main(argv: list[str] | None = None) -> int:
         elif suite == "text":
             from benchmarks.text.train_and_eval import run_text_benchmark
 
-            if args.corpus_path is not None:
+            if args.dataset_v2_test and args.dataset_v2 is None:
+                raise ValueError("--dataset-v2-test requires --dataset-v2")
+            if args.dataset_v2 is not None:
+                if args.corpus_path or args.hf_anchors or args.anchor_npz_path or args.smoke:
+                    raise ValueError("Dataset v2 cannot be combined with legacy inputs or smoke")
+                kwargs.update(dataset_v2=args.dataset_v2, dataset_v2_test=args.dataset_v2_test, offline=args.offline)
+            elif args.corpus_path is not None:
                 kwargs["corpus_path"] = args.corpus_path
             elif not args.smoke:
                 kwargs["corpus_path"] = _resolve_hf_text_corpus(
