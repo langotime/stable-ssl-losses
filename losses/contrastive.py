@@ -34,20 +34,22 @@ def _logit_grad_metrics(
     # Sum negatives directly to retain small masses when S+ rounds to one.
     neg = log_probs.exp().masked_fill_(pos_mask, 0)
     missing = neg.sum(dim=1)
+    # Scale before squaring so small but representable masses survive at low temperature.
+    scale = missing.amax().clamp_min(torch.finfo(neg.dtype).tiny)
+    neg.div_(scale)
+    missing = missing / scale
     r = positive_logs.softmax(dim=1)
     a2 = neg.square_().sum() + (missing[:, None] * r).square().sum()
     b2_rows = (r - 1 / k).square().sum(dim=1)
     b2 = b2_rows.sum()
     ab = -missing.dot(b2_rows)
     a, b = a2.sqrt(), b2.sqrt()
-    # The squared norm can underflow even when the cross term is representable.
-    denom = a.masked_fill(a == 0, torch.nan)
     return {
-        "logit_neg_norm": a / n,
+        "logit_neg_norm": scale * a / n,
         "logit_imb_norm": b / n,
-        "logit_grad_ratio": b / denom,
-        "logit_grad_cos": ab / (denom * b),
-        "logit_neg_descent": 1 + ab / denom / denom,
+        "logit_grad_ratio": (b / a / scale).masked_fill(a == 0, torch.nan),
+        "logit_grad_cos": ab / (a * b),
+        "logit_neg_descent": 1 + ab / a2 / scale,
         "logit_imb_descent": log_mass.exp().dot(b2_rows) / b2,
     }
 

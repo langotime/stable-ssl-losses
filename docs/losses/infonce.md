@@ -100,7 +100,7 @@ The cosine formulas assume both norms are positive. A zero denominator yields `N
 
 > **Lean** · [`StableSSL.InfoNCE.norm_ratios`, `StableSSL.InfoNCE.batch_imbalance_descent`, `StableSSL.InfoNCE.two_view_grad`](../../lean/StableSSL/Gradients.lean). Use the quotient identities only for defined ratios.
 
-The optional calculation reuses detached log probabilities and the positive mask. It takes one extra $N\times N$ probability buffer and no extra backward pass. It sums negative mass directly to avoid subtracting nearly equal numbers. Values smaller than float32 can represent may still vanish.
+The optional calculation reuses detached log probabilities and the positive mask. It takes one extra $N\times N$ probability buffer and no extra backward pass. It sums negative mass directly and rescales by the largest row mass before squaring, preserving small gradients at low temperature. Values smaller than float32 can represent may still vanish.
 
 ### Alignment & Uniformity Limit (Wang & Isola, ICML 2020)
 For the population objective with one positive, unit embeddings and iid negatives independent of the positive pair, as the number of negatives $M \to \infty$, Wang & Isola ([arXiv:2005.10242](https://arxiv.org/abs/2005.10242), Theorem 1) proved that InfoNCE decomposes asymptotically into two geometric forces on $S^{D-1}$:
