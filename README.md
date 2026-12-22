@@ -47,7 +47,15 @@ Across modalities, three engineering problems regularly decouple and move in opp
 2. **Did the encoder preserve the information your task needs?** *(High view-agreement can coexist with erasing minority or fine-grained factors.)*
 3. **Can your downstream readout actually extract that information?** *(Linear probes, raw cosine k-NN, whitened k-NN, cross-modal Procrustes, and generative decoders can rank the exact same encoders in opposite orders.)*
 
-**Where should you read out features?** `[Paper result]` [Bordes et al., *Guillotine Regularization* (TMLR 2023)](https://arxiv.org/abs/2206.13378) found that a linear classifier on ImageNet favored SimCLR backbone features with standard augmentations. When class labels defined positive pairs, the projector output won instead ([Fig. 6](https://arxiv.org/pdf/2206.13378#page=9)). Both models trained with a projector.
+### Choosing a training projector
+
+Compute the SSL loss on the projector output and keep the encoder features available for evaluation. **Choose the head using the downstream performance of the features you will deploy.**
+
+- **Start with three linear layers.** `[Tested]` Our standard text and vision heads use two hidden layers of width 2048 and a raw output of width 256. Hidden normalization depends on the loss. For pretrained text, start with LayerNorm for MMSE-LW or BatchNorm for the historical SIGReg recipe. Our image baseline uses BatchNorm.
+- **Vary one dimension at a time.** `[Paper result]` [Garrido et al., Table S5](https://arxiv.org/pdf/2206.02574#page=26) found that widening VICReg's hidden layers helped even at a fixed 256-dimensional output. [LeNEPA, Table 5](https://arxiv.org/pdf/2607.00958#page=7) found a benefit from adding a head to time-series models, with no further gain from increasing its capacity.
+- **Select the readout separately.** `[Paper result]` [Bordes et al., Fig. 6](https://arxiv.org/pdf/2206.13378#page=9) found that changing how positive pairs were chosen could reverse the ranking of encoder and projector features. Both models trained with a projector.
+
+See the [projector guide](docs/projectors.md) for loss-specific defaults, evidence on width and depth, and checks for a collapsing encoder behind a healthy head.
 
 ---
 
