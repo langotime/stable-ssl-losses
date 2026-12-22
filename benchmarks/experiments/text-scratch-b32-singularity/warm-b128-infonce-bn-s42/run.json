@@ -1,0 +1,33 @@
+{
+  "train_code_commit": "f6256087bdbdabe9a511282d9854598ca2c005c0",
+  "seed": 42,
+  "resolved_config": {
+    "batch_size": 128,
+    "loss_kwargs": {
+      "temperature": 0.1
+    },
+    "loss_name": "infonce",
+    "model_mode": "warm_base",
+    "n_views": 8,
+    "optimizer": {
+      "backbone_lr": 5e-05,
+      "lr": 0.001,
+      "warmup_frac": 0.05,
+      "weight_decay": 0.01
+    },
+    "pooling": "cls",
+    "proj_hidden_dim": 2048,
+    "proj_layers": 3,
+    "proj_norm": "batch",
+    "proj_out_dim": 256,
+    "seed": 42,
+    "steps": 1000
+  },
+  "checkpoint": {
+    "repo_id": "langotime/stable-ssl-losses-text-checkpoints",
+    "hf_revision": "9e56e07c60bbc8039929ca83f2e9c86260223180",
+    "path": "text-scratch-b32-singularity-warm-b128-infonce-bn-s42/model.safetensors",
+    "checkpoint_sha256": "dccd881de4c59476c0e37b95ba9feb865f09b6c317f630dc02aa5b8851245938",
+    "size_bytes": 460824184
+  }
+}

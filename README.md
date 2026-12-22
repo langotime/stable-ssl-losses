@@ -328,6 +328,6 @@ pytest tests/
 
 ---
 
-*Reproducing our benchmarks or analyzing embeddings on a laptop without a GPU? See **[`benchmarks/README.md`](benchmarks/README.md)** for the full catalog of **7 experiments (136 sanitized checkpoints + 136 canonical IEEE `fp32` extractions)** on Hugging Face Hub and the zero-PyTorch replay script **[`benchmarks/examples/cpu_analysis.py`](benchmarks/examples/cpu_analysis.py)** across Images (`ImageNette`, `Galaxy10 DECaLS`) and Multi-View Text.*
+*Reproducing our benchmarks or analyzing embeddings on a laptop without a GPU? See **[`benchmarks/README.md`](benchmarks/README.md)** for the full catalog of **11 experiments (209 active / 225 total sanitized checkpoints + canonical IEEE `fp32` extractions covering all 10 losses)** on Hugging Face Hub and the zero-PyTorch replay script **[`benchmarks/examples/cpu_analysis.py`](benchmarks/examples/cpu_analysis.py)** across Images (`ImageNette`, `Galaxy10 DECaLS`) and Multi-View Text.*
 
 *Using an AI research or coding agent? Load **[`SKILL.md`](SKILL.md)** as a thin routing skill — it points agents directly to each loss's deep-dive page in [`docs/losses/`](docs/losses/) (each with a collapsible **Agent Implementation & Debugging Notes** checklist) and enforces per-loss precision and scientific-honesty guardrails.*

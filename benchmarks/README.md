@@ -26,7 +26,7 @@ pip install -e . --group all-benchmarks  # Everything
 
 ---
 
-## 2. Analyzing 136 Published Models on a Laptop Without a GPU (`benchmarks/bank.py`)
+## 2. Analyzing 209 Active Published Models on a Laptop Without a GPU (`benchmarks/bank.py`)
 
 Every experiment lives in one self-contained folder under `benchmarks/experiments/<exp_id>/`:
 - `summary.md` — human report (question, setup, CPU replay numbers, limits)
@@ -36,7 +36,7 @@ Every experiment lives in one self-contained folder under `benchmarks/experiment
 ```python
 from benchmarks.bank import list_runs, list_extractions, load
 
-print(len(list_runs()), len(list_extractions()))  # 136 runs, 136 fp32-v1 extractions
+print(len(list_runs()), len(list_extractions()))  # 209 active runs (225 incl. 16 retracted)
 a, b = load("imagenette-400ep/logdet-snr-s42", "imagenette-400ep/ccpr-invd-s42")
 X, Y, y = a["val/cls_l12_post_ln"], b["val/cls_l12_post_ln"], a.y("val")
 ```
@@ -51,19 +51,25 @@ python benchmarks/examples/cpu_analysis.py --experiments imagenette-400ep galaxy
 
 ---
 
-## 3. Published Experiments Catalog (136 Checkpoints + 136 `fp32-v1` Extractions)
+## 3. Published Experiments Catalog (11 Experiments, 209 Active / 225 Total Checkpoints & `fp32-v1` Extractions — 10/10 Losses)
 
 All checkpoints and canonical `fp32` embeddings are publicly hosted on Hugging Face Hub (`langotime/stable-ssl-losses-vision-checkpoints`, `langotime/stable-ssl-losses-text-checkpoints`, `langotime/stable-ssl-losses-embeddings`, `langotime/stable-ssl-losses-text`, `langotime/stable-ssl-losses-text-anchors`):
 
-| Experiment (`benchmarks/experiments/`) | Modality & Backbone | Runs & Extractions | Training Provenance | Headline Question Answered |
+| Experiment (`benchmarks/experiments/`) | Modality & Backbone | Active / Total Runs | Training Provenance | Headline Question Answered |
 | :--- | :--- | :---: | :---: | :--- |
 | [**`imagenette-400ep`**](experiments/imagenette-400ep/summary.md) | Vision (`ViT-S/8`, 400 ep) | 20 / 20 (`core+crops+patch500`) | Pre-release | Balanced images (`Shared Gaussianization` ties `SIGReg` zero-`λ`; 2-crop $C_w$ lifts `CC-PR` `+6.75 pp` & `Log-Det SNR` `+5.17 pp`; pre-LN spikes) |
 | [**`galaxy10-400ep`**](experiments/galaxy10-400ep/summary.md) | Vision (`ViT-S/8`, 400 ep) | 14 / 14 (`core+crops+patch500`) | Pre-release | Imbalanced long-tail images (`Spherical log-SWD` `79.11%` Macro-F1 & [online drawdowns above 10 pp](../docs/losses/visreg.md#online-probe-history) in 0/2 `Spherical log-SWD`, 4/4 `VISReg` and 2/2 `SIGReg` runs) |
 | [**`text-warm-bn-ln`**](experiments/text-warm-bn-ln/summary.md) | Text (`BERT-base` warm) | 28 / 28 (`text-eval-v1`) | Pre-release | `BN` vs. `LN` & `B = 128` vs. `32` across spherical & Gaussian losses (`CC-PR`, `Spherical log-SWD/SIGReg`, `VISReg`, `SIGReg`, `Euclidean log-SIGReg`) |
+| [**`text-warm-controls-and-sweeps`**](experiments/text-warm-controls-and-sweeps/summary.md) | Text (`BERT-base` warm) | 30 / 30 (`text-eval-v1`) | Pre-release | Pure `MLM-only` control (`2.59%`, projector-free), `VISReg` & `Fixed-Scale SIGReg` $\lambda$-sweeps (`B=128/32`), `log_eps=0.004`, `Euclidean log-SIGReg B=32` |
 | [**`text-scratch-20k-ln`**](experiments/text-scratch-20k-ln/summary.md) | Text (`BERT-small` 20k `LN`) | 36 / 36 (`text-eval-v1`) | Pre-release | 9 corpus/batching families × 2 seeds: `Spherical log-SWD` beats `Spherical log-SIGReg` consistently (`+3.7–9.5 pp` R@10, higher rank) |
-| [**`text-paramfree-sweep`**](experiments/text-paramfree-sweep/summary.md) | Text (`BERT-base` & `small`) | 16 / 16 (`text-eval-v1`) | Public `76f7781` | Zero-`λ` `MMSE-LW` (`94.7/94.0%`, `0%` clip) & `Log-Det SNR` vs. `Shared Gaussianization` (`58.4 → 13.6%`) & `SIGReg` (`82.3 → 33.5%`, `100%` clip); unshrunk MMSE rank-1 collapse at `B=32` |
-| [**`text-ccpr-floor`**](experiments/text-ccpr-floor/summary.md) | Text (`BERT-base` & `small`) | 12 / 12 (`text-eval-v1`) | Public `76f7781` | 6 `CC-PR` floors at `B=32 < D=256` (`exact_b1` `89.65%` vs. `inv_d` `32.71%`, `+56.9 pp`, clip `100% → 22%`) |
-| [**`text-angular-mmd-vs-wristband`**](experiments/text-angular-mmd-vs-wristband/summary.md) | Text (`BERT-base` & `small`) | 10 / 10 (`text-eval-v1`) | Public `76f7781` | Deterministic `Angular Log-MMD` (`94.73%` `BN` vs. `70.51%` `LN`) vs. 5-image radial+angular Wristband (`22.75%`, `99.6%` clip) |
+| [**`text-paramfree-sweep`**](experiments/text-paramfree-sweep/summary.md) | Text (`BERT-base` warm) | 10 / 16* (`text-eval-v1`) | Public `76f7781` | Zero-`λ` `MMSE-LW` (`94.7/94.0%`, `0%` clip) & `Log-Det SNR` vs. `Shared Gaussianization` (`58.4 → 13.6%`) & `SIGReg` (`82.3 → 33.5%`, `100%` clip) |
+| [**`text-ccpr-floor`**](experiments/text-ccpr-floor/summary.md) | Text (`BERT-base` warm) | 6 / 12* (`text-eval-v1`) | Public `76f7781` | 6 `CC-PR` floors at `B=32 < D=256` (`exact_b1` `89.65%` vs. `inv_d` `32.71%`, `+56.9 pp`, clip `100% → 22%`) |
+| [**`text-angular-mmd-vs-wristband`**](experiments/text-angular-mmd-vs-wristband/summary.md) | Text (`BERT-base` warm) | 6 / 10* (`text-eval-v1`) | Public `76f7781` | Deterministic `Angular Log-MMD` (`94.73%` `BN` vs. `70.51%` `LN`) vs. 5-image radial+angular Wristband (`22.75%`, `99.6%` clip) |
+| [**`text-scratch-b32-singularity`**](experiments/text-scratch-b32-singularity/summary.md) | Text (`BERT-small` & `base`) | 19 / 19 (`text-eval-v1`) | Public `f625608` | Converged `lr=3e-4` small-batch singularity (`MMSE-LW` `90.23%` vs. `Unshrunk MMSE` `0.98%` rank-1 collapse), scratch `CC-PR` floors, `Angular Log-MMD` vs. `Wristband`, & **`InfoNCE`** (`92.7%` `BN` / `77.3%` `LN` warm, `83.6%` scratch) |
+| [**`text-ccpr-width-batch-scaling`**](experiments/text-ccpr-width-batch-scaling/summary.md) | Text (`BERT-small` scratch) | 16 / 16 (`text-eval-v1`) | Public `f625608` | `CC-PR` width (`D=64/256/1024`) × batch (`B=32/128/512`) × `BN`/`LN`: `exact_b1` hits `93.85%` at `D=1024, B=32` (`+59.9 pp` over `1/D`); `BN` collapses at `D/B ≥ 8` |
+| [**`text-spherical-p-flip`**](experiments/text-spherical-p-flip/summary.md) | Text (`BERT-base` vs. `small`) | 24 / 24 (`text-eval-v1`) | Public `f625608` | 2-seed initialization sign flip across `p ∈ {0.15, 0.25, 0.5}`: warm-start favors `p=0.5` (`93.8/89.8%`), from-scratch `BN` flips to `p=0.25` (`77.5/84.1%`, `+17.7/+29.2 pp`) |
+
+*\*16 under-converged `lr = 1e-3` from-scratch runs from early Wave-3 presets are marked `"status": "retracted"` in their `run.json` manifests (excluded from `list_runs()` / `load()` by default) and superseded by `text-scratch-b32-singularity` (`lr = 3e-4, warmup = 10%`).*
 
 ---
 
