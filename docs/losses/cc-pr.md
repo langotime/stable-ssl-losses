@@ -71,7 +71,7 @@ For $B \ge 2$ and **unit rows**, let $\hat C = U^\top U/B$ be the uncentered sec
 
 $$M_{2,\text{unb}} + \frac{1}{B - 1} = \frac{B}{B - 1}\|\hat{C}\|_F^2 = \frac{B}{B - 1}\cdot\frac{1}{\widehat{\mathrm{PR}}_{\text{batch}}},$$
 
-Here $\widehat{\mathrm{PR}}_{\text{batch}}=(\operatorname{tr}\hat C)^2/\|\hat C\|_F^2$. Unit rows give $\operatorname{tr}\hat C=1$.
+Here $\widehat{\mathrm{PR}}_{\text{batch}}=(\mathrm{tr}\hat C)^2/\|\hat C\|_F^2$. Unit rows give $\mathrm{tr}\hat C=1$.
 
 > **Lean** · [`StableSSL.CCPR.exact_batch_pr`, `StableSSL.CCPR.participation_ratio`](../../lean/StableSSL/Spherical.lean) prove both equalities and positivity of the ratio. [`StableSSL.CCPR.zero_rows`](../../lean/StableSSL/Spherical.lean) gives a counterexample when normalization hits its floor.
 

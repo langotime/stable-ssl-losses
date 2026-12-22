@@ -27,7 +27,7 @@
 
 Given projected views $Z \in \mathbb{R}^{V \times B \times D}$ ($V \ge 2$, $B \ge 2$, $D \ge 1$) in `float64`, define object centroids $\bar{z}_b = \frac{1}{V}\sum_v z_{v,b}$, grand mean $\bar{z} = \frac{1}{B}\sum_b \bar{z}_b$, within-object residuals $E_{v,b} = z_{v,b} - \bar{z}_b$ (stacked as rows of $E_b$), within-view covariance $\Sigma_W$, and between-object covariance $S_B$:
 
-$$\Sigma_W = \frac{1}{B(V-1)}\sum_{b=1}^{B}\sum_{v=1}^{V} E_{v,b} E_{v,b}^\top, \qquad S_B = \frac{1}{B}\sum_{b=1}^{B}(\bar{z}_b - \bar{z})(\bar{z}_b - \bar{z})^\top, \qquad \mu_W = \frac{1}{D}\operatorname{tr}(\Sigma_W).$$
+$$\Sigma_W = \frac{1}{B(V-1)}\sum_{b=1}^{B}\sum_{v=1}^{V} E_{v,b} E_{v,b}^\top, \qquad S_B = \frac{1}{B}\sum_{b=1}^{B}(\bar{z}_b - \bar{z})(\bar{z}_b - \bar{z})^\top, \qquad \mu_W = \frac{1}{D}\mathrm{tr}(\Sigma_W).$$
 
 ### Object-clustered Ledoit–Wolf shrinkage on within-view noise only
 Each object plus its $V$ views forms one statistical cluster with per-object scatter $W_b = \frac{1}{V-1}E_b^\top E_b$. Using the exact $O(B V^2 D)$ Gram identity $\|W_b\|_F^2 = \|E_b E_b^\top\|_F^2 / (V-1)^2$:
@@ -44,7 +44,7 @@ The first measures variation between objects' noise estimates. The second measur
 
 On the regular branch we use
 
-$$\alpha_{\text{LW}} = \operatorname{clip}\!\left(\operatorname{sg}\!\left(\frac{\hat{\pi}_{\text{cluster}}}{\delta^2}\right),\, 0,\, 1\right), \qquad \widetilde{\Sigma}_W = (1-\alpha_{\text{LW}})\Sigma_W + \alpha_{\text{LW}}\mu_W I + \varepsilon I, \qquad \widetilde{\Sigma}_T = \widetilde{\Sigma}_W + S_B,$$
+$$\alpha_{\text{LW}} = \mathrm{clip}\left(\mathrm{sg}\left(\frac{\hat{\pi}_{\text{cluster}}}{\delta^2}\right),\, 0,\, 1\right), \qquad \widetilde{\Sigma}_W = (1-\alpha_{\text{LW}})\Sigma_W + \alpha_{\text{LW}}\mu_W I + \varepsilon I, \qquad \widetilde{\Sigma}_T = \widetilde{\Sigma}_W + S_B,$$
 
 with $\alpha_{\text{LW}}$ detached and $\mu_W$ **differentiable**. Set $\alpha_{\text{LW}}=1$ if $\delta^2 \le \max(10^{-24}D\mu_W^2,10^{-60})$ or $\mu_W \le a$, where $a=$ `chol_floor_abs` (default $10^{-30}$). Disabling shrinkage overrides both rules with $\alpha_{\text{LW}}=0$.
 
@@ -56,9 +56,9 @@ The shared Cholesky path starts with $\varepsilon = r\max(\mu_W,a)$, where $r=$ 
 
 Write $N=\widetilde{\Sigma}_W=L_W L_W^\top$ and $T=\widetilde{\Sigma}_T=L_T L_T^\top$. Both losses use the eigenvalues $\gamma_i$ of $L_W^{-1} S_B L_W^{-\top}$. MMSE-LW computes a triangular solve.
 
-$$\mathcal{L}_{\text{MMSE-LW}} = \frac{1}{D}\operatorname{tr}(\widetilde{\Sigma}_T^{-1}\widetilde{\Sigma}_W) = \frac{1}{D}\|L_T^{-1} L_W\|_F^2 = \frac{1}{D}\sum_{i=1}^{D}\frac{1}{1 + \gamma_i} \in (0, 1],$$
+$$\mathcal{L}_{\text{MMSE-LW}} = \frac{1}{D}\mathrm{tr}(\widetilde{\Sigma}_T^{-1}\widetilde{\Sigma}_W) = \frac{1}{D}\|L_T^{-1} L_W\|_F^2 = \frac{1}{D}\sum_{i=1}^{D}\frac{1}{1 + \gamma_i} \in (0, 1],$$
 
-Equivalently, the loss is $1 - \operatorname{tr}(T^{-1} S_B)/D$ by **Pillai's trace** (Pillai 1955). When all object centroids coincide, $S_B=0$. Then MMSE-LW is exactly $1$ and [Log-Det SNR](logdet-snr.md#2-exact-mathematics--symmetry) is $0$, even with nonzero within-object noise.
+Equivalently, the loss is $1 - \mathrm{tr}(T^{-1} S_B)/D$ by **Pillai's trace** (Pillai 1955). When all object centroids coincide, $S_B=0$. Then MMSE-LW is exactly $1$ and [Log-Det SNR](logdet-snr.md#2-exact-mathematics--symmetry) is $0$, even with nonzero within-object noise.
 
 > **Lean** · [`StableSSL.Covariance.mmse_cholesky`, `StableSSL.Covariance.pillai`](../../lean/StableSSL/Covariance.lean) connect the solve and trace formulas. [`StableSSL.Covariance.spectrum`, `StableSSL.Covariance.bounds`, `StableSSL.Covariance.no_signal`](../../lean/StableSSL/Covariance.lean) cover both objectives over the reals for invertible $L_W$, positive semidefinite $S_B$ and $D>0$. The [Woodbury proof](#woodbury-and-rank-boundaries) below covers the reduced trace and its triangular solve.
 
@@ -70,12 +70,12 @@ Equivalently, the loss is $1 - \operatorname{tr}(T^{-1} S_B)/D$ by **Pillai's tr
 
 Along a smooth path of regularized noise $N$ and total $T=N+S_B$, let $P=dN$, $Q=dT$ and $X=T^{-1}N$. Differentiating the linear solve and the log determinants gives
 
-$$dL_{\rm MMSE}=\frac{\operatorname{tr}(T^{-1}(P-QX))}{D},\qquad
-dL_{\rm LogDet}=\frac{\operatorname{tr}(N^{-1}P)-\operatorname{tr}(T^{-1}Q)}{2D}.$$
+$$dL_{\rm MMSE}=\frac{\mathrm{tr}(T^{-1}(P-QX))}{D},\qquad
+dL_{\rm LogDet}=\frac{\mathrm{tr}(N^{-1}P)-\mathrm{tr}(T^{-1}Q)}{2D}.$$
 
 These formulas allow repeated eigenvalues. The abstract MMSE solve needs invertible $T$. The Cholesky paths use positive definite $N,T$, and the log-ratio formula assumes inactive diagonal clamps. Lean's real log also extends to negative arguments via absolute value. On a fixed numerical branch PyTorch freezes $\alpha$ while differentiating the trace target and jitter $\varepsilon$.
 
-$$P=(1-\alpha)dW+\left(\alpha\operatorname{tr}(dW)/D+d\varepsilon\right)I,\qquad W=\Sigma_W.$$
+$$P=(1-\alpha)dW+\left(\alpha\mathrm{tr}(dW)/D+d\varepsilon\right)I,\qquad W=\Sigma_W.$$
 
 For relative jitter $j\max(\mu_W,a)$, $d\varepsilon=j\,d\mu_W$ above the floor and zero below it. Finite differences that recompute $\alpha$ can disagree with backward. If all centroids coincide, $S_B=dS_B=0$ because the centered scatter is quadratic. Then $T=N$, $Q=P$ and both slopes vanish.
 
@@ -112,7 +112,7 @@ $$W=\Sigma_W=X^\top X,\quad S_B=Y^\top Y,\quad T_0=W+S_B=R^\top R.$$
 - If $w<D$, $W$ is singular. The signal has rank at most $b$, regardless of the number of views.
 - If $w+b=BV-1<D$, even $T_0$ is singular. At equality it can be invertible.
 
-> **Lean** · [`StableSSL.Covariance.rank_bounds`, `StableSSL.Covariance.full_rank_gain`](../../lean/StableSSL/Woodbury.lean) give $0\le k=\operatorname{rank}T_0-\operatorname{rank}W\le b$, with $k=b$ when $R$ has full row rank.
+> **Lean** · [`StableSSL.Covariance.rank_bounds`, `StableSSL.Covariance.full_rank_gain`](../../lean/StableSSL/Woodbury.lean) give $0\le k=\mathrm{rank}\,T_0-\mathrm{rank}\,W\le b$, with $k=b$ when $R$ has full row rank.
 
 For any $\varepsilon>0$, put $G=RR^\top+\varepsilon I$. Woodbury gives
 
@@ -120,7 +120,7 @@ $$R(T_0+\varepsilon I)^{-1}R^\top=I-\varepsilon G^{-1}.$$
 
 Taking the trace of the last $b$ rows and columns gives the exact loss
 
-$$\mathcal L_{\mathrm{MMSE}}=1-\frac bD+\frac{\varepsilon}{D}\operatorname{tr}([G^{-1}]_{BB})>1-\frac bD.$$
+$$\mathcal L_{\mathrm{MMSE}}=1-\frac bD+\frac{\varepsilon}{D}\mathrm{tr}([G^{-1}]_{BB})>1-\frac bD.$$
 
 If $G=LL^\top$, the trace is $\|L^{-1}E_B\|_F^2$, where $E_B$ selects the last $b$ columns of the identity. This is the triangular solve in `_unshrunk_mmse_woodbury`. The strict inequality holds before rounding.
 
