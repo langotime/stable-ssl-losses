@@ -210,3 +210,64 @@ $$
 At full shrinkage and zero jitter, the cost drops from $3/4$ to $9/13$. The subspace alone no longer specifies a cost. Even holding the coefficient fixed does not fix the target. The [implementation](../losses/covariance_snr.py) also estimates the coefficient from object scatters and detaches it in backward. Gradients still pass through the mean variance and relative jitter above its floor. Absolute floors and retries require separate checks. The CPU example uses two objects with means $\pm(1,0)$ and two views with opposite unit deviations on axis one for the first object and axis two for the second. With shrinkage enabled the original isotropic covariance triggers the degenerate-denominator rule. After rescaling the raw coefficient is $17/(9/2)=34/9$, clipped to one. Without either regularizer both costs are $3/4$ and the scale derivative vanishes. The example also works with shrinkage disabled and positive relative jitter.
 
 [Lean proof](../lean/StableSSL/Projectors/RatioTrace.lean) · `admissible`, `generalized`, `leverage_bounds`, `weighted`, `best_weights`, `minimum`, `sorted_minimum`, `extra_mode`, `extra_tie`, `refit`. The last theorem proves the scalar inequality after substitution. [CPU checks](../tests/test_projector_ratio.py) cover tied modes, rectangular competitors, gradients and refitting through the public loss.
+
+### Which gradients reach the encoder?
+
+Use the whole batch as the argument of the head when it mixes examples. Write $J$ for its Jacobian. For two output gradients $g,h$, their upstream inner product is
+
+$$
+\langle J^\top g,J^\top h\rangle=g^\top JJ^\top h.
+$$
+
+The positive semidefinite form for comparing output gradients is $JJ^\top$. Without full row rank a nonzero output gradient in the kernel of $J^\top$ vanishes upstream. [Section 5](#5-depth-activation-and-the-collapse-argument) used $J^\top J$ to measure input perturbations. These answer different questions.
+
+**Proved.** For a loss with an agreement term, let $g\ne0$ be that term's weighted gradient at the layer under study. Let $h$ sum all other weighted gradients there and put $r=g+h$. The first-order change of the agreement term under a plain step in direction $-r$ is negative exactly when
+
+$$
+S_{\rm inv}=\frac{g^\top r}{\|g\|^2}=1+\frac{g^\top h}{\|g\|^2}>0.
+$$
+
+With $g=(1,1)$, $h=(2,-1.5)$ and $J=\mathrm{diag}(1,3)$ the score goes from $1.25$ to $-0.15$. Even an invertible head can reverse the sign. Conversely, if $g^\top r>0$ and for some $c>0$,
+
+$$
+\|g\|\,\|JJ^\top r-cr\| < c\,g^\top r,
+$$
+
+the upstream sign stays positive by Cauchy–Schwarz. This is a robustness bound for a known upper estimate of the distortion on $r$. If both upstream gradients are available, their dot product gives the exact sign directly. Equivalently, evaluate $JJ^\top r$ by a reverse pass followed by a Jacobian-vector product and dot it with $g$. When $u=JJ^\top r$ is available and $r^\top u>0$, the tightest choice for this bound is $c=\|u\|^2/(r^\top u)$, obtained by minimizing the quadratic $\|u/c-r\|^2$ in $1/c$. The sufficient condition concerns one direction. Its failure is inconclusive.
+
+**Diagnostic.** On the same batch and with the same sampled directions, compare the score at the head output, encoder output and a selected parameter block. Include actual loss weights. Report both gradient norms separately. A layer treated as independently adjustable need not follow that step in the network. For AdamW, directly compute the agreement gradient dotted with the actual parameter change, including regularization. At zero agreement gradient the ratio is undefined. Single-term objectives need a separately defined probe such as view discrepancy. Its alignment with the actual update is a diagnostic, not a loss decomposition.
+
+### Loss-specific decisions
+
+These are implications of the target geometry and suggestions for checks [Extrapolated]. Feed the raw final linear output to the public losses first. A hidden norm still affects $J$. Three types of scale behavior matter.
+
+- **Joint scale.** For the covariance ratios, scaling all rows by the same positive factor scales both covariances by its square. This preserves the ideal ratios. In the implementation assume unchanged estimator branches, relative regularization with inactive absolute floors and no active log clamp. The total radial derivative then vanishes. Individual row derivatives need not vanish.
+- **Individual scale.** For losses that start by normalizing each row, every per-row radial derivative vanishes above the norm floor, with randomness held fixed. Below the floor that conclusion fails. Gradient magnitude can still change with the norm through the factor $1/\|z\|$. A head can encode amplitude as direction before normalization. Relying on the raw norm alone cannot do that.
+- **Target scale.** For rows of norm at most one, summing coordinate variances (divisor $B$) and squared coordinate means gives at most one. Exact zero mean and unit variance in each of $D>1$ coordinates are impossible. Scaling a sphere to radius $\sqrt D$ fixes this second-moment budget but still restricts support. A finite set of tested slices need not detect every mismatch.
+
+| Objective | What to check before changing the head |
+| --- | --- |
+| [MMSE-LW](losses/mmse-lw.md) [Our formulation] | Keep a linear output. Inspect centroid rank and generalized eigenvalues. Under centroid expansion the magnitude per mode scales as $\gamma/(1+\gamma)^2$ up to a common factor. Strong modes saturate. |
+| [Log-Det SNR](losses/logdet-snr.md) [Our formulation] | Same covariance pair. Under the same expansion the factor $\gamma/(1+\gamma)$ stays large at high signal. Monitor shrinking within-view noise, floors and retries. Both ideal objectives have zero first variation at coincident centroids with positive definite noise. |
+| [CC-PR](losses/cc-pr.md) [Adapted] | Measures angular coherence and a second moment. Compare participation ratio to the batch and width limits. Different angular distributions can have the same second moment. Inspect the batch-aware floor when changing width. |
+| [SIGReg](losses/sigreg.md) [Paper] | Requires access to scale for view MSE and sliced Gaussian matching. Check agreement versus regularizer gradients and clipping. Changing batch size changes the multiplier of the Gaussian statistic. |
+| [VISReg](losses/visreg.md) [Paper] | Monitor column means, scales and shape gradients separately. The shape path freezes the standard deviation in backward, so even forward scale invariance of standardized columns does not imply zero radial update. |
+| [Shared Gaussianization](losses/shared-gaussianization.md) [Adapted] | Normalize individual views inside the loss. Preserve the length of their mean before multiplying by an independent random radius. A short mean signals disagreement. A unit mean for every object still permits all objects to coincide. |
+| [Spherical log-SWD](losses/spherical-log-swd.md) [Our formulation] | Compare sorted slices of radius-$\sqrt D$ rows with a finite Gaussian grid. Watch raw norms and variability across slices. At ties a selected sorting gradient need not be a classical derivative. |
+| [Spherical log-SIGReg](losses/spherical-log-sigreg.md) [Our formulation] | Same radius, different statistic. Count views where clipping a negative estimate to zero suppresses its gradient. |
+| [Angular log-MMD](losses/angular-log-mmd.md) [Our formulation] | The kernel uses the unit Gram. Check angular spread and similarity histograms. Exact radial invariance says nothing about the strength of tangential gradients. |
+| [InfoNCE](losses/infonce.md) [Paper] for two views, [Adapted] for multiple positives | Inspect positive probability mass and its imbalance across positives. A wider head cannot correct a sampling rule that treats semantic neighbors as negatives. |
+
+[Lean proof](../lean/StableSSL/Projectors/Losses.lean) · `pulled_dot`, `agreement_sign`, `stable_sign`, `stable_agreement`, `sign_flip`, `unit_budget`, `unit_variance_impossible`. [CPU checks](../tests/test_projector_losses.py) use all ten public losses with both training BN and LN. They use the loss gradient from autograd, independently compute the head pullback and test radial behavior at fixed random draws. The [individual loss tests](../tests/test_losses.py) separately cover VISReg’s frozen denominator and a below-floor spherical example. They do not compare trained quality.
+
+**Related proofs.** See [centroid_slopes, coincident_slopes and high_snr](../lean/StableSSL/Shrinkage.lean), [radial, m2_slope, split_slopes and plugin_second_deriv](../lean/StableSSL/Gradients.lean), [exact_batch_pr](../lean/StableSSL/Spherical.lean), [shape_pullback](../lean/StableSSL/VISReg.lean), [agreement and gaussian_iff](../lean/StableSSL/Shared.lean), [sorted_optimal](../lean/StableSSL/SWD.lean), [clipping](../lean/StableSSL/Estimators.lean), [force_sq](../lean/StableSSL/AngularBalance.lean) and [excess_split](../lean/StableSSL/InfoNCE.lean). The linked loss pages give the contracts of the individual objectives.
+
+### Interpreting two measured normalization gaps
+
+[Tested] In the [cross-style retrieval comparison](projectors.md#put-normalization-in-the-right-place), changing hidden BN to LN on pretrained BERT-base moved Recall@10 from 39.27% to 39.36% for MMSE-LW and from 28.89% to 13.28% for historical SIGReg (interval $[0,3]$, previously selected weight 0.5). The difference of those changes was **+15.69 percentage points** from unrounded scores (paired bootstrap 95% interval +13.46 to +17.95, conditional on two training seeds). Neural training used zero time-series/text pairs. Ridge fitting used 300 pairs per draw, three draws with 782 distinct fit pairs in total. Validation used 1,024 pairs for ridge regularization, no separate calibration pairs were used in this comparison, and testing used 1,024 held-out pairs. This measures fitted retrieval. It supplies no proof of intrinsic isometry.
+
+[Tested] In a [different public replay](../benchmarks/experiments/text-paramfree-sweep/summary.md) with one training seed, switching SIGReg from BN to LN increased encoder effective rank from 168.4 to 253.6 while projector effective rank fell from 89.5 to 31.5. In the same replay Shared Gaussianization increased encoder effective rank (87.1 to 129.9) and lost pure-text Recall@10 (77.05% to 26.66%) despite having no per-row radial gradient above the floor. The [replay code](../benchmarks/examples/cpu_analysis.py) measures effective rank from the singular values of the two uncentered feature matrices and compares texts directly across registers. Its 2,000-pair ridge fit applies only to separate cross-modal readouts. Higher encoder rank alone does not establish better semantics. Keep this replay separate from the two-seed comparison.
+
+**Candidate mechanisms [Extrapolated].** Changing normalization changes the directions suppressed by the Jacobian and whether other examples affect each gradient. SIGReg combines a scale target with an agreement term, so their alignment can change across the head. The [observed negative gradient alignment and clipping](losses/sigreg.md#layernorm-gradient-conflict-on-text--1561-pp) are consistent with this mechanism. Joint scale invariance removes one source of pressure for covariance ratios. It does not imply BN/LN equivalence. The one-seed Shared Gaussianization result is evidence against a universal explanation based solely on direct radial gradients. The replay does not report training-time floor activity. The historical comparison also mixes two global anchors for SIGReg with uniform pooling over eight views for MMSE-LW. No single mechanism is identified by these runs.
+
+**Open questions.** Do these effects persist with matched anchors, optimizers, compute and batch composition? Can subspaces estimated from training augmentations predict held-out semantic retention? Does local curvature predict escape in finite stochastic training? Which anti-collapse objectives induce matching output geometry on unseen corresponding states? The present guarantees answer none of these population or optimization questions.
