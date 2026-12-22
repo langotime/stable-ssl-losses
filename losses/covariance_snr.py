@@ -31,7 +31,12 @@ from ._common import autocast_device_type, compiler_disable, validate_views
 
 
 def _build_helmert_matrix(n: int, *, device: torch.device, dtype: torch.dtype) -> torch.Tensor:
-    """Return exact orthonormal ``(n, n-1)`` Helmert contrast matrix ``Q`` (``Q^T Q = I, Q^T 1 = 0``)."""
+    """Build the (n, n-1) Helmert basis Q for n >= 1.
+
+    Column k-1 contrasts the first k rows with row k (zero-based). Over the
+    reals, Q.T @ Q = I and Q @ Q.T projects away the mean. Thus Q.T @ Z
+    has the same feature Gram as Z - Z.mean(0), up to numerical roundoff.
+    """
     q = torch.zeros((n, n - 1), device=device, dtype=dtype)
     for j in range(n - 1):
         k = j + 1

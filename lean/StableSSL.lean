@@ -2,6 +2,7 @@ module
 
 public import StableSSL.Common
 public import StableSSL.Covariance
+public import StableSSL.Helmert
 public import StableSSL.Woodbury
 public import StableSSL.Spherical
 public import StableSSL.InfoNCE
