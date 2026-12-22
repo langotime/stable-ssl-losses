@@ -1,14 +1,22 @@
-"""External artifact downloading, caching, revision pinning, and SHA-256 verification."""
+"""External artifact downloading, caching, revision pinning, and SHA-256 verification.
+
+Strictly PyTorch-free so CPU-only analysis works with ``pip install --group analysis``.
+"""
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import os
+import re
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+_HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
+_HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
 @dataclass(frozen=True)
@@ -23,6 +31,16 @@ class ArtifactSpec:
     sha256: str | None = None
     size_bytes: int | None = None
     license: str = ""
+
+
+def is_full_commit_sha(revision: str | None) -> bool:
+    """Return True iff ``revision`` is a full 40-char lowercase hexadecimal commit hash."""
+    return bool(revision and _HEX40_RE.match(revision))
+
+
+def is_full_sha256(digest: str | None) -> bool:
+    """Return True iff ``digest`` is a full 64-char lowercase hexadecimal SHA-256 hash."""
+    return bool(digest and _HEX64_RE.match(digest))
 
 
 def get_cache_dir(cache_dir: str | Path | None = None) -> Path:
@@ -49,8 +67,43 @@ def sha256_file(path: Path, chunk_size: int = 1 << 20) -> str:
     return h.hexdigest()
 
 
-def verify_sha256(path: Path, expected_sha256: str | None) -> str:
-    """Verify file SHA-256 when expected digest is specified and non-placeholder."""
+def compute_ordered_samples_sha256(
+    rows: list[dict[str, Any]],
+    *,
+    split: str,
+) -> str:
+    """Compute deterministic SHA-256 over canonical UTF-8 lines for one split.
+
+    Hashes ``f"{row_idx}\\t{sample_id}\\t{label}\\n"`` in exact row order (never gzip
+    container bytes, whose headers/mtimes vary across OSes), catching silent row-order
+    permutation or class-to-index label remapping.
+    """
+    h = hashlib.sha256()
+    row_idx = 0
+    for row in rows:
+        if row.get("split") != split:
+            continue
+        sample_id = str(row["id"]).replace("\\", "/")
+        label = row.get("y", "")
+        line = f"{row_idx}\t{sample_id}\t{label}\n"
+        h.update(line.encode("utf-8"))
+        row_idx += 1
+    if row_idx == 0:
+        raise ValueError(f"No rows found for split={split!r}")
+    return h.hexdigest()
+
+
+def load_split_jsonl_gz(path: str | Path) -> list[dict[str, Any]]:
+    """Load a compact gzip-compressed JSONL split file using Python stdlib only."""
+    p = Path(path)
+    with gzip.open(p, "rt", encoding="utf-8") as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def verify_sha256(path: Path, expected_sha256: str | None, *, require_sha256: bool = False) -> str:
+    """Verify file SHA-256 when expected digest is specified (or mandatory when require_sha256=True)."""
+    if require_sha256 and not is_full_sha256(expected_sha256):
+        raise ValueError(f"Missing or invalid 64-hex SHA-256 for {path}: {expected_sha256!r}")
     actual = sha256_file(path)
     if expected_sha256 and not expected_sha256.startswith("PENDING"):
         if actual.lower() != expected_sha256.lower():
@@ -92,19 +145,25 @@ def ensure_hf_file(
     cache_dir: str | Path | None = None,
     offline: bool = False,
     allow_unpinned: bool = False,
+    require_sha256: bool = False,
+    anonymous: bool = True,
 ) -> Path:
     """Download a pinned file from Hugging Face Hub and verify its SHA-256 digest."""
-    if not allow_unpinned and (not revision or revision in ("main", "master") or revision.startswith("PENDING")):
+    if not allow_unpinned and not is_full_commit_sha(revision):
         raise ValueError(
             f"Refusing unpinned Hugging Face revision={revision!r} for {repo_id}/{filename}. "
-            "Pin an exact commit SHA in benchmarks/manifests/ before running."
+            "Pin an exact 40-char commit SHA."
+        )
+    if require_sha256 and not is_full_sha256(expected_sha256):
+        raise ValueError(
+            f"Refusing unverified download for {repo_id}/{filename}: expected 64-hex SHA-256, got {expected_sha256!r}"
         )
     try:
         from huggingface_hub import hf_hub_download
     except ImportError as exc:
         raise ImportError(
             "huggingface-hub is required to fetch external artifacts. "
-            "Install benchmark dependencies with: pip install -e 'benchmarks[all]'"
+            "Install lightweight CPU analysis deps with: pip install --group analysis"
         ) from exc
 
     local_str = hf_hub_download(
@@ -114,14 +173,15 @@ def ensure_hf_file(
         revision=revision,
         cache_dir=str(get_cache_dir(cache_dir) / "hf"),
         local_files_only=bool(offline),
+        token=False if anonymous else None,
     )
     path = Path(local_str)
-    verify_sha256(path, expected_sha256)
+    verify_sha256(path, expected_sha256, require_sha256=require_sha256)
     return path
 
 
 def load_manifest(manifest_path: str | Path) -> dict[str, Any]:
-    """Load a committed JSON artifact manifest from benchmarks/manifests/."""
+    """Load a committed JSON manifest."""
     path = Path(manifest_path)
     if not path.is_file():
         raise FileNotFoundError(f"Manifest not found: {path}")

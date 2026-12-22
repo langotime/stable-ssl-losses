@@ -290,6 +290,7 @@ class RamCachedImageFolderDataset:
         transform: Any,
         preload_bytes: bool = True,
         unsqueeze_view_dim: bool = False,
+        return_index: bool = False,
     ) -> None:
         from torchvision.datasets import ImageFolder
 
@@ -301,10 +302,11 @@ class RamCachedImageFolderDataset:
         self.class_to_idx: dict[str, int] = dict(folder.class_to_idx)
         self.num_classes: int = len(self.classes)
         self.samples: list[tuple[str, int]] = list(folder.samples)
-        self.rel_paths: list[str] = [str(Path(p).relative_to(root_path)) for p, _ in self.samples]
+        self.rel_paths: list[str] = [Path(p).relative_to(root_path).as_posix() for p, _ in self.samples]
         self.labels: list[int] = [int(lbl) for _, lbl in self.samples]
         self.transform = transform
         self.unsqueeze_view_dim = bool(unsqueeze_view_dim)
+        self.return_index = bool(return_index)
         self._raw_bytes: list[bytes] | None = None
         if preload_bytes:
             self._raw_bytes = [Path(p).read_bytes() for p, _ in self.samples]
@@ -325,6 +327,8 @@ class RamCachedImageFolderDataset:
         x = self.transform(img)
         if self.unsqueeze_view_dim:
             x = x.unsqueeze(0)
+        if self.return_index:
+            return x, self.labels[idx], idx
         return x, self.labels[idx]
 
 
@@ -340,6 +344,7 @@ class SyntheticVisionDataset:
         seed: int = 0,
         transform: Any,
         unsqueeze_view_dim: bool = False,
+        return_index: bool = False,
     ) -> None:
         from PIL import Image
 
@@ -350,6 +355,7 @@ class SyntheticVisionDataset:
         self.rel_paths = [f"class_{i % self.num_classes}/{i:05d}.png" for i in range(int(n_samples))]
         self.transform = transform
         self.unsqueeze_view_dim = bool(unsqueeze_view_dim)
+        self.return_index = bool(return_index)
         self._images: list[Any] = []
         self.labels: list[int] = []
         for i in range(int(n_samples)):
@@ -366,10 +372,12 @@ class SyntheticVisionDataset:
     def __len__(self) -> int:
         return len(self._images)
 
-    def __getitem__(self, idx: int) -> tuple[Any, int]:
+    def __getitem__(self, idx: int) -> tuple[Any, ...]:
         x = self.transform(self._images[idx])
         if self.unsqueeze_view_dim:
             x = x.unsqueeze(0)
+        if self.return_index:
+            return x, self.labels[idx], idx
         return x, self.labels[idx]
 
 

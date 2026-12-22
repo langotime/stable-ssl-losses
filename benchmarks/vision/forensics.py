@@ -50,9 +50,11 @@ def _cosine_knn_acc(
 
 
 def _fit_cw_whitener(h1: np.ndarray, h2: np.ndarray, eps_rel: float = 1e-3) -> tuple[np.ndarray, np.ndarray]:
-    """Fit analytical shrunk 2-crop augmentation-noise whitener C_w^{-1/2} on training pairs only."""
-    mean = 0.5 * (h1.mean(axis=0, keepdims=True) + h2.mean(axis=0, keepdims=True))
-    diff = (h1 - h2).astype(np.float64)
+    """Fit analytical shrunk 2-crop augmentation-noise whitener C_w^{-1/2} strictly in float64."""
+    h1_64 = np.asarray(h1, dtype=np.float64)
+    h2_64 = np.asarray(h2, dtype=np.float64)
+    mean = 0.5 * (h1_64.mean(axis=0, keepdims=True) + h2_64.mean(axis=0, keepdims=True))
+    diff = h1_64 - h2_64
     n, d = diff.shape
     cw = (diff.T @ diff) / (2.0 * n)
     mu = float(np.trace(cw) / d)
@@ -127,29 +129,39 @@ def _extract_features_and_outliers(
 
 
 @torch.no_grad()
-def _extract_two_crop_l12(
+def _extract_two_crop_last4(
     encoder: VisionJEPAEncoder,
     two_crop_loader: Any,
     *,
     device: torch.device,
     use_bf16: bool = False,
-) -> tuple[np.ndarray, np.ndarray]:
-    """Extract matched 2-crop L12 [CLS] embeddings on training images for C_w whitening."""
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Extract matched 2-crop last4 and L12 [CLS] embeddings on training images for C_w whitening."""
     encoder.eval()
-    last_idx = (encoder.depth - 1,)
-    h1_list: list[np.ndarray] = []
-    h2_list: list[np.ndarray] = []
+    depth = encoder.depth
+    last4_indices = tuple(range(max(0, depth - 4), depth))
+    h1_last4: list[np.ndarray] = []
+    h2_last4: list[np.ndarray] = []
+    h1_l12: list[np.ndarray] = []
+    h2_l12: list[np.ndarray] = []
     amp_enabled = bool(use_bf16 and device.type == "cuda")
-    for vs, _ in two_crop_loader:
-        # vs: (B, 2, 3, H, W)
+    for batch in two_crop_loader:
+        vs = batch[0]
         x1 = vs[:, 0].to(device, non_blocking=True)
         x2 = vs[:, 1].to(device, non_blocking=True)
         with torch.amp.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=amp_enabled):
-            c1 = encoder.extract_blocks(x1, block_indices=last_idx, norm=True)[0][0].float()
-            c2 = encoder.extract_blocks(x2, block_indices=last_idx, norm=True)[0][0].float()
-        h1_list.append(c1.cpu().numpy())
-        h2_list.append(c2.cpu().numpy())
-    return np.concatenate(h1_list, axis=0), np.concatenate(h2_list, axis=0)
+            b1 = encoder.extract_blocks(x1, block_indices=last4_indices, norm=True)
+            b2 = encoder.extract_blocks(x2, block_indices=last4_indices, norm=True)
+        h1_last4.append(torch.cat([t[0].float() for t in b1], dim=-1).cpu().numpy())
+        h2_last4.append(torch.cat([t[0].float() for t in b2], dim=-1).cpu().numpy())
+        h1_l12.append(b1[-1][0].float().cpu().numpy())
+        h2_l12.append(b2[-1][0].float().cpu().numpy())
+    return (
+        np.concatenate(h1_last4, axis=0),
+        np.concatenate(h2_last4, axis=0),
+        np.concatenate(h1_l12, axis=0),
+        np.concatenate(h2_l12, axis=0),
+    )
 
 
 def run_vision_readout_forensics(
@@ -200,12 +212,21 @@ def run_vision_readout_forensics(
 
     cw_metrics: dict[str, float] = {}
     if two_crop_train_loader is not None:
-        h1, h2 = _extract_two_crop_l12(encoder, two_crop_train_loader, device=device, use_bf16=use_bf16)
-        mean_cw, whitener = _fit_cw_whitener(h1, h2)
+        h1_l4, h2_l4, h1_l12, h2_l12 = _extract_two_crop_last4(
+            encoder, two_crop_train_loader, device=device, use_bf16=use_bf16
+        )
+        mean_cw_l4, whitener_l4 = _fit_cw_whitener(h1_l4, h2_l4)
+        tr_w_l4 = (tr["last4"].astype(np.float64) - mean_cw_l4) @ whitener_l4
+        te_w_l4 = (te["last4"].astype(np.float64) - mean_cw_l4) @ whitener_l4
+        knn_cw_last4 = _cosine_knn_acc(tr_w_l4, y_tr, te_w_l4, y_te)
+
+        mean_cw, whitener = _fit_cw_whitener(h1_l12, h2_l12)
         tr_w = (tr["l12"].astype(np.float64) - mean_cw) @ whitener
         te_w = (te["l12"].astype(np.float64) - mean_cw) @ whitener
         knn_cw_l12 = _cosine_knn_acc(tr_w, y_tr, te_w, y_te)
         cw_metrics = {
+            "knn_cw_whitened_last4": knn_cw_last4,
+            "knn_cw_lift_last4_pp": 100.0 * (knn_cw_last4 - knn_raw_last4),
             "knn_cw_whitened_l12": knn_cw_l12,
             "knn_cw_lift_l12_pp": 100.0 * (knn_cw_l12 - knn_raw_l12),
         }

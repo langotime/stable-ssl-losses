@@ -7,8 +7,9 @@ from typing import Any
 
 import torch
 import torch.nn.functional as F
-from losses._common import autocast_device_type, validate_views
 from torch import nn
+
+from losses._common import autocast_device_type, validate_views
 
 
 @dataclass(frozen=True)

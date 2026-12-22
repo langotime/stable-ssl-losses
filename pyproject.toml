@@ -14,5 +14,51 @@ dependencies = ["torch>=2.1"]
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.6"]
 
+# PEP 735 dependency groups (excluded from PyPI wheel metadata; use with pip >= 25.1 or uv).
+# `pip install --group analysis` installs lightweight CPU analysis with ZERO PyTorch, pandas, or pyarrow.
+[dependency-groups]
+analysis = [
+    "numpy>=1.26",
+    "safetensors>=0.4",
+    "huggingface-hub>=0.27",
+    "scikit-learn>=1.5",
+]
+benchmark = [
+    { include-group = "analysis" },
+    "torch>=2.1",
+    "scipy>=1.14",
+    "pyyaml>=6.0",
+]
+events = [
+    { include-group = "benchmark" },
+    "aionoscope-fsm @ git+https://github.com/langotime/aionoscope-fsm.git@841e9ecddf6f1dc48f2791a7cb2591b8b20ebea4",
+]
+vision = [
+    { include-group = "benchmark" },
+    "timm>=1.0",
+    "torchvision>=0.20",
+    "pillow>=10.0",
+    "datasets>=3.0",
+]
+text = [
+    { include-group = "benchmark" },
+    "transformers>=4.48",
+    "datasets>=3.0",
+    "pyarrow>=17.0",
+]
+all-benchmarks = [
+    { include-group = "events" },
+    { include-group = "vision" },
+    { include-group = "text" },
+]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
 [tool.setuptools.packages.find]
 include = ["losses*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]

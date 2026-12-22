@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 import torch
+
 from benchmarks.common.artifacts import ensure_hf_file
 from benchmarks.common.runtime import assert_no_grad_accum_trap
 from benchmarks.text.evaluate import compute_csls_r10, evaluate_crossmodal_r10

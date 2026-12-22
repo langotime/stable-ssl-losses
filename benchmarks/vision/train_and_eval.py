@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 import torch
-from losses import build_loss
 from torch.utils.data import DataLoader
 
 from benchmarks.common.runtime import (
@@ -15,6 +14,7 @@ from benchmarks.common.runtime import (
     collect_environment_metadata,
     seed_everything,
 )
+from losses import build_loss
 
 from .data import (
     BatchedGPUVisionAug,

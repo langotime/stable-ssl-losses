@@ -7,7 +7,6 @@ from typing import Any
 
 import numpy as np
 import torch
-from losses import build_loss
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, f1_score
 from sklearn.preprocessing import StandardScaler
@@ -18,6 +17,7 @@ from benchmarks.common.runtime import (
     compute_rankme_and_pr,
     seed_everything,
 )
+from losses import build_loss
 
 from .baselines import extract_bag_of_tuples
 from .model import (
@@ -145,6 +145,7 @@ def run_event_benchmark(
     proj_norm: str = "batch",
     use_anchor_proj: bool = False,
     seed: int = 42,
+    dataset_seed: int = 42,
     grad_accum_steps: int = 1,
     allow_grad_accum_mismatch: bool = False,
     activation_checkpointing: bool = False,
@@ -161,7 +162,7 @@ def run_event_benchmark(
 
     if smoke:
         ds = build_dataset(
-            seed=seed,
+            seed=dataset_seed,
             n_u_events=96,
             n_u_text=32,
             n_align=60,
@@ -186,7 +187,7 @@ def run_event_benchmark(
         batch_size = min(batch_size, 16)
         layer_indices = (1, 3)
     else:
-        ds = build_dataset(seed=seed)
+        ds = build_dataset(seed=dataset_seed)
         cfg = EventEncoderConfig(
             proj_norm=proj_norm,
             use_anchor_proj=use_anchor_proj,
@@ -199,6 +200,7 @@ def run_event_benchmark(
         "loss_name": loss_name,
         "loss_kwargs": dict(loss_kwargs or {}),
         "seed": int(seed),
+        "dataset_seed": int(dataset_seed),
         "steps": int(steps),
         "batch_size": int(batch_size),
         "proj_norm": proj_norm,

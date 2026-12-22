@@ -1,0 +1,29 @@
+{
+  "train_code_commit": "private-pre-release",
+  "seed": 42,
+  "resolved_config": {
+    "dataset": "imagenette2-160",
+    "arch": "vit_small_patch8_224",
+    "img_size": 128,
+    "proj_dim": 256,
+    "proj_hidden_dim": 2048,
+    "epochs": 400,
+    "batch_size": 256,
+    "n_views": 4,
+    "lr": 0.001,
+    "weight_decay": 0.05,
+    "warmup_epochs": 5,
+    "loss": "cc_pr",
+    "loss_kwargs": {
+      "p": 0.5,
+      "floor": "inv_d"
+    }
+  },
+  "checkpoint": {
+    "repo_id": "langotime/stable-ssl-losses-vision-checkpoints",
+    "hf_revision": "e00aef2b1fc15250b4401fde04217cd3e6e963de",
+    "path": "imagenette-ccpr-invd-s42/model.safetensors",
+    "checkpoint_sha256": "91a535be9ae59b1b235539a9f902a79844a005278fd5f4b19bb2967e710f82bf",
+    "size_bytes": 107989504
+  }
+}

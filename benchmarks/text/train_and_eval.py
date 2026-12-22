@@ -9,13 +9,13 @@ from typing import Any
 
 import numpy as np
 import torch
-from losses import build_loss
 
 from benchmarks.common.runtime import (
     assert_no_grad_accum_trap,
     collect_environment_metadata,
     seed_everything,
 )
+from losses import build_loss
 
 from .evaluate import evaluate_crossmodal_r10, evaluate_pure_text
 from .model import (

@@ -9,6 +9,7 @@ from typing import Any
 
 import yaml
 
+from benchmarks.bank import EXPERIMENTS_ROOT
 from benchmarks.common.artifacts import ensure_hf_file, load_manifest
 from benchmarks.common.results import save_run_result
 
@@ -19,22 +20,33 @@ MANIFEST_PATH = Path(__file__).parent / "manifests" / "artifacts.json"
 def _resolve_hf_vision_checkpoint(
     checkpoint_name: str, *, cache_dir: Path | None, offline: bool
 ) -> Path:
-    manifest = load_manifest(MANIFEST_PATH)["vision_checkpoints"]
-    repo_id = manifest["repo_id"]
-    revision = manifest["revision"]
-    expected_sha = manifest.get("checkpoints", {}).get(checkpoint_name, {}).get("sha256")
+    # Support either '<exp>/<run>' (e.g. 'imagenette-400ep/sigreg-l0p02-s42') or legacy 'imagenette-sigreg-l0p02-s42'
+    if "/" in checkpoint_name:
+        exp_id, run_id = checkpoint_name.split("/", 1)
+    else:
+        exp_id = "imagenette-400ep"
+        run_id = checkpoint_name.removeprefix("imagenette-")
+    run_json = EXPERIMENTS_ROOT / exp_id / run_id / "run.json"
+    if not run_json.is_file():
+        raise FileNotFoundError(f"Run manifest not found for checkpoint {checkpoint_name!r}: {run_json}")
+    ckpt = json.loads(run_json.read_text())["checkpoint"]
+    repo_id = ckpt["repo_id"]
+    revision = ckpt["hf_revision"]
+    weights_path = ckpt["path"]
+    cfg_path = str(Path(weights_path).parent / "config.json")
     st_path = ensure_hf_file(
         repo_id,
-        f"{checkpoint_name}/model.safetensors",
+        weights_path,
         repo_type="model",
         revision=revision,
-        expected_sha256=expected_sha,
+        expected_sha256=ckpt["checkpoint_sha256"],
         cache_dir=cache_dir,
         offline=offline,
+        require_sha256=True,
     )
     ensure_hf_file(
         repo_id,
-        f"{checkpoint_name}/config.json",
+        cfg_path,
         repo_type="model",
         revision=revision,
         cache_dir=cache_dir,

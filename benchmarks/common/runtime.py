@@ -1,4 +1,8 @@
-"""Runtime seeding, precision auditing, batch-semantics guards, and geometry metrics."""
+"""Runtime seeding, precision auditing, batch-semantics guards, and geometry metrics.
+
+All ``torch`` imports are strictly lazy so lightweight CPU-only embedding analysis
+(``pip install --group analysis``) works without PyTorch installed.
+"""
 
 from __future__ import annotations
 
@@ -9,16 +13,20 @@ import sys
 from typing import Any
 
 import numpy as np
-import torch
 
 
 def seed_everything(seed: int) -> None:
-    """Seed Python, NumPy, and PyTorch RNGs deterministically."""
+    """Seed Python, NumPy, and (if installed) PyTorch RNGs deterministically."""
     random.seed(int(seed))
     np.random.seed(int(seed))
-    torch.manual_seed(int(seed))
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(int(seed))
+    try:
+        import torch
+
+        torch.manual_seed(int(seed))
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(int(seed))
+    except ImportError:
+        pass
 
 
 def assert_no_grad_accum_trap(grad_accum_steps: int, *, allow_mismatch: bool = False) -> None:
@@ -44,18 +52,25 @@ def collect_environment_metadata(*, use_bf16: bool = False, allow_tf32: bool | N
     meta: dict[str, Any] = {
         "python": sys.version.split()[0],
         "platform": platform.platform(),
-        "torch": torch.__version__,
-        "cuda_available": bool(torch.cuda.is_available()),
         "use_bf16_autocast": bool(use_bf16),
-        "allow_tf32_matmul": bool(torch.backends.cuda.matmul.allow_tf32)
-        if allow_tf32 is None
-        else bool(allow_tf32),
-        "allow_tf32_cudnn": bool(torch.backends.cudnn.allow_tf32),
     }
-    if torch.cuda.is_available():
-        meta["gpu_name"] = torch.cuda.get_device_name(0)
-        meta["cuda_version"] = torch.version.cuda
-    for pkg in ("timm", "torchvision", "transformers", "datasets", "sklearn", "aionoscope_fsm"):
+    try:
+        import torch
+
+        meta["torch"] = torch.__version__
+        meta["cuda_available"] = bool(torch.cuda.is_available())
+        meta["allow_tf32_matmul"] = (
+            bool(torch.backends.cuda.matmul.allow_tf32) if allow_tf32 is None else bool(allow_tf32)
+        )
+        meta["allow_tf32_cudnn"] = bool(torch.backends.cudnn.allow_tf32)
+        if torch.cuda.is_available():
+            meta["gpu_name"] = torch.cuda.get_device_name(0)
+            meta["cuda_version"] = torch.version.cuda
+    except ImportError:
+        meta["torch"] = None
+        meta["cuda_available"] = False
+
+    for pkg in ("numpy", "safetensors", "huggingface_hub", "timm", "torchvision", "transformers", "datasets", "sklearn", "aionoscope_fsm"):
         try:
             mod = __import__(pkg)
             meta[f"pkg_{pkg}"] = getattr(mod, "__version__", "installed")
@@ -70,7 +85,6 @@ def compute_rankme_and_pr(features: np.ndarray) -> dict[str, float]:
     if x.ndim != 2 or x.shape[0] < 2:
         raise ValueError(f"Expected 2D array with >= 2 rows, got {x.shape}")
 
-    # Uncentered RankMe (Garrido et al., ICML 2023)
     s = np.linalg.svd(x, full_matrices=False, compute_uv=False)
     s_sum = float(s.sum())
     if s_sum <= 1e-12:
@@ -80,7 +94,6 @@ def compute_rankme_and_pr(features: np.ndarray) -> dict[str, float]:
         p = p[p > 1e-12]
         rankme = float(math.exp(-float(np.sum(p * np.log(p)))))
 
-    # Centered Participation Ratio PR_c = (sum lambda_i)^2 / sum(lambda_i^2)
     xc = x - x.mean(axis=0, keepdims=True)
     sc = np.linalg.svd(xc, full_matrices=False, compute_uv=False)
     eig = sc**2
