@@ -166,6 +166,33 @@ The table reports medians over 16 batches per run. The script also counts column
 
 The shape and scale gradients had negative cosine on all 128 batches at both the output and the projector parameters. No sampled column hit the floor (minimum $s\approx 0.608$ across 65,536 columns). A negative cosine occurred for both short and long recoveries. It describes opposing components at the final weights and is insufficient to diagnose instability. **Keep `detach` to reproduce VISReg.** Removing it substantially changes the projector gradient in this replay. This comparison cannot tell us which variant trains better. These final snapshots cannot establish what caused earlier dips or rule out near-zero variance then.
 
+### Four-crop ablation
+
+**[Tested]** On ImageNette, differentiating through the shape denominator (`live`) reduced the largest development-set drop in both pairs. Both still dipped. Keep `std.detach()` for the paper implementation. The [column projection](#column-gradients) explains the gradient change at fixed weights. Training also changes the effective balance with scale, clipping and AdamW history.
+
+We selected the two seeds from the historical shape-heavy setting. Each pair used ViT-S/8, 128 px, four global crops and anchors, `B=D=256`, 4,096 slices, `λ=0.6`, and weights `0.5:2:0.5`. We matched initialization, batches, augmentations and directions. Only the shape backward rule changed. This is a new experiment with a different split and RNG schedule, eager BF16 training and FP32 evaluation. The online LayerNorm + linear classifier trained on detached last-layer CLS features in both arms.
+
+We withheld 25 training images per class for monitoring. Drops use [all 400 epochs](../../benchmarks/reference/visreg_ablation.csv) on those 250 images. The three depths use the raw curve and every complete five-epoch median or mean window. Recovery is the first return to the raw peak. The final column uses the separate 3,925-image validation set once at epoch 400.
+
+| Seed | Shape rule | Peak → trough → recovery (epoch) | Drop, raw / median / mean (pp) | Final online / 20-NN (%) |
+| --- | --- | --- | --- | --- |
+| 42 | detach | 33 → 40 → 155 | 57.6 / 54.4 / 52.3 | 86.45 / 82.57 |
+| 42 | live | 126 → 130 → 144 | 30.0 / 6.8 / 10.2 | 90.24 / 86.68 |
+| 43 | detach | 76 → 98 → unrecovered at 400 | 75.2 / 70.4 / 69.7 | 81.20 / 76.84 |
+| 43 | live | 100 → 102 → 114 | 26.8 / 2.8 / 7.5 | 90.90 / 87.54 |
+
+Final online gains were +3.80 and +9.71 pp. Per-seed paired 95% bootstrap intervals were [+2.90, +4.69] and [+8.61, +10.83] pp. These resample validation images for fixed models and exclude training variation.
+
+**Did only the classifier fall behind?** Across the steepest one-epoch drops with `detach` (36→37 and 91→92), the previous heads achieved just 10% on the new features. The new heads still achieved 62.4% and 70.0% on the previous features. Fresh ridge classifiers (α=1, standardized on each training bank) fell from 60.4% to 38.8% and 80.4% to 26.4%. Cosine 20-NN fell from 62.8% to 19.2% and 77.2% to 16.4%. Both used the same 1,000 training images re-encoded each epoch. Centered CLS variance fell by over 98% in both events. The features themselves degraded, with some class information remaining.
+
+**Same-state checks.** We restarted from epochs 33 and 90 with the optimizer intact. At the parent troughs, the repeated `detach` and switched `live` branches scored 8.8% vs 64.8% and 9.2% vs 77.6%. The first switched branch still fell from 66.4% to 48.0% at epoch 37. The windows were chosen retrospectively. BF16 controls included extra gradient diagnostics and drifted by up to 4.4 and 8.0 pp from the originals. The replay does not separate numerical drift from diagnostic effects. Neither the forks nor the epochs add independent seeds.
+
+Within each steepest drop epoch of the full detached runs, we selected the largest step-to-step growth in backbone update norm after seeing the data. At epoch 37 step 27 and epoch 92 step 1 (relative to the preceding step, across the epoch boundary for the latter), growth was 4.8× and 9.5× vs 1.8× and 2.3× at the same steps in the full live runs. Selection favors this contrast. In the **short forks**, the detached-rule shape gradient (hypothetical on the live branch) opposed scale at the projector output on both trajectories at those steps (cosines −0.55 to −0.50). The sign alone cannot identify a trigger.
+
+No column reached the floor in any full run. In the second detached **repeat**, columns first hit the floor at epoch 98, step 33, after the drop at epoch 92. Development-set projector variance was zero at epochs 99–101 while CLS variance remained positive. This late failure illustrates why monitoring the projector and backbone separately matters.
+
+[Reproduction and diagnostics](../../benchmarks/README.md#four-crop-visreg-ablation). The selected pairs motivate testing fresh seeds. They cannot identify the cause of the historical drops or establish a better default.
+
 ### Text Regimes
 - For warm BN, 128 objects and 1,000 steps, raising λ from 0.5 to 0.7 increased recall from 56.74% to 60.84%.
 - With 32 objects the corresponding scores were 59.08% and 62.11%. This comparison covers one seed.
@@ -219,7 +246,7 @@ loss.backward()
   - *Returned by `criterion(..., return_metrics=True)`:* `inv_mse`, `visreg_scale`, `visreg_shape`, `visreg_center`.
   - *External diagnostics to compute in trainer:* online probe accuracy every epoch, minimum per-column std, and `PR` / top-eigenvalue anisotropy on small batches (`B <= 32`).
 - **Conditional symptom → action triage:**
-  - A dip alone cannot identify the cause. Check the [history and frozen replay](#online-probe-history) before changing `std.detach()` or the floor.
+  - A dip alone cannot identify the cause. Compare [history](#online-probe-history) and the [four-crop ablation](#four-crop-ablation) before changing `std.detach()` or the floor.
   - Rank-1 collapse or `tan_r` blow-up at `B <= 32` → switch to `MMSELWLoss` or `CCPRLoss`.
 
 </details>

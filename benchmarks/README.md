@@ -129,6 +129,26 @@ Uniformly sampling subsets on a fixed batch also gives exchangeability via rando
 
 **[Tested]** Run `python -m benchmarks.examples.anchor_selection` (CPU, float64, seed 42). On one Gaussian batch per setting, [the script](examples/anchor_selection.py) enumerates every subset of each tested size, comparing autograd on raw inputs to all views. At $V=8,G=2,B=128,D=256$, raw coherence gradient RMS grew by a factor of 1.508 for independent views and 1.310 with correlation 0.5 before normalization. MSE grew by 1.429 and its gradient RMS by 1.773 in both cases. For four views and two anchors the corresponding MSE factors were 1.333 and 1.414. These are component gradients before weighting or combining losses.
 
+### Four-crop VISReg ablation
+
+With the `vision` group, use a local ImageNette v2 root containing `train/` and `val/`. Run each seed (42, 43) once on a BF16 GPU, in separate fresh output directories outside the checkout.
+
+```bash
+python -m benchmarks.examples.visreg_ablation --smoke --seed 42 --out /tmp/visreg-smoke
+seed=42
+python -m benchmarks.examples.visreg_ablation --data "$DATA" --seed "$seed" --out "$OUT/check-$seed" --preflight
+python -m benchmarks.examples.visreg_ablation --data "$DATA" --seed "$seed" --out "$OUT/seed-$seed"
+python -m benchmarks.examples.visreg_analysis "$OUT/seed-42" "$OUT/seed-43"  # after both runs
+```
+
+The [runner](examples/visreg_ablation.py) compares the public shape rule (`detach`) with differentiating through its denominator (`live`). It pairs initialization, sample order, crops and SWD directions. Preflight repeats epoch 2 from epoch 1 with the same extra diagnostics as the forks. Its loss differences include any execution effects of those diagnostics. Rerun the same command to resume from the last 50-epoch checkpoint. Keep the environment, code and data unchanged.
+
+- `config.json` records the split and file order hashes. `steps.csv` tracks losses, column scales, gradient and update norms and clipping. `epochs.csv` adds held-out probe accuracy, cross-entropy, cosine 20-NN, variance and centered participation ratio, plus **pre-update** gradient comparisons on the last training batch. These use the same four crops, batch statistics and slices for both rules.
+- Each epoch saves the online head and center-crop CLS features for the training bank and development images. The [analysis](examples/visreg_analysis.py) swaps heads across the peak and trough and fits separate ridge classifiers with bank-only standardization. The paired validation bootstrap resamples images separately for each pair. `done.json` includes final validation metrics for full runs.
+- The detached run retains the peak, trough, recovery if observed, and the later of the peak and eight epochs before the trough. Two short forks restart there with the same optimizer and schedule, through three epochs past the trough or epoch 400. Both log gradient comparisons every step. The full live run also keeps matching checkpoints. The fork window is selected retrospectively.
+
+See [results and limitations](../docs/losses/visreg.md#four-crop-ablation).
+
 ## 4. Four Reproduction Tiers
 
 | Tier | Purpose | Compute Budget | Command |
