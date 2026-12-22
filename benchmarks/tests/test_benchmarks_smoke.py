@@ -18,14 +18,18 @@ from benchmarks.text.train_and_eval import run_text_benchmark
 from losses import LOSS_REGISTRY, SIGRegLoss, build_loss
 
 
-def test_two_anchor_presets_preserve_replay() -> None:
+def test_anchor_presets_preserve_replay() -> None:
     presets = _load_presets()
     supported = {name for name, cls in LOSS_REGISTRY.items() if hasattr(cls(), "n_global")}
     for suite in ("text", "vision"):
-        arms = [run["kwargs"] for run in presets[suite]["two-anchors"]["runs"]]
-        assert {arm["loss_name"] for arm in arms} == supported
-        for arm in arms:
-            assert build_loss(arm["loss_name"], **arm["loss_kwargs"]).n_global == 2
+        matched = presets[suite]["global-anchors"]["runs"]
+        ablation = presets[suite]["two-anchors"]["runs"]
+        assert {run["kwargs"]["loss_name"] for run in matched} == supported
+        for full, pair in zip(matched, ablation, strict=True):
+            cfg = full["kwargs"]
+            loss = build_loss(cfg["loss_name"], **cfg["loss_kwargs"])
+            assert loss.n_global == cfg.get("n_global_views", cfg["n_views"])
+            assert pair["kwargs"] == {**cfg, "loss_kwargs": {**cfg["loss_kwargs"], "n_global": 2}}
     old = presets["text"]["angular-mmd-vs-wristband"]["runs"][0]["kwargs"]
     assert build_loss(old["loss_name"], **old.get("loss_kwargs", {})).n_global is None
 

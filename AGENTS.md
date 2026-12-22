@@ -42,7 +42,7 @@ Read `SKILL.md` (and the relevant `docs/losses/` deep-dive page) before choosing
 
 ### Benchmark anchors
 
-For new experiments with configurable anchors, set `loss_kwargs.n_global: 2` explicitly unless comparing anchor counts. Keep [crop counts and loss anchors](benchmarks/README.md#crop-generation-and-loss-anchors) separate. Preserve prior presets, archived configurations and public defaults.
+For new experiments with configurable anchors, explicitly set `loss_kwargs.n_global` to the number of global crops (`n_global_views` in text, `n_views` for all-global vision). Reserve `two-anchors` for ablations. Keep [crop counts and loss anchors](benchmarks/README.md#crop-generation-and-loss-anchors) separate. Preserve prior presets, archived configurations and public defaults.
 
 ### Practicality and minimalism
 
