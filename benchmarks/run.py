@@ -144,6 +144,7 @@ def main(argv: list[str] | None = None) -> int:
                 default=None,
                 help="Auto-download pinned frozen TS anchors from HF for cross-modal R@10 evaluation",
             )
+            ps.add_argument("--save-checkpoint-dir", type=Path, default=None)
 
     args = parser.parse_args(argv)
     presets = _load_presets()
@@ -216,6 +217,12 @@ def main(argv: list[str] | None = None) -> int:
             elif args.hf_anchors is not None:
                 kwargs["anchor_npz_path"] = _resolve_hf_text_anchors(
                     args.hf_anchors, cache_dir=args.cache_dir, offline=bool(args.offline)
+                )
+            if args.save_checkpoint_dir is not None:
+                kwargs["save_checkpoint_dir"] = (
+                    args.save_checkpoint_dir
+                    if len(runs) == 1
+                    else args.save_checkpoint_dir / run_spec["name"]
                 )
             res = run_text_benchmark(**kwargs)
         else:

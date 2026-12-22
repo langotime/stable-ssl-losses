@@ -19,10 +19,12 @@ from losses import build_loss
 
 from .evaluate import evaluate_crossmodal_r10, evaluate_pure_text
 from .model import (
+    FullWristbandRefLoss,
     HistoricalHalfRangeSIGRegLoss,
     TextJEPAEncoder,
     TextModelConfig,
     build_text_encoder,
+    save_text_encoder_safetensors,
 )
 
 
@@ -73,6 +75,59 @@ def _simple_hash_tokenize(
     return ids, mask
 
 
+def _sample_cropped_token_views(
+    tokenized_items: list[list[list[int]]],
+    item_indices: np.ndarray,
+    *,
+    n_views: int,
+    n_global: int,
+    gscale: tuple[float, float],
+    lscale: tuple[float, float],
+    mask_ratio: float,
+    cls_id: int,
+    sep_id: int,
+    mask_id: int,
+    pad_id: int,
+    max_length: int,
+    rng: np.random.Generator,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Sample distinct multi-view span crops + [MASK] corruption into [V*B, L] token tensors."""
+    bsz = int(len(item_indices))
+    rows_ids: list[list[int]] = []
+    max_seq = 2
+
+    # Pre-select distinct view order per item
+    orders = [rng.permutation(len(tokenized_items[int(i)])).tolist() for i in item_indices]
+    for v in range(n_views):
+        lo, hi = gscale if v < n_global else lscale
+        for b_idx, item_idx in enumerate(item_indices):
+            pool = tokenized_items[int(item_idx)]
+            seq = pool[orders[b_idx][v % len(pool)]][: max_length - 2]
+            if seq:
+                frac = lo if hi <= lo else float(rng.uniform(lo, hi))
+                keep = max(1, min(len(seq), int(round(len(seq) * frac))))
+                start = int(rng.integers(0, len(seq) - keep + 1)) if keep < len(seq) else 0
+                cropped = list(seq[start : start + keep])
+                if mask_ratio > 0.0:
+                    flags = rng.random(keep) < mask_ratio
+                    for k_i, fl in enumerate(flags):
+                        if fl:
+                            cropped[k_i] = mask_id
+                seq = cropped
+            framed = [cls_id, *seq, sep_id]
+            if len(framed) > max_seq:
+                max_seq = len(framed)
+            rows_ids.append(framed)
+
+    out_ids = torch.full((n_views * bsz, max_seq), pad_id, dtype=torch.long)
+    out_mask = torch.zeros((n_views * bsz, max_seq), dtype=torch.long)
+    for row_i, seq in enumerate(rows_ids):
+        ln = len(seq)
+        out_ids[row_i, :ln] = torch.tensor(seq, dtype=torch.long)
+        out_mask[row_i, :ln] = 1
+    return out_ids, out_mask
+
+
 @torch.no_grad()
 def _encode_texts(
     encoder: TextJEPAEncoder,
@@ -116,16 +171,24 @@ def run_text_benchmark(
     loss_kwargs: dict[str, Any] | None = None,
     model_mode: str = "warm_base",  # "warm_base" | "scratch_small"
     proj_norm: str = "layer",
+    proj_hidden_dim: int = 2048,
     proj_out_dim: int = 256,
+    proj_layers: int = 3,
+    pooling: str = "cls",
     steps: int = 1000,
     batch_size: int = 128,
     n_views: int = 8,
+    n_global_views: int = 2,
+    gscale: tuple[float, float] = (0.5, 1.0),
+    lscale: tuple[float, float] = (0.15, 0.5),
+    mask_ratio: float = 0.15,
     lr: float = 1e-3,
     backbone_lr: float | None = None,
     weight_decay: float = 1e-2,
     seed: int = 42,
     corpus_path: str | Path | None = None,
     anchor_npz_path: str | Path | None = None,
+    save_checkpoint_dir: str | Path | None = None,
     grad_accum_steps: int = 1,
     allow_grad_accum_mismatch: bool = False,
     activation_checkpointing: bool = False,
@@ -139,6 +202,7 @@ def run_text_benchmark(
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     amp_enabled = bool(use_bf16 and device.type == "cuda")
 
+    tokenized_train: list[list[list[int]]] | None = None
     if smoke:
         n_views = min(n_views, 4)
         batch_size = min(batch_size, 16)
@@ -148,7 +212,9 @@ def run_text_benchmark(
             mode="micro_smoke",
             proj_hidden_dim=128,
             proj_out_dim=proj_out_dim,
+            proj_layers=proj_layers,
             proj_norm=proj_norm,
+            pooling=pooling,
             vocab_size=256,
             max_length=32,
             activation_checkpointing=activation_checkpointing,
@@ -159,21 +225,38 @@ def run_text_benchmark(
     else:
         if corpus_path is None:
             raise ValueError(
-                "corpus_path is required for non-smoke Text runs (fetch via benchmarks/manifests/text.json)."
+                "corpus_path is required for non-smoke Text runs (fetch via benchmarks/manifests/artifacts.json)."
             )
         from transformers import AutoTokenizer
 
         cfg = TextModelConfig(
             mode=model_mode,
+            proj_hidden_dim=proj_hidden_dim,
             proj_out_dim=proj_out_dim,
+            proj_layers=proj_layers,
             proj_norm=proj_norm,
+            pooling=pooling,
             activation_checkpointing=activation_checkpointing,
         )
         tokenizer = AutoTokenizer.from_pretrained(cfg.init_from)
         all_rows = _load_multiview_jsonl_or_parquet(Path(corpus_path))
-        # Hold out last 512 rows for pure-text evaluation when separate eval file is not passed
         eval_rows = all_rows[-512:]
         rows = all_rows[:-512]
+        # Pre-tokenize corpus once for fast multi-view span cropping + [MASK]
+        flat_all: list[str] = []
+        counts: list[int] = []
+        for r in rows:
+            vs = r["views"]
+            counts.append(len(vs))
+            flat_all.extend(vs)
+        enc_all = tokenizer(flat_all, add_special_tokens=False, truncation=True, max_length=cfg.max_length - 2)[
+            "input_ids"
+        ]
+        tokenized_train = []
+        pos = 0
+        for cnt in counts:
+            tokenized_train.append(enc_all[pos : pos + cnt])
+            pos += cnt
 
     encoder = build_text_encoder(cfg).to(device)
     eval_a = [r["views"][0] for r in eval_rows]
@@ -185,8 +268,12 @@ def run_text_benchmark(
         "loss_kwargs": dict(loss_kwargs or {}),
         "model_mode": cfg.mode,
         "proj_norm": proj_norm,
+        "proj_hidden_dim": int(cfg.proj_hidden_dim),
         "proj_out_dim": int(proj_out_dim),
+        "proj_layers": int(proj_layers),
+        "pooling": pooling,
         "batch_size": int(batch_size),
+        "n_views": int(n_views),
         "steps": int(steps),
         "seed": int(seed),
         "smoke": bool(smoke),
@@ -203,10 +290,14 @@ def run_text_benchmark(
     out["baseline_step0"] = evaluate_pure_text(step0_a, step0_b, texts_a=eval_a, texts_b=eval_b)
 
     if loss_name == "step0":
+        if save_checkpoint_dir is not None:
+            save_text_encoder_safetensors(encoder, save_checkpoint_dir, metadata={"loss_name": loss_name, "seed": seed})
         return out
 
     if loss_name == "historical_sigreg_half_range":
         criterion: torch.nn.Module = HistoricalHalfRangeSIGRegLoss(**(loss_kwargs or {})).to(device)
+    elif loss_name == "full_wristband_ref":
+        criterion = FullWristbandRefLoss(**(loss_kwargs or {})).to(device)
     else:
         criterion = build_loss(loss_name, **(loss_kwargs or {})).to(device)
 
@@ -235,28 +326,34 @@ def run_text_benchmark(
         optimizer.param_groups[1]["lr"] = lr * scale
 
         idx = rng.integers(0, n_train, size=batch_size)
-        flat_texts: list[str] = []
-        for v in range(n_views):
-            for i in idx:
-                v_list = rows[int(i)]["views"]
-                flat_texts.append(v_list[v % len(v_list)])
-
-        if tokenizer is None:
+        if tokenizer is None or tokenized_train is None:
+            flat_texts: list[str] = []
+            for v in range(n_views):
+                for i in idx:
+                    v_list = rows[int(i)]["views"]
+                    flat_texts.append(v_list[v % len(v_list)])
             input_ids, attn_mask = _simple_hash_tokenize(
                 flat_texts, vocab_size=cfg.vocab_size, max_length=cfg.max_length
             )
         else:
-            tok = tokenizer(
-                flat_texts,
-                padding=True,
-                truncation=True,
+            input_ids, attn_mask = _sample_cropped_token_views(
+                tokenized_train,
+                idx,
+                n_views=n_views,
+                n_global=min(n_global_views, n_views),
+                gscale=gscale,
+                lscale=lscale,
+                mask_ratio=mask_ratio,
+                cls_id=int(tokenizer.cls_token_id),
+                sep_id=int(tokenizer.sep_token_id),
+                mask_id=int(tokenizer.mask_token_id),
+                pad_id=int(tokenizer.pad_token_id),
                 max_length=cfg.max_length,
-                return_tensors="pt",
+                rng=rng,
             )
-            input_ids, attn_mask = tok["input_ids"], tok["attention_mask"]
 
-        input_ids = input_ids.to(device)
-        attn_mask = attn_mask.to(device)
+        input_ids = input_ids.to(device, non_blocking=True)
+        attn_mask = attn_mask.to(device, non_blocking=True)
 
         optimizer.zero_grad(set_to_none=True)
         with torch.amp.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=amp_enabled):
@@ -274,6 +371,20 @@ def run_text_benchmark(
         "final_loss": last_loss,
         "clip_rate": clipped / max(1, steps),
     }
+
+    if save_checkpoint_dir is not None:
+        save_text_encoder_safetensors(
+            encoder,
+            save_checkpoint_dir,
+            metadata={
+                "loss_name": loss_name,
+                "loss_kwargs": dict(loss_kwargs or {}),
+                "seed": int(seed),
+                "steps": int(steps),
+                "batch_size": int(batch_size),
+                "clip_rate": out["training"]["clip_rate"],
+            },
+        )
 
     emb_a = _encode_texts(
         encoder, eval_a, tokenizer=tokenizer, device=device, max_length=cfg.max_length, use_bf16=amp_enabled

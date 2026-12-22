@@ -229,3 +229,117 @@ def test_extract_vision_embeddings_end_to_end_smoke(tmp_path: Path) -> None:
                 assert arr.dtype != np.dtype("V2")  # pure-NumPy loads cleanly (no BF16)
     with safetensors.safe_open(str(out_dir / "crops.safetensors"), framework="numpy") as f:
         assert f.get_tensor("train/two_crop_cls_l04_post_ln").shape == (16, 2, 64)
+
+
+def test_canonical_split_manifests_present() -> None:
+    """Verify all committed canonical split files exist and match expected split counts."""
+    from benchmarks.bank import SPLITS_ROOT
+    from benchmarks.common.artifacts import load_split_jsonl_gz
+
+    expected = {
+        "imagenette-v2.jsonl.gz": {"train": 9469, "val": 3925},
+        "galaxy10-decals.jsonl.gz": {"train": 15962, "test": 1774},
+        "text-eval-v1.jsonl.gz": {
+            "split_a_fit": 2000,
+            "split_a_val": 1024,
+            "split_a_test_canonical": 1024,
+            "split_b_fit": 2000,
+            "split_b_test_canonical": 1024,
+        },
+    }
+    for fname, counts in expected.items():
+        rows = load_split_jsonl_gz(SPLITS_ROOT / fname)
+        by_sp: dict[str, int] = {}
+        for r in rows:
+            sp = str(r["split"])
+            by_sp[sp] = by_sp.get(sp, 0) + 1
+        for sp, exp_n in counts.items():
+            assert by_sp.get(sp) == exp_n, f"{fname} split={sp}: got {by_sp.get(sp)} != {exp_n}"
+
+
+def test_extract_text_embeddings_and_safetensors_roundtrip(tmp_path: Path) -> None:
+    """Verify TextJEPAEncoder safetensors strict=True load, shuffled-batch fp32 extraction, and bank.load."""
+    safetensors = pytest.importorskip("safetensors")
+    import torch
+
+    from benchmarks.extract import extract_text_embeddings
+    from benchmarks.text.model import (
+        FullWristbandRefLoss,
+        TextModelConfig,
+        build_text_encoder,
+        load_text_encoder_safetensors,
+        save_text_encoder_safetensors,
+    )
+
+    cfg = TextModelConfig(mode="micro_smoke", proj_hidden_dim=128, proj_out_dim=32, proj_layers=3, proj_norm="layer", vocab_size=256, max_length=32)
+    enc = build_text_encoder(cfg)
+    ckpt_dir = tmp_path / "text_ckpt"
+    save_text_encoder_safetensors(enc, ckpt_dir, metadata={"test": True})
+    reloaded = load_text_encoder_safetensors(ckpt_dir, device="cpu")
+
+    # Quick sanity check for FullWristbandRefLoss forward/backward
+    wb = FullWristbandRefLoss()
+    v_in = torch.randn(4, 16, 32, requires_grad=True)
+    wb_loss, wb_m = wb(v_in, return_metrics=True)
+    wb_loss.backward()
+    assert torch.isfinite(wb_loss) and torch.isfinite(v_in.grad).all() and "wristband_reg_mean" in wb_m
+
+    split_texts = {
+        "split_a_fit": [f"rising signal example {i}" for i in range(10)],
+        "split_a_test_canonical": [f"oscillating test item {i}" for i in range(6)],
+    }
+    split_path = tmp_path / "toy_text.jsonl.gz"
+    with gzip.open(split_path, "wt", encoding="utf-8") as f:
+        for sp, txts in split_texts.items():
+            for i in range(len(txts)):
+                f.write(json.dumps({"split": sp, "id": f"{sp}/{i:04d}", "y": 0, "row": i}) + "\n")
+
+    out_ord = tmp_path / "ext_ord"
+    out_shuf = tmp_path / "ext_shuf"
+    from benchmarks.common.artifacts import sha256_file
+
+    ckpt_sha = sha256_file(ckpt_dir / "model.safetensors")
+    d_ord = extract_text_embeddings(
+        reloaded,
+        split_texts=split_texts,
+        tokenizer=None,
+        split_name="toy_text",
+        split_jsonl_gz=split_path,
+        run_ref="toy-text/arm-s42",
+        extract_id="fp32-v1",
+        checkpoint_sha256=ckpt_sha,
+        output_dir=out_ord,
+        device=torch.device("cpu"),
+        batch_size=4,
+        max_length=32,
+        layer_sweep_splits=("split_a_test_canonical",),
+        shuffle_batches_for_test=False,
+        allow_dirty=True,
+    )
+    d_shuf = extract_text_embeddings(
+        reloaded,
+        split_texts=split_texts,
+        tokenizer=None,
+        split_name="toy_text",
+        split_jsonl_gz=split_path,
+        run_ref="toy-text/arm-s42",
+        extract_id="fp32-v1",
+        checkpoint_sha256=ckpt_sha,
+        output_dir=out_shuf,
+        device=torch.device("cpu"),
+        batch_size=4,
+        max_length=32,
+        layer_sweep_splits=("split_a_test_canonical",),
+        shuffle_batches_for_test=True,
+        allow_dirty=True,
+    )
+    assert d_ord["ordered_samples_sha256"] == d_shuf["ordered_samples_sha256"]
+    with (
+        safetensors.safe_open(str(out_ord / "core.safetensors"), framework="numpy") as f1,
+        safetensors.safe_open(str(out_shuf / "core.safetensors"), framework="numpy") as f2,
+    ):
+        assert set(f1.keys()) == set(f2.keys())
+        for k in f1.keys():
+            a1, a2 = f1.get_tensor(k), f2.get_tensor(k)
+            assert a1.dtype == np.float32
+            assert np.allclose(a1, a2, atol=1e-5), f"Shuffled extraction diverged on {k}"

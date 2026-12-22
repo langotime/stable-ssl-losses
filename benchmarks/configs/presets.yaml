@@ -73,3 +73,99 @@ text:
         kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "exact_b1" }, proj_norm: "layer", batch_size: 32, steps: 1500, seed: 42 }
       - name: "text-scratch-b32-shared-gauss-s42"
         kwargs: { model_mode: "scratch_small", loss_name: "shared_gaussianization", proj_norm: "layer", batch_size: 32, steps: 1500, seed: 42 }
+
+  paramfree-sweep:
+    description: "Clean public sweep across parameter-free & Gaussian SSL losses on warm-start (B=128 BN/LN) and small-batch scratch singularity (B=32 LN)."
+    estimated_compute: "~25-35 min total on 1x H100"
+    required_downloads: ["google-bert/bert-base-uncased", "langotime/stable-ssl-losses-text (~1.6 MB)"]
+    runs:
+      # Warm-start BN vs LN (B=128, 1000 steps)
+      - name: "warm-mmse-lw-bn-b128-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "mmse_lw", proj_norm: "batch", batch_size: 128, steps: 1000, seed: 42 }
+      - name: "warm-mmse-lw-ln-b128-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "mmse_lw", proj_norm: "layer", batch_size: 128, steps: 1000, seed: 42 }
+      - name: "warm-logdet-snr-bn-b128-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "logdet_snr", proj_norm: "batch", batch_size: 128, steps: 1000, seed: 42 }
+      - name: "warm-logdet-snr-ln-b128-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "logdet_snr", proj_norm: "layer", batch_size: 128, steps: 1000, seed: 42 }
+      - name: "warm-ccpr-exact-b1-bn-b128-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "exact_b1" }, proj_norm: "batch", batch_size: 128, steps: 1000, seed: 42 }
+      - name: "warm-ccpr-exact-b1-ln-b128-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "exact_b1" }, proj_norm: "layer", batch_size: 128, steps: 1000, seed: 42 }
+      - name: "warm-shared-gauss-bn-b128-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "shared_gaussianization", proj_norm: "batch", batch_size: 128, steps: 1000, seed: 42 }
+      - name: "warm-shared-gauss-ln-b128-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "shared_gaussianization", proj_norm: "layer", batch_size: 128, steps: 1000, seed: 42 }
+      - name: "warm-sigreg-hist-bn-b128-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "historical_sigreg_half_range", loss_kwargs: { lamb: 0.5, num_slices: 1024, n_global: 2 }, proj_norm: "batch", batch_size: 128, steps: 1000, seed: 42 }
+      - name: "warm-sigreg-hist-ln-b128-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "historical_sigreg_half_range", loss_kwargs: { lamb: 0.5, num_slices: 1024, n_global: 2 }, proj_norm: "layer", batch_size: 128, steps: 1000, seed: 42 }
+      # Small-batch scratch singularity (B=32, V=8, D=256 => B*V - 1 = 255 < D, 1500 steps)
+      - name: "scratch-mmse-lw-ln-b32-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "mmse_lw", loss_kwargs: { shrink: true }, proj_norm: "layer", batch_size: 32, steps: 1500, seed: 42 }
+      - name: "scratch-unshrunk-mmse-ln-b32-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "mmse_lw", loss_kwargs: { shrink: false }, proj_norm: "layer", batch_size: 32, steps: 1500, seed: 42 }
+      - name: "scratch-logdet-snr-ln-b32-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "logdet_snr", proj_norm: "layer", batch_size: 32, steps: 1500, seed: 42 }
+      - name: "scratch-ccpr-exact-b1-ln-b32-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "exact_b1" }, proj_norm: "layer", batch_size: 32, steps: 1500, seed: 42 }
+      - name: "scratch-shared-gauss-ln-b32-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "shared_gaussianization", proj_norm: "layer", batch_size: 32, steps: 1500, seed: 42 }
+      - name: "scratch-sigreg-hist-ln-b32-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "historical_sigreg_half_range", loss_kwargs: { lamb: 0.5, num_slices: 1024, n_global: 2 }, proj_norm: "layer", batch_size: 32, steps: 1500, seed: 42 }
+
+  ccpr-floor:
+    description: "Compare CC-PR floor regimes (exact_b1, inv_min_bd, inv_sqrt_bd, const_tan_bd, inv_d, 0.01) across warm-start LN B=32 and scratch LN B=32."
+    estimated_compute: "~20-30 min total on 1x H100"
+    required_downloads: ["google-bert/bert-base-uncased", "langotime/stable-ssl-losses-text (~1.6 MB)"]
+    runs:
+      - name: "warm-ln-b32-inv-d-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "inv_d" }, proj_norm: "layer", batch_size: 32, steps: 1000, seed: 42 }
+      - name: "warm-ln-b32-exact-b1-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "exact_b1" }, proj_norm: "layer", batch_size: 32, steps: 1000, seed: 42 }
+      - name: "warm-ln-b32-inv-min-bd-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "inv_min_bd" }, proj_norm: "layer", batch_size: 32, steps: 1000, seed: 42 }
+      - name: "warm-ln-b32-inv-sqrt-bd-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "inv_sqrt_bd" }, proj_norm: "layer", batch_size: 32, steps: 1000, seed: 42 }
+      - name: "warm-ln-b32-const-tan-bd-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "const_tan_bd" }, proj_norm: "layer", batch_size: 32, steps: 1000, seed: 42 }
+      - name: "warm-ln-b32-c0p01-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: 0.01 }, proj_norm: "layer", batch_size: 32, steps: 1000, seed: 42 }
+      - name: "scratch-ln-b32-inv-d-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "inv_d" }, proj_norm: "layer", batch_size: 32, steps: 1500, seed: 42 }
+      - name: "scratch-ln-b32-exact-b1-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "exact_b1" }, proj_norm: "layer", batch_size: 32, steps: 1500, seed: 42 }
+      - name: "scratch-ln-b32-inv-min-bd-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "inv_min_bd" }, proj_norm: "layer", batch_size: 32, steps: 1500, seed: 42 }
+      - name: "scratch-ln-b32-inv-sqrt-bd-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "inv_sqrt_bd" }, proj_norm: "layer", batch_size: 32, steps: 1500, seed: 42 }
+      - name: "scratch-ln-b32-const-tan-bd-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "const_tan_bd" }, proj_norm: "layer", batch_size: 32, steps: 1500, seed: 42 }
+      - name: "scratch-ln-b32-c0p01-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: 0.01 }, proj_norm: "layer", batch_size: 32, steps: 1500, seed: 42 }
+
+  angular-mmd-vs-wristband:
+    description: "Compare deterministic Angular Log-MMD (t=2/3) vs. 5-image radial+angular Wristband ablation and CC-PR across BN and LN."
+    estimated_compute: "~20-25 min total on 1x H100"
+    required_downloads: ["google-bert/bert-base-uncased", "langotime/stable-ssl-losses-text (~1.6 MB)"]
+    runs:
+      - name: "warm-ang-mmd-bn-b128-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "angular_log_mmd", proj_norm: "batch", batch_size: 128, steps: 1000, seed: 42 }
+      - name: "warm-ang-mmd-ln-b128-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "angular_log_mmd", proj_norm: "layer", batch_size: 128, steps: 1000, seed: 42 }
+      - name: "warm-ang-mmd-bn-b32-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "angular_log_mmd", proj_norm: "batch", batch_size: 32, steps: 1000, seed: 42 }
+      - name: "warm-ang-mmd-ln-b32-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "angular_log_mmd", proj_norm: "layer", batch_size: 32, steps: 1000, seed: 42 }
+      - name: "warm-wristband-bn-b128-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "full_wristband_ref", proj_norm: "batch", batch_size: 128, steps: 1000, seed: 42 }
+      - name: "warm-wristband-ln-b128-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "full_wristband_ref", proj_norm: "layer", batch_size: 128, steps: 1000, seed: 42 }
+      - name: "scratch-ang-mmd-bn-b128-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "angular_log_mmd", proj_norm: "batch", batch_size: 128, steps: 1500, seed: 42 }
+      - name: "scratch-ang-mmd-ln-b128-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "angular_log_mmd", proj_norm: "layer", batch_size: 128, steps: 1500, seed: 42 }
+      - name: "scratch-wristband-bn-b128-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "full_wristband_ref", proj_norm: "batch", batch_size: 128, steps: 1500, seed: 42 }
+      - name: "scratch-wristband-ln-b128-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "full_wristband_ref", proj_norm: "layer", batch_size: 128, steps: 1500, seed: 42 }
