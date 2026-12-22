@@ -38,7 +38,7 @@ try:
 except ImportError as exc:
     raise ImportError(
         "aionoscope-fsm is required for the Events benchmark. "
-        "Install with: pip install -e 'benchmarks[events]'"
+        "Install with: pip install -e . --group events (or: uv sync --group events)"
     ) from exc
 
 
