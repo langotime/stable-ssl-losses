@@ -51,3 +51,32 @@ Bias cancels. A strict violation rules out even an optimized affine head. Smalle
 **Interpretation.** [DirectCLR, Table 1](https://arxiv.org/pdf/2110.09348) studies a fixed coordinate restriction during training. [Bordes et al., Figure 6](https://arxiv.org/pdf/2206.13378) compare layers within each run. [Ouyang et al., Theorems 3.1–3.2](https://arxiv.org/pdf/2503.00507) study information under conditional independence and information-flow assumptions. A lower bound that becomes weaker for identity cannot establish that actual performance declines. A suitably chosen scalar linear projection can separate finitely many distinct points. Whole-subspace recovery is a stronger requirement.
 
 [Lean proof](../lean/StableSSL/Projectors/Necessity.lean) · `feasible`, `constant_fails`, `identity_iff`, `uniform_obstruction`, `task_order`, `incompatible`, `linear_margin`, `residual_margin`, `affine_obstruction`, `affine_boundary`, `fold`, `scaled_fold` · [CPU checks](../tests/test_projector_necessity.py)
+
+## 3. How wide, and how stable?
+
+**Choose the information contract first.** Suppose the frozen feature vector is $s+n+e$ in $d$ Euclidean coordinates. Specify linear subspaces $S$ for signal and $N$ for variability to remove. Allow every combination of $s\in S,n\in N$. The perturbation $e$ can point anywhere. For a trend task, phase may be nuisance. For localization it belongs in the signal. The following guarantee depends on this modeling choice.
+
+**Proved.** A linear map into $D$ coordinates that kills $N$ and is injective on all of $S$ exists exactly when
+
+$$
+S\cap N=\{0\},\qquad D\ge\dim S.
+$$
+
+An intersection vector must map to zero. Conversely, remove $N$ orthogonally with $Q=I-P_N$. Its restriction to $S$ is injective under the intersection condition. Orthogonally project onto $Q(S)$ and invert that restriction. The resulting decoder $R$ has output space $S$, which can be represented in $\dim S$ orthonormal coordinates. A prescribed map can still discard a needed direction. Check the actual restricted rank. A finite lookup table is outside this guarantee.
+
+**Sharp stability.** Ask for $Rs=s$ and $Rn=0$. For any $c>0$, a decoder with $c\|Rx\|\le\|x\|$ for every input exists exactly when
+
+$$
+\|Qs\|\ge c\|s\| \quad\text{for all }s\in S.
+$$
+
+Indeed the decoder above attains this bound. No linear head that kills $N$ and has at least unit gain on $S$ can beat it, since $WQs=Ws$. Consequently $c\|R(s+n+e)-s\|\le\|e\|$. An orthogonal projection that kills $N$ and has unit gain on the signal requires $S$ orthogonal to $N$. An oblique decoder can preserve nonorthogonal signals at a cost.
+
+**Computing the constant (variational interpretation).** For nonzero $S$ take orthonormal column bases $U,V$ of $S,N$. The largest feasible $c$ in the inequality is the smallest singular value of $(I-VV^\top)U$. For nonzero $N$ this equals $\sin\theta_{\min}$, since the squared norm on unit coefficients $a$ equals $1-\|V^\top U a\|^2$. This is the variational definition of the smallest principal angle. If the value is zero, recovery fails. For $N=0$ the value is one. For $S=0$ use the zero decoder and no angle. In two dimensions with nuisance along the first axis and a signal at angle $\theta$, reading the second coordinate and dividing by $\sin\theta$ gives exactly the amplification $1/\sin\theta$ at positive acute angles. Widening the output cannot fix near-parallel directions.
+
+**Use it.** Estimate bases on training data only, for example from controlled within-state differences and semantic contrasts. Report singular values and uncertainty in estimated subspaces. Validate recovered attributes on separate states. The smallest singular value from a thin SVD of a wide matrix can hide a kernel. Check the input dimension and rank explicitly.
+
+- The intersection condition requires encoder width $d\ge\dim S+\dim N$. In a linear stack a hidden width $H$ below $\dim S$ loses recoverability even if the final $D$ is huge. Width beyond that bound can change optimization and nonlinear capacity. [Garrido et al., Table S5](https://arxiv.org/pdf/2206.02574) isolate hidden width at fixed output. [LeNEPA, Table 5](https://arxiv.org/pdf/2607.00958) reports no further improvement for larger heads in its setting and omits the full capacity grid.
+- The loss sees $D$. For $B,D\ge 1$ and $V\ge 2$ views per object, centered signal rank is at most $\min(D,B-1)$ and within-object rank at most $\min(D,B(V-1))$. The [MMSE floor](losses/mmse-lw.md#what-shrinkage-cannot-fix) for the mean over $D$ coordinates with positive definite noise gives a lower bound of $1-\min(D,B-1)/D$. For nonzero signal and strictly positive noise, finite strengths leave a strict gap to this floor. Increasing the number of views $V$ cannot lift the signal rank ceiling. A narrow batch does not impose a population dimension limit.
+
+[Lean proof](../lean/StableSSL/Projectors/Width.lean) · `reject_eq_zero`, `decoder`, `necessary_gain`, `width_iff`, `stable_iff`, `unit_gain_iff`, `minimal_coordinates`, `recovery_error` use the variational inequality directly. [CPU checks](../tests/test_projector_width.py) use SVD and a pseudoinverse to evaluate it. See also [centroid_rank and mmse_rank_floor](../lean/StableSSL/Shrinkage.lean) and [Helmert contrasts](../lean/StableSSL/Helmert.lean).

@@ -19,3 +19,4 @@ public import StableSSL.Gradients
 public import StableSSL.Shrinkage
 public import StableSSL.Projectors.Transfer
 public import StableSSL.Projectors.Necessity
+public import StableSSL.Projectors.Width
