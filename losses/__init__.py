@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-import torch.nn as nn
+from torch import nn
 
 from .contrastive import InfoNCELoss
 from .covariance_snr import LogDetSNRLoss, MMSELWLoss
@@ -46,16 +46,16 @@ def build_loss(name: str, **kwargs: Any) -> nn.Module:
 
 __all__ = [
     "LOSS_REGISTRY",
-    "build_loss",
-    "MMSELWLoss",
-    "LogDetSNRLoss",
-    "CCPRLoss",
-    "SphericalLogSWDLoss",
-    "SphericalLogSIGRegLoss",
     "AngularLogMMDLoss",
-    "SharedGaussianizationLoss",
-    "SIGRegLoss",
-    "VISRegLoss",
+    "CCPRLoss",
     "InfoNCELoss",
+    "LogDetSNRLoss",
+    "MMSELWLoss",
+    "SIGRegLoss",
+    "SharedGaussianizationLoss",
+    "SphericalLogSIGRegLoss",
+    "SphericalLogSWDLoss",
+    "VISRegLoss",
+    "build_loss",
     "resolve_cc_floor",
 ]

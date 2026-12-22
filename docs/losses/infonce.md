@@ -1,0 +1,99 @@
+[← Back to Guide](../../README.md) · [Glossary](../glossary.md)
+
+# `InfoNCE` / `SimCLR` (Multi-View NT-Xent Contrastive Baseline)
+
+> **Evidence scope:** Included as a faithful contrastive reference baseline. We did **not** run a matched from-scratch `InfoNCE` vs. non-contrastive training tournament here; Section 3 compares our `[Tested]` zero-pair non-contrastive encoders against an external pretrained contrastive reference (`bge-large-en-v1.5`).
+
+| Property | Value |
+| :--- | :--- |
+| **Family** | Contrastive (explicit in-batch repulsion on $S^{D-1}$) |
+| **Provenance** | `[Paper]` for $V = 2$ (Oord et al. 2018, *InfoNCE*; Chen et al. ICML 2020, *SimCLR*) · `[Adapted]` for $V > 2$ (average-log multi-positive **SupCon** form, Khosla et al. NeurIPS 2020) |
+| **Implementation** | [`losses/contrastive.py`](../../losses/contrastive.py) · `InfoNCELoss` · `build_loss("infonce")` |
+| **Official Repositories** | SimCLR: [google-research/simclr](https://github.com/google-research/simclr) ([arXiv:2002.05709](https://arxiv.org/abs/2002.05709)) · SupCon ([arXiv:2004.11362](https://arxiv.org/abs/2004.11362)) · Alignment & Uniformity: [SsnL/align_uniform](https://github.com/SsnL/align_uniform) ([arXiv:2005.10242](https://arxiv.org/abs/2005.10242)) |
+| **Precision & Cost** | `fp32` (AMP disabled internally) · $O(V^2 B^2 D)$ compute, $O(V^2 B^2)$ logit matrix memory |
+
+---
+
+## 1. TL;DR — When to Use (and When to Avoid)
+
+- **Best for:** **Instance-level retrieval** and high-cardinality datasets where in-batch samples are almost always true **clean negatives** (e.g., millions of distinct entities, text bi-encoders with mined negatives, or paired multimodal retrieval via `CLIP` / `SigLIP`).
+- **Avoid when:**
+  - **Small class count** (e.g., 10-class images or finite-state event benchmarks) — in-batch negatives repeatedly repel distinct examples of the **same** semantic class (**false-negative collisions**).
+  - **Small batches without a memory bank/queue** — requires large batches (or `MoCo`-style queues) to approximate asymptotic uniformity and needs temperature `τ` tuning.
+
+---
+
+## 2. Exact Mathematics & Asymptotic Geometry
+
+Given L2-normalized projected views $u_{v,b} = z_{v,b} / \max(\|z_{v,b}\|_2, 10^{-6}) \in S^{D-1}$ flattened over all $N = V B$ views, for each anchor $i = (v, b)$ with positive set $P(i) = \{(v', b) : v' \neq v\}$ (`|P(i)| = V - 1`):
+
+$$\mathcal{L}_{\text{InfoNCE}} = -\frac{1}{N(V-1)}\sum_{i=1}^{N}\sum_{p \in P(i)}\log\frac{\exp(\langle u_i, u_p\rangle / \tau)}{\sum_{j \neq i}\exp(\langle u_i, u_j\rangle / \tau)}.$$
+
+For $V = 2$, this is exact SimCLR NT-Xent; for $V > 2$, averaging the log-probability across all $V - 1$ positives matches the multi-positive **SupCon** outer-average form (`arXiv:2004.11362`).
+
+### Alignment & Uniformity Limit (Wang & Isola, ICML 2020)
+As the number of negatives $M \to \infty$, Wang & Isola ([arXiv:2005.10242](https://arxiv.org/abs/2005.10242), Theorem 1) proved that InfoNCE decomposes asymptotically into two geometric forces on $S^{D-1}$:
+
+$$\lim_{M \to \infty}\big(\mathcal{L}_{\text{InfoNCE}} - \log M\big) = -\frac{1}{\tau}\mathbb{E}_{(u, u^+)}[\langle u, u^+\rangle] + \mathbb{E}_{u}\log\mathbb{E}_{u'}\!\big[e^{\langle u, u'\rangle / \tau}\big].$$
+
+1. **Alignment:** pulling positive views $u, u^+$ together on the unit sphere (zero per-sample radial gradient).
+2. **Uniformity:** spreading embeddings uniformly on $S^{D-1}$ under the Gaussian potential $e^{\langle u, u'\rangle / \tau} = e^{1/\tau} e^{-\|u - u'\|^2 / (2\tau)}$ with effective bandwidth $t = 1/(2\tau)$ *(Wang & Isola's standalone uniformity surrogate $\log\mathbb{E}[e^{-2\|u - u'\|^2}]$ sets $t = 2$, directly paralleling our deterministic [`Angular Log-MMD`](angular-log-mmd.md) loss at $t = 2/3$)*.
+
+### Key Trade-Offs vs. Non-Contrastive Anti-Collapse Losses
+- **Temperature `τ` controls hardness & uniformity:** Small `τ` (`0.05–0.1`) focuses strongly on hard negatives (good for fine-grained instance discrimination, harsher on false negatives); large `τ` softens repulsion.
+- **False-negative & idealized simplex boundary:** When batch size $B \le D + 1$, pushing every negative pair apart makes a regular simplex ($\langle u_i, u_j\rangle = -1/(B-1)$) the idealized optimum, amplifying false-negative repulsion when class count is small.
+- **Projector head dichotomy:** In image contrastive SSL (`SimCLR`, `MoCo v2/v3`), a discarded 2–3-layer MLP projector is crucial (`~+10 pp` ImageNet gain in Chen et al. 2020, `[Paper result]`) to insulate the backbone from over-invariance; in text bi-encoders (`BGE`, `E5`, `SimCSE`), InfoNCE is commonly applied directly on L2-normalized backbone outputs.
+
+---
+
+## 3. Empirical Reference Point (External Pretrained Contrastive `bge-large` vs. Non-Contrastive JEPA)
+
+> **Scope note:** We did **not** run a matched from-scratch `InfoNCE` vs. non-contrastive training tournament here. The numbers below compare our zero-pair-trained non-contrastive encoders (`110M` `BERT-base`, trained on unpaired views; downstream linear alignment / decoding probes use paired calibration data) against an external pretrained contrastive reference (`bge-large-en-v1.5`, `335M`, trained on large paired text corpora):
+
+| Evaluation Axis | External Contrastive (`bge-large`) | Non-Contrastive JEPA (`MMSE-LW` / `CC-PR`) | Practical Takeaway |
+| :--- | :---: | :---: | :--- |
+| **Instance-level / multi-style retrieval (R@10)** | `56.20%` | `53.45%` (`MMSE-LW LN`) · **`56.38%`** (`CC-PR BN`) | Both paradigms reach ~`56%` here; `CC-PR BN` matches `bge-large` while `MMSE-LW LN` trails by `-2.75 pp`. |
+| **Canonical cross-style retrieval (R@10)** | `38.35%` | **`39.36%`** (`MMSE-LW LN`) · **`39.99%`** (`Log-Det SNR BN`) | Non-contrastive multi-view SSL matches or edges a `3×` larger generic contrastive encoder on canonical factor invariance. |
+| **Intrinsic counterfactual & structure F1** | `46.0%` CF · `52.7%` Struct F1 | **`99.9–100%`** CF · **`89–91%`** Struct F1 | Domain-matched view invariance aligns semantic axes much more cleanly than generic contrastive corpora. |
+| **Soft-prefix generative decoding (`Qwen3-4B-Base`)** | `37.24%` F1 · **`30.53%`** CF | **`44.64%`** F1 · `26.67%` CF (`CC-PR LN`) | `CC-PR LN` led unseen-style F1 (`+7.39 pp`) while `bge-large` retained higher strict CF (`+3.87 pp`). |
+
+---
+
+## 4. Known Failure Modes & Limitations
+
+1. **False-negative collisions:** Repels same-class examples when class cardinality is small relative to batch size $B$.
+2. **Temperature & batch-size dependence:** Requires tuning `τ` and large global batches (or momentum queues + DDP `all_gather`).
+3. **Quadratic logit matrix $O(V^2 B^2)$:** Memory grows quadratically with $V \cdot B$.
+
+---
+
+## 5. Quick Usage
+
+```python
+import torch
+from losses import InfoNCELoss
+
+views = torch.randn(2, 256, 256, requires_grad=True)  # (V, B, D)
+criterion = InfoNCELoss(temperature=0.1)
+loss, metrics = criterion(views, return_metrics=True)  # metrics: pos_cos_mean
+loss.backward()
+```
+
+---
+
+<details>
+<summary>Agent Implementation & Debugging Notes (click to expand)</summary>
+
+- **Implementation invariants:**
+  - Run the entire forward pass — including `pos_cos_mean` metric computation — in **`fp32`** with AMP disabled internally (`bf16` softmax over `logits / tau` loses precision at small `tau`).
+  - After setting `logits.masked_fill(self_mask, float("-inf"))`, **never** compute `-(log_softmax(logits) * pos_mask.float())` — multiplying `-inf` on the diagonal by `0.0` produces **`NaN`**. Always index positives directly: `loss = -log_probs[pos_mask].mean()`.
+  - Note `V = 2` is exact SimCLR NT-Xent; `V > 2` is the multi-positive average-log SupCon form (`arXiv:2004.11362`).
+- **Minimal regression check:** Verify `InfoNCELoss` matches an explicit loop log-sum-exp calculation for both `V = 2` and `V = 4` to `< 1e-5`, returns `fp32` `pos_cos_mean` even under `bf16` autocast, and produces finite gradients.
+- **Returned metrics vs. external diagnostics:**
+  - *Returned by `criterion(..., return_metrics=True)`:* `pos_cos_mean`.
+  - *External diagnostics to compute in trainer:* negative cosine mean/max, temperature `τ`, and downstream accuracy across both instance-level and coarse-class tasks.
+- **Conditional symptom → action triage:**
+  - High false-negative collision rate (small class count relative to `B`) → switch to a non-contrastive loss (`MMSELWLoss`, `CCPRLoss`, `SIGRegLoss`, or `SharedGaussianizationLoss`).
+  - Memory OOM from `O((V*B)^2)` logit matrix → reduce `V*B` or switch to an `O(B*D)` non-contrastive loss.
+
+</details>

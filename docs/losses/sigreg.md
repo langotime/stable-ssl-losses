@@ -1,0 +1,126 @@
+[← Back to Guide](../../README.md) · [Glossary](../glossary.md)
+
+# `SIGReg` (LeJEPA — Sketched Isotropic Gaussian Regularizer)
+
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, 6L event transformer, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+
+| Property | Value |
+| :--- | :--- |
+| **Family** | Gaussian Matching (additive `λ`, batch-scaled plug-in Epps–Pulley) |
+| **Provenance** | `[Paper]` Balestriero & LeCun (2025), *LeJEPA* |
+| **Implementation** | [`losses/gaussian.py`](../../losses/gaussian.py) · `SIGRegLoss` · `build_loss("sigreg")` |
+| **Official Repositories** | [galilai-group/lejepa](https://github.com/galilai-group/lejepa) · [galilai-group/stable-pretraining](https://github.com/galilai-group/stable-pretraining) · Paper: [arXiv:2511.08544](https://arxiv.org/abs/2511.08544) |
+| **Precision & Cost** | `fp32` (AMP disabled internally) · $O(V B D M + V B M K)$ · linear in width $D$ (`< 2 ms/step` at $D=256$) |
+
+---
+
+## 1. TL;DR — When to Use (and When to Avoid)
+
+- **Best for:** **Peak accuracy on balanced from-scratch images** (`ViT` / CNN, `BatchNorm`, large batch $B \ge 256$) — highest observed frozen linear (`91.02%`), MLP (`91.63%`), and $C_w$-whitened k-NN (`90.82%` val-selected / `91.08%` hindsight-best), `0/4` crashes, and `0 / 3,925` pre-LN patch-norm spikes at the official minimal-example default `λ = 0.02`.
+- **Avoid when:**
+  - **`LayerNorm` projectors** (suffers severe Layer-12 gradient conflict: `-15.61 pp` drop and `100%` clipping on warm-start text).
+  - **Varying batch sizes without retuning `λ`** (the `B` multiplier shifts effective `λ` linearly with batch size and triggers zero-norm collapse at small `B`).
+  - **Fast zero-sweep iteration across domains** (start with [`MMSE-LW`](mmse-lw.md), [`CC-PR`](cc-pr.md), or [`Shared Gaussianization`](shared-gaussianization.md) first).
+
+---
+
+## 2. Exact Mathematics & Key Implementation Traps
+
+Combining Euclidean view invariance (anchored to the mean $\bar{z}_b^{(g)} = \frac{1}{V_g}\sum_{v=1}^{V_g} z_{v,b}$ of the first $V_g$ global views) with the 1D-sliced Epps–Pulley characteristic-function test integrated symmetrically over $[-t_{\max}, t_{\max}]$ (`K = 17` nonnegative knots on `[0, 3]` representing the symmetric `33`-knot grid on `[-3, 3]` via even symmetry, with empirical CF $\hat{\varphi}_{v,m}(t) = \frac{1}{B}\sum_{b=1}^{B} e^{i t \langle z_{v,b}, w_m\rangle}$ and standard-normal CF $\phi(t) = e^{-t^2/2}$):
+
+$$\mathcal{L}_{\text{inv}}^{\text{MSE}} = \frac{1}{V B D}\sum_{v,b}\|z_{v,b} - \bar{z}^{(g)}_b\|_2^2, \qquad \mathrm{SIGReg}(z_v) = \frac{B}{M}\sum_{m=1}^{M}\int_{-3}^{3}\!\Big|\hat{\varphi}_{v,m}(t) - \phi(t)\Big|^2 \phi(t)\,dt$$
+
+$$\mathcal{L}_{\text{LeJEPA}} = (1 - \lambda)\mathcal{L}_{\text{inv}}^{\text{MSE}} + \frac{\lambda}{V}\sum_{v=1}^{V}\mathrm{SIGReg}(z_v).$$
+
+### Exact Configuration & Porting Matrix (Important for Comparing `λ`)
+Because small differences in quadrature range, slice count, and view anchoring shift the effective regularization scale, keep these four configurations distinct:
+
+| Configuration | Quadrature Range | Slices `M` | Anchor `n_global` | Notes / Equivalent `λ` on `[-3, 3]` |
+| :--- | :---: | :---: | :---: | :--- |
+| **Upstream `lejepa/MINIMAL.md`** | `[-3, 3]` (`33`-knot equiv.) | `256` | All-view mean (`V`) | Official minimal reference (`λ = 0.02`). |
+| **This package (`SIGRegLoss`)** | `[-3, 3]` (`33`-knot equiv.) | `1024` | `2` (configurable) | Default `lamb=0.02`; matches `[-3, 3]` quadrature scale. |
+| **Our image benchmark** | `[-3, 3]` (`33`-knot equiv.) | `4096` | `2` | `ViT-S/8`, `λ = 0.02`, `B = 256, V = 4`. |
+| **Our historical text benchmark** | **`[0, 3]` half-range** | `1024` | `2` | **`0.5×` regularizer scale** vs. `[-3, 3]`: reported `λ = 0.50` / `0.25` correspond to `λ = 0.333` / `0.143` on `[-3, 3]`. |
+
+### Three Critical Implementation & Scaling Pitfalls
+1. **The hidden factor-of-2 quadrature trap (`[-3, 3]` vs. `[0, 3]`):** Integrating symmetrically over `[-3, 3]` (`2*dt` interior weights, `dt` endpoints) is **exactly `2×`** integrating only `[0, 3]` (`dt` interior, `0.5*dt` endpoints). Always convert $\lambda_{\text{sym}} = \frac{\lambda_{\text{half}}}{2 - \lambda_{\text{half}}}$ when porting `λ` across codebases.
+2. **Batch-size `B`-scaling shifts optimal `λ` (`16×` batch shift):** Because `SIGReg` multiplies the biased V-statistic $|\hat{\varphi} - \phi|^2$ by `B`, changing `B = 32 → 128 → 512` sweeps effective regularization along a sharp non-monotonic curve:
+   - At `B = 32` on from-scratch text, `SIGReg` hits **zero-norm projector collapse** (`pNorm = 0.01`, leaving the backbone near `random_init`), and warm-start text drops `-18.43 pp` (`34.36% → 15.93%`).
+   - Removing `B`-scaling + debiasing (`Fixed-Scale SIGReg`, `B_ref = 128` + U-stat) stabilized `16×` batch swings (`2.5 pp` spread vs zero-norm collapse; `+10.10 pp` on Event `B=32`), **but** did not restore competitive accuracy and still required tuning `λ`.
+3. **Active radial pull (`reg_rad_frac`):** `SIGReg` puts `61%–74%` of regularizer gradient into radial length at epoch 1 (`15.3%–23.7%` at epoch 400). This helps from-scratch `BatchNorm` image encoders lock into a clean Gaussian shell, while coinciding with strong conflict under `LayerNorm` and pretrained warm-starts.
+
+---
+
+## 3. Mechanistic & Layer-by-Layer Behavior
+
+### Compact Top-Layer Spectrum & Clean Residual Stream on Images (`ViT-S/8`, 400 ep)
+- **Epoch trajectory (`last4` L2):** `ep 100: 84.26% → ep 200: 89.38% → ep 300: 90.73% → ep 400: 91.08%` (`2`-seed mean `91.02%`, `+6.83 pp` over ep 100→400).
+- **4-depth `ImageNette` layer sweep (`[CLS]` L2 / `patch_mean` / `PR_c` / `k-NN` / `RankMe`):**
+  - `L3`: `74.69% / 77.40%` (`PR_c 15.6`, k-NN `64.5%`, `RM 132.2 / 384`)
+  - `L6`: `82.78% / 83.76%` (`PR_c 23.5`, k-NN `75.5%`, `RM 174.7 / 384`)
+  - `L9`: `88.43% / 86.36%` (`PR_c 32.6`, k-NN `85.9%`, `RM 193.7 / 384`)
+  - **`L12`: `90.93% / 87.85%`** (`PR_c 35.6`, k-NN `89.6%`, `RM 193.3 / 384`, `L9 → L12 +2.50 pp` — steepest late-layer gain of the tested losses).
+- **Why coarse object probes favor `SIGReg`:** Keeps a compact, clean top-layer spectrum (`L12 PR_c = 35.6`, `proj RankMe = 64.3`, `tan_r = 0.592`, `M_2` eval/train `1.02×`, `clip = 0.24%`) and **`0 / 3,925` pre-LN (`norm=False`) patch-norm spikes `>3×`** (`max/p50 = 1.350`).
+- **2-crop $C_w$ whitening lifts k-NN to match the linear probe:** `last4` k-NN rises from `88.87%` raw → **`90.82%`** val-selected (`cw_whiten_pca_256`, `+1.95 pp`) → **`91.08%`** hindsight-best (`cw_whiten_full`); `L12` reaches `91.10%`.
+
+### `LayerNorm` Gradient Conflict on Text (`-15.61 pp`)
+On warm-start `BERT-base` (`B=128`, historical `[0, 3]` `λ=0.5`, equivalent to `0.333` on `[-3, 3]`), swapping `BatchNorm → LayerNorm` plunged canonical retrieval **`28.89% → 13.28%` (`-15.61 pp`)** and multi-style **`52.99% → 30.21%` (`-22.78 pp`)** with **`100%` gradient clipping** (`58.3%` on `BN`). At backbone Layer 12, the raw gradient cosine against view invariance flipped **negative** (`-0.301 / -0.197`; AdamW cosine `-0.023 / -0.027`), locally *worsening* view agreement. *(Disclosed caveat: `SIGReg` anchored to 2 global views while `MMSE-LW` pooled all 8 views uniformly.)*
+
+### Small-$\Delta$ Dead Zone & Rare-Factor Erasure on Discrete Events
+- On **Event streams (`5k` steps, `λ=0.02`)**, `SIGReg` achieved `97.46%` coarse F1 but suffered the **steepest rare-factor collapse**: `L6` compositional accuracy dropped to **`71.71%`** (`L2 80.7% → L4 73.9% → L6 71.7%`) with the rare compositional factor falling from `99.0%` (`random_init` at `L6`) to **`17.2%`**.
+- On **minimal-pair text twins** at `λ = 0.02`, near-identical twins sat in Epps–Pulley's small-$\Delta$ dead zone (`twin_sigreg_grad_share = 0.6%` vs `5.3%` unrelated batchmate); raising `λ` to `0.10` widened separation, though seed-to-seed twin stability remained fragile.
+
+---
+
+## 4. Empirical Behavior Across Regimes
+
+| Regime | Setup | Observed Result | Comparison |
+| :--- | :--- | :--- | :--- |
+| **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `λ=0.02`, `BN` | **`91.02%`** L2 · **`91.63%`** MLP · **`90.82%`** whitened k-NN | Highest observed balanced images (statistically ties `Shared Gaussianization` `-0.27 pp` & `VISReg 1:1:1` `-0.13 pp`); `0/4` crashes; `0/3,925` spikes. |
+| **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `λ=0.02`, `BN` | `80.33%` L2 · `78.56%` Macro-F1 · `72.80%` k-NN | Solid (`0/4` crashes, `PR_c = 7.8`), slightly behind `VISReg 4:1` L2 and `Spherical log-SWD` Macro-F1/k-NN. |
+| **Warm-Start Text (`BN` vs `LN`)** | `B=128`, `[0, 3]` `λ=0.5` (`0.333` on `[-3, 3]`) | `28.89%` (`BN`) → **`13.28%` (`LN`)** | `-15.61 pp` `LN` drop, `100%` clipping. |
+| **Scratch Text (`10k`, `BN`)** | `B=128`, `[0, 3]` `λ=0.25` (`0.143` on `[-3, 3]`) | `12.43%` canonical R@10 | Trails untuned `CC-PR LN` (`13.64%`, `-1.20 pp`). |
+| **Event Streams (`5k` steps)** | `B=128, V=6`, `λ=0.02` | `L6: 71.71%` (`rare factor: 17.2%`) | Lowest observed rare compositional factor (`17.2%`). |
+
+---
+
+## 5. Known Failure Modes & Limitations
+
+1. **Must retune `λ` across batch sizes, domains, and quadrature ranges (`[-3, 3]` vs `[0, 3]`).**
+2. **Fails under `LayerNorm`** (`-15.6 pp` warm text, `100%` clip, negative Layer-12 invariance alignment) and **collapses norms to zero at small `B = 32`** (`pNorm = 0.01`).
+3. **Aggressive compression of rare factors:** Low `PR_c` (`35.6` `ImageNette`, `7.8` `Galaxy10`) helps coarse balanced object classes, but erases rare compositional factors (`17.2%` on Event streams).
+4. **Trails `CC-PR LN` on soft-prefix generative decoding** (`40.81%` vs `44.64%` unseen-style F1; `17.0%` vs `26.7%` CF).
+
+---
+
+## 6. Quick Usage
+
+```python
+import torch
+from losses import SIGRegLoss
+
+views = torch.randn(4, 256, 256, requires_grad=True)  # (V, B, D), balanced images, BN, large B
+criterion = SIGRegLoss(lamb=0.02, num_slices=1024, n_global=2)
+loss, metrics = criterion(views, return_metrics=True)  # metrics: inv_mse, sigreg
+loss.backward()
+```
+
+---
+
+<details>
+<summary>Agent Implementation & Debugging Notes (click to expand)</summary>
+
+- **Implementation invariants:**
+  - Match [galilai-group/lejepa](https://github.com/galilai-group/lejepa) (`MINIMAL.md`): **`fp32`** with AMP disabled, `17` nonnegative knots on `[0, 3]` representing the symmetric `33`-knot `[-3, 3]` grid (doubled interior weights `2*dt`), shared projection matrix `dirs` across views, multiplied by batch size `B`.
+  - Regenerate exact `fp32` quadrature knots/weights if the module is cast to `bf16`/`fp16`.
+  - Convert `λ` via $\lambda_{\text{sym}} = \lambda_{\text{half}} / (2 - \lambda_{\text{half}})$ whenever porting between `[0, 3]` and `[-3, 3]` codebases.
+- **Minimal regression check:** Verify `SIGRegLoss` matches an explicit 33-knot trapezoid integral on `[-3, 3]` to `< 1e-5`, verify finite gradients on `(4, 64, 128)`, and verify `.bfloat16()` casting preserves `fp32` quadrature.
+- **Returned metrics vs. external diagnostics:**
+  - *Returned by `criterion(..., return_metrics=True)`:* `inv_mse`, `sigreg`.
+  - *External diagnostics to compute in trainer:* projector norm `‖z‖` (watch for `‖z‖ -> 0` collapse at small `B`), gradient clipping rate, and Layer-12 invariance cosine under `LayerNorm`.
+- **Conditional symptom → action triage:**
+  - `BN → LN` causes `> 50%` clipping or large accuracy drop, or `B <= 64` → switch to `MMSELWLoss` or `CCPRLoss`.
+  - Want `SIGReg`-grade balanced-image accuracy without tuning `λ` → switch to `SharedGaussianizationLoss`.
+  - Rare compositional factors vanish at final layer → probe intermediate layers (`L2`/`L4`) or switch to `CCPRLoss` / `SharedGaussianizationLoss`.
+
+</details>

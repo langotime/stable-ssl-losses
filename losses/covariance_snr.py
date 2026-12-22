@@ -25,7 +25,7 @@ from __future__ import annotations
 import math
 
 import torch
-import torch.nn as nn
+from torch import nn
 
 from ._common import autocast_device_type, compiler_disable, validate_views
 
@@ -139,6 +139,7 @@ def _unshrunk_mmse_woodbury(
     *,
     chol_floor_rel: float = 1e-12,
     chol_floor_abs: float = 1e-30,
+    max_chol_retries: int = 8,
 ) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
     """Exact Woodbury reduced-row Helmert identity for unshrunk MMSE when ``B * V - 1 <= D``."""
     n_views, bsz, dim = validate_views(views)
@@ -169,7 +170,7 @@ def _unshrunk_mmse_woodbury(
         retry_count = 0
         if int(info_g.item()) != 0:
             jitter = float(chol_floor_rel) * 10.0
-            for attempt in range(1, 9):
+            for attempt in range(1, int(max_chol_retries) + 1):
                 l_g, info_g = torch.linalg.cholesky_ex(gram + (jitter * eps_scale) * eye_n)
                 if int(info_g.item()) == 0:
                     retry_count = attempt
@@ -179,7 +180,7 @@ def _unshrunk_mmse_woodbury(
             if int(info_g.item()) != 0:
                 eps = 1e-4 * eps_scale + 1e-6
                 l_g = torch.linalg.cholesky(gram + eps * eye_n)
-                retry_count = 9
+                retry_count = int(max_chol_retries) + 1
 
         e_b_sel = eye_n[:, n_w:]
         sol_b = torch.linalg.solve_triangular(l_g, e_b_sel, upper=False)
@@ -209,9 +210,10 @@ class MMSELWLoss(nn.Module):
       - Replaced additive invariance + covariance penalties (which need a balance
         weight ``lambda``) with a single dimensionless SNR ratio in ``(0, 1]`` so
         easy high-SNR directions saturate naturally without tuning ``lambda``.
-      - Added closed-form object-clustered Ledoit-Wolf shrinkage on ``Sigma_W``
-        only (detached ``alpha_lw``, differentiable ``mu_w``) to eliminate manual
-        ridge/jitter tuning ``eps`` and survive ``B * V <= D`` singularities.
+      - Added analytical object-clustered Ledoit-Wolf-style shrinkage on ``Sigma_W``
+        only (detached ``alpha_lw``, differentiable ``mu_w``) to eliminate tuning a
+        statistical ridge penalty (while retaining numerical Cholesky safeguards)
+        and survive ``B * V <= D`` singularities.
 
     Recommended default for:
       - Pretrained / warm-start encoders, tokenized text, ``LayerNorm`` projectors,
@@ -246,6 +248,7 @@ class MMSELWLoss(nn.Module):
                 views,
                 chol_floor_rel=self.chol_floor_rel,
                 chol_floor_abs=self.chol_floor_abs,
+                max_chol_retries=self.max_chol_retries,
             )
             return (loss, metrics) if return_metrics else loss
 
@@ -285,10 +288,10 @@ class LogDetSNRLoss(nn.Module):
     on from-scratch image training.
 
     What we changed & why (hyperparameters removed):
-      - Replaced additive invariance + log-det weights and fixed jitter ``eps``
-        (as in CorInfoMax / W-MSE variants) with a single scale-invariant
-        log-ratio + analytical object-clustered Ledoit-Wolf shrinkage on ``Sigma_W``,
-        removing both ``lambda`` and manual covariance jitter tuning.
+      - Replaced additive invariance + log-det weights and a tuned statistical
+        ridge penalty (as in CorInfoMax; related to W-MSE whitening) with a single
+        scale-invariant log-ratio + analytical object-clustered Ledoit-Wolf-style
+        shrinkage on ``Sigma_W`` (retaining numerical Cholesky safeguards).
     """
 
     def __init__(

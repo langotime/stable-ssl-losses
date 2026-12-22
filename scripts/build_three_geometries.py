@@ -49,8 +49,8 @@ def _cov_snr_diagram(cx: float, cy: float) -> str:
         f'<line x1="{cx - 125}" y1="{cy}" x2="{cx + 125}" y2="{cy}" stroke="#CBD5E1" stroke-width="1.2" stroke-dasharray="4 4"/>',
         f'<line x1="{cx}" y1="{cy - 82}" x2="{cx}" y2="{cy + 82}" stroke="#CBD5E1" stroke-width="1.2" stroke-dasharray="4 4"/>',
         # Outer anisotropic signal ellipse (elongated to show scales are FREE)
-        f'<ellipse cx="{cx}" cy="{cy}" rx="112" ry="62" transform="rotate(-14 {cx} {cy})" '
-        f'fill="#F0FDFA" fill-opacity="0.7" stroke="#0D9488" stroke-width="1.8" stroke-dasharray="6 4"/>',
+        (f'<ellipse cx="{cx}" cy="{cy}" rx="112" ry="62" transform="rotate(-14 {cx} {cy})" '
+        f'fill="#F0FDFA" fill-opacity="0.7" stroke="#0D9488" stroke-width="1.8" stroke-dasharray="6 4"/>'),
     ]
     # 4 example clusters (each has tight within-view dots inside a small dashed circle)
     clusters = [
@@ -252,7 +252,7 @@ def build_svg() -> str:
         schematic_svg=_cov_snr_diagram(x0 + card_w / 2, y0 + 154),
         rows=[
             ("WHAT IT CONTROLS", "Between-example signal vs. within-view noise"),
-            ("VECTOR LENGTH", "Free — scale-invariant ratio (no radial fight)"),
+            ("VECTOR LENGTH", "Global scale-invariant (small per-sample radial grad)"),
             ("PRACTICAL SWEET SPOT", "BN or LN, warm-starts, small batches (D ≤ 512)"),
         ],
         examples=["MMSE-LW", "Log-Det SNR"],
@@ -290,10 +290,10 @@ def build_svg() -> str:
         schematic_svg=_gaussian_diagram(x2 + card_w / 2, y0 + 154),
         rows=[
             ("WHAT IT CONTROLS", "Full batch distribution toward isotropic N(0, I)"),
-            ("VECTOR LENGTH", "Actively pulled inward & outward (radial + angular)"),
+            ("VECTOR LENGTH", "Direct pull (SIGReg/VISReg); SG uses unit-view centroids"),
             ("PRACTICAL SWEET SPOT", "Balanced images from scratch (BN, large batch)"),
         ],
-        examples=["Shared Gauss.", "SIGReg", "VISReg"],
+        examples=["SIGReg", "VISReg", "Shared Gauss.*"],
     )
 
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}">
@@ -334,9 +334,8 @@ def build_svg() -> str:
   <!-- Bottom Key Insight Strip -->
   <rect x="56" y="632" width="1328" height="62" rx="12" fill="#1E293B"/>
   <text x="80" y="658" font-size="14" font-weight="700" fill="#5EEAD4">{escape(INSIGHT_LABEL)}</text>
-  <text x="208" y="658" font-size="14" font-weight="400" fill="#F1F5F9">In high dimensions, a standard Gaussian cloud and a sphere share nearly the same static shape. The practical split is</text>
-  <text x="80" y="679" font-size="14" font-weight="600" fill="#FFFFFF">radial gradients:</text>
-  <text x="192" y="679" font-size="14" font-weight="400" fill="#E2E8F0">actively pulling on vector length helps from-scratch BatchNorm image encoders, but fights LayerNorm and pretrained representations.</text>
+  <text x="208" y="658" font-size="14" font-weight="400" fill="#F1F5F9">Direct radial pull (SIGReg/VISReg) often conflicts with LayerNorm &amp; pretrained features, while *Shared Gaussianization</text>
+  <text x="80" y="679" font-size="14" font-weight="400" fill="#E2E8F0">normalizes raw views first (zero per-sample radial grad) and still matches SIGReg on images while failing on text — proving radial pull is not the whole story.</text>
 </svg>
 """
 

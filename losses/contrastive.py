@@ -1,8 +1,12 @@
-"""Contrastive baseline — Multi-view InfoNCE / SimCLR NT-Xent loss (fp32).
+"""Contrastive baseline — Multi-view InfoNCE / SimCLR / SupCon-style NT-Xent loss (fp32).
 
-Provenance: ``[Paper]`` Chen et al. (ICML 2020), *A Simple Framework for Contrastive
-Learning of Visual Representations (SimCLR)*, https://arxiv.org/abs/2002.05709;
-Oord et al. (2018), *InfoNCE*, https://arxiv.org/abs/1807.03748.
+Provenance:
+  - ``[Paper]`` for two views (``V = 2``): Chen et al. (ICML 2020), *SimCLR*
+    (https://arxiv.org/abs/2002.05709); Oord et al. (2018), *InfoNCE*
+    (https://arxiv.org/abs/1807.03748).
+  - ``[Adapted]`` for ``V > 2`` views: multi-positive average-log extension closely
+    related to Supervised Contrastive Learning (Khosla et al., NeurIPS 2020,
+    https://arxiv.org/abs/2004.11362, Eq. 2).
 
 Official repository:
   - https://github.com/google-research/simclr
@@ -14,8 +18,8 @@ retrieval). Watch out for false-negative collisions when class count is small.
 from __future__ import annotations
 
 import torch
-import torch.nn as nn
 import torch.nn.functional as F
+from torch import nn
 
 from ._common import autocast_device_type, validate_views
 
@@ -58,8 +62,8 @@ class InfoNCELoss(nn.Module):
             log_probs = F.log_softmax(logits, dim=-1)
             loss = -log_probs[pos_mask].mean()
 
-        if return_metrics:
-            with torch.no_grad():
-                pos_cos = (flat @ flat.T)[pos_mask].mean()
-            return loss, {"pos_cos_mean": pos_cos}
+            if return_metrics:
+                with torch.no_grad():
+                    pos_cos = (flat @ flat.T)[pos_mask].mean().to(dtype=torch.float32)
+                return loss, {"pos_cos_mean": pos_cos}
         return loss

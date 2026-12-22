@@ -28,8 +28,11 @@ This guide is what I wish I had when I started: **untuned starting configuration
 > - **Zero paired neural training:** All cross-modal text encoders and decoders trained with **zero** cross-modal pairs; downstream alignment fits a linear map (`Procrustes` or `Ridge`) on ~300–782 paired examples with separate validation/test splits.
 > - **"Zero-sweep"** means running a fixed objective configuration without tuning loss weights for the new experiment. View construction, architecture, normalization, optimizer recipe, and readout still matter.
 
+> - **Normalization convention:** `BN` and `LN` refer to the **hidden layers** of the MLP projector (`BatchNorm1d` vs. `LayerNorm`); the final linear output of the projector is unnormalized.
+> - **Reference:** See [`docs/glossary.md`](docs/glossary.md) for metric definitions (`RankMe`, `PR_c`, `C_w` whitening, `last4`, `tan_r`, `S_inv`, etc.).
+
 **Tags used throughout:**
-- **Provenance:** `[Paper]` original published loss · `[Adapted]` published loss with our disclosed changes · `[Our formulation]` our combination of established mathematical components · `[Experimental]` controller/ablation.
+- **Provenance:** `[Paper]` original published loss · `[Adapted]` published loss with our disclosed changes · `[Our formulation]` our combination of established mathematical components · `[Classical]` pre-SSL statistical baseline · `[Experimental]` controller/ablation.
 - **Evidence:** `[Tested]` · `[Extrapolated]` *(not directly benchmarked here)* · `[Paper result]` *(reported by original authors)*.
 
 ---
@@ -59,25 +62,27 @@ Across modalities, three engineering problems regularly decouple and move in opp
 
 *[Editable vector SVG](assets/ssl_loss_decision_tree.svg) · [Generator script](scripts/build_decision_tree.py)*
 
-### Capability Matrix
+### Capability Matrix *(Eight Primary Non-Contrastive Losses)*
 
-**Legend:** `✅` strong / reliable · `~` works with caveat (see footnotes/cards) · `❌` avoid / known failure · `?` not tested here
+**Legend:** `✅` strong / reliable · `~` works with caveat (see footnotes/cards) · `❌` avoid / known failure · `?` not tested here *(see also [`Angular Log-MMD`](docs/losses/angular-log-mmd.md) and [`InfoNCE`](docs/losses/infonce.md))*
 
-| Loss *(general → specialized)* | Zero-Sweep | `BN` | `LN` | `B ≤ 32` | `D ≥ 1024` | Pretrained Text | Scratch Text | Balanced Images | Long-Tail Images | `10k+` Steps | Raw k-NN |
+| Loss *(general → specialized)* | Zero-Sweep | `BN` | `LN` | `B ≤ 32` | `D ≥ 1024` (cost)‖ | Pretrained Text | Scratch Text | Balanced Images | Long-Tail Images | `10k+` Steps | Raw k-NN |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`MMSE-LW`** | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | `~` | `?` | `?` | `~` |
-| **`CC-PR`** | ✅ | `~`† | ✅ | `~`† | ✅ | ✅ | ✅ | `~` | `~` | ✅ | ❌* |
-| **`Log-Det SNR`** | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | `~` | `?` | `?` | ❌* |
-| **`Spherical log-SWD`** | `~`‡ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | `~` | ✅ | ✅ | `~` |
-| **`Spherical log-SIGReg`** | `~`‡ | ✅ | `~` | ✅ | ✅ | ✅ | `~` | `~` | ✅ | ✅ | ✅ |
-| **`Shared Gaussianization`** | ✅ | `~` | ❌ | ❌ | ✅ | ❌ | ❌ | ✅ | `?` | `?` | ✅ |
-| **`SIGReg`** | ❌ | ✅ | ❌ | ❌ | ✅ | `~` | `~` | ✅ | `~` | `~` | ✅ |
-| **`VISReg`** | ❌ | `~`§ | `~` | `~` | ✅ | `~` | `~` | `~`§ | ✅§ | `~` | `~` |
+| [**`MMSE-LW`**](docs/losses/mmse-lw.md) | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | `~` | `?` | `?` | `~` |
+| [**`CC-PR`**](docs/losses/cc-pr.md) | `~`¶ | `~`† | ✅ | `~`† | ✅ | ✅ | ✅ | `~` | `~` | ✅ | ❌* |
+| [**`Log-Det SNR`**](docs/losses/logdet-snr.md) | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | `~` | `?` | `?` | ❌* |
+| [**`Spherical log-SWD`**](docs/losses/spherical-log-swd.md) | `~`‡ | ✅ | `~`‡ | ✅ | ✅ | ✅ | ✅ | `~` | ✅ | ✅ | `~` |
+| [**`Spherical log-SIGReg`**](docs/losses/spherical-log-sigreg.md) | `~`‡ | ✅ | `~` | `~`‡ | ✅ | ✅ | `~` | `~` | ✅ | `~`‡ | ✅ |
+| [**`Shared Gaussianization`**](docs/losses/shared-gaussianization.md) | ✅ | `~` | ❌ | ❌ | ✅ | ❌ | ❌ | ✅ | `?` | `?` | ✅ |
+| [**`SIGReg`**](docs/losses/sigreg.md) | ❌ | ✅ | ❌ | ❌ | ✅ | `~` | `~` | ✅ | `~` | `~` | ✅ |
+| [**`VISReg`**](docs/losses/visreg.md) | ❌ | `~`§ | `~` | `~` | ✅ | `~` | `~` | `~`§ | ✅§ | `~` | ✅§ |
 
-*\* **Raw k-NN:** `CC-PR` and `Log-Det SNR` lag on raw image cosine k-NN, but train-fitted z-scoring / whitening recovers `+5.3` to `+6.6 pp` without retraining.  
+*\* **Raw k-NN:** `CC-PR` and `Log-Det SNR` lag on raw image cosine k-NN, but train-fitted z-scoring / 2-crop augmentation-noise whitening (`C_w`) recovers `+5.3` to `+6.6 pp` without retraining.  
 † **`CC-PR` + `BN`:** Strong on warm-start `BN` and large-batch images, but collapses on small-batch (`B = 32`) from-scratch `BN` (use `LN` there). Small-batch column tested at `B = 32, D = 256`.  
-‡ **Spherical log-losses:** No additive `λ`, but exponent `p` shifts between warm-start (`0.5`) and from-scratch (`0.25`).  
-§ **`VISReg`:** Top peak linear accuracy on long-tail images, but 3 of 8 image runs had severe temporary mid-training accuracy dips.*
+¶ **`CC-PR` Zero-Sweep:** Fixed `p = 0.5` needs no `λ` sweep, but our strongest per-regime numbers used different floor heuristics (`1/min(B,D)`, `1/√(BD)`, `0.01`, `1/D`); the shipped default is `"exact_b1"` (`1/(B-1)`).  
+‡ **Spherical log-losses:** No additive `λ`, but use `p = 0.5` for images, warm-start text, and `20k` scratch `LN`, vs. `p = 0.25` for scratch `BN` text. `Spherical log-SWD` is strong on `20k` scratch `LN` (with clipping) but weak on warm-start `LN`; `Spherical log-SIGReg` collapses on scratch `BN B=32` and lags on `20k` scratch `LN`.  
+§ **`VISReg`:** Strong peak linear accuracy on long-tail images and strong `1:1:1` raw k-NN (`89.22% last4 / 90.14% L12`), but 3 of 8 image runs suffered severe temporary mid-training accuracy dips (`> 10 pp`).  
+‖ **`D ≥ 1024 (cost)`:** Reflects $O(D)$ computational scaling; empirical quality at `D = 1024` was tested on text `CC-PR` (`D ≥ 1024` images are `[Extrapolated]`).*
 
 ---
 
@@ -87,11 +92,11 @@ Across modalities, three engineering problems regularly decouple and move in opp
 
 Every multi-view SSL objective pulls augmented views together while blocking two collapse shortcuts: **shrinking vector norms toward zero** and **collapsing directions into a low-rank subspace**. All anti-collapse objectives differ on one core choice — **what they do with vector length (`‖z‖`) and feature scales**:
 
-1. **Covariance SNR** (`MMSE-LW`, `Log-Det SNR`) — optimizes the ratio of between-example signal to within-view noise, leaving feature scales free.
-2. **Spherical** (`CC-PR`, `Spherical log-SWD`, `Spherical log-SIGReg`) — divides out vector length (`‖u‖ = 1`) before the loss, then spreads directions with zero radial gradient.
-3. **Gaussian Matching** (`Shared Gaussianization`, `SIGReg`, `VISReg`) — actively pulls *both* length and direction toward an isotropic standard Gaussian cloud $\mathcal{N}(0, I)$.
+1. **Covariance SNR** (`MMSE-LW`, `Log-Det SNR`) — optimizes the ratio of between-example signal to within-view noise, keeping the scalar loss globally scale-invariant (with small per-sample radial gradients).
+2. **Spherical** (`CC-PR`, `Spherical log-SWD`, `Spherical log-SIGReg`) — divides out vector length (`‖u‖ = 1`) before the loss, then spreads directions with zero per-sample radial gradient (above the normalization epsilon).
+3. **Gaussian Matching** (`SIGReg`, `VISReg`, and the hybrid `Shared Gaussianization`) — matches batch distributions toward an isotropic Gaussian $\mathcal{N}(0, I)$. `SIGReg` and `VISReg` directly pull on Euclidean vector lengths and directions, whereas **`Shared Gaussianization`** first L2-normalizes each raw view (zero per-sample radial gradient on raw views) and then tests randomly rescaled view centroids.
 
-In high dimensions, $\mathcal{N}(0, I)$ and a sphere have nearly the same static shape; the practical difference is **radial gradients during training**. Pulling on vector length stabilizes from-scratch `BatchNorm` image encoders, but fights `LayerNorm` and pretrained representations.
+**Working hypothesis (and counterexample):** Direct radial pull in `SIGReg`/`VISReg` often helps from-scratch `BatchNorm` image encoders while conflicting with `LayerNorm` and pretrained features — **however, `Shared Gaussianization` is a direct counterexample**: it has zero per-sample radial gradient on raw views, yet still matches `SIGReg` on balanced images and still fails on text/`LayerNorm`. Radial pull is therefore neither strictly necessary on images nor the sole reason Gaussian-matching tests fail on text.
 
 ![Three Families of Anti-Collapse SSL Objectives](assets/ssl_three_geometries.png)
 
@@ -99,108 +104,108 @@ In high dimensions, $\mathcal{N}(0, I)$ and a sphere have nearly the same static
 
 ---
 
-### Card 1: `MMSE-LW` `[Our formulation]` — Default for Text, Warm-Starts, `LayerNorm`, & Small Batches
+### Card 1: [`MMSE-LW`](docs/losses/mmse-lw.md) `[Our formulation]` — Default for Text, Warm-Starts, `LayerNorm`, & Small Batches
 
 - **Use when:** Tokenized text, adapting pretrained encoders (`warm-start`), `LayerNorm` projectors, small batches (`B ≤ 32`), or any setup where you frequently switch architecture/normalization and want zero balance-weight tuning.
 - **How it works:** Estimates two batch covariances — variation *across views of the same example* (augmentation noise) versus variation *across different examples* (signal) — and minimizes the average noise-to-total-variance fraction across embedding dimensions. Because each direction's contribution is bounded in `(0, 1]`, easy high-SNR directions saturate naturally instead of dominating gradients, and no manual trade-off weight `λ` is needed. To survive small batches where sample count is near or below projector width, we apply object-clustered Ledoit–Wolf shrinkage to the within-view covariance only.
 - **Why it helps fast iteration:**
-  - **Nearly normalization-agnostic:** On warm-start `BERT-base`, `BN` (`39.27%`) and `LN` (`39.36%`) produced almost identical cross-modal retrieval (`+0.08 pp` gap), whereas fixed `SIGReg` dropped `-15.61 pp` under `LN` with `100%` gradient clipping *(disclosed caveat: `SIGReg` anchored views to 2 global views while `MMSE-LW` pooled all 8 views uniformly)*.
-  - **Zero clipping across all 6 `MMSE-LW` text runs** (`0.01%` on images).
-  - **Survives small-batch singularity:** At `B = 32, V = 8, D = 256`, unshrunk covariance collapses to a dead constant (`3.17%`); cluster shrinkage brings it to `16.37%` (ahead of `CC-PR 1/(B−1)` at `14.06%`). Note that at this extreme ratio shrinkage approaches `1.0`, effectively acting as isotropic-noise SNR.
-- **Knobs & constraints:** Keep projector width **`D ≤ 512`** (`O(D³)` `fp64` Cholesky cost: `~4.5 ms/step` on text/event shapes, **`~39 ms/step`** on image batches `B=256, V=4` on H100).
-- **Watch-outs:** On 400-epoch balanced images (`ImageNette`), `MMSE-LW` leads early (ep 100: `86.8%` vs. `84.3%` `SIGReg`) and at early layers (`L3/L6`), then plateaus at `L9→L12`, finishing `-2.00 pp` behind `SIGReg` on linear probe (`89.02%` vs. `91.02%`) and `-3.52 pp` on raw k-NN (`85.35%` vs. `88.87%`). Finalized readout forensics confirmed neither MLP/patch probes (`-0.11 pp` DiD) nor val-selected spectral filters (`-0.50 pp` DiD) close this gap, and pre-LayerNorm residual extraction exposed `>3×` patch-norm outlier spikes in `MMSE-LW` (absent in `SIGReg`/`Shared Gaussianization`/`CC-PR`). Long-horizon (`10k+`) text and generative decoding remain `[Extrapolated]`.
+  - **Nearly normalization-agnostic:** On warm-start `BERT-base`, `BN` (`39.27%`) and `LN` (`39.36%`) produced almost identical cross-modal retrieval (`≈ 0.1 pp` gap; `+0.08 pp` unrounded), whereas fixed `SIGReg` dropped `-15.61 pp` under `LN` with `100%` gradient clipping *(disclosed caveat: `SIGReg` anchored views to 2 global views while `MMSE-LW` pooled all 8 views uniformly)*.
+  - **Zero clipping across all 6 `MMSE-LW` text runs** (`0.005%` on images).
+  - **Survives small-batch singularity:** At `B = 32, V = 8, D = 256`, unshrunk MMSE approaches a near-constant (`3.17%`); cluster shrinkage brings it to `16.37%` (ahead of `CC-PR exact_b1` at `14.06%`). Note that at this extreme ratio shrinkage approaches `1.0`, effectively acting as isotropic-noise SNR.
+- **Knobs & constraints:** Keep projector width **`D ≤ 512`** (`O(D³)` `fp64` Cholesky cost: `~4.5 ms/step` on text/event shapes; live 400-ep `ViT-S/8` epoch wall-clock `8.36 s/ep` matched `SIGReg` `8.46 s/ep` at `D = 256`, though a standalone microbenchmark showed a `39 ms` outlier on `B=256, V=4`).
+- **Watch-outs:** On 400-epoch balanced images (`ImageNette`), `MMSE-LW` leads early (ep 100: `86.8%` vs. `84.3%` `SIGReg`) and at early layers (`L3/L6`), then plateaus at `L9→L12`, finishing `-2.00 pp` behind `SIGReg` on linear probe (`89.02%` vs. `91.02%`) and `-3.52 pp` on raw k-NN (`85.35%` vs. `88.87%`). Finalized readout forensics confirmed neither MLP/patch probes (`-0.11 pp` difference-in-differences) nor val-selected spectral filters (`-0.50 pp`) close this gap, and pre-LayerNorm residual extraction (`norm=False`) exposed `>3×` patch-norm outlier spikes in `MMSE-LW` (absent in `SIGReg`/`Shared Gaussianization`/`CC-PR`). Long-horizon (`10k+`) text and generative decoding remain `[Extrapolated]`.
 - **Evidence:** `[Tested]` across warm/scratch text, events, and ImageNette.
 
 <details>
 <summary>Math & Literature Provenance (Pillai's Trace + Object-Clustered Shrinkage)</summary>
 
-- **Classical ancestor:** Algebraically $\mathcal{L}_{\text{MMSE}} = \frac{1}{D}\operatorname{tr}((\tilde{\Sigma}_W + S_B)^{-1}\tilde{\Sigma}_W) = 1 - \frac{1}{D}\operatorname{tr}((\tilde{\Sigma}_W + S_B)^{-1}S_B)$, which is one minus normalized **Pillai's trace** (Pillai 1955, classical MANOVA). Using generalized within/between eigenvalues as a neural loss also appears in **DeepLDA** (Dorfer, Kelz & Widmer, ICLR 2016) and connects to W-MSE (`arXiv:2007.06346`) and CorInfoMax (`arXiv:2209.07999`).
-- **Our synthesis:** Treating each object + its $V$ views as one statistical cluster for Ledoit–Wolf (2004) shrinkage on $\Sigma_W$ only ($S_B$ never shrunk; $\alpha_{\text{LW}}$ detached; $\mu_w = \operatorname{tr}(\Sigma_W)/D$ kept differentiable; $O(BV^2D)$ Gram computation; `fp64` Cholesky retry ladder).
-- **Symmetry:** The unshrunk zero-jitter idealization is $\mathrm{GL}(D)$-invariant; adding isotropic shrinkage $\mu_w I$ breaks full $\mathrm{GL}(D)$ while keeping global scale equivariance and $O(D)$ invariance (`global_rad_frac = 0`, `per_sample_rad_frac > 0`).
-- **Two rank boundaries:** $\operatorname{rank}(\Sigma_W) \le B(V-1)$, $\operatorname{rank}(S_B) \le B-1$ (more views never raise between-object rank), and $\operatorname{rank}(\Sigma_{T,\text{raw}}) \le BV-1$ (when $BV-1 \le D$, generic zero-jitter unshrunk MMSE becomes the constant $1 - (B-1)/D$).
+- **Classical ancestor:** Algebraically $\mathcal{L}_{\text{MMSE}} = \frac{1}{D}\operatorname{tr}((\tilde{\Sigma}_W + S_B)^{-1}\tilde{\Sigma}_W) = 1 - \frac{1}{D}\operatorname{tr}((\tilde{\Sigma}_W + S_B)^{-1}S_B)$, a normalized **Pillai-type trace** (Pillai 1955, classical MANOVA; note normalized covariances differ from raw scatter matrices by $V/(V-1)$, and $S_B$ retains $\sim \Sigma_W/V$ view-noise leakage). Using generalized within/between eigenvalues as a neural loss also appears in **DeepLDA** (Dorfer, Kelz & Widmer, ICLR 2016) and connects to W-MSE (`arXiv:2007.06346`) and CorInfoMax (`arXiv:2209.07999`).
+- **Our synthesis:** Treating each object + its $V$ views as one statistical cluster for Ledoit–Wolf-style shrinkage on $\Sigma_W$ only ($S_B$ never shrunk; $\alpha_{\text{LW}}$ detached; $\mu_w = \operatorname{tr}(\Sigma_W)/D$ kept differentiable; $O(BV^2D)$ Gram computation; `fp64` Cholesky retry ladder).
+- **Symmetry:** The idealized unshrunk zero-jitter objective is $\mathrm{GL}(D)$-invariant (plus common translations); adding isotropic shrinkage $\mu_w I$ breaks full $\mathrm{GL}(D)$ while keeping translation, $O(D)$, and global scale invariance of the scalar loss (via scale-equivariant shrinkage, while absolute floors remain inactive; `global_rad_frac ≈ 0`, `per_sample_rad_frac > 0`).
+- **Two rank boundaries:** $\operatorname{rank}(\Sigma_W) \le B(V-1)$, $\operatorname{rank}(S_B) \le B-1$ (more views never raise between-object rank), and $\operatorname{rank}(\Sigma_{T,\text{raw}}) \le BV-1$ (guaranteed singular for $BV-1 < D$; when $BV-1 \le D$ and the stacked contrast matrix $R$ has full row rank, zero-jitter unshrunk MMSE approaches the constant $1 - (B-1)/D$).
 </details>
 
 ---
 
-### Card 2: `CC-PR` (Coherence Capital) `[Adapted]` — Cheapest Cross-Domain Fallback & Wide Projectors
+### Card 2: [`CC-PR`](docs/losses/cc-pr.md) (Coherence Capital) `[Adapted]` — Cheapest Cross-Domain Fallback & Wide Projectors
 
-- **Use when:** You want one dead-simple, deterministic 10-line loss across an unknown domain, a very wide projector (`D ≥ 1024` where `O(D³)` matrix solves are slow), long-horizon from-scratch `LayerNorm` text (`10k` steps), or generative soft-prefix decoding.
-- **How it works:** Normalizes embeddings onto the unit sphere and combines cross-view cosine alignment with average squared pairwise cosine between different examples inside logarithms (`-log(alignment) + 0.5 * log(pairwise_spread + floor)`). Log-coupling makes the trade-off scale-invariant (`p = 0.5` acts like an elasticity rather than a unit-dependent `λ`). Because small batches make pairwise spread noisy near isotropy, adding a batch-aware floor (~`1/(B−1)` or `1/B`) stops the loss from chasing batch noise while keeping full anti-collapse pressure if representations start collapsing.
+- **Use when:** You want one deterministic 10-line loss across an unknown domain, a wide projector (`D ≥ 1024` where `O(D³)` matrix solves are slow), long-horizon from-scratch `LayerNorm` text (`10k` steps), or soft-prefix generative decoding.
+- **How it works:** Normalizes embeddings onto the unit sphere and combines cross-view cosine alignment with average squared pairwise cosine between different examples inside logarithms (`-log(alignment) + 0.5 * log(pairwise_spread + floor)`). Log-coupling is scale-invariant when spread `≫ floor`; near isotropy, `floor` fixes the local effective weight `p·I_inv/(M_2 + floor)`. Using a batch-aware floor (`"exact_b1"` = `1/(B−1)` default, or `"inv_min_bd"` = `1/min(B, D)`) stabilizes small-batch gradient scaling (`B < D`, where per-sample gradient NSR grows as `~√(D/B)`) while keeping full anti-collapse pressure if representations start collapsing.
 - **Why it helps fast iteration:**
   - **Deterministic, zero SVD, zero random projections:** `O(VBD·min(B, D))`.
-  - **Strongest 10k-step scratch text (`LN`)** (`13.64%` vs. `12.44–12.71%` tuned `SIGReg`/`VISReg`) and **directly verified for soft-prefix generative decoding** (`44.64%` Macro-F1, beating tuned `SIGReg` by `+3.82 pp` and `bge-large` by `+7.39 pp`).
-  - **Batch-aware floor rescues small-batch `LN`:** Changing `1/D` to `1/B` lifted warm-start `LN B=32` by **`+22.50 pp`** (`14.06% → 36.56%`).
+  - **Highest observed 10k-step scratch text mean (`LN`, `floor=0.01`):** `13.64%` vs. `12.43%` tuned `SIGReg` and `12.71%` tuned `VISReg` *(note: both comparators used `BN`, and margins are within the `< 2 pp` uncertainty band)*. **Directly verified for soft-prefix generative decoding (`LN`, `floor=1/D`):** `44.64%` unseen-style Macro-F1 (`+3.82 pp` vs. `SIGReg`, `+7.39 pp` vs. `bge-large`, noting `bge-large` kept higher strict counterfactual accuracy `30.53%` vs. `26.67%`).
+  - **Batch-aware floor rescues small-batch `LN`:** Switching `1/D` to `1/min(B, D)` (`floor="inv_min_bd"`, `1/B` at `B=32`) lifted warm-start `LN B=32` by **`+22.50 pp`** (`14.06% → 36.56%`).
 - **Watch-outs:**
-  - **Never lower `p` to calm small-batch noise** — lowering `p` disables anti-collapse and triggers total rank-1 collapse (`5.1%`). Raise the **floor**, not `p`.
+  - **Never lower `p` to calm small-batch noise** — lowering `p` disables anti-collapse and triggers total rank-1 collapse (`5.1%`). Adjust the **floor**, not `p`.
   - **Avoid `BatchNorm` on scratch small-batch `B=32`** (it collapses directionally; switch to `LayerNorm`).
-  - **2nd-order only → check raw k-NN:** On images, `CC-PR` lags `SIGReg` on raw cosine k-NN (`82.47%` vs. `88.87%`), **but train-fitted z-scoring + $C_w$ whitening recovers `+6.64 pp` to `89.11%`** (closing most of the gap without retraining!).
-- **Evidence:** `[Tested]` on text & events; images tested with `1/D` & `0.01` floors (`1/(B−1)` on images and wide-`D` images are `[Extrapolated]`).
+  - **2nd-order only → check raw k-NN:** On images (`floor=1/D`), `CC-PR` lags `SIGReg` on raw cosine k-NN (`82.47%` vs. `88.87%`), **but train-fitted z-scoring + 2-crop augmentation-noise whitening (`C_w`) recovers `+6.64 pp` to `89.11%`** without retraining.
+- **Evidence:** `[Tested]` on text & events (strongest per-regime numbers used `inv_min_bd`, `inv_sqrt_bd`, or `0.01`; shipped default `"exact_b1"` tested on warm/scratch text and events); images tested with `1/D` & `0.01` floors (`1/(B−1)` on images and wide-`D` images are `[Extrapolated]`).
 
 <details>
 <summary>Math & Literature Provenance (Sharpe 2026 + FroSSL / Rényi-2 Connection)</summary>
 
-- **Original & connection:** Adapted from Sharpe (Dec 2026, non-peer-reviewed manuscript, [The Platonic Manifold](https://coherence.greenloom.org/papers/the-platonic-manifold.pdf)) to multi-view SSL using self-excluded spherical positive coherence $I_{\text{inv}}$ and unbiased $M_2 = \frac{1}{B(B-1)}\sum_{i\neq j}\langle u_i, u_j\rangle^2$.
-- **Algebraic link to FroSSL:** Adding the diagonal terms of the Gram matrix gives $M_2 + \frac{1}{B-1} = \frac{B}{B-1}\|\hat{C}\|_F^2$, so at `f = 1/(B-1)` the regularizer equals $-\log\widehat{\mathrm{PR}}_{\text{batch}} + \text{const}$ (2nd-order matrix Rényi entropy, **FroSSL** lineage, Skean et al., `arXiv:2310.02903`).
-- **Heuristic floors tested:** `1/B` led warm `LN B=32` (`+22.5 pp`), `1/√(BD)` led scratch `LN` (`D/B ≤ 8`) and warm `BN`, while `max(1/D, 2/√(BD) − 1/D)` was the safest drop-in upgrade (worst-case `-0.16 pp` across 16 non-collapsed cells). Note that `1/(B-1)` trailed `1/D` slightly on scratch `LN B=32` (`14.06%` vs. `14.96%`) despite cutting gradient clipping from `100%` to `38.5%`.
+- **Original & connection:** Adapted from Sharpe (Dec 2026, non-peer-reviewed manuscript, [The Platonic Manifold](https://coherence.greenloom.org/papers/the-platonic-manifold.pdf); repo [project-89/platonic-manifolds](https://github.com/project-89/platonic-manifolds)) to multi-view SSL using self-excluded spherical positive coherence $I_{\text{inv}} \in [0, 1]$ and unbiased $M_2 = \frac{1}{B(B-1)}\sum_{i\neq j}\langle u_i, u_j\rangle^2$.
+- **Algebraic link to FroSSL & Sharpe's full PR:** Sharpe's Coherence Capital uses the full batch participation ratio (including diagonal terms). Adding the diagonal gives $M_2 + \frac{1}{B-1} = \frac{B}{B-1}\|\hat{C}\|_F^2$, so `floor="exact_b1"` (`1/(B-1)`) reproduces the full uncentered batch-PR regularizer up to constants (2nd-order matrix Rényi entropy, **FroSSL**, [OFSkean/frossl](https://github.com/OFSkean/frossl), `arXiv:2310.02903`). `1/D` and the other floors are alternative finite-batch heuristics evaluated here.
+- **Heuristic floors tested:** `1/min(B, D)` (`"inv_min_bd"`) led warm `LN B=32` (`+22.5 pp`), `1/√(BD)` (`"inv_sqrt_bd"`) led scratch `LN` (`D/B ≤ 8`) and warm `BN` (`39.01%`), while `max(1/D, 2/√(BD) − 1/D)` (`"const_tan_bd"`) was the safest drop-in upgrade (worst-case `-0.16 pp` across 16 non-collapsed cells). `exact_b1` (`1/(B-1)`) cut scratch `LN B=32` clipping from `100%` to `38.5%` (`14.06%` vs. `14.96%` for `1/D`).
 </details>
 
 ---
 
-### Card 3: `Shared Gaussianization` `[Adapted]` — Zero-Sweep Default for From-Scratch Images
+### Card 3: [`Shared Gaussianization`](docs/losses/shared-gaussianization.md) `[Adapted]` — Zero-Sweep Default for From-Scratch Images
 
 - **Use when:** Training an image encoder (`ViT` / CNN) from scratch on balanced images with high batch size (`B ≥ 256`) and `BatchNorm`, and you want `SIGReg`-grade performance without tuning `λ`.
-- **How it works:** L2-normalize each augmented view and average the views of each image. If views agree, the averaged vector keeps unit length; if they disagree, it shrinks. Multiplying each averaged vector by an independent random Gaussian radius and running a single 1D-sliced normality test enforces **both** view alignment (no shrinkage) and all-order angular spread at once — zero balance weight.
+- **How it works:** L2-normalize each augmented view and average the views of each image (without re-normalizing the centroid). If views agree, the averaged vector keeps unit length; if they disagree, it shrinks. Multiplying each averaged vector by an independent random Gaussian radius and running a single 1D-sliced normality test enforces **both** view alignment (no shrinkage) and all-order angular spread at once — zero balance weight.
 - **Why it helps fast iteration:**
-  - **Practically matches `SIGReg` (`λ=0.02`) on 400-epoch `ImageNette` with zero `λ`:** `90.75%` vs. `91.02%` frozen L2 (`-0.27 pp`, 95% CI `[-0.80, +0.27]`), `90.88%` vs. `90.55%` SGD, `89.27%` vs. `88.87%` raw k-NN, and `91.18%` MLP probe.
+  - **Matches `SIGReg` (`λ=0.02`, official minimal-example default) on 400-epoch `ImageNette` with zero `λ`:** `90.75%` vs. `91.02%` frozen L2 (`-0.27 pp`, 95% CI `[-0.80, +0.27]`), `90.88%` vs. `90.55%` SGD, `89.27%` vs. `88.87%` raw k-NN (`last4`), and `91.18%` MLP probe.
   - **Fast and scales linearly in width `D`:** `~1.6–3.6 ms/step`, `0.06%` clipping, zero patch-norm outlier spikes (`0 / 3,925` images `>3×`).
-- **Watch-outs:** **Do not use as a text or small-batch default.** In our multi-view implementation, it dropped to `24.67%` (`BN`) / `17.66%` (`LN`) on warm text and suffered full backbone collapse on small-batch scratch text (`RankMe = 6.0`) — even with `0%` negative batches. Consistent with a failure mode analyzed in Zhao et al. (`arXiv:2610.10299`), where view-specific nuisance can satisfy the Gaussian test more cheaply than semantic alignment. Also keep the U-statistic **unclamped** (negative finite-sample batch estimates are unbiased and valid; `20.5%` on events caused no instability).
+- **Watch-outs:** **Do not use as a text or small-batch default.** In our multi-view implementation, it dropped to `24.67%` (`BN`) / `17.66%` (`LN`) on warm text and suffered full backbone collapse on small-batch scratch text (`RankMe = 6.0`) — even with `0%` negative batches. Consistent with a failure mode analyzed in Zhao et al. (`arXiv:2610.10299`), where view-specific nuisance can satisfy the Gaussian test more cheaply than semantic alignment. Also keep the U-statistic **unclamped** (negative finite-sample values are valid realizations of the unbiased estimator under independent samples; `20.5%` on events caused no instability).
 - **Evidence:** `[Tested]` on ImageNette, warm/scratch text, and events.
 
 <details>
 <summary>Math & Literature Provenance (Zhao et al., arXiv:2610.10299)</summary>
 
-- **Original paper:** Zhao, Chen, Zhang, Zou & Che (Oct 2026), *Shared Gaussianization*, `arXiv:2610.10299` (two-view construction, random $\chi_D$ radius on unit view centroid $\bar{u}_b$, unclamped off-diagonal U-statistic, and nuisance-preference analysis).
-- **Our adaptation:** Extended to $V > 2$ views with symmetric trapezoidal Epps–Pulley quadrature on $[-3, 3]$ (`17` knots, `M=1024`, `batch_scale=1.0`, `fp64` internal, isolated RNGs). Note: the off-diagonal estimator is unbiased for this discretized quadrature objective under independence, rather than literally matching Zhao et al.'s Monte Carlo frequency sampling. Complexity: $O(VBD + BDM + BMK)$.
+- **Original paper:** Zhao, Chen, Zhang, Zou & Che (Oct 2026), *Shared Gaussianization*, `arXiv:2610.10299` (two-view construction, random $\chi_D$ radius on the unnormalized mean of unit-normalized views $\bar{u}_b$, unclamped off-diagonal U-statistic, and nuisance-preference analysis).
+- **Our adaptation:** Extended to $V > 2$ views with symmetric trapezoidal Epps–Pulley quadrature on `[-3, 3]` (`17` nonnegative knots on `[0, 3]`, equivalent to a `33`-knot symmetric grid, `M=1024`, `batch_scale=1.0`, `fp64` internal, optional independent RNG generators). Note: the raw off-diagonal estimator is unbiased for this discretized quadrature objective under independent samples (not literally matching Zhao et al.'s Monte Carlo frequency sampling; `BatchNorm` can couple samples). Complexity: $O(VBD + BDM + BMK)$.
 </details>
 
 ---
 
 ## 4. Part II — When Tuning or Specialized Objectives Are Worth It
 
-### Peak Balanced From-Scratch Images → **`SIGReg` (LeJEPA, `λ = 0.02`)** `[Paper | Tested]`
+### Peak Balanced From-Scratch Images → [**`SIGReg`**](docs/losses/sigreg.md) (LeJEPA, `λ = 0.02`) `[Paper | Tested]`
 - **When to switch:** Balanced natural images, `BatchNorm`, high batch (`B ≥ 256`), and you care about peak frozen linear (`91.02%`), MLP (`91.63%`), and $C_w$-whitened k-NN (`90.82%` val-selected / `91.08%` hindsight-best) with zero patch-norm outliers.
 - **Why:** All-order 1D-sliced Gaussian regularization keeps the top-layer spectrum compact (`L12 PR ≈ 35` vs. `92` for `MMSE-LW`), aligning well with coarse object classes; `λ = 0.02` worked out-of-the-box on `ImageNette`.
 - **Why not universal:** Scales its penalty by batch size `B` (shifting optimal `λ` across batch sizes and risking zero-norm collapse at small `B`), degrades `-15.6 pp` under `LayerNorm` on warm text (`100%` clipping), and watch integration range across codebases (`[-3, 3]` vs. `[0, 3]` differs by a factor of `2×`!).
 
-### `VISReg` (`λ = 0.6`) — Tuned Gaussian Matching for Long-Tail Images `[Paper | Tested]`
+### [`VISReg`](docs/losses/visreg.md) (`λ = 0.6`) — Tuned Gaussian Matching for Long-Tail Images `[Paper | Tested]`
 - **What it is:** A Euclidean Gaussian-matching objective (Wu et al., `arXiv:2606.02572`) that splits regularization into three explicit terms — per-dimension centering, variance restoration (preventing vanishing gradients near zero), and 1D Sliced 2-Wasserstein shape matching with `stop_grad(σ)` (`scale : shape : center` = `1:1:1` or shape-heavy `0.5:2:0.5`).
-- **When to pick it:** Skewed / long-tail image datasets (`Galaxy10`, `ImageNet-LT`, medical/wild imagery) where clustering methods like `DINO` collapse (`5.1%` vs. `35.1%` for `VISReg` on `ImageNet-LT`, `[Paper result]`), and you want peak linear probe accuracy (`80.92%` on `Galaxy10`, single-seed `82.58%`) and are willing to tune `λ` and component weights.
-- **Watch-out:** **3 of 8 `VISReg` runs across `ImageNette` and `Galaxy10` suffered severe temporary mid-training online accuracy dips** (e.g., `71.5% → 9.9% → 86.3%`), and warm-start text showed wide seed spread (`35.1–41.5%`). If you want crash-free long-tail stability without tuning `λ`, use **`Spherical log-SWD`** below.
+- **When to pick it:** Skewed / long-tail image datasets (`Galaxy10`, `ImageNet-LT`, medical/wild imagery) where clustering methods like `DINO` collapse (`5.1%` vs. `35.1%` for `VISReg` on `ImageNet-LT`, `[Paper result]`), and you want high linear probe accuracy (`80.92 ± 2.35%` on `Galaxy10`, unresolved vs. `Spherical log-SIGReg` `80.55%`) and are willing to tune `λ` and component weights.
+- **Watch-out:** **3 of 8 `VISReg` runs across `ImageNette` and `Galaxy10` suffered temporary mid-training online accuracy dips (`> 10 pp`)** (e.g., `71.5% → 9.9% → 86.3%`), and warm-start text showed wide seed spread (`35.1–41.5%`). If you want crash-free long-tail stability without tuning `λ`, use **`Spherical log-SWD`** below.
 
-### `Spherical log-SWD` (`p = 0.5, f = 0.01`) — Zero-`λ` Stability for Long-Tail Images & Long Runs `[Our formulation | Tested]`
-- **What it is:** Projects embeddings onto the rescaled unit sphere $\sqrt{D}\,S^{D-1}$ (zero radial gradient) and couples spherical view agreement with 1D Sliced 2-Wasserstein distance (`SWD²` — matching sorted 1D projections to $\mathcal{N}(0, 1)$ quantiles) in log space: $-\log I_{\text{inv}} + p\log(\mathrm{SWD}^2 + 0.01)$. Because `SWD²` is always strictly positive on finite batches, it **never hits a zero-clamp floor**.
+### [`Spherical log-SWD`](docs/losses/spherical-log-swd.md) (`p = 0.5, f = 0.01`) — Zero-`λ` Stability for Long-Tail Images & Long Runs `[Our formulation | Tested]`
+- **What it is:** Projects embeddings onto the rescaled unit sphere $\sqrt{D}\,S^{D-1}$ (zero per-sample radial gradient) and couples spherical view agreement with 1D Sliced 2-Wasserstein distance (`SWD²` — matching sorted 1D projections to $\mathcal{N}(0, 1)$ quantiles) in log space: $-\log I_{\text{inv}} + p\log(\mathrm{SWD}^2 + 0.01)$. Because `SWD²` has no zero-clamping step, it avoids the clamp-induced gradient suppression of `Spherical log-SIGReg`.
 - **When to pick it:**
-  - **Long-tail images without tuning `λ`:** Transferred zero-retune from text to `Galaxy10` with **0/16 crashes across all image runs**, leading class-balanced **Macro-F1 (`79.11%`)** and **k-NN (`73.51%`)** (matching `VISReg` linear top-1 within CI at `80.36%`). *(Note: `MMSE-LW` is not yet tested on long-tail images.)*
-  - **Long-horizon training (`10k–20k` steps):** Tight seed stability on `10k` warm-start `BN` text (`38.6%` vs. `CC-PR BN` `37.5%` and high-variance `VISReg` `35.1–41.5%`), and **beat `Spherical log-SIGReg` by `+4.2–4.7 pp` on `20k` scratch `LN` text**.
-- **Watch-out:** Optimal exponent `p` flips on from-scratch `BatchNorm` text (`p = 0.5` for images & warm-start vs. `p = 0.25` for scratch `BN`); on balanced images, raw cosine k-NN (`86.57%`) trails `Spherical log-SIGReg` (`88.20%`) and `SIGReg` (`88.87%`).
+  - **Long-tail images without tuning `λ`:** Transferred zero-retune from text to `Galaxy10` with **0/4 dips (`0/16` across all spherical image runs)**, posting the highest observed class-balanced **Macro-F1 (`79.11%`)** and **k-NN (`73.51%`)** (all within `< 2 pp` of `VISReg` / `Spherical log-SIGReg`; linear top-1 `80.36%`). *(Note: `MMSE-LW` is not yet tested on long-tail images.)*
+  - **Long-horizon training (`10k–20k` steps):** Tight stability on `10k` warm-start `BN` text (`38.59%` vs. `CC-PR BN` `37.53%` and high-variance `VISReg` `35.1–41.5%`), and **beat `Spherical log-SIGReg` by `+4.2–4.7 pp` counterfactual accuracy on `20k` scratch `LN` text**.
+- **Watch-out:** Optimal exponent `p` flips on from-scratch `BatchNorm` text (`p = 0.5` for images, warm-start, & `20k` scratch `LN` vs. `p = 0.25` for scratch `BN`); warm-start `LN` text is weak (`26.2–29.2%`); on balanced images, raw cosine k-NN (`86.57%`) trails `Spherical log-SIGReg` (`88.20%`) and `SIGReg` (`88.87%`).
 
-### `Spherical log-SIGReg` (`p = 0.5, f = 0.01`) — Spherical Characteristic-Function Alternative `[Our formulation | Tested]`
-- **What it is:** Same spherical log-ratio skeleton as `Spherical log-SWD`, but replaces sorted 1D quantile matching (`SWD²`) with an unbiased off-diagonal 1D **Epps–Pulley characteristic-function test** (`EP_unb`, clamped $\ge 0$ per view) on $\sqrt{D}\,S^{D-1}$. Closely related to **SPHERE-JEPA / SUSReg** (`arXiv:2605.26900`) and **PolarReg** (`arXiv:2611.31216`), differing via log-ratio coupling rather than additive `λ`.
+### [`Spherical log-SIGReg`](docs/losses/spherical-log-sigreg.md) (`p = 0.5, f = 0.01`) — Spherical Characteristic-Function Alternative `[Our formulation | Tested]`
+- **What it is:** Same spherical log-ratio skeleton as `Spherical log-SWD`, but replaces sorted 1D quantile matching (`SWD²`) with an off-diagonal 1D **Epps–Pulley characteristic-function test** (`EP_unb`, clamped $\ge 0$ per view) on $\sqrt{D}\,S^{D-1}$. Closely related to **SPHERE-JEPA / SUSReg** (`arXiv:2605.26900`) and **PolarReg** (`arXiv:2611.31216`), differing via log-ratio coupling rather than additive `λ`.
 - **How it differs from `Spherical log-SWD` (when to pick which):**
-  - **Prefer `Spherical log-SIGReg`** when you care about **raw cosine k-NN on images** (`88.20%` vs. `86.57%` on `ImageNette`; `80.55%` L2 & `73.25%` k-NN on `Galaxy10`, `0` crashes) or `10k` warm-start `BN` stability (`38.5%`).
-  - **Prefer `Spherical log-SWD`** on **long from-scratch `LayerNorm` runs** (`20k` steps), where `EP_unb` hits its per-view zero clamp (`34–58%` of views late in training) and weakens spread pressure (`-4.2` to `-4.7 pp` behind `Spherical log-SWD`).
-- **Watch-out:** Same initialization sensitivity for `p`: lowering `p` from `0.5 → 0.25` lifts scratch `BN` text (`8.6% → 14.3%`) while hurting warm-start `BN` by `-4.0 pp`.
+  - **Prefer `Spherical log-SIGReg`** when you care about **raw cosine k-NN on balanced images** (`88.20%` vs. `86.57%` on `ImageNette`; `80.55%` L2 & `73.25%` k-NN on `Galaxy10`, `0/4` dips) or `10k` warm-start `BN` stability (`38.51%`).
+  - **Prefer `Spherical log-SWD`** on **long from-scratch `LayerNorm` runs (`20k` steps)**, where `Spherical log-SWD` led counterfactual accuracy by **`+4.2` to `+4.7 pp`** (`Spherical log-SIGReg` compressed backbone rank more strongly, and on images/events its per-view `EP_unb` clamp fired on `34–58%` / `69–90%` of views).
+- **Watch-out:** Same initialization sensitivity for `p`: lowering `p` from `0.5 → 0.25` lifts scratch `BN` text (`8.6% → 14.3%`) while hurting warm-start `BN` by `-4.0 pp`. Collapses on scratch `BN B=32` (`RankMe = 10.0`).
 
-### Whitened / Spectral k-NN Readouts → **`Log-Det SNR` (Wilks' $\Lambda$ + Cluster LW)** `[Our formulation | Tested]`
+### Whitened / Spectral k-NN Readouts → [**`Log-Det SNR`**](docs/losses/logdet-snr.md) (Wilks' $\Lambda$ + Cluster LW) `[Our formulation | Tested]`
 - **When to switch:** When your downstream pipeline allows fitting a cheap unsupervised feature transform (z-scoring or 2-crop augmentation-noise whitening $C_w$) on frozen training embeddings.
 - **Why:** Unlike bounded `MMSE-LW`, `Log-Det SNR` continues rewarding high-SNR directions logarithmically (edging `MMSE-LW` on warm `BN` text `39.99%` vs. `39.27%`). On images, its raw k-NN looked poor (`83.11%`), **yet train-fitted $C_w$ / PCA whitening lifted it by `+5.30 pp` to `88.41%`**, flipping it cleanly ahead of `MMSE-LW` (`86.80%`). Watch gradient clipping (`11.2%` on images) and `>3×` pre-LN patch outliers.
 
-### Deterministic Higher-Order Spread (Moderate `BN` Batch `B ≤ 256`) → **`Angular Log-MMD` (`t = 2/3`)** `[Our formulation | Tested]`
+### Deterministic Higher-Order Spread (Moderate `BN` Batch `B ≤ 256`) → [**`Angular Log-MMD`**](docs/losses/angular-log-mmd.md) (`t = 2/3`) `[Our formulation | Tested]`
 - **When to switch:** You want deterministic, slice-free higher-order angular uniformity on `BatchNorm` at `B ≤ 256` (`38.64%` warm `BN B=128`, `35.76%` warm `BN B=32`, `99.15%` Event core F1). Uses the Wang & Isola (`2020`) Gaussian kernel with `t = 2/3` and exact closed-form uniform baseline subtraction (`log_eps = 0.01`). Avoid under `LayerNorm` (`-5.5` to `-11 pp` vs. `CC-PR LN`).
 
 ### Outside Multi-View Invariance (No Clean Augmentations or Clean Negatives Available)
 - **Augmentations distort target semantics** *(common in video, world models, medical/raw time series, or fine-grained spatial tasks)*: Use **masked/future latent prediction (`I-JEPA`, `V-JEPA`, `LeWorldModel` [`arXiv:2603.19312`])** or **masked reconstruction (`MAE`)** instead of multi-view invariance. `[Paper | Extrapolated]`
-- **Clean negatives available / instance-level retrieval:** Use **contrastive `InfoNCE` / `SimCLR`** (or pairwise sigmoid **`SigLIP`** when paired multimodal supervision is available). In our text benchmark, external pretrained `bge-large` led on instance-level retrieval (`56.2%` vs. `53.5%` `MMSE-LW`) while `MMSE-LW` edged it on canonical cross-modal retrieval (`39.4%` vs. `38.4%`, noting warm-start BERT and a small linear alignment map).
+- **Clean negatives available / instance-level retrieval:** Use **contrastive [`InfoNCE` / `SimCLR`](docs/losses/infonce.md)** (or pairwise sigmoid **`SigLIP`** when paired multimodal supervision is available). In our text benchmark, external pretrained `bge-large` (`56.2%`) exceeded `MMSE-LW` (`53.5%`) and roughly tied `CC-PR BN` (`56.4%`) on multi-style retrieval, while `MMSE-LW` edged `bge-large` on canonical cross-modal retrieval (`39.4%` vs. `38.4%`, noting warm-start BERT and a small linear alignment map).
 
 ### Bonus Practical Note: Downstream Generative Decoding (`LoRA` vs. Orthogonal `OFTv2`) `[Tested]`
 If your downstream pipeline decodes text from frozen SSL embeddings via a soft-prefix LLM adapter, **keep additive `LoRA` (`r=16`) as your default** over parameter-matched orthogonal rotations (`OFTv2`, `b=64`, Qiu et al. 2025):
@@ -211,14 +216,14 @@ If your downstream pipeline decodes text from frozen SSL embeddings via a soft-p
 
 ## 5. Six Silent Failures That Can Invalidate an Experiment (and How to Catch Them)
 
-1. **Eight views of one example are still one example (small-batch covariance degeneracy):** If `B = 32` distinct objects with `V = 8` crops enter a `D = 256` projector, an unshrunk covariance loss literally hits a constant and stops learning (`3.2%`) without throwing a single `NaN`. *Check:* compare `B × V` and `B` against `D`; use shrinkage (`MMSE-LW`), spherical `CC-PR`, or shrink `D`.
-2. **A healthy projector can send conflicting gradients back into the encoder (`BN` vs. `LN`):** Under `LayerNorm`, `SIGReg` variants looked fine on projector metrics yet sent updates that locally *worsened* view agreement at backbone Layer 12 (costing `8–15.6 pp`). *Check:* always verify `BN` vs. `LN` explicitly, or log top-layer invariance gradient cosines.
-3. **High effective rank (`RankMe`) and `99.9%` view retrieval can still hide semantic damage:** On 400-ep images, `MMSE-LW` hit `RankMe = 246/256` while trailing `SIGReg` (`64/256`) by `2 pp`. On 5k Event streams, `MMSE-LW` hit `99.93%` view retrieval while final-layer rare-factor F1 fell from `99.0%` (`random_init`) to `42.3%` — even though **Layer 2 still kept `95.3%` aggregate compositional F1**! *Check:* always log `random_init`, classical controls, and intermediate layers (`L2/L6`, `L3/L6/L9/L12`).
+1. **Eight views of one example are still one example (small-batch covariance degeneracy):** If `B = 32` distinct objects with `V = 8` crops enter a `D = 256` projector, an unshrunk **MMSE/Pillai** covariance loss approaches a near-constant with negligible learning signal (`3.2%`, while unshrunk log-det diverges instead) without throwing a `NaN`. *Check:* compare `B × V` and `B` against `D`; use cluster shrinkage (`MMSE-LW`), spherical `CC-PR`, or shrink `D`.
+2. **A healthy projector can send conflicting gradients back into the encoder (`BN` vs. `LN`):** Under `LayerNorm`, `SIGReg` variants looked fine on projector metrics yet sent updates that locally *worsened* view agreement at backbone Layer 12 (negative invariance descent $S_{\text{inv}} = 1 + \rho c < 0$, costing `8–15.6 pp`). *Check:* always verify `BN` vs. `LN` explicitly, or log top-layer invariance descent $S_{\text{inv}}$.
+3. **High effective rank (`RankMe`) and `99.9%` view retrieval can still hide semantic damage:** On 400-ep images, `MMSE-LW` hit `RankMe = 246/256` while trailing `SIGReg` (`64/256`) by `2 pp`. On 5k Event streams, `MMSE-LW` hit `99.93%` view retrieval while final-layer rare-factor F1 fell from `99.0%` (`random_init`) to `42.3%` — while **Layer 2 degraded far less (`95.3%` aggregate compositional F1; layer-matched `random_init` at L2 not archived)**. *Check:* always log `random_init`, classical controls, and intermediate layers (`L2/L6`, `L3/L6/L9/L12`).
 4. **Raw evaluation metrics can misrank healthy encoders:**
    - **Same-register lexical trap:** Untrained `BERT-small` scored **`27.4%`** on same-style text retrieval — beating healthy trained encoders (`18–20%`) and tricking naive dev selection into picking rank-1 collapsed checkpoints. Always validate cross-style/cross-register or gate dev selection by rank.
    - **k-NN & attention-sink traps:** Train-fitted z-scoring / 2-crop $C_w$ whitening lifted `CC-PR` image k-NN by **`+6.64 pp`** (`82.5% → 89.1%`) and `Log-Det SNR` by **`+5.30 pp`** (`83.1% → 88.4%`) without retraining. On two tested pre-RMSNorm causal `Qwen3` models, token-0 attention sinks took `94%–99.9%` of energy; dropping token 0 gained `+14.9–27.6 pp` over raw mean, and per-channel z-scoring of plain mean added another `+3.5–8.2 pp` while staying safe post-RMSNorm.
 5. **Post-LayerNorm hides residual-stream outlier spikes:** On frozen `ViT-S/8`, `MMSE-LW` and `Log-Det SNR` developed `>3×` patch-norm spikes at `L9–L12` (`4–206 / 3,925` images vs. `0` in `SIGReg`/`Shared Gaussianization`/`CC-PR`), yet reading post-LayerNorm (`norm=True`) compressed all ratios near `1.0` and reversed the sign. The exact same masking appeared in LLM adapter diagnostics (`OFTv2` vs. `LoRA` middle-layer vs. post-RMSNorm `L36`). *Check:* inspect pre-normalization residual streams when debugging token/patch anomalies.
-6. **Scale-invariant losses still drift in effective step size:** Even with zero radial gradient, angular step size scales inversely with squared norm under SGD (in our image runs, projector norms drifted `5.5×` across arms — a `33×` idealized factor). And an open-loop replay of another seed's recorded weight trajectory captured `93–95%` of a closed-loop gradient-ratio controller's gain (`+0.18 pp` from live feedback), suggesting weight schedules matter more than live per-batch control.
+6. **Scale-invariant losses still drift in effective step size:** Even with zero radial gradient, angular step size scales as `~η/‖z‖²` under SGD (closer to `1/‖z‖` under AdamW). In our image runs, projector norms drifted **`5.5–5.75×`** across arms — a **`30–33×`** idealized SGD factor. And an open-loop replay of another seed's recorded weight trajectory captured `93–95%` of a closed-loop gradient-ratio controller's gain (`+0.18 pp` from live feedback), suggesting weight schedules matter more than live per-batch control.
 
 ---
 
@@ -252,7 +257,7 @@ Before trusting a new SSL run, log:
 ### 7.2 Not Benchmarked Head-to-Head Here
 
 - **Nash-MTL / MGDA** ([arXiv:2202.01017](https://arxiv.org/abs/2202.01017), [arXiv:1810.04650](https://arxiv.org/abs/1810.04650)) — late in SSL, alignment and spread gradients become nearly orthogonal, widening the Pareto-stationary weight corridor so local gradient geometry stops selecting a specific operating point.
-- **MMCR / Centered Spherical MMCR** ([arXiv:2303.03307](https://arxiv.org/abs/2303.03307), [arXiv:2406.09366](https://arxiv.org/abs/2406.09366), [arXiv:2611.22158](https://arxiv.org/abs/2611.22158)) — relies on GPU SVD (slower and numerically trickier near repeated singular values than Cholesky) and hits a simplex false-negative regime when `B ≤ D + 1`.
+- **MMCR / Centered Spherical MMCR / Centroid Spectral Coupling** ([arXiv:2303.03307](https://arxiv.org/abs/2303.03307), [arXiv:2406.09366](https://arxiv.org/abs/2406.09366), [arXiv:2611.22158](https://arxiv.org/abs/2611.22158)) — relies on GPU SVD (slower and numerically trickier near repeated singular values than Cholesky) and hits a simplex false-negative regime when `B ≤ D + 1`.
 - **SADL / SACReg** ([arXiv:2611.21596](https://arxiv.org/abs/2611.21596), [arXiv:2609.35288](https://arxiv.org/abs/2609.35288)) — directly target backbone collapse behind `BatchNorm` projectors, at the cost of extra tuning weights and backbone covariance overhead.
 - **DINO / DINOv2** ([arXiv:2104.14294](https://arxiv.org/abs/2104.14294), [arXiv:2304.07193](https://arxiv.org/abs/2304.07193)) — strong large-scale vision standard, but relies on EMA/Sinkhorn/temperature schedules and is reported to collapse on severe long-tail data (`ImageNet-LT` in [arXiv:2606.02572](https://arxiv.org/abs/2606.02572)).
 - **VICReg & Barlow Twins** ([arXiv:2105.04906](https://arxiv.org/abs/2105.04906), [arXiv:2103.03230](https://arxiv.org/abs/2103.03230)) — classic `O(BD²)` 2nd-order baselines with multiple sensitive loss weights; we did not run matched comparisons against them here.
@@ -261,7 +266,7 @@ Before trusting a new SSL run, log:
 
 ## 8. Drop-In PyTorch Implementations
 
-Every loss in this guide is implemented in [`losses/`](losses/) with **PyTorch as the only dependency** and a single unified contract: pass `views` of shape `(V, B, D)` (`V` augmented views, `B` examples, `D` projector width without final normalization) and get back a `float32` scalar loss (AMP autocast is disabled internally where needed):
+The ten reference losses below are implemented in [`losses/`](losses/) with **PyTorch as the only dependency** and a single unified contract: pass `views` of shape `(V, B, D)` (`V` augmented views, `B` examples, `D` projector width without final normalization; `D ≥ 2` for `AngularLogMMDLoss`) and get back a `float32` scalar loss (AMP autocast is disabled internally where needed):
 
 ```python
 import torch
@@ -275,40 +280,40 @@ loss, metrics = criterion(views, return_metrics=True) # metrics: alpha_lw, chol_
 loss.backward()
 ```
 
-| Loss | Module & Class | Provenance | Precision | Official / Upstream Reference Repo |
-| :--- | :--- | :--- | :---: | :--- |
-| **`MMSE-LW`** | [`losses/covariance_snr.py`](losses/covariance_snr.py) · `MMSELWLoss` | `[Our formulation]` | `fp64` | Classical MANOVA Pillai's trace + cluster LW *(no single upstream repo)* |
-| **`Log-Det SNR`** | [`losses/covariance_snr.py`](losses/covariance_snr.py) · `LogDetSNRLoss` | `[Our formulation]` | `fp64` | Classical Wilks' $\Lambda$ + cluster LW *(no single upstream repo)* |
-| **`CC-PR`** | [`losses/spherical.py`](losses/spherical.py) · `CCPRLoss` | `[Adapted]` | `fp32` | [Sharpe (2026)](https://coherence.greenloom.org/papers/the-platonic-manifold.pdf); FroSSL link: [OFSkean/frossl](https://github.com/OFSkean/frossl) |
-| **`Spherical log-SWD`** | [`losses/spherical.py`](losses/spherical.py) · `SphericalLogSWDLoss` | `[Our formulation]` | `fp32` | Uses 1D SWD from [altoslabs/visreg](https://github.com/altoslabs/visreg) |
-| **`Spherical log-SIGReg`** | [`losses/spherical.py`](losses/spherical.py) · `SphericalLogSIGRegLoss` | `[Our formulation]` | `fp32` | Uses Epps–Pulley CF test from [galilai-group/lejepa](https://github.com/galilai-group/lejepa) |
-| **`Angular Log-MMD`** | [`losses/spherical.py`](losses/spherical.py) · `AngularLogMMDLoss` | `[Our formulation]` | `fp64` | Wang & Isola kernel (`t=2/3`): [SsnL/align_uniform](https://github.com/SsnL/align_uniform) |
-| **`Shared Gaussianization`** | [`losses/gaussian.py`](losses/gaussian.py) · `SharedGaussianizationLoss` | `[Adapted]` | `fp64` | Paper: [arXiv:2610.10299](https://arxiv.org/abs/2610.10299) *(no official repo published yet)* |
-| **`SIGReg`** | [`losses/gaussian.py`](losses/gaussian.py) · `SIGRegLoss` | `[Paper]` | `fp32` | Official: [galilai-group/lejepa](https://github.com/galilai-group/lejepa) · [stable-pretraining](https://github.com/galilai-group/stable-pretraining) |
-| **`VISReg`** | [`losses/gaussian.py`](losses/gaussian.py) · `VISRegLoss` | `[Paper]` | `fp32` | Official: [altoslabs/visreg](https://github.com/altoslabs/visreg) |
-| **`InfoNCE` / `SimCLR`** | [`losses/contrastive.py`](losses/contrastive.py) · `InfoNCELoss` | `[Paper]` | `fp32` | Official: [google-research/simclr](https://github.com/google-research/simclr) |
+| Loss | Deep Dive | Module & Class | Provenance | Precision | Official / Upstream Reference Repo |
+| :--- | :--- | :--- | :--- | :---: | :--- |
+| **`MMSE-LW`** | [Full analysis →](docs/losses/mmse-lw.md) | [`losses/covariance_snr.py`](losses/covariance_snr.py) · `MMSELWLoss` | `[Our formulation]` | `fp64` | Classical MANOVA Pillai's trace + cluster LW *(no single upstream repo)* |
+| **`Log-Det SNR`** | [Full analysis →](docs/losses/logdet-snr.md) | [`losses/covariance_snr.py`](losses/covariance_snr.py) · `LogDetSNRLoss` | `[Our formulation]` | `fp64` | Classical Wilks' $\Lambda$ + cluster LW *(no single upstream repo)* |
+| **`CC-PR`** | [Full analysis →](docs/losses/cc-pr.md) | [`losses/spherical.py`](losses/spherical.py) · `CCPRLoss` | `[Adapted]` | `fp32` | [Sharpe (2026)](https://coherence.greenloom.org/papers/the-platonic-manifold.pdf); FroSSL link: [OFSkean/frossl](https://github.com/OFSkean/frossl) |
+| **`Spherical log-SWD`** | [Full analysis →](docs/losses/spherical-log-swd.md) | [`losses/spherical.py`](losses/spherical.py) · `SphericalLogSWDLoss` | `[Our formulation]` | `fp32` | Uses 1D SWD from [altoslabs/visreg](https://github.com/altoslabs/visreg) |
+| **`Spherical log-SIGReg`** | [Full analysis →](docs/losses/spherical-log-sigreg.md) | [`losses/spherical.py`](losses/spherical.py) · `SphericalLogSIGRegLoss` | `[Our formulation]` | `fp32` | Uses Epps–Pulley CF test from [galilai-group/lejepa](https://github.com/galilai-group/lejepa) |
+| **`Angular Log-MMD`** | [Full analysis →](docs/losses/angular-log-mmd.md) | [`losses/spherical.py`](losses/spherical.py) · `AngularLogMMDLoss` | `[Our formulation]` | `fp64` / `fp32` | Wang & Isola kernel (`t=2/3`): [SsnL/align_uniform](https://github.com/SsnL/align_uniform) |
+| **`Shared Gaussianization`** | [Full analysis →](docs/losses/shared-gaussianization.md) | [`losses/gaussian.py`](losses/gaussian.py) · `SharedGaussianizationLoss` | `[Adapted]` | `fp64` | Paper: [arXiv:2610.10299](https://arxiv.org/abs/2610.10299) *(no official repo published yet)* |
+| **`SIGReg`** | [Full analysis →](docs/losses/sigreg.md) | [`losses/gaussian.py`](losses/gaussian.py) · `SIGRegLoss` | `[Paper]` | `fp32` | Official: [galilai-group/lejepa](https://github.com/galilai-group/lejepa) · [stable-pretraining](https://github.com/galilai-group/stable-pretraining) |
+| **`VISReg`** | [Full analysis →](docs/losses/visreg.md) | [`losses/gaussian.py`](losses/gaussian.py) · `VISRegLoss` | `[Paper]` | `fp32` | Official: [altoslabs/visreg](https://github.com/altoslabs/visreg) |
+| **`InfoNCE` / `SimCLR`** | [Full analysis →](docs/losses/infonce.md) | [`losses/contrastive.py`](losses/contrastive.py) · `InfoNCELoss` | `[Paper]` (`V=2`) / `[Adapted]` (`V>2`) | `fp32` | Official: [google-research/simclr](https://github.com/google-research/simclr) |
 
-### What We Changed vs. Original Formulations (and How It Removed Hyperparameters)
+### What We Changed vs. Original Formulations (and How It Reduced Hyperparameters)
 
-`SIGRegLoss`, `VISRegLoss`, and `InfoNCELoss` are faithful paper implementations included as baselines (links above). For the seven `[Adapted]` and `[Our formulation]` objectives, every change was made for one reason: **removing loss-weight sweeps and batch-size / normalization fragility**:
+`SIGRegLoss`, `VISRegLoss`, and two-view `InfoNCELoss` are faithful paper implementations included as baselines (links above). For the seven `[Adapted]` and `[Our formulation]` objectives, changes targeted **reducing loss-weight sweeps and batch-size / normalization fragility**:
 
-| Loss | Starting Point | What We Changed / Added | Why & Which Hyperparameters Disappeared |
+| Loss | Starting Point | What We Changed / Added | Why & Which Hyperparameters Were Reduced |
 | :--- | :--- | :--- | :--- |
-| **`MMSE-LW`** | Classical Pillai's trace (`DeepLDA`, `W-MSE`, `CorInfoMax`) & additive covariance losses (`VICReg` / `Barlow Twins`) | Single bounded noise-to-total ratio `(1/D) tr((Σ̃_W + S_B)⁻¹ Σ̃_W)` + **analytical object-clustered Ledoit–Wolf shrinkage** on `Σ_W` only (detached `α_LW`, differentiable `μ_w`, `fp64` Cholesky retry floor). | **Removed `λ` and manual ridge `ε`.** Putting signal and view-noise in one dimensionless ratio eliminates balance weights; analytical cluster shrinkage adapts automatically when `B·V ≤ D` (`3.2% → 16.4%` at `B=32`) and stays scale-equivariant across `BN` and `LN`. |
-| **`Log-Det SNR`** | Classical Wilks' $\Lambda$ / `CorInfoMax` (additive weights + fixed log-det jitter) | Single scale-invariant log-ratio `-(1/D) log(det(Σ̃_W + S_B) / det(Σ̃_W))` via `fp64` Cholesky diagonals + same analytical cluster LW shrinkage on `Σ_W`. | **Removed `λ` and manual jitter `ε`.** Keeps zero tunable weights while continuing to reward high-SNR directions logarithmically (pairs well with feature whitening for k-NN). |
-| **`CC-PR`** | Sharpe (2026) single-batch coherence with fixed `1/D` floor (related to `FroSSL`) | Adapted to multi-view SSL with self-excluded `I_inv` and unbiased `M_2` in **log-ratio form** (`p = 0.5`); replaced fixed `1/D` with a **batch-aware floor** (`1/(B−1)` exact batch-PR / FroSSL form, or `1/min(B,D)` / `1/√(BD)`). | **Removed unit-dependent `λ` and per-batch-size retuning.** Log-coupling makes the trade-off scale-invariant; setting the floor analytically from `(B, D)` stops small-batch `O(1/B)` noise chasing (`+22.5 pp` at warm `LN B=32`) without lowering `p` (which causes rank-1 collapse). |
-| **`Spherical log-SWD`** | Official `VISReg` (`λ`, `scale`, `shape`, `center` weights in Euclidean space) | Projected embeddings onto `√D · S^{D−1}` (zero radial gradient) and coupled 1D `SWD²` with spherical `I_inv` in **log space** (`-log(I_inv) + p · log(SWD² + 0.01)`). | **Removed `λ`, `scale_weight`, and `center_weight` (4 weights → fixed `p = 0.5`).** Sphere projection blocks zero-norm collapse and `LN` radial conflict automatically; transferred from text to `ImageNette` and `Galaxy10` with zero retuning and 0/16 crashes *(caveat: `p = 0.25` helps scratch `BN` text)*. |
-| **`Spherical log-SIGReg`** | Official `SIGReg` (Euclidean MSE + `B`-scaled plug-in Epps–Pulley + additive `λ`) | Projected onto `√D · S^{D−1}`, replaced `B`-scaled plug-in EP with an **unbiased off-diagonal U-statistic** (dropping the `B` multiplier), and coupled in **log space** (`p = 0.5, log_eps = 0.01`). | **Removed `λ` and batch-size `B`-scaling drift.** Debiasing and dropping the `B` factor stabilizes across batch sizes, while sphere projection eliminates `LN` radial conflict *(caveat: per-view zero-clamping lags `SWD` on 20k `LN` scratch runs)*. |
-| **`Angular Log-MMD`** | Parakhin et al. (2026) full Wristband (`λ_rad`, `λ_mom`, MC calibration) & Wang–Isola (`t = 2`, additive weight) | **Dropped the radial branch** (which took `99.2–99.9%` of gradient norm in our 5-image impl.), kept the Wang–Isola kernel at `t = 2/3` with **exact closed-form `_0F_1` uniform baseline** in `fp64`, coupled in **log space**. | **Removed `λ`, `λ_rad`, `λ_mom`, slice count `M`, and MC calibration.** Eliminated radial takeover (`+3.9` to `+35.7 pp` over our full variant) and yields a deterministic, slice-free higher-order loss for `BN` batches (`B ≤ 256`). |
-| **`Shared Gaussianization`** | Zhao et al. (2026) 2-view Shared Gaussianization (MC frequency sampling) | Extended to **arbitrary `V ≥ 2` views**, using deterministic symmetric trapezoidal quadrature on `[-3, 3]` (`17` knots, `fp64`), **unclamped** off-diagonal U-statistic, `batch_scale = 1.0`, and isolated RNG streams. | **Zero `λ` by construction + removed frequency-sampling tuning.** Centroid norm shrinkage couples alignment and spread inside one normality test; keeping the U-stat unclamped preserves unbiasedness and matches tuned `SIGReg` (`λ = 0.02`) on `ImageNette` untuned. |
+| **`MMSE-LW`** | Classical Pillai's trace (`DeepLDA`, related to `W-MSE` / `CorInfoMax`) & additive covariance losses (`VICReg` / `Barlow Twins`) | Single bounded noise-to-total ratio `(1/D) tr((Σ̃_W + S_B)⁻¹ Σ̃_W)` + **analytical object-clustered Ledoit–Wolf-style shrinkage** on `Σ_W` only (detached `α_LW`, differentiable `μ_w`, `fp64` Cholesky retry floor). | **Removed `λ` and statistical ridge tuning** (retaining numerical Cholesky safeguards). One dimensionless ratio eliminates balance weights; cluster shrinkage adapts automatically when `B·V ≤ D` (`3.2% → 16.4%` at `B=32`) across `BN` and `LN`. |
+| **`Log-Det SNR`** | Classical Wilks' $\Lambda$ / `CorInfoMax` (additive weights + tuned ridge) | Single scale-invariant log-ratio `-(1/(2D)) log(det(Σ̃_W + S_B) / det(Σ̃_W)) = -(1/D) ∑ log((L_T)_ii / (L_W)_ii)` via `fp64` Cholesky diagonals + same analytical cluster shrinkage on `Σ_W`. | **Removed `λ` and statistical ridge tuning.** Keeps zero balance weights while continuing to reward high-SNR directions logarithmically (pairs well with feature whitening for k-NN). |
+| **`CC-PR`** | Sharpe (2026) single-batch Coherence Capital (full participation ratio; related to `FroSSL`) | Adapted to multi-view SSL with self-excluded `I_inv` and unbiased `M_2` in **log-ratio form** (`p = 0.5`); evaluated batch-aware floors (`1/(B−1)` matching Sharpe/FroSSL up to constants, `1/min(B,D)`, `1/√(BD)`, `const_tan_bd`) alongside `1/D`. | **Replaced additive `λ` with fixed `p = 0.5` + analytical floor.** Log-coupling is scale-invariant when `M_2 ≫ floor`; near isotropy `floor` fixes `λ_eff`. Batch-aware floors curb small-batch gradient NSR (`~√(D/B)`) without lowering `p` (`+22.5 pp` warm `LN B=32` with `1/min(B,D)`). |
+| **`Spherical log-SWD`** | Official `VISReg` (`λ`, `scale`, `shape`, `center` weights in Euclidean space) | Projected embeddings onto `√D · S^{D−1}` (zero per-sample radial gradient above norm eps) and coupled 1D `SWD²` with spherical `I_inv` in **log space** (`-log(I_inv) + p · log(SWD² + 0.01)`). | **Collapsed 4 Euclidean weights (`λ`, `scale`, `shape`, `center`) to fixed `p = 0.5, log_eps = 0.01`.** Transferred from text to `ImageNette` and `Galaxy10` with zero retuning and `0/4` dips (`0/16` across all spherical image runs; caveat: `p = 0.25` helps scratch `BN` text). |
+| **`Spherical log-SIGReg`** | Official `SIGReg` (Euclidean MSE + `B`-scaled plug-in Epps–Pulley + additive `λ`) | Projected onto `√D · S^{D−1}`, replaced `B`-scaled plug-in EP with an **off-diagonal U-statistic** (dropping the `B` multiplier), and coupled in **log space** (`p = 0.5, log_eps = 0.01`). | **Removed `B`-scaling drift and additive `λ`** (note: because `EP_unb ≪ 0.01` near isotropy, `log_eps` fixes the local weight `~46`). Eliminates radial conflict on images (`0/4` dips), though per-view zero-clamping lags `SWD` on `20k` scratch `LN`. |
+| **`Angular Log-MMD`** | Parakhin et al. (2026) full Wristband (`λ_rad`, `λ_mom`, MC calibration) & Wang–Isola (`t = 2`, additive weight) | **Dropped the radial branch** (which took `99.2–99.9%` of gradient norm in our 5-image truncated-kernel re-implementation), kept the Wang–Isola kernel at `t = 2/3` with **exact closed-form `_0F_1` uniform baseline** in `fp64`, coupled in **log space**. | **Removed `λ`, `λ_rad`, `λ_mom`, slice count `M`, and MC calibration** (retaining `p = 0.5, log_eps = 0.01`). Eliminated radial takeover (`+3.9` to `+35.7 pp` over our full variant) and yields a deterministic, slice-free higher-order loss for `BN` batches (`B ≤ 256`). |
+| **`Shared Gaussianization`** | Zhao et al. (2026) 2-view Shared Gaussianization (MC frequency sampling) | Extended to **arbitrary `V ≥ 2` views**, using deterministic symmetric trapezoidal quadrature on `[-3, 3]` (`17` nonnegative knots, `fp64`), **unclamped** off-diagonal U-statistic, `batch_scale = 1.0`, and optional independent RNG generators. | **Zero `λ` by construction + removed frequency-sampling tuning.** Unnormalized centroid length couples alignment and spread inside one normality test; matches `SIGReg` (`λ = 0.02`, minimal-example default) on `ImageNette` untuned. |
 
-Run the included CPU verification suite (shapes, `bf16` autocast safety, scale invariance, zero radial gradients, and small-batch singularity rescue):
+Run the included CPU verification suite (shapes, `bf16` autocast & module-cast safety, scale invariance, zero radial gradients, quadrature/slogdet/reference checks, and small-batch singularity rescue):
 
 ```bash
-pip install -e .
+pip install -e ".[dev]"
 pytest tests/
 ```
 
 ---
 
-*Using an AI research or coding agent? Load the companion **[Agent Technical Playbook](AGENT_PROMPT.md)** for exact equations, per-loss precision rules, numerical stability tricks, and diagnostic guardrails.*
+*Using an AI research or coding agent? Load **[`SKILL.md`](SKILL.md)** as a thin routing skill — it points agents directly to each loss's deep-dive page in [`docs/losses/`](docs/losses/) (each with a collapsible **Agent Implementation & Debugging Notes** checklist) and enforces per-loss precision and scientific-honesty guardrails.*

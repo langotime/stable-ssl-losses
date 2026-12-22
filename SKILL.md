@@ -1,0 +1,69 @@
+---
+name: stable-ssl-losses
+description: Practical routing, implementation invariants, precision rules, and debugging triage for anti-collapse self-supervised learning (SSL / JEPA) losses across images, text, and discrete event streams. Use when selecting, implementing, porting, or debugging multi-view SSL objectives without wasting sweeps on loss hyperparameters.
+---
+
+# `stable-ssl-losses` — Agent Routing Skill & Playbook
+
+> **Core principle:** *Before concluding that a research idea failed, check whether the SSL objective changed what the encoder was learning.* Collapse prevention, semantic preservation, and downstream readout accessibility are three separate problems.
+>
+> **Experimental scope:** First-hand defaults come from small- and medium-scale benchmarks (`ViT-S/8` 128px `ImageNette`/`Galaxy10`, `BERT-base` warm-start & `BERT-small` scratch text, 6L discrete event transformer, `Qwen3-4B-Base` soft-prefix decoding) — **not** validated at `ImageNet-1K/22K` or billion-parameter scale. Treat `< 2 pp` gaps conservatively.
+
+## Progressive Disclosure — Read Only the Deep-Dive Page You Need
+
+Do **not** guess per-loss math, floor formulas, or numerical edge cases from memory. Pick the matching regime below, then read its deep-dive page (every page ends with a collapsible **Agent Implementation & Debugging Notes** checklist) and [`docs/glossary.md`](docs/glossary.md).
+
+*(If this skill is loaded outside a local clone, fetch pages from `https://github.com/langotime/stable-ssl-losses/blob/main/<path>`.)*
+
+### 1. Fast Routing Table
+
+| Regime / Setup | Primary Default | Alternative / Tuned | Deep-Dive Page & Key Guardrail |
+| :--- | :--- | :--- | :--- |
+| **Warm-start text, `LN` or `BN`, or small batch (`B ≤ 32`, `D ≤ 512`)** | **`MMSE-LW`** `[Our formulation]` | **`Log-Det SNR`** `[Our formulation]` · **`CC-PR`** `[Adapted]` | [`docs/losses/mmse-lw.md`](docs/losses/mmse-lw.md) · [`logdet-snr.md`](docs/losses/logdet-snr.md) — `[Tested]`. `BN ≈ LN`; survives `B·V − 1 ≤ D` with `shrink=True`. |
+| **Wide projector (`D ≥ 1024`), long scratch `LN` (`10k+`), or soft-prefix decoding** | **`CC-PR`** (`floor="exact_b1"` or `"inv_min_bd"`) `[Adapted]` | **`Spherical log-SWD`** (`20k` `LN`) `[Our formulation]` | [`docs/losses/cc-pr.md`](docs/losses/cc-pr.md) — `[Tested]` on text/events (`1/(B−1)` on images & `D≥1024` images `[Extrapolated]`). Never lower `p < 0.5`; avoid scratch `BN` at `B=32`. |
+| **Balanced from-scratch images (`BN`, `B ≥ 256`)** | **`Shared Gaussianization`** `[Adapted]` (zero `λ`) | **`SIGReg`** (`λ=0.02`) `[Paper]` · **`VISReg`** (`1:1:1`, `λ=0.6`) `[Paper]` | [`docs/losses/shared-gaussianization.md`](docs/losses/shared-gaussianization.md) · [`sigreg.md`](docs/losses/sigreg.md) — `[Tested]`. Never use `Shared Gaussianization` on text, `LN`, or small `B`. |
+| **Imbalanced / long-tail images or long warm-start `BN` (`10k+`)** | **`Spherical log-SWD`** (`p=0.5`, 0 dips) `[Our formulation]` | **`VISReg`** (`0.5:2:0.5`, `λ=0.6`) `[Paper]` · **`Spherical log-SIGReg`** `[Our formulation]` | [`docs/losses/spherical-log-swd.md`](docs/losses/spherical-log-swd.md) · [`visreg.md`](docs/losses/visreg.md) · [`spherical-log-sigreg.md`](docs/losses/spherical-log-sigreg.md) — `[Tested]` (`ImageNet-LT` `[Paper result]`). `VISReg` dipped in 3/8 image runs; never lower `p < 0.5` on warm-start (`−3.4` to `−11.3 pp`). |
+| **Deterministic higher-order spread (`BN`, `B ≤ 256`)** | **`Angular Log-MMD`** (`t=2/3`) `[Our formulation]` | **`CC-PR`** (`inv_sqrt_bd`) `[Adapted]` | [`docs/losses/angular-log-mmd.md`](docs/losses/angular-log-mmd.md) — `[Tested]` on text/events (images `[Extrapolated]`). Avoid under `LN` (`−5.5` to `−11 pp`). |
+| **Clean negatives / high-cardinality instance retrieval** | **`InfoNCE` / `SimCLR`** `[Paper/Adapted]` | `SigLIP` (paired multimodal) | [`docs/losses/infonce.md`](docs/losses/infonce.md) — Reference baseline (not head-to-head trained from scratch here). Avoid on low-class-count benchmarks. |
+| **Discrete event streams / compositional tasks** | **`random_init` + bag-of-tuples first**, then `L2` probe on **`CC-PR`** / **`MMSE-LW`** | **`Shared Gaussianization`** (final `L6`) | Check intermediate layers (`L2`/`L4`): final-layer SSL hit `99.9%` view retrieval while eroding rare compositional factors (`99% → 17–79%`). |
+| **No semantic-preserving augmentations** *(video, world models, raw TS)* | **`I-JEPA` / `V-JEPA` / `LeWorldModel` / `MAE`** `[Paper]` | Exploratory `MMSE-LW` / `CC-PR` only if views preserve semantics | `[Extrapolated]` for continuous waveforms. Validate the view contract before tuning any loss. |
+
+---
+
+### 2. Per-Loss Precision & Compiler Policy (Enforce Strictly)
+
+All losses in [`losses/`](losses/) accept `(V, B, D)` (`V ≥ 2, B ≥ 2`), disable AMP autocast internally, and return an `fp32` scalar. Never apply a blanket `fp32` or `fp64` rule:
+
+| Loss (`build_loss` name) | Internal Precision | `@torch.compiler.disable` | Scaling & Practical Limit |
+| :--- | :---: | :---: | :--- |
+| **`MMSE-LW`** (`mmse_lw`), **`Log-Det SNR`** (`logdet_snr`) | **`fp64`** | **Yes** | $O(BVD^2 + BV^2D + D^3)$ — keep $D \le 512$ |
+| **`Shared Gaussianization`** (`shared_gaussianization`) | **`fp64`** | **Yes** | $O(VBD + BDM + BMK)$ — linear in $D$; chunk slices |
+| **`Angular Log-MMD`** (`angular_log_mmd`) | **Mixed `fp64` / `fp32`** (`fp64` Gram, `exp`, `_0F_1`; `fp32` coherence/log) | **Yes** (kernel helper) | $O(VB^2D)$ — practical for $B \le 256$ |
+| **`CC-PR`** (`cc_pr`) | **`fp32`** | No | $O(VBD\min(B, D))$ — fast at $D \ge 1024$ |
+| **`Spherical log-SWD`** (`spherical_log_swd`), **`VISReg`** (`visreg`) | **`fp32`** | No | $O(VBM(D + \log B))$ — linear in $D$ |
+| **`Spherical log-SIGReg`** (`spherical_log_sigreg`), **`SIGReg`** (`sigreg`) | **`fp32`** | No | $O(VBDM + VBMK)$ — linear in $D$ |
+| **`InfoNCE`** (`infonce`) | **`fp32`** (including `pos_cos_mean`) | No | $O(V^2B^2D)$ compute, $O(V^2B^2)$ logit memory |
+
+- **Projector output layer:** Keep the final linear output unnormalized (`BN`/`LN` belong in hidden projector layers; pre-affine `LayerNorm` outputs lie in a $(D-1)$-dim hyperplane).
+- **Quadrature buffers:** Modules storing quadrature grids (`SIGRegLoss`, `SharedGaussianizationLoss`, `SphericalLogSIGRegLoss`) must preserve exact `fp32`/`fp64` buffers even if `.bfloat16()` is called on the module.
+
+---
+
+### 3. Cross-Cutting Diagnostics & Readout Checks
+
+Treat metrics as **investigation prompts**, not universal cutoffs (`tan_r` is undefined for single-term losses `MMSE-LW`, `Log-Det SNR`, `Shared Gaussianization`):
+1. **Before blaming an encoder on frozen image k-NN:** Test train-fitted `z_std` and 2-crop augmentation-noise whitening $C_w$ (recovers `+5.30 pp` on `Log-Det SNR` and `+6.64 pp` on `CC-PR`).
+2. **Pre-LN residual-stream check:** Inspect ViT patch-norm `max/p50` **before** final `LayerNorm` (`norm=False`); post-LN masks and reverses outlier ratios.
+3. **Causal LLM pooling & adapters:** Check for pre-RMSNorm token-0 attention sinks (train-fitted `z_std` is safe both pre- and post-RMSNorm). For soft-prefix decoding, default to **`LoRA` (`r=16`)** over `OFTv2` unless matched-LR (`5e-5`) general-LM retention dominates.
+4. **Always run `random_init` + cross-register + intermediate-layer dev checks:** Catches lexical traps on short scratch text and final-layer compositional erasure on event streams.
+5. **Known dead ends to avoid re-inventing:** Our 5-image truncated-kernel `Full Wristband` (`>99%` radial grad), `Euclidean log-SIGReg`, `Reduced-p CC-PR` (`p < 0.5`), `JEPA + MLM`, and same-batch counterfactual twin sampling (see [`README.md`](README.md#7-alternatives-we-tested-where-they-struggled-and-what-remains-unresolved) for details).
+
+---
+
+### 4. Non-Negotiable Scientific Honesty Guardrails
+
+1. **Tag provenance and evidence:** Always label `[Paper]` / `[Adapted]` / `[Our formulation]` and `[Tested]` / `[Extrapolated]` / `[Paper result]`. Never attribute our adaptations to upstream paper authors.
+2. **Credit classical ancestors:** Pillai's trace (1955), Wilks' $\Lambda$ (1932), DeepLDA (2016), FroSSL (`arXiv:2310.02903`), Wang & Isola (`arXiv:2005.10242`), and SupCon (`arXiv:2004.11362`). Never call `Log-Det SNR` "FIM".
+3. **Keep math exact:** Do not confuse $B(V-1) < D$ (singular $\Sigma_W$) with $BV-1 \le D$ (unshrunk `MMSE` Woodbury constant $1-(B-1)/D$ vs. unshrunk `Log-Det` divergence); never claim shrunk `MMSE-LW` is $\mathrm{GL}(D)$-invariant (its exact symmetry is translation + $O(D) \times \mathbb{R}_{>0}$).
+4. **Disclose protocol differences:** Always disclose `n_global=2` anchor vs. uniform $V$-view pooling, `SIGReg` `[-3, 3]` vs. `[0, 3]` (`2×` scale difference), and paired linear-alignment / validation budgets separately from zero-pair neural training.
+5. **Never claim unbenchmarked methods are superseded:** `VICReg`, `Barlow Twins`, `DINOv2`, `MMCR` (*Centroid Spectral Coupling*, `arXiv:2611.22158`), and `Nash-MTL` were not run head-to-head here.

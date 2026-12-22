@@ -16,8 +16,8 @@ from __future__ import annotations
 import math
 
 import torch
-import torch.nn as nn
 import torch.nn.functional as F
+from torch import nn
 
 from ._common import (
     autocast_device_type,
@@ -66,16 +66,34 @@ class SharedGaussianizationLoss(nn.Module):
         self.num_knots = int(num_knots)
         self.t_max = float(t_max)
         self.slice_chunk_size = int(slice_chunk_size)
+        t, phi, weights = self._build_quadrature(device=None)
+        self.register_buffer("_t", t, persistent=False)
+        self.register_buffer("_phi", phi, persistent=False)
+        self.register_buffer("_weights", weights, persistent=False)
 
-        t = torch.linspace(0.0, self.t_max, self.num_knots, dtype=torch.float64)
+    def _build_quadrature(
+        self, *, device: torch.device | None
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        # 17 nonnegative knots on [0, t_max], algebraically equivalent to a 33-knot symmetric grid on [-t_max, t_max]
+        t = torch.linspace(0.0, self.t_max, self.num_knots, device=device, dtype=torch.float64)
         dt = self.t_max / max(self.num_knots - 1, 1)
-        trap = torch.full((self.num_knots,), 2.0 * dt, dtype=torch.float64)
+        trap = torch.full((self.num_knots,), 2.0 * dt, device=device, dtype=torch.float64)
         trap[0] = dt
         trap[-1] = dt
         phi = torch.exp(-0.5 * t.square())
-        self.register_buffer("_t", t, persistent=False)
-        self.register_buffer("_phi", phi, persistent=False)
-        self.register_buffer("_weights", trap * phi, persistent=False)
+        return t, phi, trap * phi
+
+    def _get_quadrature(
+        self, device: torch.device
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        # Regenerate exact fp64 constants if a caller invoked module.bfloat16() / .half() / .float()
+        if self._t.dtype != torch.float64 or self._phi.dtype != torch.float64 or self._weights.dtype != torch.float64:
+            return self._build_quadrature(device=device)
+        return (
+            self._t.to(device=device),
+            self._phi.to(device=device),
+            self._weights.to(device=device),
+        )
 
     @compiler_disable
     def forward(
@@ -99,9 +117,8 @@ class SharedGaussianizationLoss(nn.Module):
             r_chi = eta.norm(dim=-1, keepdim=True)  # (B, 1)
             y = r_chi * u_bar  # (B, D)
 
-            t = self._t.to(device=z64.device)
-            phi_row = self._phi.to(device=z64.device).unsqueeze(0)
-            weights = self._weights.to(device=z64.device)
+            t, phi_vec, weights = self._get_quadrature(z64.device)
+            phi_row = phi_vec.unsqueeze(0)
 
             dirs_all = F.normalize(
                 torch.randn(dim, self.num_slices, device=z64.device, dtype=torch.float64, generator=slice_generator),
@@ -169,16 +186,33 @@ class SIGRegLoss(nn.Module):
         self.t_max = float(t_max)
         self.n_global = n_global
 
-        # Symmetric integration over [-t_max, t_max] using knots on [0, t_max]
-        t = torch.linspace(0.0, self.t_max, self.num_knots, dtype=torch.float32)
+        # 17 nonnegative knots on [0, t_max], equivalent to a 33-knot symmetric grid on [-t_max, t_max]
+        t, phi, weights = self._build_quadrature(device=None)
+        self.register_buffer("_t", t, persistent=False)
+        self.register_buffer("_phi", phi, persistent=False)
+        self.register_buffer("_weights", weights, persistent=False)
+
+    def _build_quadrature(
+        self, *, device: torch.device | None
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        t = torch.linspace(0.0, self.t_max, self.num_knots, device=device, dtype=torch.float32)
         dt = self.t_max / max(self.num_knots - 1, 1)
-        trap = torch.full((self.num_knots,), 2.0 * dt, dtype=torch.float32)
+        trap = torch.full((self.num_knots,), 2.0 * dt, device=device, dtype=torch.float32)
         trap[0] = dt
         trap[-1] = dt
         phi = torch.exp(-0.5 * t.square())
-        self.register_buffer("_t", t, persistent=False)
-        self.register_buffer("_phi", phi, persistent=False)
-        self.register_buffer("_weights", trap * phi, persistent=False)
+        return t, phi, trap * phi
+
+    def _get_quadrature(
+        self, device: torch.device
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        if self._t.dtype != torch.float32 or self._phi.dtype != torch.float32 or self._weights.dtype != torch.float32:
+            return self._build_quadrature(device=device)
+        return (
+            self._t.to(device=device),
+            self._phi.to(device=device),
+            self._weights.to(device=device),
+        )
 
     def forward(
         self,
@@ -195,9 +229,8 @@ class SIGRegLoss(nn.Module):
             zf = views.float()
             inv_loss = mse_view_invariance(zf, n_global=self.n_global)
 
-            t = self._t.to(device=zf.device)
-            phi = self._phi.to(device=zf.device).unsqueeze(0)
-            weights = self._weights.to(device=zf.device)
+            t, phi_vec, weights = self._get_quadrature(zf.device)
+            phi = phi_vec.unsqueeze(0)
 
             dirs = F.normalize(
                 torch.randn(dim, self.num_slices, device=zf.device, dtype=torch.float32, generator=generator),

@@ -1,14 +1,19 @@
-"""CPU smoke & mathematical invariant tests for all SSL anti-collapse losses."""
+"""CPU smoke & mathematical invariant regression tests for all SSL anti-collapse losses."""
 
 from __future__ import annotations
 
+import math
+
 import pytest
 import torch
+import torch.nn.functional as F
+
 from losses import (
     LOSS_REGISTRY,
     AngularLogMMDLoss,
     CCPRLoss,
     InfoNCELoss,
+    LogDetSNRLoss,
     MMSELWLoss,
     SharedGaussianizationLoss,
     SIGRegLoss,
@@ -17,6 +22,8 @@ from losses import (
     VISRegLoss,
     build_loss,
 )
+from losses.covariance_snr import _cluster_lw_anova_cholesky
+from losses.spherical import _spherical_gaussian_uniform_expectation
 
 ALL_LOSS_NAMES = list(LOSS_REGISTRY.keys())
 
@@ -44,6 +51,9 @@ def test_forward_backward_and_metrics(name: str) -> None:
     assert loss.dtype == torch.float32
     assert torch.isfinite(loss)
     assert isinstance(metrics, dict) and len(metrics) >= 1
+    for val in metrics.values():
+        assert val.dtype == torch.float32
+        assert torch.isfinite(val)
 
     loss.backward()
     assert views.grad is not None
@@ -56,11 +66,40 @@ def test_bf16_autocast_returns_fp32_finite(name: str) -> None:
     views = _make_views(v=2, b=12, d=24, seed=7)
     criterion = build_loss(name, **_fast_kwargs(name))
     with torch.amp.autocast(device_type="cpu", dtype=torch.bfloat16):
-        loss = criterion(views)
+        loss, metrics = criterion(views, return_metrics=True)
     assert loss.dtype == torch.float32
     assert torch.isfinite(loss)
+    for val in metrics.values():
+        assert val.dtype == torch.float32
     loss.backward()
     assert views.grad is not None and torch.isfinite(views.grad).all()
+
+
+@pytest.mark.parametrize(
+    "factory",
+    [
+        lambda: SIGRegLoss(num_slices=32),
+        lambda: SharedGaussianizationLoss(num_slices=32),
+        lambda: SphericalLogSIGRegLoss(num_slices=32),
+    ],
+)
+def test_module_bfloat16_cast_preserves_quadrature_precision(factory) -> None:
+    # Calling .bfloat16() on the criterion must not crash or corrupt quadrature constants
+    views = _make_views(v=2, b=12, d=16, seed=33).detach()
+    c_ref = factory()
+    c_cast = factory().bfloat16()
+
+    g1 = torch.Generator().manual_seed(77)
+    g2 = torch.Generator().manual_seed(77)
+    if isinstance(c_ref, SharedGaussianizationLoss):
+        l_ref = c_ref(views, radius_generator=torch.Generator().manual_seed(11), slice_generator=g1)
+        l_cast = c_cast(views, radius_generator=torch.Generator().manual_seed(11), slice_generator=g2)
+    else:
+        l_ref = c_ref(views, generator=g1)
+        l_cast = c_cast(views, generator=g2)
+
+    assert l_cast.dtype == torch.float32
+    assert torch.allclose(l_ref, l_cast, atol=1e-6, rtol=1e-5)
 
 
 @pytest.mark.parametrize(
@@ -98,52 +137,137 @@ def test_zero_per_sample_radial_gradient(criterion: torch.nn.Module) -> None:
     assert rad_frac < 1e-10, f"{criterion.__class__.__name__} leaked radial gradient: {rad_frac}"
 
 
-def test_mmse_lw_rescues_small_batch_singularity() -> None:
-    # B*V - 1 = 31 < D = 64: unshrunk zero-jitter MMSE hits constant 1 - (B-1)/D = 1 - 7/64
+def test_mmse_lw_rescues_small_batch_singularity_and_edge_cases() -> None:
+    # 1. Strict inequality B*V - 1 = 31 < D = 64
     z_shrunk = _make_views(v=4, b=8, d=64, seed=3)
     z_unshrunk = z_shrunk.detach().clone().requires_grad_(True)
 
     loss_lw, m_lw = MMSELWLoss(shrink=True)(z_shrunk, return_metrics=True)
     loss_raw, _ = MMSELWLoss(shrink=False)(z_unshrunk, return_metrics=True)
-
     loss_lw.backward()
     loss_raw.backward()
 
     expected_const = 1.0 - (8.0 - 1.0) / 64.0
     assert abs(loss_raw.item() - expected_const) < 1e-5
-    assert z_unshrunk.grad is not None
-    assert z_shrunk.grad is not None
+    assert z_unshrunk.grad is not None and z_shrunk.grad is not None
     assert z_shrunk.grad.norm().item() > 100.0 * z_unshrunk.grad.norm().item()
     assert m_lw["alpha_lw"].item() > 0.5
 
+    # 2. Equality boundary B*V - 1 = D (B=2, V=2, D=3): generic full-rank R -> ~2/3; zeros -> 1.0
+    z_eq = _make_views(v=2, b=2, d=3, seed=99).detach()
+    l_eq = MMSELWLoss(shrink=False)(z_eq)
+    assert abs(l_eq.item() - (1.0 - 1.0 / 3.0)) < 1e-4
+    l_zero = MMSELWLoss(shrink=False)(torch.zeros(2, 2, 3))
+    assert abs(l_zero.item() - 1.0) < 1e-5
+
+
+def test_logdet_snr_matches_independent_slogdet() -> None:
+    views = _make_views(v=4, b=16, d=20, seed=17).detach()
+    loss = LogDetSNRLoss()(views)
+    cov = _cluster_lw_anova_cholesky(views, shrink=True)
+    sigma_w_tilde = cov["l_w"] @ cov["l_w"].T
+    sigma_t_tilde = cov["l_t"] @ cov["l_t"].T
+    _, logdet_w = torch.linalg.slogdet(sigma_w_tilde)
+    _, logdet_t = torch.linalg.slogdet(sigma_t_tilde)
+    expected = ((logdet_w - logdet_t) / (2.0 * 20.0)).to(torch.float32)
+    assert torch.allclose(loss, expected, atol=1e-6, rtol=1e-5)
+
 
 @pytest.mark.parametrize("floor", ["exact_b1", "inv_min_bd", "inv_sqrt_bd", "const_tan_bd", "inv_d", 0.01])
-def test_ccpr_floor_modes(floor: str | float) -> None:
-    views = _make_views(v=4, b=12, d=32, seed=5)
-    loss, metrics = CCPRLoss(floor=floor)(views, return_metrics=True)
-    assert torch.isfinite(loss)
-    assert metrics["floor"].item() > 0.0
-    loss.backward()
-    assert views.grad is not None and torch.isfinite(views.grad).all()
+def test_ccpr_floor_modes_and_gram_cov_equivalence(floor: str | float) -> None:
+    for b, d in ((12, 32), (32, 12)):  # exercises both B <= D (Gram) and B > D (covariance) branches
+        views = _make_views(v=3, b=b, d=d, seed=5)
+        loss, metrics = CCPRLoss(floor=floor)(views, return_metrics=True)
+        assert torch.isfinite(loss)
+        assert metrics["floor"].item() > 0.0
+
+        # Verify M2 against explicit pairwise off-diagonal sum
+        z_hat = F.normalize(views.detach().float(), p=2, dim=-1, eps=1e-6)
+        m2_ref = []
+        for v_idx in range(3):
+            g = z_hat[v_idx] @ z_hat[v_idx].T
+            off = g[~torch.eye(b, dtype=torch.bool)]
+            m2_ref.append(off.square().mean())
+        assert torch.allclose(metrics["m2_mean"], torch.stack(m2_ref).mean(), atol=1e-5)
+        loss.backward()
+        assert views.grad is not None and torch.isfinite(views.grad).all()
 
 
-def test_visreg_stop_grad_scale_shape_center() -> None:
+def test_visreg_stop_grad_differs_from_unstopped_std() -> None:
     views = _make_views(v=4, b=24, d=32, seed=9)
-    loss, metrics = VISRegLoss(num_slices=64, lamb=0.6)(views, return_metrics=True)
-    assert torch.isfinite(loss)
+    gen = torch.Generator().manual_seed(123)
+    loss, metrics = VISRegLoss(num_slices=64, lamb=0.6)(views, generator=gen, return_metrics=True)
     for key in ("inv_mse", "visreg_scale", "visreg_shape", "visreg_center"):
         assert key in metrics and torch.isfinite(metrics[key])
-    loss.backward()
-    assert views.grad is not None and torch.isfinite(views.grad).all()
+    grad_detached = torch.autograd.grad(loss, views)[0]
+
+    # Compare against a version where std is NOT detached inside SWD
+    views2 = views.detach().clone().requires_grad_(True)
+    zf = views2.float()
+    inv_loss = (zf - zf.mean(dim=0, keepdim=True)).square().mean()
+    mu = zf.mean(dim=1, keepdim=True)
+    z_c = zf - mu
+    std = z_c.norm(dim=1).div(math.sqrt(24.0)).clamp_min(1e-6)
+    z_norm_unstopped = z_c / std.unsqueeze(1)
+    dirs = F.normalize(torch.randn(32, 64, generator=torch.Generator().manual_seed(123)), p=2, dim=0, eps=1e-8)
+    q = torch.linspace(1, 24, 24) / 25.0
+    target = (torch.erfinv(2.0 * q - 1.0) * math.sqrt(2.0)).view(1, 24, 1)
+    shape_unstopped = ((z_norm_unstopped @ dirs).sort(dim=1).values - target).square().mean()
+    loss_unstopped = 0.4 * inv_loss + 0.6 * ((std - 1.0).square().mean() + shape_unstopped + mu.square().mean())
+    grad_unstopped = torch.autograd.grad(loss_unstopped, views2)[0]
+
+    assert not torch.allclose(grad_detached, grad_unstopped, atol=1e-4)
 
 
-def test_sigreg_n_global_and_symmetric_quadrature() -> None:
-    views = _make_views(v=4, b=24, d=32, seed=13)
-    loss, metrics = SIGRegLoss(num_slices=64, lamb=0.02, n_global=2)(views, return_metrics=True)
-    assert torch.isfinite(loss)
-    assert metrics["sigreg"].item() >= 0.0
-    loss.backward()
-    assert views.grad is not None and torch.isfinite(views.grad).all()
+def test_sigreg_symmetric_quadrature_matches_explicit_33_knot_trapezoid() -> None:
+    views = _make_views(v=3, b=20, d=16, seed=13).detach()
+    crit = SIGRegLoss(num_slices=32, num_knots=17, t_max=3.0, lamb=0.02, n_global=2)
+    _, metrics = crit(views, generator=torch.Generator().manual_seed(55), return_metrics=True)
+
+    # Explicit 33-knot trapezoid over [-3, 3]
+    t_full = torch.linspace(-3.0, 3.0, 33, dtype=torch.float32)
+    phi_full = torch.exp(-0.5 * t_full.square())
+    dirs = F.normalize(torch.randn(16, 32, generator=torch.Generator().manual_seed(55)), p=2, dim=0, eps=1e-8)
+    stats = []
+    for v_idx in range(3):
+        x_t = (views[v_idx].float() @ dirs).unsqueeze(-1) * t_full.view(1, 1, -1)
+        err = (x_t.cos().mean(dim=0) - phi_full).square() + x_t.sin().mean(dim=0).square()
+        integral = torch.trapezoid(err * phi_full, t_full, dim=-1) * 20.0
+        stats.append(integral.mean())
+    expected_sigreg = torch.stack(stats).mean()
+    assert torch.allclose(metrics["sigreg"], expected_sigreg, atol=1e-5, rtol=1e-5)
+
+
+def test_angular_log_mmd_expectation_and_convergence_guard() -> None:
+    # For D=2, E[exp(kappa * (cos theta - 1))] = exp(-kappa) * I_0(kappa)
+    kappa = 4.0 / 3.0
+    eu = _spherical_gaussian_uniform_expectation(2, kappa)
+    i0_ref = float(torch.special.i0(torch.tensor(kappa, dtype=torch.float64)).item())
+    assert abs(eu - math.exp(-kappa) * i0_ref) < 1e-12
+
+    # Non-positive t_kernel rejected; extreme t_kernel fails loudly instead of silent truncation
+    with pytest.raises(ValueError):
+        AngularLogMMDLoss(t_kernel=0.0)
+    with pytest.raises((OverflowError, RuntimeError)):
+        _spherical_gaussian_uniform_expectation(2, 1000.0)
+
+
+def test_infonce_matches_independent_reference() -> None:
+    views = _make_views(v=3, b=6, d=12, seed=41).detach()
+    tau = 0.2
+    loss = InfoNCELoss(temperature=tau)(views)
+
+    z = F.normalize(views.float(), p=2, dim=-1, eps=1e-6).reshape(18, 12)
+    sim = (z @ z.T) / tau
+    terms = []
+    for i in range(18):
+        obj_i = i % 6
+        denom = torch.logsumexp(torch.tensor([sim[i, j] for j in range(18) if j != i]), dim=0)
+        for j in range(18):
+            if j != i and (j % 6) == obj_i:
+                terms.append(-(sim[i, j] - denom))
+    expected = torch.stack(terms).mean()
+    assert torch.allclose(loss, expected, atol=1e-5)
 
 
 def test_shared_gaussianization_reproducible_with_generators() -> None:

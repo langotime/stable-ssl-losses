@@ -19,8 +19,8 @@ from __future__ import annotations
 import math
 
 import torch
-import torch.nn as nn
 import torch.nn.functional as F
+from torch import nn
 
 from ._common import (
     autocast_device_type,
@@ -48,7 +48,7 @@ def resolve_cc_floor(floor: float | str, *, batch_size: int, dim: int) -> float:
       - ``"inv_min_bd"``:   ``1 / min(B, D)`` — strong damping when ``B < D``.
       - ``"inv_sqrt_bd"``:  ``1 / sqrt(B * D)`` — balanced isotropic noise scale.
       - ``"const_tan_bd"``: ``max(1/D, 2/sqrt(B*D) - 1/D)`` — conservative drop-in upgrade.
-      - ``"inv_d"``:        ``1 / D`` — Sharpe (2026) large-batch default.
+      - ``"inv_d"``:        ``1 / D`` — alternative finite-batch heuristic.
       - ``float > 0``:      fixed constant floor (e.g., ``0.01``).
     """
     if isinstance(floor, (int, float)):
@@ -97,9 +97,11 @@ class CCPRLoss(nn.Module):
     """CC-PR (Coherence Capital with batch-aware floor): deterministic 2nd-order spherical SSL loss.
 
     Provenance: ``[Adapted]`` from Sharpe (Dec 2026, non-peer-reviewed manuscript,
-    https://coherence.greenloom.org/papers/the-platonic-manifold.pdf) to multi-view SSL.
-    At ``floor="exact_b1"`` (``1 / (B - 1)``), the spread term equals ``-log(PR_batch) + const``,
-    connecting algebraically to FroSSL / 2nd-order matrix Renyi entropy:
+    https://coherence.greenloom.org/papers/the-platonic-manifold.pdf; upstream repo:
+    https://github.com/project-89/platonic-manifolds) to multi-view SSL.
+    Sharpe's Coherence Capital uses the full spectral participation ratio (including
+    diagonal terms), which corresponds up to constants to ``floor="exact_b1"``
+    (``1 / (B - 1)``), connecting algebraically to FroSSL / 2nd-order matrix Renyi entropy:
       - Related official repo (FroSSL, ECCV 2024): https://github.com/OFSkean/frossl
       - FroSSL paper: https://arxiv.org/abs/2310.02903
 
@@ -108,11 +110,12 @@ class CCPRLoss(nn.Module):
 
     What we changed & why (hyperparameters removed):
       - Extended Sharpe (2026) to multi-view SSL using self-excluded spherical
-        positive coherence ``I_inv`` + unbiased ``M2`` in log-ratio form: rescaling
-        either term only shifts the log by a constant, removing unit-dependent ``lambda``.
-      - Replaced the fixed ``1/D`` floor with a batch-aware floor (default
-        ``1/(B - 1)``) so small batches (``B < D``) do not over-regularize finite-batch
-        ``O(1/B)`` noise — removing per-batch-size tuning without lowering ``p``.
+        positive coherence ``I_inv`` and per-view log coupling, replacing additive
+        ``lambda`` sweeps with a fixed exponent ``p = 0.5`` and analytical floor.
+      - Note: log coupling is scale-invariant only when ``M2_unb >> floor``; near
+        isotropy, ``floor`` sets the local effective weight ``p * I_inv / (M2 + floor)``.
+        Using ``exact_b1`` (or other batch-aware floors) stabilizes gradient scaling
+        for ``B < D`` without lowering ``p`` (which weakens the collapse barrier).
 
     Recommended for:
       - Wide projectors (``D >= 1024``), unknown domains, cheapest deterministic baseline,
@@ -278,15 +281,32 @@ class SphericalLogSIGRegLoss(nn.Module):
         self.t_max = float(t_max)
         self.n_global = n_global
 
-        t = torch.linspace(0.0, self.t_max, self.num_knots, dtype=torch.float32)
+        t, phi, weights = self._build_quadrature(device=None)
+        self.register_buffer("_t", t, persistent=False)
+        self.register_buffer("_phi", phi, persistent=False)
+        self.register_buffer("_weights", weights, persistent=False)
+
+    def _build_quadrature(
+        self, *, device: torch.device | None
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        t = torch.linspace(0.0, self.t_max, self.num_knots, device=device, dtype=torch.float32)
         dt = self.t_max / max(self.num_knots - 1, 1)
-        trap = torch.full((self.num_knots,), dt, dtype=torch.float32)
+        trap = torch.full((self.num_knots,), dt, device=device, dtype=torch.float32)
         trap[0] *= 0.5
         trap[-1] *= 0.5
         phi = torch.exp(-0.5 * t.square())
-        self.register_buffer("_t", t, persistent=False)
-        self.register_buffer("_phi", phi, persistent=False)
-        self.register_buffer("_weights", trap * phi, persistent=False)
+        return t, phi, trap * phi
+
+    def _get_quadrature(
+        self, device: torch.device
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        if self._t.dtype != torch.float32 or self._phi.dtype != torch.float32 or self._weights.dtype != torch.float32:
+            return self._build_quadrature(device=device)
+        return (
+            self._t.to(device=device),
+            self._phi.to(device=device),
+            self._weights.to(device=device),
+        )
 
     def _ep_unbiased_single(
         self,
@@ -295,9 +315,7 @@ class SphericalLogSIGRegLoss(nn.Module):
         generator: torch.Generator | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         bsz, dim = zv.shape
-        t = self._t.to(device=zv.device)
-        phi = self._phi.to(device=zv.device)
-        weights = self._weights.to(device=zv.device)
+        t, phi, weights = self._get_quadrature(zv.device)
 
         dirs = F.normalize(
             torch.randn(dim, self.num_slices, device=zv.device, dtype=torch.float32, generator=generator),
@@ -350,18 +368,36 @@ class SphericalLogSIGRegLoss(nn.Module):
 
 
 def _spherical_gaussian_uniform_expectation(dim: int, kappa: float) -> float:
-    """Exact ``E_{u,u' ~ Unif(S^{D-1})}[exp(kappa * (<u, u'> - 1))]`` via ``_0F_1(D/2; kappa^2/4)``."""
+    """Exact ``E_{u,u' ~ Unif(S^{D-1})}[exp(kappa * (<u, u'> - 1))]`` via ``_0F_1(D/2; kappa^2/4)``.
+
+    For default ``t_kernel = 2/3`` (``kappa = 4/3``) and ``D >= 2``, the series converges to
+    full IEEE-754 ``fp64`` precision in <= 32 terms. Raises ``OverflowError``/``RuntimeError``
+    if a very large ``kappa`` fails to converge within the iteration cap rather than silently
+    returning a truncated value.
+    """
     if dim < 2:
         raise ValueError(f"Angular Log-MMD requires dim >= 2, got dim={dim}")
+    if not math.isfinite(kappa) or kappa <= 0.0:
+        raise ValueError(f"Angular Log-MMD requires finite positive t_kernel, got kappa={kappa!r}")
     y = 0.25 * kappa * kappa
     half_d = 0.5 * float(dim)
     term = 1.0
     total = 1.0
-    for m in range(1, 128):
+    converged = False
+    for m in range(1, 512):
         term *= y / (float(m) * (half_d + float(m - 1)))
+        if not math.isfinite(term) or not math.isfinite(total + term):
+            raise OverflowError(
+                f"_0F_1 series overflowed for dim={dim}, kappa={kappa}; use a smaller t_kernel."
+            )
         total += term
         if term <= 1e-18 * total:
+            converged = True
             break
+    if not converged:
+        raise RuntimeError(
+            f"_0F_1 series did not converge within 512 terms for dim={dim}, kappa={kappa}."
+        )
     return math.exp(-kappa) * total
 
 
@@ -396,8 +432,11 @@ class AngularLogMMDLoss(nn.Module):
         n_global: int | None = None,
     ) -> None:
         super().__init__()
+        t_val = float(t_kernel)
+        if not math.isfinite(t_val) or t_val <= 0.0:
+            raise ValueError(f"t_kernel must be finite and > 0, got {t_kernel!r}")
         self.p = float(p)
-        self.kappa = 2.0 * float(t_kernel)  # exp(-t ||u - u'||^2) = exp(2t (<u,u'> - 1))
+        self.kappa = 2.0 * t_val  # exp(-t ||u - u'||^2) = exp(2t (<u,u'> - 1))
         self.log_eps = float(log_eps)
         self.n_global = n_global
 
