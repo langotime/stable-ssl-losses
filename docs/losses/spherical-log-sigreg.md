@@ -26,7 +26,9 @@
 
 ## 2. Exact Mathematics & Symmetry
 
-On $\sqrt{D}$-scaled unit vectors $x_{v,b} = \sqrt{D}\,u_{v,b}$ with $M$ random unit slices $W \in \mathbb{R}^{D \times M}$ and $K = 17$ half-range trapezoidal knots $t_k \in [0, 3]$ with Gaussian weight $\phi(t_k) = e^{-t_k^2/2}$ *(note: `[0, 3]` half-range integration is `0.5×` the symmetric `[-3, 3]` scale used by `SIGRegLoss` and `SharedGaussianizationLoss`)*:
+See [shared log coupling](../glossary.md#spherical-log-coupling) for the floors, effective weights and scale conditions.
+
+On $\sqrt{D}$-scaled normalized rows $x_{v,b} = \sqrt{D}\,u_{v,b}$ with $M$ random unit slices $W \in \mathbb{R}^{D \times M}$ and $K = 17$ half-range trapezoidal knots $t_k \in [0, 3]$ with Gaussian weight $\phi(t_k) = e^{-t_k^2/2}$ *(note: `[0, 3]` half-range integration is `0.5×` the symmetric `[-3, 3]` scale used by `SIGRegLoss` and `SharedGaussianizationLoss`)*:
 
 $$\hat{\varphi}_{v,m}(t) = \frac{1}{B}\sum_{b=1}^{B} e^{i t \langle x_{v,b}, w_m\rangle}, \qquad U_2 = \frac{B|\hat{\varphi}_{v,m}(t)|^2 - 1}{B - 1}$$
 
@@ -39,7 +41,7 @@ The [off-diagonal identity](shared-gaussianization.md#removing-self-pairs) appli
 > **Lean** · [`StableSSL.SIGReg.u2_pairs`, `StableSSL.SIGReg.raw_negative` and `StableSSL.SIGReg.fold_trapezoid`](../../lean/StableSSL/SIGReg.lean) cover the ordered pairs, a negative knot and the factor of two for the same even integrand.
 
 ### Positioning vs. `SIGReg`, `SPHERE-JEPA` (`SUSReg`) & `PolarReg`
-- **vs. Official `SIGReg` (`arXiv:2511.08544`):** Removes per-sample radial gradients via $\sqrt{D}\,u$, removes the batch-size multiplier $B$ and $O(1/B)$ diagonal bias via the off-diagonal U-statistic $U_2$, and replaces additive `λ` with log-ratio coupling.
+- **vs. Official `SIGReg` (`arXiv:2511.08544`):** Above the normalization floor, removes per-sample radial gradients via $\sqrt{D}\,u$, removes the batch-size multiplier $B$ and $O(1/B)$ diagonal bias via the off-diagonal U-statistic $U_2$, and replaces additive `λ` with log-ratio coupling.
 - **vs. `SPHERE-JEPA / SUSReg` (`arXiv:2605.26900`):** `SUSReg` also normalizes to $S^{D-1}$ and approximates the spherical marginal with $\mathcal{N}(0, 1/D)$ for $D > 256$ (equivalent to $\sqrt{D}\,u$), but retains an additive `λ` weight without U-statistic debiasing or log coupling.
 - **vs. `PolarReg` (`arXiv:2611.31216`):** Eliminates radial–angular conflict purely by spherical projection (`reg_rad_frac = 0`) without Hessian decoupling.
 

@@ -25,6 +25,9 @@
 ---
 
 ## 2. Exact Mathematics & Symmetry
+
+See [shared log coupling](../glossary.md#spherical-log-coupling) for the floors, effective weights and scale conditions.
+
 ### Unit rows and the normalization floor
 
 Python uses $u=z/\max(\|z\|_2,10^{-6})$ for each row in $D\ge2$ dimensions. It evaluates the dot-product kernel at $\kappa=2t$, with $t=2/3$ by default (Parakhin's chordal balance $8/12$). For unit rows this is the Wang & Isola Gaussian kernel.
