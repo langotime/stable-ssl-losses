@@ -162,6 +162,13 @@ class CCPRLoss(nn.Module):
         return loss
 
 
+def _spherical_samples(samples: torch.Tensor) -> torch.Tensor:
+    """Prepare one independent sample set for projection onto random directions."""
+    if samples.ndim != 2 or samples.size(0) < 2 or samples.size(1) < 1:
+        raise ValueError("Expected samples (N,D) with N >= 2 and D >= 1")
+    return F.normalize(samples.float(), dim=-1, eps=1e-6) * math.sqrt(samples.size(1))
+
+
 class SphericalLogSWDLoss(nn.Module):
     """Spherical log-SWD: log-coupled 1D Sliced 2-Wasserstein loss on ``sqrt(D) * S^{D-1}``.
 
@@ -201,6 +208,14 @@ class SphericalLogSWDLoss(nn.Module):
         self.log_eps = float(log_eps)
         self.num_slices = int(num_slices)
         self.n_global = n_global
+
+    def spread(
+        self, samples: torch.Tensor, *, generator: torch.Generator | None = None
+    ) -> torch.Tensor:
+        """Return R for one (N,D) group before log, weighting or view agreement."""
+        with torch.amp.autocast(device_type=autocast_device_type(samples), enabled=False):
+            z = _spherical_samples(samples)
+            return sliced_wasserstein_2(z, num_slices=self.num_slices, generator=generator)
 
     def forward(
         self,
@@ -333,6 +348,14 @@ class SphericalLogSIGRegLoss(nn.Module):
         raw_mean = (diff_sq @ weights).mean()
         was_clamped = (raw_mean.detach() <= 0.0).float()
         return raw_mean.clamp_min(0.0), was_clamped
+
+    def spread(
+        self, samples: torch.Tensor, *, generator: torch.Generator | None = None
+    ) -> torch.Tensor:
+        """Return R for one (N,D) group before log, weighting or view agreement."""
+        with torch.amp.autocast(device_type=autocast_device_type(samples), enabled=False):
+            z = _spherical_samples(samples)
+            return self._ep_unbiased_single(z, generator=generator)[0]
 
     def forward(
         self,

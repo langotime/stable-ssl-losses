@@ -1,6 +1,6 @@
 # Your SSL Loss Can Change the Answer to Your Research Question
 
-> [Time-series integration](benchmarks/timeseries/README.md) · [Adapted] [Extrapolated] Try the losses on native LeJEPA and LeNEPA models. The pilot has no measured ranking yet.
+> [Time-series integration](benchmarks/timeseries/README.md) · [Adapted] [Extrapolated] Try the losses on native LeJEPA and LeNEPA models. Spherical log-SIGReg and log-SWD expose `spread(samples)` for regularization without view agreement. The pilot has no measured ranking yet.
 
 *Practical anti-collapse defaults for fast research experiments across images and text*
 

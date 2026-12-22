@@ -188,3 +188,11 @@ timeseries:
         kwargs: {recipe: lenepa, loss_name: sigreg}
       - name: lenepa-visreg
         kwargs: {recipe: lenepa, loss_name: visreg}
+      - name: lenepa-spherical-sigreg-mse
+        kwargs: {recipe: lenepa, loss_name: spherical_log_sigreg, prediction: mse}
+      - name: lenepa-spherical-sigreg-logcos
+        kwargs: {recipe: lenepa, loss_name: spherical_log_sigreg, prediction: spherical}
+      - name: lenepa-spherical-swd-mse
+        kwargs: {recipe: lenepa, loss_name: spherical_log_swd, prediction: mse}
+      - name: lenepa-spherical-swd-logcos
+        kwargs: {recipe: lenepa, loss_name: spherical_log_swd, prediction: spherical}

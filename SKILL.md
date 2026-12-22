@@ -5,7 +5,7 @@ description: Practical routing, implementation invariants, precision rules, and 
 
 # `stable-ssl-losses` — Agent Routing Skill & Playbook
 
-For raw time series see the [LeJEPA and LeNEPA integration](benchmarks/timeseries/README.md) [Extrapolated]. Preserve the temporal axis and the native next-token loss in LeNEPA.
+For raw time series see the [LeJEPA and LeNEPA integration](benchmarks/timeseries/README.md) [Extrapolated]. For LeNEPA, use `spread(samples)` over time for each series and layer and score the shifted prediction separately.
 
 > **Core principle:** *Before concluding that a research idea failed, check whether the SSL objective changed what the encoder was learning.* Collapse prevention, semantic preservation, and downstream readout accessibility are three separate problems. In fast research, optimize **relative ranking reliability** first — you can always reclaim the last 2–3 pp later by specializing the loss once the design is settled.
 >

@@ -206,7 +206,7 @@ def main(argv: list[str] | None = None) -> int:
             kwargs["seed"] = args.seed
         kwargs["smoke"] = bool(args.smoke)
         if suite == "timeseries":
-            from benchmarks.timeseries.train_and_eval import run_timeseries_benchmark
+            from benchmarks.timeseries import run_timeseries_benchmark
 
             directory = args.save_checkpoint_dir
             arm_dir = directory / run_spec["name"] if directory else None

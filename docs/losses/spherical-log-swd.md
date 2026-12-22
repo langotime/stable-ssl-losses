@@ -14,6 +14,11 @@
 
 ---
 
+**Single-group spread.** `criterion.spread(samples)` takes one `(N, D)`
+tensor and returns the differentiable scalar `R` before weighting, logarithm
+or view agreement. The [LeNEPA example](../../benchmarks/timeseries/README.md)
+computes it separately over the tokens of each series and layer.
+
 ## 1. TL;DR — When to Use (and When to Avoid)
 
 - **Best for:** **Imbalanced / long-tail images** when you want zero-`λ`, crash-free training (`0/4` image crashes; `0/16` across all spherical image runs; highest observed `Galaxy10` Macro-F1 and k-NN), and **long-horizon stability** (`10k` warm-start `BN` and `20k` from-scratch `LN` runs where `Spherical log-SIGReg` loses steam from zero-clamping).
