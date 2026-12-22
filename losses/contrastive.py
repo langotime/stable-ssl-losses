@@ -17,6 +17,8 @@ retrieval). Watch out for false-negative collisions when class count is small.
 
 from __future__ import annotations
 
+import math
+
 import torch
 import torch.nn.functional as F
 from torch import nn
@@ -33,6 +35,8 @@ class InfoNCELoss(nn.Module):
     Each row contributes log-sum-exp over non-self logits minus the mean
     of its V - 1 positive logits. With finite positive temperature the row loss
     is at least log(V - 1). Equal logits give log(V * B - 1).
+    The detached metric ``excess_loss`` subtracts log(V - 1), giving the mean
+    KL divergence in nats from the uniform positive target to the masked softmax.
     """
 
     def __init__(self, *, temperature: float = 0.1) -> None:
@@ -68,4 +72,6 @@ class InfoNCELoss(nn.Module):
             log_probs = F.log_softmax(logits, dim=-1)
             loss = -log_probs[pos_mask].mean()
 
-        return (loss, {"pos_cos_mean": pos_cos}) if return_metrics else loss
+            if return_metrics:
+                return loss, {"pos_cos_mean": pos_cos, "excess_loss": loss.detach() - math.log(n_views - 1)}
+        return loss

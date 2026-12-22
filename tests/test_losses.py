@@ -553,13 +553,19 @@ def test_infonce_matches_independent_reference(v: int) -> None:
     views = _make_views(v=v, b=b, d=8, seed=41)
     criterion = InfoNCELoss(temperature=tau)
     z = F.normalize(views, dim=-1, eps=1e-6)
-    rows = []
+    rows, divergences = [], []
     for i, j in product(range(v), range(b)):
         logits = (z @ z[i, j]) / tau
-        candidates = torch.stack([logits[k, obj] for k, obj in product(range(v), range(b)) if (k, obj) != (i, j)])
+        indices = [(k, obj) for k, obj in product(range(v), range(b)) if (k, obj) != (i, j)]
+        candidates = torch.stack([logits[k, obj] for k, obj in indices])
         positives = torch.stack([logits[k, j] for k in range(v) if k != i])
         rows.append(candidates.logsumexp(0) - positives.mean())
-    _check_value_and_grad(criterion(views), torch.stack(rows).mean(), views)
+        target = torch.tensor([float(obj == j) for _, obj in indices]) / (v - 1)
+        divergences.append(F.kl_div(candidates.detach().log_softmax(0), target, reduction="sum"))
+    loss, metrics = criterion(views, return_metrics=True)
+    _check_value_and_grad(loss, torch.stack(rows).mean(), views)
+    assert not metrics["excess_loss"].requires_grad
+    torch.testing.assert_close(metrics["excess_loss"], torch.stack(divergences).mean())
     assert criterion(torch.zeros_like(views)).item() == pytest.approx(math.log(v * b - 1))
 
 

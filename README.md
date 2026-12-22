@@ -288,7 +288,7 @@ loss.backward()
 | **`Shared Gaussianization`** | [Full analysis →](docs/losses/shared-gaussianization.md) | [`losses/gaussian.py`](losses/gaussian.py) · `SharedGaussianizationLoss` | `[Adapted]` | `fp64` | Paper: [arXiv:2610.10299](https://arxiv.org/abs/2610.10299) *(no official repo published yet)* |
 | **`SIGReg`** | [Full analysis →](docs/losses/sigreg.md) | [`losses/gaussian.py`](losses/gaussian.py) · `SIGRegLoss` | `[Paper]` | `fp32` | Official: [galilai-group/lejepa](https://github.com/galilai-group/lejepa) · [stable-pretraining](https://github.com/galilai-group/stable-pretraining) |
 | **`VISReg`** | [Full analysis →](docs/losses/visreg.md) | [`losses/gaussian.py`](losses/gaussian.py) · `VISRegLoss` | `[Paper]` | `fp32` | Official: [altoslabs/visreg](https://github.com/altoslabs/visreg) |
-| **`InfoNCE` / `SimCLR`** | [Full analysis →](docs/losses/infonce.md) | [`losses/contrastive.py`](losses/contrastive.py) · `InfoNCELoss` | `[Paper]` (`V=2`) / `[Adapted]` (`V>2`) | `fp32` | Official: [google-research/simclr](https://github.com/google-research/simclr) |
+| **`InfoNCE` / `SimCLR`** | [Full analysis](docs/losses/infonce.md) · [`excess_loss`](docs/losses/infonce.md#interpreting-excess-loss) | [`losses/contrastive.py`](losses/contrastive.py) · `InfoNCELoss` | `[Paper]` (`V=2`) / `[Adapted]` (`V>2`) | `fp32` | Official: [google-research/simclr](https://github.com/google-research/simclr) |
 
 ### What We Changed vs. Original Formulations (and How It Reduced Hyperparameters)
 

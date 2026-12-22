@@ -43,6 +43,32 @@ theorem row_eq (hV : 2 ≤ V) :
     Nat.cast_sub (show 1 ≤ V by omega), Nat.cast_one]
   field_simp
 
+/-- KL(target ‖ softmax) on non-self candidates. Only the V-1 positives have target mass. -/
+def positiveKL : ℝ :=
+  let q := 1 / (V - 1 : ℝ)
+  ∑ p ∈ positives a, q * log (q / (exp (s p) / partition a s))
+
+theorem row_excess_eq_kl (hV : 2 ≤ V) :
+    row a s - log (V - 1 : ℝ) = positiveKL a s := by
+  have hv : 1 < (V : ℝ) := by exact_mod_cast (show 1 < V by omega)
+  have hp := partition_pos a s hV
+  unfold positiveKL row
+  simp only [one_div, log_div (inv_ne_zero (sub_pos.mpr hv).ne')
+    (div_ne_zero (exp_ne_zero _) hp.ne'), log_inv, ← mul_sum, sum_sub_distrib,
+    sum_const, positive_count, nsmul_eq_mul, sum_neg_distrib,
+    Nat.cast_sub (show 1 ≤ V by omega), Nat.cast_one]
+  field_simp
+  ring
+
+/-- Python subtracts the target entropy once, after averaging over anchors. -/
+theorem excess_eq_mean_kl (scores : Fin V × Fin B → Fin V × Fin B → ℝ)
+    (hV : 2 ≤ V) (hB : 0 < B) :
+    (∑ i, row i (scores i)) / (V * B : ℝ) - log (V - 1 : ℝ) =
+      (∑ i, positiveKL i (scores i)) / (V * B : ℝ) := by
+  simp_rw [← row_excess_eq_kl _ _ hV, sum_sub_distrib, sum_const, card_univ,
+    Fintype.card_prod, Fintype.card_fin, nsmul_eq_mul, Nat.cast_mul]
+  rw [sub_div, mul_div_cancel_left₀ _ (by positivity : (V * B : ℝ) ≠ 0)]
+
 /-- Even perfect separation cannot drive the multi-positive loss below log(V-1). -/
 theorem row_lower_bound (hV : 2 ≤ V) : log (V - 1 : ℝ) ≤ row a s := by
   have hv : 1 < (V : ℝ) := by exact_mod_cast (show 1 < V by omega)
