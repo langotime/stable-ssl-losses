@@ -1,5 +1,7 @@
 # Choosing a projection head for self-supervised learning
 
+See [projector theory](projector-theory.md) for transfer guarantees and counterexamples.
+
 A training projector maps encoder features `h` to the coordinates `z` used by the loss. Start with the features you plan to deploy. If you will deploy the encoder, evaluate **frozen encoder features** while choosing the projector.
 
 ```text
@@ -27,13 +29,23 @@ The [text model](../benchmarks/text/model.py) supports two or three linear layer
 
 | Question | Comparison | What to hold fixed |
 | --- | --- | --- |
-| Does training with a head help? | Identity, learned linear map, nonlinear head | Encoder, views, optimizer schedule and evaluation layer. Identity gives `D = d`. Include a width-matched head if the loss depends on dimension. |
+| Does training with a head help? | Identity, fixed linear map, learned linear map, nonlinear head | Encoder, views, optimizer schedule and evaluation layer. Identity gives `D = d`. Include a width-matched head if the loss depends on dimension. |
 | Does hidden width matter? | Change `H` for both hidden layers | `D`, depth, activation and norm |
 | Does the loss need more coordinates? | Change only the final layer, for example `D = 64, 128, 256` | `H`, views, number of distinct objects and loss settings |
 | Does depth help? | Compare `d → H → D` with `d → H → H → D` | Same hidden width and output, with parameter counts reported. The text implementations also differ in hidden bias. |
 | Which features should be kept? | Probe encoder blocks, encoder output, hidden head layers and final projection | One frozen checkpoint, same validation split and readout. Run BatchNorm in evaluation mode. |
 
 These comparisons are diagnostic suggestions `[Extrapolated]`. Choose on validation data, retain a held-out test set and report variation across seeds. If a smaller head ties a larger one within the observed variation, prefer the cheaper configuration.
+
+### Choose the simplest head that preserves the required information
+
+[Extrapolated] Write down two contrasts before choosing an architecture. Which view difference should disappear at the output? Which attribute must stay separable at the output or available before the head?
+
+1. **Try identity** when both requirements already hold at the encoder. Include a separate no-head training run if training utility is the question.
+2. **Try a fixed map** when the unwanted directions are known. Measure [signal loss and noise amplification](projector-theory.md#3-how-wide-and-how-stable) before widening. If the subspaces are nearly parallel, revisit the views.
+3. **Fit a linear map** when the directions depend on the data. For covariance objectives compare with the [fixed-pair spectral solution](projector-theory.md#mmse-with-fixed-covariances). Estimate it on training data only. Recheck the actual loss after refitting its noise model.
+4. **Add a hidden activation** if no single linear map can meet the [contrast constraints](projector-theory.md#2-when-is-a-separate-training-head-necessary). Check inactive ReLU channels or small GELU slopes. Compare a second hidden layer at fixed output size.
+5. **Check both sides** of the head. Record rank, the [gradient direction](projector-theory.md#which-gradients-reach-the-encoder) and held-out task performance at the layer to be deployed. When testing platonic convergence, compare [centered Grams and signed distortions](projector-theory.md#1-does-agreement-survive-removing-the-heads) on corresponding states before fitting any alignment.
 
 ### First separate training from extraction
 

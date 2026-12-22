@@ -17,3 +17,11 @@ public import StableSSL.Shared
 public import StableSSL.Estimators
 public import StableSSL.Gradients
 public import StableSSL.Shrinkage
+public import StableSSL.Projectors.Transfer
+public import StableSSL.Projectors.Necessity
+public import StableSSL.Projectors.Width
+public import StableSSL.Projectors.Dynamics
+public import StableSSL.Projectors.Curvature
+public import StableSSL.Projectors.Normalization
+public import StableSSL.Projectors.RatioTrace
+public import StableSSL.Projectors.Losses
