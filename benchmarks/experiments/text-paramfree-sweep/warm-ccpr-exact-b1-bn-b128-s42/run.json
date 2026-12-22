@@ -1,0 +1,28 @@
+{
+  "train_code_commit": "76f7781d58fd6e57f191d4df79509d23501bf26a",
+  "seed": 42,
+  "resolved_config": {
+    "batch_size": 128,
+    "loss_kwargs": {
+      "floor": "exact_b1",
+      "p": 0.5
+    },
+    "loss_name": "cc_pr",
+    "model_mode": "warm_base",
+    "n_views": 8,
+    "pooling": "cls",
+    "proj_hidden_dim": 2048,
+    "proj_layers": 3,
+    "proj_norm": "batch",
+    "proj_out_dim": 256,
+    "seed": 42,
+    "steps": 1000
+  },
+  "checkpoint": {
+    "repo_id": "langotime/stable-ssl-losses-text-checkpoints",
+    "hf_revision": "daa8970f24c3d39319696d784d39d7f1ad57a596",
+    "path": "text-paramfree-sweep-warm-ccpr-exact-b1-bn-b128-s42/model.safetensors",
+    "checkpoint_sha256": "fd140d66c4fc4ebde3f23c35d1f4a67f4e35e936c95a8b7c56dbc45fabec6819",
+    "size_bytes": 460824184
+  }
+}

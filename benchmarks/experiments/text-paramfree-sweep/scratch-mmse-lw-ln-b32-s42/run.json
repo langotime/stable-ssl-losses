@@ -1,0 +1,27 @@
+{
+  "train_code_commit": "76f7781d58fd6e57f191d4df79509d23501bf26a",
+  "seed": 42,
+  "resolved_config": {
+    "batch_size": 32,
+    "loss_kwargs": {
+      "shrink": true
+    },
+    "loss_name": "mmse_lw",
+    "model_mode": "scratch_small",
+    "n_views": 8,
+    "pooling": "cls",
+    "proj_hidden_dim": 2048,
+    "proj_layers": 3,
+    "proj_norm": "layer",
+    "proj_out_dim": 256,
+    "seed": 42,
+    "steps": 1500
+  },
+  "checkpoint": {
+    "repo_id": "langotime/stable-ssl-losses-text-checkpoints",
+    "hf_revision": "daa8970f24c3d39319696d784d39d7f1ad57a596",
+    "path": "text-paramfree-sweep-scratch-mmse-lw-ln-b32-s42/model.safetensors",
+    "checkpoint_sha256": "a4bf0f71f134333bf0e44e1bbef2c9c2f29ad366cb0334b29821248b952beca0",
+    "size_bytes": 154926936
+  }
+}

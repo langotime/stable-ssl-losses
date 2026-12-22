@@ -23,11 +23,19 @@ def test_bank_imports_without_torch() -> None:
     """CPU-only analysis (`pip install --group analysis`) must never import PyTorch."""
     repo_root = Path(__file__).resolve().parents[2]
     code = (
-        "import sys; sys.modules['torch'] = None; "
-        "import benchmarks.bank as bank; "
-        "from benchmarks.common.runtime import compute_rankme_and_pr, paired_bootstrap_diff_ci; "
-        "assert len(bank.list_runs()) >= 20; "
-        "print('TORCH_FREE_OK')"
+        "import sys\n"
+        "class _BlockTorch:\n"
+        "  def find_spec(self, name, *a, **kw):\n"
+        "    if name == 'torch' or name.startswith('torch.'):\n"
+        "      raise ModuleNotFoundError('torch blocked in CPU analysis test')\n"
+        "sys.meta_path.insert(0, _BlockTorch())\n"
+        "import benchmarks.bank as bank\n"
+        "import benchmarks.examples.cpu_analysis as cpu_an\n"
+        "from benchmarks.common.runtime import compute_rankme_and_pr, paired_bootstrap_diff_ci\n"
+        "assert 'torch' not in sys.modules\n"
+        "assert len(bank.list_runs()) >= 20\n"
+        "assert hasattr(cpu_an, 'analyze_vision_run') and hasattr(cpu_an, 'analyze_text_run')\n"
+        "print('TORCH_FREE_OK')\n"
     )
     res = subprocess.run(
         [sys.executable, "-c", code],
@@ -43,9 +51,13 @@ def test_bank_imports_without_torch() -> None:
 def test_committed_experiment_manifests_valid() -> None:
     """Validate all committed run.json and extraction JSON files under benchmarks/experiments/."""
     runs = list_runs(include_retracted=True)
-    assert len(runs) >= 20, f"Expected >= 20 migrated ImageNette runs, found {len(runs)}"
+    exts = list_extractions(include_retracted=True)
+    assert len(runs) >= 136, f"Expected >= 136 migrated runs across 7 experiments, found {len(runs)}"
+    assert len(exts) >= 136, f"Expected >= 136 published extractions across 7 experiments, found {len(exts)}"
 
-    for exp_dir in sorted(p for p in EXPERIMENTS_ROOT.iterdir() if p.is_dir()):
+    exp_dirs = sorted(p for p in EXPERIMENTS_ROOT.iterdir() if p.is_dir())
+    assert len(exp_dirs) >= 7, f"Expected >= 7 experiment directories, found {len(exp_dirs)}"
+    for exp_dir in exp_dirs:
         assert (exp_dir / "summary.md").is_file(), f"Missing summary.md in {exp_dir}"
 
     for run_ref in runs:

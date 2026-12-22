@@ -24,36 +24,57 @@ pip install -e . --group all-benchmarks  # Everything
 
 ---
 
-## 2. Analyzing Embeddings on a Laptop Without a GPU (`benchmarks/bank.py`)
+## 2. Analyzing 136 Published Models on a Laptop Without a GPU (`benchmarks/bank.py`)
 
 Every experiment lives in one self-contained folder under `benchmarks/experiments/<exp_id>/`:
-- `summary.md` — human report (question, setup, per-seed numbers + 95% CIs, limits)
+- `summary.md` — human report (question, setup, CPU replay numbers, limits)
 - `<run_id>/run.json` — immutable training config, code commit, seed, and pinned HF checkpoint (`repo_id`, 40-char `hf_revision`, `checkpoint_sha256`)
-- `<run_id>/<extract_id>.json` — immutable extraction manifest (`extract_code_commit`, `checkpoint_sha256`, `ordered_samples_sha256`, pinned HF `core.safetensors` / `crops.safetensors` / `patch500.safetensors` + `file_sha256`, readout metrics)
+- `<run_id>/fp32-v1.json` — immutable canonical IEEE `fp32` (`autocast=False`, `allow_tf32=False`, zero `BF16`) extraction manifest (`extract_code_commit`, `checkpoint_sha256`, `ordered_samples_sha256`, pinned HF `safetensors` + `file_sha256`)
 
 ```python
-from benchmarks.bank import list_runs, load
+from benchmarks.bank import list_runs, list_extractions, load
 
-print(list_runs("imagenette-400ep"))
-# Once embeddings are extracted and published for a run:
+print(len(list_runs()), len(list_extractions()))  # 136 runs, 136 fp32-v1 extractions
 a, b = load("imagenette-400ep/logdet-snr-s42", "imagenette-400ep/ccpr-invd-s42")
 X, Y, y = a["val/cls_l12_post_ln"], b["val/cls_l12_post_ln"], a.y("val")
+```
+
+Run the ready-made **zero-PyTorch** CPU replay script across any published experiment:
+
+```bash
+python benchmarks/examples/cpu_analysis.py --experiments imagenette-400ep galaxy10-400ep text-paramfree-sweep
 ```
 
 `load()` enforces fail-closed checks automatically: full HF commit pinning (`token=False`), SHA-256 verification, `checkpoint_sha256` binding, decompressed canonical row-order verification across models, and retraction refusal.
 
 ---
 
-## 3. Four Reproduction Tiers
+## 3. Published Experiments Catalog (136 Checkpoints + 136 `fp32-v1` Extractions)
+
+All checkpoints and canonical `fp32` embeddings are publicly hosted on Hugging Face Hub (`langotime/stable-ssl-losses-vision-checkpoints`, `langotime/stable-ssl-losses-text-checkpoints`, `langotime/stable-ssl-losses-embeddings`, `langotime/stable-ssl-losses-text`, `langotime/stable-ssl-losses-text-anchors`):
+
+| Experiment (`benchmarks/experiments/`) | Modality & Backbone | Runs & Extractions | Training Provenance | Headline Question Answered |
+| :--- | :--- | :---: | :---: | :--- |
+| [**`imagenette-400ep`**](experiments/imagenette-400ep/summary.md) | Vision (`ViT-S/8`, 400 ep) | 20 / 20 (`core+crops+patch500`) | Pre-release | Balanced images (`Shared Gaussianization` ties `SIGReg` zero-`λ`; 2-crop $C_w$ lifts `CC-PR` `+6.75 pp` & `Log-Det SNR` `+5.17 pp`; pre-LN spikes) |
+| [**`galaxy10-400ep`**](experiments/galaxy10-400ep/summary.md) | Vision (`ViT-S/8`, 400 ep) | 14 / 14 (`core+crops+patch500`) | Pre-release | Imbalanced long-tail images (`Spherical log-SWD` `79.11%` Macro-F1 & `0` dips vs. `VISReg` mid-run dips) |
+| [**`text-warm-bn-ln`**](experiments/text-warm-bn-ln/summary.md) | Text (`BERT-base` warm) | 28 / 28 (`text-eval-v1`) | Pre-release | `BN` vs. `LN` & `B = 128` vs. `32` across spherical & Gaussian losses (`CC-PR`, `Spherical log-SWD/SIGReg`, `VISReg`, `SIGReg`, `Euclidean log-SIGReg`) |
+| [**`text-scratch-20k-ln`**](experiments/text-scratch-20k-ln/summary.md) | Text (`BERT-small` 20k `LN`) | 36 / 36 (`text-eval-v1`) | Pre-release | 9 corpus/batching families × 2 seeds: `Spherical log-SWD` beats `Spherical log-SIGReg` consistently (`+3.7–9.5 pp` R@10, higher rank) |
+| [**`text-paramfree-sweep`**](experiments/text-paramfree-sweep/summary.md) | Text (`BERT-base` & `small`) | 16 / 16 (`text-eval-v1`) | Public `76f7781` | Zero-`λ` `MMSE-LW` (`94.7/94.0%`, `0%` clip) & `Log-Det SNR` vs. `Shared Gaussianization` (`58.4 → 13.6%`) & `SIGReg` (`82.3 → 33.5%`, `100%` clip); unshrunk MMSE rank-1 collapse at `B=32` |
+| [**`text-ccpr-floor`**](experiments/text-ccpr-floor/summary.md) | Text (`BERT-base` & `small`) | 12 / 12 (`text-eval-v1`) | Public `76f7781` | 6 `CC-PR` floors at `B=32 < D=256` (`exact_b1` `89.65%` vs. `inv_d` `32.71%`, `+56.9 pp`, clip `100% → 22%`) |
+| [**`text-angular-mmd-vs-wristband`**](experiments/text-angular-mmd-vs-wristband/summary.md) | Text (`BERT-base` & `small`) | 10 / 10 (`text-eval-v1`) | Public `76f7781` | Deterministic `Angular Log-MMD` (`94.73%` `BN` vs. `70.51%` `LN`) vs. 5-image radial+angular Wristband (`22.75%`, `99.6%` clip) |
+
+---
+
+## 4. Four Reproduction Tiers
 
 | Tier | Purpose | Compute Budget | Command |
 | :--- | :--- | :--- | :--- |
 | **Tier 0 — Smoke (`verify`)** | End-to-end install, numerical & pipeline check | `< 2 min` (CPU) | `python -m benchmarks.run smoke` |
-| **Tier 1 — Quick (`demo`)** | Reproduce headline failure mechanisms live | `~5–15 min/suite` (1 GPU) | `python -m benchmarks.run text --preset scratch-b32-singularity --hf-anchors split_a` |
-| **Tier 2 — Replay (`replay`)** | Recompute frozen readouts & forensics without retraining | `~2–35 min` (1 GPU) | `python -m benchmarks.run vision --preset replay-imagenette-forensics --hf-checkpoint imagenette-400ep/logdet-snr-s42` |
-| **Tier 3 — Full (`retrain`)** | Full 400-epoch Vision / 10k-step Text matrix | Hours (`~16.5 H100h` for full Vision matrix) | `python -m benchmarks.run vision --preset imagenette-400ep` |
+| **Tier 1 — CPU Bank (`analyze`)** | Reproduce frozen linear, $C_w$ k-NN, pre-LN spikes & cross-modal R@10 | Seconds–minutes (**CPU, zero `torch`**) | `python benchmarks/examples/cpu_analysis.py --experiments text-paramfree-sweep` |
+| **Tier 2 — GPU Replay (`replay`)** | Re-extract or run full GPU forensics from pinned HF checkpoints | `~2–15 min` (1 GPU) | `python -m benchmarks.run vision --preset replay-imagenette-forensics --hf-checkpoint imagenette-400ep/logdet-snr-s42` |
+| **Tier 3 — Full (`retrain`)** | Retrain Text presets (`15–30 min`) or full 400-epoch Vision (`~16.5 H100h`) | Minutes–hours (1 GPU) | `python -m benchmarks.run text --preset paramfree-sweep --hf-anchors split_a` |
 
-Pass `--dry-run` to any command to inspect required downloads, estimated compute, and planned arms before starting.
+Pass `--dry-run` to any `benchmarks.run` command to inspect required downloads, estimated compute, and planned arms before starting.
 
 > [!WARNING]
 > **Do not use gradient accumulation (`--grad-accum-steps > 1`) on 24 GB GPUs!**
@@ -61,26 +82,14 @@ Pass `--dry-run` to any command to inspect required downloads, estimated compute
 
 ---
 
-## 4. Claim-to-Reproduction Index
-
-| Published Claim (`README.md`) | Suite & Preset / Experiment | Reference Artifact / External Data |
-| :--- | :--- | :--- |
-| **Balanced images (`ImageNette`):** `Shared Gaussianization` (`90.75%`) ties `SIGReg` (`91.02%`) with zero `λ`; `MMSE-LW` (`89.02%`) plateaus late | [`experiments/imagenette-400ep/summary.md`](experiments/imagenette-400ep/summary.md) · `vision --preset imagenette-400ep` | Upstream Fast.ai `imagenette2-160.tgz` (`~99 MB`) + 20 pinned `safetensors` checkpoints on HF Hub |
-| **Long-tail images (`Galaxy10`):** `Spherical log-SWD` (`79.11%` F1, `0` crashes) vs. `VISReg 4:1` (`80.92%` L2, `3/8` mid-run dips) | `vision --preset galaxy10-400ep` | Upstream HF `matthieulel/galaxy10_decals` (`15,962` train / `1,774` test) |
-| **Frozen readout forensics:** 2-crop $C_w$ whitening lifts `Log-Det SNR` `+5.30 pp` & `CC-PR` `+6.64 pp`; pre-LN (`norm=False`) patch spikes | `vision --preset replay-imagenette-forensics --hf-checkpoint imagenette-400ep/logdet-snr-s42` | Sanitized `safetensors` checkpoints on HF Hub (`langotime/stable-ssl-losses-vision-checkpoints`) |
-| **Warm-start Text `BN` vs. `LN`:** `MMSE-LW` (`39.3%` vs. `39.4%`) vs. historical `SIGReg` (`-15.61 pp`, `100%` clip) | `text --preset warm-bn-ln --hf-anchors split_a` | HF Dataset `langotime/stable-ssl-losses-text` (`1.56 MB`) + `langotime/stable-ssl-losses-text-anchors` |
-| **Small-batch singularity (`B=32, V=8, D=256`):** `MMSE-LW` (`16.37%`) vs. unshrunk `MMSE` (`3.17%`) vs. `CC-PR exact_b1` (`14.06%`) | `text --preset scratch-b32-singularity --hf-anchors split_a` | Same as above |
-
----
-
 ## 5. Adding a New Experiment or Extraction (Append-Only, Zero Merge Conflicts)
 
-1. Run training / canonical `fp32` extraction (`benchmarks/extract.py`, which scatters rows by explicit `row_idx` with `autocast=False` and `allow_tf32=False`).
-2. Publish safetensors to Hugging Face (your own repo or `langotime/stable-ssl-losses-embeddings`):
+1. Run training / canonical `fp32` batch extraction (`python -m benchmarks.extract vision|text --batch-manifest ...`, which scatters rows by explicit `row_idx` with `autocast=False` and `allow_tf32=False`).
+2. Publish safetensors to Hugging Face (single run or atomic batch via `--batch-manifest`):
    ```bash
    python -m benchmarks.publish /tmp/out_ext --run imagenette-400ep/logdet-snr-s42 --extract-id fp32-v1
    ```
-3. Add or update `benchmarks/experiments/<exp_id>/summary.md` and open a PR containing only new files.
+3. Add `benchmarks/experiments/<exp_id>/summary.md` and open a PR containing only new files.
 
 ---
 

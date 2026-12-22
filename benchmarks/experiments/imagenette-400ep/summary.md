@@ -2,7 +2,9 @@
 
 - **Question:** How do untuned zero-sweep SSL objectives (`Shared Gaussianization`, `MMSE-LW`, `Log-Det SNR`, `CC-PR`, `Spherical log-SWD`, `Spherical log-SIGReg`) compare against tuned Gaussian-matching baselines (`SIGReg`, `VISReg`) on balanced from-scratch images across frozen linear, MLP, raw k-NN, 2-crop $C_w$ whitened k-NN, and pre-LN (`norm=False`) residual-stream diagnostics?
 - **Setup:** `ViT-S/8` (`128×128`, 12L/384d, 3-layer `BatchNorm1d` MLP `[2048, 2048, 256]`), `B = 256`, `V = 4` DINO multi-crop views, 400 epochs, AdamW (`lr = 1e-3`, `wd = 5e-2`, 5-ep warmup, cosine to `1e-6`), 2 seeds (`42`, `43`) per configuration (20 sanitized checkpoints in total).
-- **Provenance note:** All 20 checkpoints in this directory were trained before public repository release (`"train_code_commit": "private-pre-release"`) and exported as sanitized encoder+projector `safetensors` (`103 MiB`, 166 tensors, optimizer states stripped) pinned at Hugging Face revision `e00aef2b1fc15250b4401fde04217cd3e6e963de`.
+- **Artifacts:**
+  - Checkpoints (`"train_code_commit": "private-pre-release"`): 20 sanitized `safetensors` (`103 MiB`, 166 tensors, optimizer states stripped) in `langotime/stable-ssl-losses-vision-checkpoints` @ `e00aef2b1fc15250b4401fde04217cd3e6e963de`.
+  - CPU Embedding Bank (`fp32-v1`, `core + crops + patch500`, `extract_code_commit`: `76f7781d`): all 20 runs published in `langotime/stable-ssl-losses-embeddings` (split `imagenette-v2`: `9,469` train / `3,925` val).
 
 ## Headline Outcomes (2-Seed Means on Locked ImageNette Val, `N = 3,925`)
 
@@ -17,13 +19,19 @@
 | `mmse-lw` *(zero `λ`)* | 89.02% | 85.35% | 86.80% | `4 / 159` |
 | `sph-log-swd` | 88.83% | 86.57% | — | — |
 
-## Reproducing Frozen Readout Forensics (Zero Retraining)
+## Zero-PyTorch CPU Replay (Verified via `benchmarks/examples/cpu_analysis.py`)
 
 ```bash
-python -m benchmarks.run vision --preset replay-imagenette-forensics \
-  --hf-checkpoint imagenette-400ep/logdet-snr-s42
+pip install --group analysis
+python benchmarks/examples/cpu_analysis.py --experiments imagenette-400ep
 ```
+
+Representative seed-42 CPU bank replay (`L12` 2-crop $C_w$ whitening, fixed `C = 0.1` fast logistic probe):
+- `sigreg-l0p02-s42`: `knn_raw = 88.89%` → `knn_cw_l12 = 90.88%`, `pre_ln_spikes = 0`, `L12 PR_c = 35.1`
+- `shared-gauss-s42`: `knn_raw = 89.35%` → `knn_cw_l12 = 90.39%`, `pre_ln_spikes = 0`, `L12 PR_c = 60.0`
+- `ccpr-invd-s42`: `knn_raw = 82.65%` → `knn_cw_l12 = 89.40%` (`+6.75 pp`), `pre_ln_spikes = 0`
+- `logdet-snr-s42`: `knn_raw = 83.06%` → `knn_cw_l12 = 88.23%` (`+5.17 pp`), `pre_ln_spikes = 6`
+- `mmse-lw-s42`: `knn_raw = 85.02%` → `knn_zstd = 88.05%`, `pre_ln_spikes = 4`, `L12 PR_c = 91.0`
 
 ## Limits
 - Small balanced 10-class benchmark (`9,469` train / `3,925` val at `128×128`), 2 seeds per arm — treat `< 2 pp` differences conservatively and do not extrapolate directly to ImageNet-1K/22K.
-- Frozen embedding bank extractions (`core.safetensors` + paired L9–L12 `crops.safetensors` + `patch500.safetensors`) are pending GPU extraction from these 20 pinned checkpoints.
