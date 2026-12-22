@@ -300,4 +300,4 @@ pytest tests/
 
 ---
 
-*Want exact equations, per-loss precision rules, numerical stability tricks, and a copy-pasteable technical playbook for both humans and AI coding agents? Read the companion **[Technical Playbook & Agent Prompt](AGENT_PROMPT.md)**.*
+*Using an AI research or coding agent? Load the companion **[Agent Technical Playbook](AGENT_PROMPT.md)** for exact equations, per-loss precision rules, numerical stability tricks, and diagnostic guardrails.*

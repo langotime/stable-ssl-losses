@@ -1,13 +1,13 @@
 # AGENTS.md — `stable-ssl-losses`
 
-Practical decision guide, drop-in PyTorch reference implementations, and technical playbook (for both humans and AI agents) covering **anti-collapse self-supervised learning (SSL) losses** in fast research iteration.
+Practical anti-collapse self-supervised learning (SSL) losses — a human practitioner guide, an AI agent playbook, and drop-in PyTorch reference implementations for fast research iteration.
 
 > **Scope:** Practical defaults and PyTorch implementations for fast small- and medium-scale SSL research — **not** validated at frontier `ImageNet-1K/22K` or billion-parameter pretraining scale.
 
 ## Repository Map (Load on Demand)
 
-- `README.md` — Practitioner guide: TL;DR defaults, Decision Tree, Capability Matrix, loss cards, silent failure modes, and *What We Changed vs. Original Formulations*.
-- `AGENT_PROMPT.md` — Deep technical reference & playbook (for both humans and AI agents): exact equations, per-loss precision table, diagnostics, bibliography, and scientific honesty rules. **Read this first when selecting, implementing, or debugging an SSL loss.**
+- `README.md` — Practitioner guide (for humans): TL;DR defaults, Decision Tree, Capability Matrix, loss cards, silent failure modes, and *What We Changed vs. Original Formulations*.
+- `AGENT_PROMPT.md` — Technical playbook & system prompt (for AI agents): exact equations, per-loss precision table, diagnostics, bibliography, and scientific honesty rules. **Read this first when selecting, implementing, or debugging an SSL loss.**
 - `losses/` — Standalone PyTorch-only `nn.Module` implementations (`covariance_snr.py`, `spherical.py`, `gaussian.py`, `contrastive.py`, `_common.py`, `__init__.py` with `build_loss` / `LOSS_REGISTRY`).
 - `tests/test_losses.py` — Fast CPU verification suite (shapes, `bf16` autocast safety, scale invariance, zero radial gradients, small-batch singularity rescue).
 - `scripts/build_decision_tree.py`, `scripts/build_three_geometries.py` → `assets/*.{svg,png}` — Programmatic diagram generators. Always edit the Python scripts, never hand-edit PNGs.
