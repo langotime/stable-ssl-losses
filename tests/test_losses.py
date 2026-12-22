@@ -171,8 +171,11 @@ def test_mmse_lw_rescues_small_batch_singularity_and_edge_cases() -> None:
 
 
 @pytest.mark.parametrize("criterion", [MMSELWLoss, LogDetSNRLoss])
-@pytest.mark.parametrize(("shrink", "b", "d"), [(True, 16, 5), (False, 3, 12)])
-def test_covariance_ratios(criterion: type[torch.nn.Module], shrink: bool, b: int, d: int) -> None:
+@pytest.mark.parametrize(
+    ("shrink", "b", "d", "rel"),
+    [(True, 16, 5, 1e-3), (True, 3, 8, 0.0), (False, 3, 8, 1e-3), (False, 3, 12, 1e-3)],
+)
+def test_covariance_ratios(criterion: type[torch.nn.Module], shrink: bool, b: int, d: int, rel: float) -> None:
     # Direct object scatters and deviations, independent of the flattened and Gram shortcuts.
     v = 3
     views = _make_views(v=v, b=b, d=d, seed=17).detach()
@@ -192,9 +195,7 @@ def test_covariance_ratios(criterion: type[torch.nn.Module], shrink: bool, b: in
     alpha = (dispersion / delta).detach() if shrink else 0.0
     if shrink:
         assert 0 < alpha < 1  # Test the stop-gradient away from clipping and degeneracy.
-    # Larger relative jitter keeps the independent dense solve well-conditioned
-    # even when unshrunk MMSE uses the reduced Woodbury branch.
-    rel = 1e-3
+    # At D = BV - 1, shrinkage alone suffices. Use positive jitter for unshrunk solves.
     noise = (1 - alpha) * w + (alpha + rel) * mu * eye
     total = noise + signal
     inv_l = torch.linalg.inv(torch.linalg.cholesky(noise.detach()))
@@ -210,6 +211,38 @@ def test_covariance_ratios(criterion: type[torch.nn.Module], shrink: bool, b: in
     assert metrics["alpha_lw"].item() == pytest.approx(float(alpha))
     torch.testing.assert_close(expected.detach(), spectral)
     _check_value_and_grad(actual, expected.float(), views)
+
+
+@pytest.mark.parametrize("gain", [0, 1, 2])
+@pytest.mark.parametrize("eps", [1e-2, 1e-6])
+def test_unshrunk_rank_gain(gain: int, eps: float) -> None:
+    # Same V=2, B=3, D=5. Place the two centroid contrasts inside or outside
+    # the first three coordinates occupied by the within-object noise.
+    d = 5
+    residual = torch.eye(3, d, dtype=torch.float64)
+    centers = torch.zeros_like(residual)
+    axes = [(0, 1), (0, 3), (3, 4)][gain]
+    centers[:, axes[0]] = torch.tensor([1, -1, 0])
+    centers[:, axes[1]] = torch.tensor([1, 1, -2])
+    views = torch.stack([centers + residual, centers - residual])
+    # Both raw covariances are diagonal. Evaluate without Helmert or Cholesky.
+    w = [2 / 3] * 3 + [0.0, 0.0]
+    t = w.copy()
+    t[axes[0]] += 2 / 3
+    t[axes[1]] += 2
+    rel = eps / (sum(w) / d)
+    mmse, metrics = MMSELWLoss(shrink=False, chol_floor_rel=rel)(views, return_metrics=True)
+    logdet, logs = LogDetSNRLoss(shrink=False, chol_floor_rel=rel)(views, return_metrics=True)
+    assert metrics["chol_retry_count"] == logs["chol_retry_count"] == 0
+    fractions = [(x + eps) / (y + eps) for x, y in zip(w, t, strict=True)]
+    assert mmse.item() == pytest.approx(sum(fractions) / d)
+    assert mmse.item() > 1 - 2 / d
+    assert logdet.item() == pytest.approx(sum(map(math.log, fractions)) / (2 * d))
+
+    # Remove the divergent term and check the finite part.
+    finite = (sum(math.log(x) for x in w if x) - sum(math.log(x) for x in t if x)) / (2 * d)
+    assert logdet.item() - gain * math.log(eps) / (2 * d) == pytest.approx(finite, abs=eps)
+    assert mmse.item() == pytest.approx([0.75, 0.7, 0.6][gain], abs=eps)
 
 
 @pytest.mark.parametrize("amplitude", [0.0, 1.0])

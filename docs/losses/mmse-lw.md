@@ -60,16 +60,40 @@ $$\mathcal{L}_{\text{MMSE-LW}} = \frac{1}{D}\operatorname{tr}(\widetilde{\Sigma}
 
 Equivalently, the loss is $1 - \operatorname{tr}(T^{-1} S_B)/D$ by **Pillai's trace** (Pillai 1955). When all object centroids coincide, $S_B=0$. Then MMSE-LW is exactly $1$ and [Log-Det SNR](logdet-snr.md#2-exact-mathematics--symmetry) is $0$, even with nonzero within-object noise.
 
-> **Lean** · [`StableSSL.Covariance.mmse_cholesky`, `StableSSL.Covariance.pillai`](../../lean/StableSSL/Covariance.lean) connect the solve and trace formulas. [`StableSSL.Covariance.spectrum`, `StableSSL.Covariance.bounds`, `StableSSL.Covariance.no_signal`](../../lean/StableSSL/Covariance.lean) cover both objectives over the reals for invertible $L_W$, positive semidefinite $S_B$ and $D>0$. The reduced Woodbury implementation below is tested separately in Python.
+> **Lean** · [`StableSSL.Covariance.mmse_cholesky`, `StableSSL.Covariance.pillai`](../../lean/StableSSL/Covariance.lean) connect the solve and trace formulas. [`StableSSL.Covariance.spectrum`, `StableSSL.Covariance.bounds`, `StableSSL.Covariance.no_signal`](../../lean/StableSSL/Covariance.lean) cover both objectives over the reals for invertible $L_W$, positive semidefinite $S_B$ and $D>0$. The [Woodbury proof](#woodbury-and-rank-boundaries) below covers the reduced trace and its triangular solve.
 
-### Bounded Saturation, Symmetry & Two Distinct Rank Boundaries
+### Saturation and symmetry
 - **Quadratic saturation:** $\frac{\partial \mathcal{L}}{\partial \gamma_i} = -\frac{1}{D(1 + \gamma_i)^2}$. High-SNR directions saturate gracefully instead of dominating gradients, shifting budget to weaker dimensions (consistent with both its zero-clipping stability and its flat, high-rank spectrum).
 - **Symmetry.** [`StableSSL.Covariance.congruence`](../../lean/StableSSL/Covariance.lean) proves invariance under $(N,T)\mapsto(PNP^\top,PTP^\top)$ for invertible $P$. Recomputing isotropic shrinkage after transforming the inputs need not produce that pair. The idealized unshrunk ($\alpha_{\text{LW}} = 0$), zero-jitter ($\varepsilon = 0$) loss is $\mathrm{GL}(D)$-invariant wherever defined. Adding isotropic shrinkage $\alpha_{\text{LW}}\mu_W I$ preserves exact **translation invariance, orthogonal invariance, and global scale invariance** when absolute floors are inactive and the relative jitter stays fixed, giving `global_rad_frac ≈ 0` (measured `0.0` to `1.8e-21`), while retaining small nonzero **per-sample radial gradients** (`per_sample_rad_frac ≈ 0.01–0.04` on text, `0.052–0.060` on images). Note also that `BatchNorm` introduces cross-object coupling, violating strict i.i.d. cluster assumptions.
-- **Two distinct finite-sample rank boundaries** ($\operatorname{rank}(\Sigma_W) \le B(V-1)$, $\operatorname{rank}(S_B) \le B - 1$ regardless of $V$, $\operatorname{rank}(\Sigma_{T,\text{raw}}) \le BV - 1$):
-  1. **$B(V - 1) < D$:** $\Sigma_W$ is guaranteed singular ($\ge D - B(V-1)$ zero eigenvalues).
-  2. **$B \cdot V - 1 \le D$ (Woodbury constant trap for unshrunk MMSE):** $\Sigma_{T,\text{raw}}$ is guaranteed singular when $BV - 1 < D$ and may be full-rank at the boundary $BV - 1 = D$. Apply orthonormal Helmert contrasts to the views within each object and to the object centroids. Divide the resulting rows by $\sqrt{B(V-1)}$ and $\sqrt B$, respectively, so that $U_W^\top U_W=\Sigma_W$ and $U_B^\top U_B=S_B$. Stack $R=[U_W;U_B]\in\mathbb{R}^{(BV-1)\times D}$. The Woodbury identity holds for any $\varepsilon>0$. The limit shown here assumes full row rank of $R$.
-     $$\mathcal{L}_{\text{MMSE,unshrunk}} = 1 - \frac{B-1}{D} + \frac{\varepsilon}{D}\operatorname{tr}\!\Big([(RR^\top + \varepsilon I)^{-1}]_{BB}\Big) \xrightarrow{\varepsilon \to 0} 1 - \frac{B-1}{D}.$$
-     At $B = 32, V = 8, D = 256$ ($BV - 1 = 255 < D$), unshrunk MMSE is numerically close to the limiting constant $225/256 = 0.878906$ with vanishing gradient (`raw_cond_w = 3.78e29`, `grad_norm ≈ 0`, retrieval `3.17%`), whereas cluster LW shrinkage brings `shrunk_cond_w` down to `4.2` (`0` Cholesky retries) and raises retrieval to **`16.37%` (`+13.20 pp`)**.
+
+### Woodbury and rank boundaries
+
+For the unshrunk branch (`shrink=False`), apply orthonormal Helmert contrasts within each object and across the object centroids. Divide the resulting rows by $\sqrt{B(V-1)}$ and $\sqrt B$, respectively. Write $X$ for the $w=B(V-1)$ within-object rows, $Y$ for the $b=B-1$ between-object rows and $R$ for their vertical stack. Then
+
+$$W=\Sigma_W=X^\top X,\quad S_B=Y^\top Y,\quad T_0=W+S_B=R^\top R.$$
+
+- If $w<D$, $W$ is singular. The signal has rank at most $b$, regardless of the number of views.
+- If $w+b=BV-1<D$, even $T_0$ is singular. At equality it can be invertible. The code uses the reduced solve in both cases.
+
+> **Lean** · [`StableSSL.Covariance.rank_bounds`, `StableSSL.Covariance.full_rank_gain`](../../lean/StableSSL/Woodbury.lean) start from the contrast matrices. They give $0\le k=\operatorname{rank}T_0-\operatorname{rank}W\le b$, with $k=b$ when $R$ has full row rank. Python tests check the Helmert construction against direct centering.
+
+For any $\varepsilon>0$, put $G=RR^\top+\varepsilon I$. Woodbury gives
+
+$$R(T_0+\varepsilon I)^{-1}R^\top=I-\varepsilon G^{-1}.$$
+
+Taking the trace of the last $b$ rows and columns gives the exact loss
+
+$$\mathcal L_{\mathrm{MMSE}}=1-\frac bD+\frac{\varepsilon}{D}\operatorname{tr}([G^{-1}]_{BB})>1-\frac bD.$$
+
+If $G=LL^\top$, the trace is $\|L^{-1}E_B\|_F^2$, where $E_B$ selects the last $b$ columns of the identity. This is the triangular solve in `_unshrunk_mmse_woodbury`. The strict inequality holds before rounding.
+
+> **Lean** · [`StableSSL.Covariance.woodbury`, `StableSSL.Covariance.mmse_woodbury`, `StableSSL.Covariance.block_solve`, `StableSSL.Covariance.mmse_floor`](../../lean/StableSSL/Woodbury.lean) require no rank assumption for positive jitter, $D>0$ and $b>0$.
+
+If $R$ has full row rank, $G^{-1}$ stays bounded as $\varepsilon\downarrow0$, so the correction vanishes and $\mathcal L_{\mathrm{MMSE}}\to1-b/D$. Dependent rows can leave a nonzero correction. See the [same-size examples for both losses](logdet-snr.md#rank-gain-and-divergence).
+
+> **Lean** · [`StableSSL.Covariance.mmse_limit`](../../lean/StableSSL/Woodbury.lean) proves the full-row-rank limit. With shrinkage, [`StableSSL.Covariance.noise_posDef`](../../lean/StableSSL/Covariance.lean) proves that $\alpha_{\mathrm{LW}}\mu_W>0$ keeps the noise positive definite even at zero jitter. If $\mu_W=0$, full shrinkage alone cannot do this.
+
+At $B = 32, V = 8, D = 256$ ($BV - 1 = 255 < D$), unshrunk MMSE is numerically close to the limiting constant $225/256 = 0.878906$ with vanishing gradient (`raw_cond_w = 3.78e29`, `grad_norm ≈ 0`, retrieval `3.17%`), whereas cluster LW shrinkage brings `shrunk_cond_w` down to `4.2` (`0` Cholesky retries) and raises retrieval to **`16.37%` (`+13.20 pp`)**.
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
 - Replaced additive invariance + covariance penalties (`VICReg` / `Barlow Twins` / `CorInfoMax`) with a **single bounded dimensionless SNR ratio** — **removing balance weight `λ`**.

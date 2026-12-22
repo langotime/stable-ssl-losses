@@ -146,7 +146,13 @@ def _unshrunk_mmse_woodbury(
     chol_floor_abs: float = 1e-30,
     max_chol_retries: int = 8,
 ) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
-    """Exact Woodbury reduced-row Helmert identity for unshrunk MMSE when ``B * V - 1 <= D``."""
+    """Unshrunk MMSE in the Helmert contrast basis when ``B * V - 1 <= D``.
+
+    For positive jitter eps and b = B - 1 between-object rows, the correction
+    to 1 - b/D is eps/D times the trailing b-by-b trace of (R R^T + eps I)^-1.
+    This is positive before rounding at any rank. Full row rank of R makes it
+    vanish as eps tends to zero. Dependent rows can leave a nonzero correction.
+    """
     n_views, bsz, dim = validate_views(views)
     dev_type = autocast_device_type(views)
 
@@ -212,6 +218,7 @@ class MMSELWLoss(nn.Module):
     with no balance weight ``lambda``. Both covariance ratios are scale invariant
     when noise and total scale together. Absolute floors can break this.
     Identical object centroids give MMSE 1 and Log-Det SNR 0.
+    Positive alpha_lw * mu_w makes the noise positive definite even without jitter.
 
     What we changed & why (hyperparameters removed):
       - Replaced additive invariance + covariance penalties (which need a balance
@@ -291,6 +298,9 @@ class LogDetSNRLoss(nn.Module):
       ``L = mean_i(log(max(L_W[ii], c)) - log(max(L_T[ii], c)))``
     with c = 1e-30. When the clamp is inactive this equals
     ``-log(det(T) / det(N)) / (2 D)`` for regularized noise N and total T.
+    Without shrinkage, let k be the rank gained by adding S_B to Sigma_W.
+    As jitter eps tends to zero, the ideal log ratio has leading term
+    k * log(eps) / (2 D) plus a finite remainder, even at deficient rank.
     It continues rewarding high-SNR directions logarithmically (unlike bounded
     ``MMSELWLoss``). Pairs especially well with train-fitted z-scoring or 2-crop
     augmentation-noise whitening for frozen k-NN readouts; watch gradient clipping
