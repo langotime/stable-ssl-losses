@@ -1,7 +1,6 @@
 module
 
 public import StableSSL.Common
-import Mathlib.LinearAlgebra.Matrix.Trace
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
@@ -14,20 +13,6 @@ open Finset Matrix
 namespace StableSSL
 
 variable {B D : ℕ}
-
-noncomputable def frobSq (A : Matrix (Fin B) (Fin D) ℝ) : ℝ :=
-  ∑ i, ∑ j, A i j ^ 2
-
-private theorem frobSq_trace (A : Matrix (Fin B) (Fin D) ℝ) :
-    frobSq A = trace (A * Aᵀ) := by
-  simp [frobSq, trace, Matrix.mul_apply, sq]
-
-/-- The smaller Gram matrix can be used on either side of a rectangular matrix. -/
-theorem gram_frobSq (U : Matrix (Fin B) (Fin D) ℝ) :
-    frobSq (U * Uᵀ) = frobSq (Uᵀ * U) := by
-  rw [frobSq_trace, frobSq_trace, transpose_mul, transpose_mul, transpose_transpose,
-    ← Matrix.mul_assoc, trace_mul_cycle]
-  simp only [Matrix.mul_assoc]
 
 namespace CCPR
 
@@ -61,10 +46,7 @@ theorem exact_batch_pr (U : Matrix (Fin B) (Fin D) ℝ) (hB : 2 ≤ B)
     m2 U + 1 / ((B : ℝ) - 1) =
       (B : ℝ) / (B - 1) * frobSq ((B : ℝ)⁻¹ • (Uᵀ * U)) := by
   have hb : 1 < (B : ℝ) := by exact_mod_cast (show 1 < B by omega)
-  have scale (A : Matrix (Fin D) (Fin D) ℝ) :
-      frobSq ((B : ℝ)⁻¹ • A) = (B : ℝ)⁻¹ ^ 2 * frobSq A := by
-    simp [frobSq, mul_pow, Finset.mul_sum]
-  rw [m2, offdiag_eq, scale]
+  rw [m2, offdiag_eq, frobSq_smul]
   simp only [unit, one_pow, sum_const, card_univ, Fintype.card_fin, nsmul_eq_mul, mul_one]
   field_simp
   ring

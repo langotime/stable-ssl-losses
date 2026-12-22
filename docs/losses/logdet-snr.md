@@ -26,19 +26,25 @@
 
 ## 2. Exact Mathematics & Symmetry
 
-Using the exact same object-clustered Ledoit–Wolf within-view covariance $\widetilde{\Sigma}_W$ and total covariance $\widetilde{\Sigma}_T = \widetilde{\Sigma}_W + S_B$ (formed from shrunk $\widetilde{\Sigma}_W$ plus unshrunk $S_B$, with Cholesky factors $L_W, L_T$ in `float64`) as [`MMSE-LW`](mmse-lw.md):
+Use the [same regularized noise $N$, total $T$ and spectrum](mmse-lw.md#shared-spectrum) as MMSE-LW, with $D>0$. For Cholesky factors $L_W,L_T$ with positive diagonals, the real-valued objective is
 
-$$\mathcal{L}_{\text{LogDet-SNR}} = -\frac{1}{2D}\log\frac{\det\widetilde{\Sigma}_T}{\det\widetilde{\Sigma}_W} = -\frac{1}{D}\sum_{i=1}^{D}\log\frac{\max((L_T)_{ii},\, 10^{-30})}{\max((L_W)_{ii},\, 10^{-30})} = -\frac{1}{2D}\sum_{i=1}^{D}\log(1 + \gamma_i) \le 0.$$
+$$\mathcal{L}_{\text{LogDet-SNR}} = -\frac{1}{2D}\log\frac{\det T}{\det N} = \frac{1}{D}\sum_i \left(\log (L_W)_{ii}-\log (L_T)_{ii}\right) = -\frac{1}{2D}\sum_i\log(1 + \gamma_i) \le 0.$$
+
+> **Lean** · [`StableSSL.Covariance.logDet_cholesky`](../../lean/StableSSL/Covariance.lean) proves the diagonal identity. [`StableSSL.Covariance.spectrum`, `StableSSL.Covariance.bounds`](../../lean/StableSSL/Covariance.lean) use invertible $L_W$ and positive semidefinite $S_B$.
+
+Python replaces each diagonal entry $x$ by $\max(x,10^{-30})$ before taking logs. The formula above applies unchanged when the clamp is inactive. For example, with custom floors, $D=1$, $L_W=10^{-31}$ and $L_T=\sqrt{5}\,10^{-31}$, the code returns $0$ while the determinant formula gives $-\frac12\log 5$.
+
+> **Lean** · [`StableSSL.Covariance.log_floor`](../../lean/StableSSL/Covariance.lean) proves the discrepancy whenever $0<L_W<L_T\le c$ in one dimension.
 
 - **Classical ancestor:** Algebraically $\frac{1}{2D}\log\Lambda_{\text{Wilks}}$ (Wilks 1932), with a *Gaussian-model interpretation* as negative mutual information rate per dimension. *(Avoid calling it "FIM" publicly — collides with the Fisher Information Matrix.)*
 - **Why it behaves differently from `MMSE-LW` (unbounded loss & slower derivative decay):**
   - `MMSE-LW` loss is bounded in $(0, 1]$ with derivative $-\frac{1}{D(1 + \gamma_i)^2}$ (decays as $O(1/\gamma_i^2)$).
   - `Log-Det SNR` **loss is unbounded below** as $\gamma_i \to \infty$, and its derivative $-\frac{1}{2D(1 + \gamma_i)} \to 0$ decays only as $O(1/\gamma_i)$ — retaining much stronger gradient weight on already-large generalized eigenvalues $\gamma_i$.
   - Consistently, on images `Log-Det SNR` compressed raw within-view variance $\mu_W$ `2×` (`0.102 → 0.047–0.053`, vs `MMSE-LW` rising `0.102 → 0.136–0.145`), cut raw `inv_mse` `3×` *(note: both $\mu_W$ and `inv_mse` are scale-dependent norm quantities)*, and compressed projector `PR_c` nearly `2×` (`98.2` vs `183.5`), **at the cost of `3.8×` larger gradient norms, `11.17%` image gradient clipping, and `3.4×` larger per-sample radial gradients** (`per_sample_rad_frac = 0.19` vs `0.056` in `MMSE-LW`, while keeping `global_rad_frac ≈ 0`).
-- **Symmetry & rank boundaries:** Exact translation + $O(D) \times \mathbb{R}_{>0}$ symmetry away from numerical floors under cluster LW shrinkage (`alpha_lw > 0`). Crucially, at the $BV - 1 \le D$ boundary, **unshrunk** `Log-Det SNR` behaves very differently from unshrunk `MMSE`: rather than saturating at the constant $1 - (B-1)/D$, unshrunk `Log-Det SNR` **diverges** as $O(\log(1/\varepsilon))$ as $\varepsilon \to 0$ (and `LogDetSNRLoss` intentionally has no Woodbury fallback — keep `shrink=True`).
+- **Symmetry and rank.** The [same symmetry conditions](mmse-lw.md#bounded-saturation-symmetry--two-distinct-rank-boundaries) apply while the diagonal clamp is inactive. For $BV-1\le D$ with **full row rank** of the stacked contrasts $R$, the ideal unshrunk log ratio tends to $-\infty$ logarithmically as $\varepsilon\to0^+$. The total gains $B-1$ independent directions over the noise. Dimensions alone do not imply divergence. With identical centroids, $T=N$ and the loss stays zero by [`StableSSL.Covariance.no_signal`](../../lean/StableSSL/Covariance.lean).
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
-- Replaced CorInfoMax / W-MSE additive invariance + log-det weights and fixed covariance jitter `ε` with a **single scale-invariant log-ratio + analytical cluster Ledoit–Wolf shrinkage on $\Sigma_W$** — **removing both `λ` and manual jitter `ε`**.
+- Replaced CorInfoMax / W-MSE additive invariance + log-det weights and fixed covariance jitter `ε` with a **single dimensionless log-ratio + analytical cluster Ledoit–Wolf shrinkage on $\Sigma_W$** — **removing both `λ` and manual jitter `ε`**.
 
 ---
 
@@ -101,10 +107,10 @@ loss.backward()
 
 - **Implementation invariants:**
   - Run strictly in **`fp64`** with **`@torch.compiler.disable`** and AMP autocast disabled internally; return an `fp32` scalar.
-  - Keep projector width `D <= 512` and `shrink=True` (`LogDetSNRLoss` has no Woodbury fallback branch; unshrunk `Log-Det SNR` diverges as `O(log(1/eps))` when `B * V - 1 <= D`).
-  - Compute `log_det_w - log_det_t` via Cholesky diagonals `torch.log(torch.diagonal(L).clamp_min(1e-30)).mean()` (matches `0.5 * (slogdet(Sigma_W) - slogdet(Sigma_T)) / D`).
+  - Keep projector width `D <= 512` and `shrink=True`. `LogDetSNRLoss` has no Woodbury branch.
+  - Use `torch.log(torch.diagonal(L).clamp_min(1e-30)).mean()` for each factor, then subtract the total from the noise.
   - Detach `alpha_lw`, keep `mu_w` differentiable, and never shrink `S_B`.
-- **Minimal regression check:** Verify `loss <= 0`, agreement with `0.5 * (slogdet(Sigma_W)[1] - slogdet(Sigma_T)[1]) / D` to `< 1e-6`, global scale invariance, and `chol_retry_count == 0`.
+- **Minimal regression check:** Away from absolute floors, verify `loss <= 0`, agreement with `0.5 * (slogdet(Sigma_W)[1] - slogdet(Sigma_T)[1]) / D` to `< 1e-6`, global scale invariance, and `chol_retry_count == 0`.
 - **Returned metrics vs. external diagnostics:**
   - *Returned by `criterion(..., return_metrics=True)`:* `mu_w`, `alpha_lw`, `chol_retry_count`.
   - *External diagnostics to compute in trainer:* gradient clipping rate, pre-LN (`norm=False`) ViT patch `max/p50`, and **both raw and train-fitted z-scored / $C_w$-whitened k-NN** on frozen features.
