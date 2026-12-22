@@ -39,14 +39,15 @@ class SharedGaussianizationLoss(nn.Module):
 
     Adaptation notes & hyperparameters removed:
       - Extended Zhao et al. (2026) from 2 views to arbitrary ``V >= 2`` views:
-        ``u_bar_b = mean_v(z_{v,b} / ||z_{v,b}||)``, rescaled by an independent
+        ``u_bar_b = mean_v(z_{v,b} / max(||z_{v,b}||, 1e-8))``, rescaled by an independent
         chi-distributed radius ``r_b = ||eta_b||_2`` (``eta_b ~ N(0, I_D)``), and
         tested via deterministic symmetric trapezoidal Epps-Pulley quadrature on
         ``[-t_max, t_max]`` with an **unclamped** off-diagonal U-statistic, fixed
         ``batch_scale = 1.0``, and isolated RNG streams.
-      - Because view disagreement shrinks ``||u_bar_b||``, one Gaussianity test
-        enforces both alignment and spread with **zero ``lambda``**; fixed quadrature
-        knots + unclamped U-statistic remove frequency-sampling tuning and match
+      - Disagreement shrinks ``||u_bar_b||``, so one test targets alignment and
+        spread with **zero ``lambda``**. Finite slices and knots cannot certify
+        Gaussianity. Fixed knots and the unclamped U-statistic remove
+        frequency-sampling tuning and match
         tuned ``SIGReg`` (``lambda = 0.02``) on balanced from-scratch images untuned.
 
     Recommended for:

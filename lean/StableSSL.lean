@@ -11,3 +11,4 @@ public import StableSSL.InfoNCE
 public import StableSSL.SWD
 public import StableSSL.VISReg
 public import StableSSL.SIGReg
+public import StableSSL.Shared
