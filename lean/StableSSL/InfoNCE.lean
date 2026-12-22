@@ -29,7 +29,7 @@ def partition := ∑ j ∈ univ.erase a, exp (s j)
 def row : ℝ :=
   (∑ p ∈ positives a, -log (exp (s p) / partition a s)) / (V - 1 : ℝ)
 
-private theorem partition_pos (hV : 2 ≤ V) : 0 < partition a s := by
+theorem partition_pos (hV : 2 ≤ V) : 0 < partition a s := by
   have hp : (positives a).Nonempty := card_pos.mp (by rw [positive_count]; omega)
   exact sum_pos (fun _ _ => exp_pos _) (hp.mono (filter_subset _ _))
 

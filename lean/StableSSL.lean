@@ -13,3 +13,4 @@ public import StableSSL.VISReg
 public import StableSSL.SIGReg
 public import StableSSL.Shared
 public import StableSSL.Estimators
+public import StableSSL.Gradients

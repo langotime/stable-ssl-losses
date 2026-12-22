@@ -37,6 +37,13 @@ $$\ell_i=\log\sum_{j\ne i} e^{s_j}-\frac{1}{V-1}\sum_{p\in P(i)}s_p.$$
 
 For $V = 2$, this is exact SimCLR NT-Xent; for $V > 2$, averaging the log-probability across all $V - 1$ positives matches the multi-positive **SupCon** outer-average form (`arXiv:2004.11362`).
 
+For $j\ne i$, set $w_j=e^{s_j}/\sum_{k\ne i}e^{s_k}$. The row gradient is softmax minus a uniform target over positives.
+
+$$d\ell_i=\sum_{j\ne i}w_j\,ds_j-\frac1{V-1}\sum_{p\in P(i)}ds_p,\qquad
+dw_j=w_j\left(ds_j-\sum_{k\ne i}w_k\,ds_k\right).$$
+
+> **Lean** · [`StableSSL.InfoNCE.row_slope`, `StableSSL.InfoNCE.softmax_slope`](../../lean/StableSSL/Gradients.lean). Each $ds_j$ includes the [normalized dot-product derivative](../glossary.md#normalization-and-pair-gradients) divided by the fixed temperature. The final loss averages over anchors.
+
 ### Alignment & Uniformity Limit (Wang & Isola, ICML 2020)
 As the number of negatives $M \to \infty$, Wang & Isola ([arXiv:2005.10242](https://arxiv.org/abs/2005.10242), Theorem 1) proved that InfoNCE decomposes asymptotically into two geometric forces on $S^{D-1}$:
 

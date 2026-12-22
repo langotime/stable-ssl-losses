@@ -66,6 +66,21 @@ Equivalently, the loss is $1 - \operatorname{tr}(T^{-1} S_B)/D$ by **Pillai's tr
 - **Quadratic saturation:** $\frac{\partial \mathcal{L}}{\partial \gamma_i} = -\frac{1}{D(1 + \gamma_i)^2}$. High-SNR directions saturate gracefully instead of dominating gradients, shifting budget to weaker dimensions (consistent with both its zero-clipping stability and its flat, high-rank spectrum).
 - **Symmetry.** [`StableSSL.Covariance.congruence`](../../lean/StableSSL/Covariance.lean) proves invariance under $(N,T)\mapsto(PNP^\top,PTP^\top)$ for invertible $P$. Recomputing isotropic shrinkage after transforming the inputs need not produce that pair. The idealized unshrunk ($\alpha_{\text{LW}} = 0$), zero-jitter ($\varepsilon = 0$) loss is $\mathrm{GL}(D)$-invariant wherever defined. Adding isotropic shrinkage $\alpha_{\text{LW}}\mu_W I$ preserves exact **translation invariance, orthogonal invariance, and global scale invariance** when absolute floors are inactive and the relative jitter stays fixed, giving `global_rad_frac ≈ 0` (measured `0.0` to `1.8e-21`), while retaining small nonzero **per-sample radial gradients** (`per_sample_rad_frac ≈ 0.01–0.04` on text, `0.052–0.060` on images). Note also that `BatchNorm` introduces cross-object coupling, violating strict i.i.d. cluster assumptions.
 
+### Gradients through the covariance ratios
+
+Along a smooth path of regularized noise $N$ and total $T=N+S_B$, let $P=dN$, $Q=dT$ and $X=T^{-1}N$. Differentiating the linear solve and the log determinants gives
+
+$$dL_{\rm MMSE}=\frac{\operatorname{tr}(T^{-1}(P-QX))}{D},\qquad
+dL_{\rm LogDet}=\frac{\operatorname{tr}(N^{-1}P)-\operatorname{tr}(T^{-1}Q)}{2D}.$$
+
+These formulas allow repeated eigenvalues. The abstract MMSE solve needs invertible $T$. The Cholesky paths use positive definite $N,T$, and the log-ratio formula assumes inactive diagonal clamps. Lean's real log also extends to negative arguments via absolute value. On a fixed numerical branch PyTorch freezes $\alpha$ while differentiating the trace target and jitter $\varepsilon$.
+
+$$P=(1-\alpha)dW+\left(\alpha\operatorname{tr}(dW)/D+d\varepsilon\right)I,\qquad W=\Sigma_W.$$
+
+For relative jitter $j\max(\mu_W,a)$, $d\varepsilon=j\,d\mu_W$ above the floor and zero below it. Finite differences that recompute $\alpha$ can disagree with backward. If all centroids coincide, $S_B=dS_B=0$ because the centered scatter is quadratic. Then $T=N$, $Q=P$ and both slopes vanish.
+
+> **Lean** · [`StableSSL.Covariance.det_slope`, `StableSSL.Covariance.mmse_slope`, `StableSSL.Covariance.snr_slope`, `StableSSL.Covariance.noise_slope`, `StableSSL.Covariance.mode_slopes`, `StableSSL.Covariance.zero_scatter_slope`, `StableSSL.Covariance.no_signal_slope`](../../lean/StableSSL/Gradients.lean). The [CPU tests](../../tests/test_losses.py) use independent solves and log determinants with the same frozen shrinkage convention.
+
 ### Helmert contrasts and direct centering
 
 Given $N\ge1$ rows of features $Z$, the Helmert matrix $Q_N$ has $N$ rows and $N-1$ orthonormal columns. Column $k$ compares the first $k$ rows with the next row. Using **one-based** indices, for $1\le k<N$,

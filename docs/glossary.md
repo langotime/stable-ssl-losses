@@ -29,6 +29,20 @@ Thus the floor caps each penalty weight at $p/(Vf)$. Clipping instead gives zero
 
 > **Lean** · [`StableSSL.LogCoupling.derivative`, `StableSSL.LogCoupling.clipped`](../lean/StableSSL/LogCoupling.lean).
 
+### Normalization and pair gradients
+
+For $r=\|x\|>\delta$ and an input perturbation $h$, normalization has derivative
+
+$$du=\frac h r-\frac{x(x^\top h)}{r^3}.$$
+
+It vanishes along $h=x$. For $r<\delta$ the map is linear with derivative $h/\delta$. At the threshold the rules differ for perturbations with $x^\top h\ne0$. The scalar clamp itself has no classical derivative at equality.
+
+**[Tested]** On CPU with PyTorch 2.15.0, scalar `clamp_min` and `clamp(min=...)` passed zero gradient at exact equality in both float32 and float64. For `F.normalize` at $(10^{-6},0)$ with that same floor, the first output's radial derivative was $10^6$. These are observed backward conventions. Check the installed version before relying on equality behavior.
+
+For a pair $s_{ij}=u_i^\top u_j$, $ds_{ij}=du_i^\top u_j+u_i^\top du_j$. The differential of coherence is half the average of these differentials over exactly the same ordered non-self pairs. At coincident unit directions both tangent contributions vanish. Thus identical above-floor embeddings can be stationary for objectives built from smooth pair similarities, including CC-PR and InfoNCE, even when a lower loss is attainable.
+
+> **Lean** · [`StableSSL.LogCoupling.clamp_kink`, `StableSSL.LogCoupling.normalize_slope`, `StableSSL.LogCoupling.short_slope`, `StableSSL.LogCoupling.radial`, `StableSSL.dot_slope`, `StableSSL.coherence_slope`, `StableSSL.LogCoupling.aligned`](../lean/StableSSL/Gradients.lean) give directional derivatives along scalar paths.
+
 ## Representation & Gradient Diagnostics
 - **`RankMe`**: Effective rank $\exp(-\sum_i p_i \log p_i)$ of the singular-value spectrum of centered/uncentered embeddings (Garrido et al., ICML 2023). Note backbone widths: `384` for `ViT-S/8` (`1536` for `last4`), `256` for default projectors.
 - **`PR_c` (Centered Participation Ratio)**: $(\sum_i \lambda_i)^2 / \sum_i \lambda_i^2$ of eigenvalues $\lambda_i$ of the centered feature covariance matrix. Measures linear spectral spread (`1` = rank-1 collapse, `D` = isotropic).
