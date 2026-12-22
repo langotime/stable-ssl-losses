@@ -9,6 +9,8 @@ description: Practical routing, implementation invariants, precision rules, and 
 >
 > **Experimental scope:** First-hand defaults come from small- and medium-scale benchmarks (`ViT-S/8` 128px `ImageNette`/`Galaxy10`, `BERT-base` warm-start & `BERT-small` from-scratch text) — **not** validated at `ImageNet-1K/22K` or billion-parameter scale. Treat `< 2 pp` gaps conservatively.
 
+> **[Tested] Interim Dataset v2 text results.** For short scratch BatchNorm runs, compare `p = 0.25` and `0.50` on validation. Their ordering depends on the ridge penalty grid. Include an untrained encoder and TF-IDF under the same grid. In the long base experiment, spherical log-SWD led spherical log-SIGReg without a clear gain over either baseline on the wider grid. [Results, uncertainty and coverage](benchmarks/text/results-v2.md)
+
 ## Progressive Disclosure — Read Only the Deep-Dive Page You Need
 
 Do **not** guess per-loss math, floor formulas, or numerical edge cases from memory. Pick the matching regime below, then read its deep-dive page (every page ends with a collapsible **Agent Implementation & Debugging Notes** checklist) and [`docs/glossary.md`](docs/glossary.md).

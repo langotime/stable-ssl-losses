@@ -4,6 +4,8 @@
 
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
+> **[Tested] Interim Dataset v2 text results.** For short scratch BatchNorm runs, compare `p = 0.25` and `0.50` on validation. Their ordering depends on the ridge penalty grid. Include an untrained encoder and TF-IDF under the same grid. In the long base experiment, spherical log-SWD led spherical log-SIGReg without a clear gain over either baseline on the wider grid. [Results, uncertainty and coverage](../../benchmarks/text/results-v2.md)
+
 | Property | Value |
 | :--- | :--- |
 | **Family** | Spherical (higher-order 1D Sliced Wasserstein, log-coupled) |
@@ -19,7 +21,7 @@
 - **Best for:** **Imbalanced / long-tail images** when you want zero-`λ`, crash-free training (`0/4` image crashes; `0/16` across all spherical image runs; highest observed `Galaxy10` Macro-F1 and k-NN), and **long-horizon stability** (`10k` warm-start `BN` and `20k` from-scratch `LN` runs where `Spherical log-SIGReg` loses steam from zero-clamping).
 - **Avoid when:**
   - You want peak linear top-1 & raw cosine k-NN on **balanced** from-scratch images (trails `SIGReg` / `Shared Gaussianization` by `~2 pp`).
-  - You train from scratch with **`BatchNorm`** on text at default `p = 0.5` (requires `p = 0.25` in that regime — see the initialization flip below), or on **warm-start `LayerNorm`** text (where `MMSE-LW` and `CC-PR` are stronger).
+  - You train from scratch with **`BatchNorm`** on text at default `p = 0.5` (also validate `p = 0.25` for this recipe), or on **warm-start `LayerNorm`** text (where `MMSE-LW` and `CC-PR` are stronger).
 
 ---
 
@@ -107,7 +109,7 @@ Even with zero radial regularizer gradient, $\frac{\partial \hat{z}}{\partial z}
 
 ## 5. Known Failure Modes & Limitations
 
-1. **Initialization-dependent `p` flip on `BatchNorm` text:**
+1. **Historical `p` comparison on `BatchNorm` text:**
    - **From-scratch `BN`:** `p = 0.5` over-regularizes (`7.05%`, `tan_r = 3.50`); lowering `p → 0.25` lifts it `+6.59 pp` to `13.64%` (`RankMe 47 → 112`). Dropping further to `p = 0.15` under-regularizes (`10.94%`).
    - **Warm-start `BN`:** The opposite sign — lowering `p: 0.5 → 0.25 → 0.15` degrades retrieval monotonically (`37.34% → 33.92% → 30.05%`, `-3.42` / `-7.29 pp`).
 2. **Weak on warm-start `LayerNorm` text:** Unguided warm `LN` retrieval stayed at `26.24%` (`M=1024`) to `29.15%` (`M=4096`) — roughly `10 pp` behind `MMSE-LW` (`39.36%`) and `CC-PR` (`36.67%`).
@@ -143,7 +145,7 @@ loss.backward()
   - *Returned by `criterion(..., return_metrics=True)`:* `i_inv`, `swd2_mean`.
   - *External diagnostics to compute in trainer:* `tan_r`, backbone/projector `RankMe` & `PR_c`, projector norm `‖z‖`, and online Macro-F1 on imbalanced datasets.
 - **Conditional symptom → action triage:**
-  - From-scratch `BatchNorm` text stalls at `p = 0.5` → switch to `p = 0.25` (do not lower `p` on warm-start `BN` or `LN`).
+  - From-scratch `BatchNorm` text stalls at `p = 0.5` → test `p = 0.25` (do not lower `p` on warm-start `BN` or `LN`).
   - Warm-start `LayerNorm` text underperforms (`< 30%`) → switch to `MMSELWLoss` or `CCPRLoss`.
   - High MC gradient variance under `LayerNorm` → raise `num_slices` from `1024` to `4096`.
 

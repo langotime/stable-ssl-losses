@@ -4,6 +4,8 @@
 
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
+> **[Tested] Interim Dataset v2 text results.** For short scratch BatchNorm runs, compare `p = 0.25` and `0.50` on validation. Their ordering depends on the ridge penalty grid. Include an untrained encoder and TF-IDF under the same grid. In the long base experiment, spherical log-SWD led spherical log-SIGReg without a clear gain over either baseline on the wider grid. [Results, uncertainty and coverage](../../benchmarks/text/results-v2.md)
+
 | Property | Value |
 | :--- | :--- |
 | **Family** | Spherical (higher-order 1D Epps–Pulley CF test, log-coupled) |
@@ -94,7 +96,7 @@ On `20k`-step scratch `LN` runs, `Spherical log-SIGReg` compressed backbone rank
 
 1. **Per-view zero-clamping silences spread late in training:** On images (`33.7–58.3%` clamped) and `20k` scratch `LN` text, clamping cuts off regularizer gradients; switch to `Spherical log-SWD` when clamp rate climbs persistently.
 2. **Severe `BN` vs. `LN` gap (`-8 pp`) on text:** Coincides with `~2.6–3.5×` Layer-12 Jacobian amplification and negative $S_{\text{inv}}$ under `LN`. Use `MMSE-LW` or `CC-PR` under `LayerNorm`.
-3. **Initialization-dependent `p` flip:** `p = 0.25` rescues scratch `BN` text (`+5.65 pp`) but hurts warm-start `BN` (`-4.05 pp`; `p = 0.15` hurts `-11.30 pp`). On scratch `LN`, `p = 0.15` triggers collapse (`tan_r = 20–29`, canonical R@10 `5.5%`).
+3. **Historical `p` comparison:** `p = 0.25` rescues scratch `BN` text (`+5.65 pp`) but hurts warm-start `BN` (`-4.05 pp`; `p = 0.15` hurts `-11.30 pp`). On scratch `LN`, `p = 0.15` triggers collapse (`tan_r = 20–29`, canonical R@10 `5.5%`).
 4. **Small-batch scratch `BN` (`B = 32`) collapse:** `18.5%` clamp rate coincides with backbone `RankMe` collapse to `10.0` (`3.45%` retrieval).
 5. **Sensitive to shrinking `log_eps`:** Because `EP_unb ≪ log_eps`, lowering `log_eps: 0.01 → 0.004` doubles `tan_r` (`3.18 → 6.51`) and drops warm `BN` retrieval `-4.62 pp` (`38.20% → 33.58%`).
 

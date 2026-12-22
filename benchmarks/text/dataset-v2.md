@@ -1,6 +1,6 @@
 # Track B Dataset v2
 
-Use this joint release for new synthetic time-series and language experiments. The release is distributed separately from Git. Downloading the historical text-eval-v1 files or rescoring their embeddings cannot reproduce it. Obtain the complete directory from the maintainer and keep the manifest intact. Never pass the mixed groups file to a trainer.
+Use this joint release for new synthetic time-series and language experiments. The release is distributed separately from Git. Downloading the historical text-eval-v1 files or rescoring their embeddings cannot reproduce it. Download the [pinned base release](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-v2/tree/1433a92c623a9dbdcee64042d7e7b496a4e2728d) and keep the manifest intact. Never pass the mixed groups file to a trainer.
 
 ## What the split measures
 
@@ -47,9 +47,11 @@ A checkpoint trained on v1 can be evaluated for migration diagnostics. Only new 
 
 ## Run a new benchmark
 
-Install the text benchmark dependency group from the [benchmark guide](../README.md). Set `DATASET` to the extracted release directory. Check the release without running a model.
+Install the text benchmark dependency group from the [benchmark guide](../README.md). Download the public snapshot and check it without running a model. If you already have the snapshot, set `DATASET` to its root and run the last command offline.
 
 ```bash
+DATASET=$(python -c 'from huggingface_hub import snapshot_download; print(snapshot_download("langotime/stable-ssl-losses-text-v2", repo_type="dataset", revision="1433a92c623a9dbdcee64042d7e7b496a4e2728d", token=False))')
+export DATASET
 python -c 'import os,pathlib; from benchmarks.text.dataset_v2 import load_dataset; rows,_=load_dataset(pathlib.Path(os.environ["DATASET"])); print({k:len(v) for k,v in rows.items()})'
 ```
 
@@ -77,10 +79,35 @@ python -m benchmarks.text.refresh --dataset "$DATASET" --revision "$(git rev-par
   --output "$OUT" text-angular-mmd-vs-wristband/warm-ang-mmd-bn-b128-s42
 ```
 
-For mixtures add `--supplement pools.jsonl --supplement-sha "$SHA256"`. Use the pinned release checksum. For step zero run with a fresh output directory and `--control initial` or `--control random`. The matched control uses the same architecture and seed. The random control bypasses pretrained weights.
+The base release does not include supplemental pools. For mixtures add `--supplement pools.jsonl --supplement-sha "$SHA256"`. Use the pinned release checksum. For step zero run with a fresh output directory and `--control initial` or `--control random`. The matched control uses the same architecture and seed. The random control bypasses pretrained weights.
 
 - The 58 pre-release warm starts reconstruct 1,000 updates, 100 warmup steps, AdamW with backbone and auxiliary learning rates 0.00003 and 0.0003 and weight decay 0.05. The masked-language control samples a single uncropped text and applies 15% BERT masking. The historical eight-view setting applied to SSL only. The tied prediction head is part of private recovery state and excluded from exported encoders.
 - The 36 long scratch runs use 20,000 steps, 1,000 warmup steps, two full captions, 10% masking, learning rate 0.0003 and weight decay 0.05. Both pre-release series use the original zero-based cosine schedule, which approaches zero at the last update. Later public runs use the 5% cosine floor. Preserve the distinction between two global crops and the anchor count used inside each loss, including two anchors for half-range SIGReg.
 - The two historical Euclidean regularizers reuse the unbiased, nonnegative half-range Epps–Pulley statistic per view on raw projections. The fixed-scale variant uses the mean statistic times 128 with squared invariance error. The logarithmic variant uses the mean of log-regularized statistics with the spherical coherence term. They are benchmark controls.
 - Each two-step twin window draws the same primary rows and secondary pairs across placement variants. Each batch receives 32 or 64 secondary rows. Within-batch placement takes half the pairs at each step. Adjacent placement takes one member of every pair at each step. Caption choices and masks follow the member across placements. Dropout can differ. Singletons and generic examples come from separate pools. The supplemental pools have two styles versus six in the base corpus, and the distributions of classes and backgrounds vary across pools. Restrict comparisons accordingly.
 - The sampler and learning rate are deterministic functions of config and step. The worker writes atomic private recovery files and separate sanitized snapshots. Use one writer per output. Resume only trusted local training state. Each final bank stores float32 values from mixed-precision inference for three separate views per split, including blocks 4, 8, 12 and the projection when present. Labels, anchors and held-out texts never enter the optimizer.
+
+### Replay a finished run on CPU
+
+The [interim rebuild results](results-v2.md) list SHA-256 digests for each bank and final model. The following example uses the directory written by the training command above. It does not load weights or require PyTorch. For the interim archive set `TRAIN_REVISION` to `0cb4df0a152f25c32b0fa3db0197ab57938ba735`. For a new local run use the revision supplied when training. Keep the full per-query credits for matched comparisons.
+
+```bash
+export DATASET OUT
+export TRAIN_REVISION="${TRAIN_REVISION:-$(git rev-parse HEAD)}"
+python - <<'PY'
+import json
+import os
+from pathlib import Path
+from benchmarks.text.dataset_v2 import load_dataset
+from benchmarks.text.replay import score_local
+
+name = "text-angular-mmd-vs-wristband/warm-ang-mmd-bn-b128-s42"
+config = json.loads(Path("benchmarks/configs/text_v2.json").read_text())[name]
+rows, anchors = load_dataset(Path(os.environ["DATASET"]))
+scores = score_local(
+    Path(os.environ["OUT"]) / name, rows, anchors, config,
+    os.environ["TRAIN_REVISION"], name, extension=None,
+)
+print(scores["technical_to_mantis"]["r_at_10"])
+PY
+```

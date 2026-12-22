@@ -4,7 +4,7 @@ This directory contains the reproducible benchmark suites and lightweight **CPU 
 
 The core library (`losses/`) stays strictly **PyTorch-only** (`pip install stable-ssl-losses`). All benchmark and analysis dependencies live in **PEP 735 `[dependency-groups]`** inside the single root [`pyproject.toml`](../pyproject.toml) (never shipped in the PyPI wheel), and no large datasets or checkpoints are committed to Git.
 
-For new synthetic Track B text experiments use [Dataset v2](text/dataset-v2.md) for the joint training and evaluation split, offline verification and usage.
+For new synthetic Track B text experiments use [Dataset v2](text/dataset-v2.md) for the joint training and evaluation split, offline verification and usage. The [interim v2 rebuild](text/results-v2.md) covers 143 of 175 active text runs. The catalog below retains historical text scores until the replacement is complete.
 
 ---
 
@@ -53,7 +53,7 @@ python benchmarks/examples/cpu_analysis.py --experiments imagenette-400ep galaxy
 
 ## 3. Published Experiments Catalog (11 Experiments, 209 Active / 225 Total Checkpoints & `fp32-v1` Extractions — 10/10 Losses)
 
-All checkpoints and canonical `fp32` embeddings are publicly hosted on Hugging Face Hub (`langotime/stable-ssl-losses-vision-checkpoints`, `langotime/stable-ssl-losses-text-checkpoints`, `langotime/stable-ssl-losses-embeddings`, `langotime/stable-ssl-losses-text`, `langotime/stable-ssl-losses-text-anchors`):
+All catalog checkpoints and canonical `fp32` embeddings are publicly hosted on Hugging Face Hub (`langotime/stable-ssl-losses-vision-checkpoints`, `langotime/stable-ssl-losses-text-checkpoints`, `langotime/stable-ssl-losses-embeddings`, `langotime/stable-ssl-losses-text`, `langotime/stable-ssl-losses-text-anchors`):
 
 | Experiment (`benchmarks/experiments/`) | Modality & Backbone | Active / Total Runs | Training Provenance | Headline Question Answered |
 | :--- | :--- | :---: | :---: | :--- |
