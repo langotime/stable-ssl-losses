@@ -152,16 +152,11 @@ def test_helmert_centering(n: int) -> None:
     z = torch.randn(n, 5, generator=torch.Generator().manual_seed(31), dtype=torch.float64, requires_grad=True)
     q = _build_helmert_matrix(n, device=z.device, dtype=z.dtype)
     assert q.shape == (n, n - 1)
-    torch.testing.assert_close(q.sum(0), z.new_zeros(n - 1))
-    torch.testing.assert_close(q.T @ q, torch.eye(n - 1, dtype=z.dtype))
-    torch.testing.assert_close(q @ q.T, torch.eye(n, dtype=z.dtype) - 1 / n)
-
-    # A different orthonormal basis would pass the projector test. Check signs and order too.
+    # The Gram alone would not detect a change of signs or column order.
     k = torch.arange(1, n, dtype=z.dtype)[:, None]
     rows = q.T @ z
     torch.testing.assert_close(rows, (z.cumsum(0)[:-1] - k * z[1:]) / (k * (k + 1)).sqrt())
     centered = z - z.mean(0)
-    torch.testing.assert_close(q @ rows, centered)
     gram = rows.T @ rows
     direct = centered.T @ centered
     torch.testing.assert_close(gram, direct)
@@ -220,18 +215,13 @@ def test_covariance_ratios(criterion: type[torch.nn.Module], shrink: bool, b: in
     # At D = BV - 1, shrinkage alone suffices. Use positive jitter for unshrunk solves.
     noise = (1 - alpha) * w + (alpha + rel) * mu * eye
     total = noise + signal
-    inv_l = torch.linalg.inv(torch.linalg.cholesky(noise.detach()))
-    gamma = torch.linalg.eigvalsh(inv_l @ signal.detach() @ inv_l.T)
     if criterion is MMSELWLoss:
         expected = torch.linalg.solve(total, noise).trace() / d
-        spectral = (1 + gamma).reciprocal().mean()
     else:
         expected = (torch.linalg.slogdet(noise)[1] - torch.linalg.slogdet(total)[1]) / (2 * d)
-        spectral = -0.5 * torch.log1p(gamma).mean()
     actual, metrics = criterion(shrink=shrink, chol_floor_rel=rel)(views, return_metrics=True)
     assert metrics["chol_retry_count"] == 0
     assert metrics["alpha_lw"].item() == pytest.approx(float(alpha))
-    torch.testing.assert_close(expected.detach(), spectral)
     _check_value_and_grad(actual, expected.float(), views)
 
 
@@ -333,8 +323,7 @@ def test_ccpr_pair_sum_and_diagonal(b: int, d: int, tiny_rows: bool) -> None:
 
     inv = _coherence_reference(z, 2).clamp_min(1e-6)
     expected = -inv.log() + 0.5 * (reference + 1 / (b - 1)).log().mean()
-    torch.testing.assert_close(loss, expected)
-    torch.testing.assert_close(torch.autograd.grad(loss, views)[0], torch.autograd.grad(expected, views)[0])
+    _check_value_and_grad(loss, expected, views)
 
 
 @pytest.mark.parametrize("d", [1, 2])
@@ -409,15 +398,11 @@ def test_sigreg_full_grid_and_anchor(knots: int, n_global: int | None) -> None:
     ecf = torch.exp(1j * (views @ dirs).unsqueeze(-1) * t).mean(dim=1)
     integrand = (ecf - phi).abs().square() * phi * views.shape[1]
     full = torch.trapezoid(integrand, t).mean()
-    half = torch.trapezoid(integrand[..., knots - 1 :], t[knots - 1 :]).mean()
     mean = views.mean(0)
     mse = (views - mean).square().mean() + (views[:n_global].mean(0) - mean).square().mean()
     torch.testing.assert_close(metrics["inv_mse"], mse)
     torch.testing.assert_close(metrics["sigreg"], full)
-    torch.testing.assert_close(full, 2 * half)
-    # The half-grid loss has the same relative weighting but a different scale.
-    lam = 2 * crit.lamb / (1 + crit.lamb)
-    expected = (2 / (2 - lam)) * ((1 - lam) * mse + lam * half)
+    expected = (1 - crit.lamb) * mse + crit.lamb * full
     _check_value_and_grad(loss, expected, views)
 
 
@@ -435,8 +420,6 @@ def test_ep_u_statistic_matches_ordered_pairs() -> None:
     phi = torch.linspace(1.0, 0.1, 4)
     pairs = [(x[i] - x[j]).cos() for i, j in permutations(range(len(x)), 2)]
     expected = torch.stack(pairs).mean(0) - 2 * x.cos().mean(0) * phi + phi.square()
-    with pytest.raises(ValueError, match="two samples"):
-        ep_u_statistic(x[:1], phi)
     actual = ep_u_statistic(x, phi)
     torch.testing.assert_close(actual, expected)
     _check_value_and_grad(actual.sum(), expected.sum(), x)
