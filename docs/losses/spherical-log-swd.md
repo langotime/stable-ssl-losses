@@ -31,6 +31,14 @@ $$\mathrm{SWD}^2(x_v) = \frac{1}{B M}\sum_{m=1}^{M}\sum_{i=1}^{B}\Big(\operatorn
 
 $$\mathcal{L}_{\text{sph-log-SWD}} = -\log\max(I_{\text{inv}}, 10^{-6}) + \frac{p}{V}\sum_{v=1}^{V}\log\!\big(\mathrm{SWD}^2(x_v) + \varepsilon_{\log}\big), \qquad p = 0.5,\;\varepsilon_{\log} = 0.01.$$
 
+### Why sorting works
+
+For one slice, sort the projected batch into $x_1\le\dots\le x_B$. Matching in the same order as the quantiles minimizes the squared cost over every permutation $\sigma$, including when values coincide.
+
+$$0\le C(x,q)=\frac1B\sum_i(x_i-q_i)^2\le C(x,q\circ\sigma).$$
+
+> **Lean** · [`StableSSL.SWD.sorted_optimal`, `StableSSL.SWD.cost_nonneg` and `StableSSL.SWD.cost_zero_iff`](../../lean/StableSSL/SWD.lean) prove optimality for two nondecreasing sequences and zero cost exactly for identical sequences for the mathematical cost when $B>0$. Both losses require $B\ge2$. The [Python helper](../../losses/_common.py) uses a finite, equally weighted Gaussian quantile grid. This approximates matching to a continuous Gaussian.
+
 ### Why It Has No Zero-Clamping Step (Finite-Sample Null Expectation)
 - Because $\mathrm{SWD}^2$ is a squared $L_2$ distance between empirical order statistics and exact Gaussian quantiles, it is **nonnegative** (zero only if every sorted projection matches the Gaussian quantiles identically) and **has no zero-clamping step**.
 - Note a mathematical nuance: 1D marginals of $\sqrt{D}\,S^{D-1}$ are only *approximately* $\mathcal{N}(0, 1)$ (4th moment $3D/(D+2)$), making this ordinary 1D projected `SWD²` rather than intrinsic spherical Wasserstein distance.

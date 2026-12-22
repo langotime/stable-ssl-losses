@@ -30,6 +30,8 @@ class InfoNCELoss(nn.Module):
     For each anchor view ``(v, b)``, treats all other views ``(v' != v, b)`` of the
     same example as positives and all views of other examples ``b' != b`` as negatives
     (excluding self-similarity ``(v, b)`` from the denominator).
+    Each row contributes log-sum-exp over non-self logits minus the mean
+    of its V - 1 positive logits. Equal logits give log(V * B - 1).
     """
 
     def __init__(self, *, temperature: float = 0.1) -> None:

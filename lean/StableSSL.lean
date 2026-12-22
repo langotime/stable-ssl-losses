@@ -2,3 +2,6 @@ module
 
 public import StableSSL.Common
 public import StableSSL.Spherical
+public import StableSSL.InfoNCE
+public import StableSSL.SWD
+public import StableSSL.SIGReg

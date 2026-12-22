@@ -1,8 +1,7 @@
 """Family 2 — Spherical log-coupled anti-collapse losses (zero radial gradient).
 
-Every loss in this module projects embeddings onto the unit hypersphere
-``||u|| = 1`` before computing the objective, so per-sample radial gradients are
-identically zero and alignment cannot shrink norms toward zero. Alignment and
+Above the normalization floor, each embedding projects onto the unit hypersphere
+``||u|| = 1`` and per-sample radial gradients vanish wherever differentiable. Alignment and
 spread are coupled in log space (``-log(I_inv) + p * mean_v log(R_v + floor)``),
 eliminating unit-dependent additive ``lambda`` tuning.
 
@@ -25,6 +24,8 @@ from torch import nn
 from ._common import (
     autocast_device_type,
     compiler_disable,
+    ep_quadrature,
+    ep_u_statistic,
     sliced_wasserstein_2,
     spherical_positive_coherence,
     validate_views,
@@ -244,7 +245,8 @@ class SphericalLogSIGRegLoss(nn.Module):
 
     Provenance: ``[Our formulation]`` combining self-excluded spherical positive coherence
     with an off-diagonal unbiased U-statistic Epps-Pulley characteristic-function test
-    on ``[0, t_max]`` in log space.
+    on ``[0, t_max]``. Only the raw estimate is unbiased under iid sampling.
+    Clamp after averaging the weighted slices, before taking the logarithm.
       - Related official repo (LeJEPA / SIGReg): https://github.com/galilai-group/lejepa
       - Related papers: Balestriero & LeCun (arXiv:2511.08544), SPHERE-JEPA (arXiv:2605.26900),
         PolarReg (arXiv:2611.31216).
@@ -291,13 +293,9 @@ class SphericalLogSIGRegLoss(nn.Module):
     def _build_quadrature(
         self, *, device: torch.device | None
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        t = torch.linspace(0.0, self.t_max, self.num_knots, device=device, dtype=torch.float32)
-        dt = self.t_max / max(self.num_knots - 1, 1)
-        trap = torch.full((self.num_knots,), dt, device=device, dtype=torch.float32)
-        trap[0] *= 0.5
-        trap[-1] *= 0.5
-        phi = torch.exp(-0.5 * t.square())
-        return t, phi, trap * phi
+        return ep_quadrature(
+            self.num_knots, self.t_max, symmetric=False, dtype=torch.float32, device=device
+        )
 
     def _get_quadrature(
         self, device: torch.device
@@ -316,7 +314,7 @@ class SphericalLogSIGRegLoss(nn.Module):
         *,
         generator: torch.Generator | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
-        bsz, dim = zv.shape
+        _, dim = zv.shape
         t, phi, weights = self._get_quadrature(zv.device)
 
         dirs = F.normalize(
@@ -326,12 +324,7 @@ class SphericalLogSIGRegLoss(nn.Module):
             eps=1e-8,
         )
         angles = (zv @ dirs).unsqueeze(-1) * t.view(1, 1, -1)  # (B, M, K)
-        ecf_re = angles.cos().mean(dim=0)
-        ecf_im = angles.sin().mean(dim=0)
-        ecf_sq = ecf_re.square() + ecf_im.square()
-        u2 = (float(bsz) * ecf_sq - 1.0) / float(bsz - 1)
-        phi_row = phi.unsqueeze(0)
-        diff_sq = u2 - 2.0 * ecf_re * phi_row + phi_row.square()
+        diff_sq = ep_u_statistic(angles, phi)
         raw_mean = (diff_sq @ weights).mean()
         was_clamped = (raw_mean.detach() <= 0.0).float()
         return raw_mean.clamp_min(0.0), was_clamped

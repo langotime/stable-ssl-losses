@@ -32,18 +32,32 @@ $$\mathcal{L}_{\text{inv}}^{\text{MSE}} = \frac{1}{V B D}\sum_{v,b}\|z_{v,b} - \
 
 $$\mathcal{L}_{\text{LeJEPA}} = (1 - \lambda)\mathcal{L}_{\text{inv}}^{\text{MSE}} + \frac{\lambda}{V}\sum_{v=1}^{V}\mathrm{SIGReg}(z_v).$$
 
+### What the implementation computes
+
+By default `n_global=None` uses every view. Setting `n_global=2` uses the first two views as anchors and changes the invariance term when their mean differs from the full mean. For one object and coordinate, with anchor $a$ and all-view mean $\bar x$,
+
+$$\frac1V\sum_v(x_v-a)^2=\frac1V\sum_v(x_v-\bar x)^2+(\bar x-a)^2.$$
+
+> **Lean** · [`StableSSL.mse_anchor`](../../lean/StableSSL/Common.lean) proves this for $V>0$ and any anchor. The same [helper](../../losses/_common.py) serves VISReg.
+
+For a fixed slice, let $F(t)=B[(\operatorname{Re}\hat\varphi(t)-\phi(t))^2+(\operatorname{Im}\hat\varphi(t))^2]\phi(t)$. Cosine is even and sine is odd, so $F(-t)=F(t)\ge0$. The [quadrature code](../../losses/_common.py) approximates the integral above. For finite $t_{\max}>0$ and $K\ge2$ nonnegative knots, $n=K-1$ and $h=t_{\max}/n$, the full trapezoid sum is
+
+$$T_{\rm full}=h\left[F(0)+2\sum_{k=1}^{n-1}F(kh)+F(nh)\right]=2T_{\rm half}.$$
+
+> **Lean** · [`StableSSL.SIGReg.plugin_nonneg`, `StableSSL.SIGReg.plugin_even` and `StableSSL.SIGReg.fold_trapezoid`](../../lean/StableSSL/SIGReg.lean) justify folding $2K-1$ knots into $K$ evaluations, including 33 into 17. This equality compares two discrete sums. It gives no bound on integration error.
+
 ### Exact Configuration & Porting Matrix (Important for Comparing `λ`)
 Because small differences in quadrature range, slice count, and view anchoring shift the effective regularization scale, keep these four configurations distinct:
 
 | Configuration | Quadrature Range | Slices `M` | Anchor `n_global` | Notes / Equivalent `λ` on `[-3, 3]` |
 | :--- | :---: | :---: | :---: | :--- |
 | **Upstream `lejepa/MINIMAL.md`** | `[-3, 3]` (`33`-knot equiv.) | `256` | All-view mean (`V`) | Official minimal reference (`λ = 0.02`). |
-| **This package (`SIGRegLoss`)** | `[-3, 3]` (`33`-knot equiv.) | `1024` | `2` (configurable) | Default `lamb=0.02`; matches `[-3, 3]` quadrature scale. |
+| **This package (`SIGRegLoss`)** | `[-3, 3]` (`33`-knot equiv.) | `1024` | All views (`None`) | Default `lamb=0.02` on `[-3, 3]`. |
 | **Our image benchmark** | `[-3, 3]` (`33`-knot equiv.) | `4096` | `2` | `ViT-S/8`, `λ = 0.02`, `B = 256, V = 4`. |
 | **Our historical text benchmark** | **`[0, 3]` half-range** | `1024` | `2` | **`0.5×` regularizer scale** vs. `[-3, 3]`: reported `λ = 0.50` / `0.25` correspond to `λ = 0.333` / `0.143` on `[-3, 3]`. |
 
 ### Three Critical Implementation & Scaling Pitfalls
-1. **The hidden factor-of-2 quadrature trap (`[-3, 3]` vs. `[0, 3]`):** Integrating symmetrically over `[-3, 3]` (`2*dt` interior weights, `dt` endpoints) is **exactly `2×`** integrating only `[0, 3]` (`dt` interior, `0.5*dt` endpoints). Always convert $\lambda_{\text{sym}} = \frac{\lambda_{\text{half}}}{2 - \lambda_{\text{half}}}$ when porting `λ` across codebases.
+1. **The hidden factor-of-2 quadrature trap (`[-3, 3]` vs. `[0, 3]`):** Integrating symmetrically over `[-3, 3]` (`2*dt` interior weights, `dt` endpoints) is **exactly `2×`** integrating only `[0, 3]` (`dt` interior, `0.5*dt` endpoints). For identical anchors and slices, set $\lambda_{\rm sym}=\lambda_{\rm half}/(2-\lambda_{\rm half})$ to preserve relative weights. The whole loss then scales by $2/(2-\lambda_{\rm half})$, which also scales gradients. See [`StableSSL.SIGReg.weight_conversion`](../../lean/StableSSL/SIGReg.lean) for $0\le\lambda_{\rm half}\le1$.
 2. **Batch-size `B`-scaling shifts optimal `λ` (`16×` batch shift):** Because `SIGReg` multiplies the biased V-statistic $|\hat{\varphi} - \phi|^2$ by `B`, changing `B = 32 → 128 → 512` sweeps effective regularization along a sharp non-monotonic curve:
    - At `B = 32` on from-scratch text, `SIGReg` hits **zero-norm projector collapse** (`pNorm = 0.01`, leaving the backbone near `random_init`), and warm-start text drops `-18.43 pp` (`34.36% → 15.93%`).
    - Removing `B`-scaling + debiasing (`Fixed-Scale SIGReg`, `B_ref = 128` + U-stat) stabilized `16×` batch swings (`2.5 pp` spread vs zero-norm collapse), **but** did not restore competitive accuracy and still required tuning `λ`.

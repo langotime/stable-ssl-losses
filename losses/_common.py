@@ -92,6 +92,38 @@ def spherical_positive_coherence(
     return i_inv_raw.clamp_min(eps), i_inv_raw
 
 
+def ep_quadrature(
+    num_knots: int, t_max: float, *, symmetric: bool, dtype: torch.dtype, device: torch.device | None
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Nonnegative knots, Gaussian target and weighted trapezoids for an even integrand."""
+    if num_knots < 2:
+        raise ValueError("Epps-Pulley quadrature requires num_knots >= 2")
+    if not math.isfinite(t_max) or t_max <= 0:
+        raise ValueError("Epps-Pulley quadrature requires finite t_max > 0")
+    t = torch.linspace(0.0, t_max, num_knots, device=device, dtype=dtype)
+    phi = torch.exp(-0.5 * t.square())
+    step = t_max / (num_knots - 1)
+    weights = torch.full_like(t, 2.0 * step if symmetric else step)
+    weights[0] *= 0.5
+    weights[-1] *= 0.5
+    return t, phi, weights * phi
+
+
+def ep_u_statistic(angles: torch.Tensor, phi: torch.Tensor) -> torch.Tensor:
+    """Raw Epps-Pulley terms per slice and knot, before weighting or clamping.
+
+    The diagonal correction averages cos(angle_i - angle_j) over ordered i != j
+    in linear time. The result can be negative even when the target is Gaussian.
+    """
+    bsz = angles.shape[0]
+    if bsz < 2:
+        raise ValueError("The off-diagonal U-statistic requires at least two samples")
+    re = angles.cos().mean(dim=0)
+    im = angles.sin().mean(dim=0)
+    u2 = (float(bsz) * (re.square() + im.square()) - 1.0) / float(bsz - 1)
+    return u2 - 2.0 * re * phi + phi.square()
+
+
 def get_standard_normal_quantiles(bsz: int, device: torch.device) -> torch.Tensor:
     """Exact Gaussian quantiles ``Phi^{-1}(i / (B + 1))`` for ``i = 1..B`` (float32)."""
     key = (int(bsz), str(device))
@@ -110,9 +142,10 @@ def sliced_wasserstein_2(
     num_slices: int = 1024,
     generator: torch.Generator | None = None,
 ) -> torch.Tensor:
-    """1D Sliced 2-Wasserstein Distance ``SWD^2`` against ``N(0, I)`` in ``float32``.
+    """Mean optimal squared matching cost to a finite Gaussian quantile grid in ``float32``.
 
-    Supports ``z`` of shape ``(B, D)`` or ``(V, B, D)``.
+    Supports ``z`` of shape ``(B, D)`` or ``(V, B, D)`` for B >= 2.
+    Below that minimum, the helper returns a zero sentinel outside the loss contract.
     Reference: Wu, Balestriero & Levine (2026), VISReg Algorithm 1, arXiv:2606.02572.
     """
     dev_type = autocast_device_type(z)

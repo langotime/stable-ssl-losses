@@ -26,8 +26,8 @@
 ## 2. Exact Mathematics & Symmetry
 
 For projected views $Z \in \mathbb{R}^{V \times B \times D}$ in `float64`:
-1. L2-normalize each view: $u_{v,b} = z_{v,b} / \max(\|z_{v,b}\|_2, 10^{-8}) \in S^{D-1}$.
-2. Average across all $V$ views of each object: $\bar{u}_b = \frac{1}{V}\sum_{v=1}^{V} u_{v,b}$. Notice $\|\bar{u}_b\|_2 = 1$ **iff** all views agree; view disagreement shrinks $\|\bar{u}_b\|_2 < 1$.
+1. L2-normalize each view: $u_{v,b} = z_{v,b} / \max(\|z_{v,b}\|_2, 10^{-8})$. Rows below the floor stay shorter than one.
+2. Average across all $V$ views of each object: $\bar{u}_b = \frac{1}{V}\sum_{v=1}^{V} u_{v,b}$. Notice $\|\bar{u}_b\|_2 = 1$ **iff** all views agree on a unit vector; view disagreement shrinks $\|\bar{u}_b\|_2 < 1$.
 3. Multiply each centroid by an independent $\chi_D$-distributed random radius $r_b = \|\eta_b\|_2$ ($\eta_b \sim \mathcal{N}(0, I_D)$): $y_b = r_b \bar{u}_b$.
 4. Apply a single **unclamped** off-diagonal U-statistic 1D-sliced Epps–Pulley normality test against $\mathcal{N}(0, I_D)$ integrated symmetrically over $[-3, 3]$ ($M = 1024$ unit slices, $K = 17$ nonnegative knots on $[0, 3]$ representing the symmetric $33$-knot grid on $[-3, 3]$ via even symmetry, `batch_scale = 1.0`):
 
@@ -35,10 +35,22 @@ $$\hat{\varphi}_m(t) = \frac{1}{B}\sum_{b=1}^{B} e^{i t \langle y_b, w_m\rangle}
 
 $$\mathcal{L}_{\text{SG}} = \frac{1}{M}\sum_{m=1}^{M}\int_{-3}^{3}\!\Big(U_2 - 2\operatorname{Re}\hat{\varphi}_m(t)\phi(t) + \phi(t)^2\Big)\phi(t)\,dt.$$
 
+### Removing self-pairs
+
+For a fixed slice write $x_i=\langle y_i,w_m\rangle$. The [shared implementation](../../losses/_common.py) subtracts the diagonal in linear time. Each of the $B$ omitted self-pairs contributes $\cos(0)=1$.
+
+$$U_2(t)=\frac{\sum_{i\ne j}\cos(t x_i-t x_j)}{B(B-1)}.$$
+
+> **Lean** · [`StableSSL.SIGReg.u2_pairs`](../../lean/StableSSL/SIGReg.lean) proves this for $B\ge2$. [`StableSSL.SIGReg.u2_mean`](../../lean/StableSSL/SIGReg.lean) checks finite distributions under explicit moment assumptions. For distinct observations, assume the expected products of their cosines and of their sines equal $c^2$ and $s^2$, where $c=\mathbb E\cos(tX)$ and $s=\mathbb E\sin(tX)$. Then $\mathbb E U_2=c^2+s^2$. Independent, identically distributed observations suffice.
+
+At $t=1$ with $x=(0,\pi)$ the real and imaginary means vanish, so $U_2=-1$ and the weighted contribution $(\phi(1)^2-1)\phi(1)$ is negative. Shared Gaussianization retains the signed estimate. The code uses the [full trapezoid sum](sigreg.md#what-the-implementation-computes) with a finite positive upper limit and at least two nonnegative knots.
+
+> **Lean** · [`StableSSL.SIGReg.raw_negative` and `StableSSL.SIGReg.raw_even`](../../lean/StableSSL/SIGReg.lean) cover the counterexample at one knot and evenness before any clipping. The population characterization below is outside these proofs.
+
 ### Population Theorem & Radial Gradient Behavior
 - **Single-term coupling:** At the population optimum, $y \sim \mathcal{N}(0, I_D)$ **if and only if** views agree almost surely ($\|\bar{u}\| = 1$) **and** the shared direction is uniform on $S^{D-1}$. Thus one normality test enforces both invariance and all-order spread with **zero balance weight `λ`**.
-- **Per-sample spherical invariance:** Because $z_{v,b}$ is L2-normalized before averaging, both `global_rad_frac` and `per_sample_rad_frac` vanish (`~2.5e-18`), while the *centroid length* $\|\bar{u}_b\|$ carries the view-alignment gradient into the Gaussianity test.
-- **Why the U-statistic stays unclamped:** Negative finite-sample batch estimates are valid, unbiased realizations of the discretized integral under independent samples. On Images and Text, `0.0%` of batches were negative; occasional negative realizations on other distributions are expected U-statistic noise and should not be clamped.
+- **Per-sample spherical invariance:** Above the normalization floor, because $z_{v,b}$ is L2-normalized before averaging, both `global_rad_frac` and `per_sample_rad_frac` vanish (`~2.5e-18`), while the *centroid length* $\|\bar{u}_b\|$ carries the view-alignment gradient into the Gaussianity test.
+- **Why the U-statistic stays unclamped:** Negative batch values are valid. For fixed projection directions and independent, identically distributed observations, the raw estimator is unbiased for the discretized target. On Images and Text, `0.0%` of batches were negative; occasional negative realizations on other distributions are expected U-statistic noise and should not be clamped.
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
 - Extended Zhao et al. (`arXiv:2610.10299`) from `V = 2` to **arbitrary `V ≥ 2` views**.
@@ -112,7 +124,7 @@ loss.backward()
 - **Implementation invariants:**
   - Run strictly in **`fp64`** with **`@torch.compiler.disable`** and AMP autocast disabled internally; regenerate exact `fp64` quadrature knots/weights if the module is cast to `bf16`/`fp16`.
   - Chunk slices (e.g., `slice_chunk_size = 256`) to cap peak VRAM.
-  - **Never zero-clamp** $U_2$ or the final loss (`batch_scale = 1.0`); negative batch values are valid unbiased U-statistic realizations.
+  - **Never zero-clamp** $U_2$ or the final loss (`batch_scale = 1.0`); negative batch values are valid.
   - Use symmetric trapezoidal weights on `[-3, 3]` (`17` nonnegative knots on `[0, 3]` = `33`-knot symmetric grid with doubled interior weights `2*dt`).
   - Pass independent `radius_generator` and `slice_generator` for deterministic reproducibility and checkpoint resumption.
 - **Minimal regression check:** Verify finite loss/grad on `(4, 64, 128)`, per-sample scale invariance, exact reproducibility with fixed generators, and that `.bfloat16()` casting preserves exact `fp64` quadrature.

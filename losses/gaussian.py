@@ -22,8 +22,10 @@ from torch import nn
 from ._common import (
     autocast_device_type,
     compiler_disable,
-    get_standard_normal_quantiles,
+    ep_quadrature,
+    ep_u_statistic,
     mse_view_invariance,
+    sliced_wasserstein_2,
     validate_views,
 )
 
@@ -74,14 +76,9 @@ class SharedGaussianizationLoss(nn.Module):
     def _build_quadrature(
         self, *, device: torch.device | None
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        # 17 nonnegative knots on [0, t_max], algebraically equivalent to a 33-knot symmetric grid on [-t_max, t_max]
-        t = torch.linspace(0.0, self.t_max, self.num_knots, device=device, dtype=torch.float64)
-        dt = self.t_max / max(self.num_knots - 1, 1)
-        trap = torch.full((self.num_knots,), 2.0 * dt, device=device, dtype=torch.float64)
-        trap[0] = dt
-        trap[-1] = dt
-        phi = torch.exp(-0.5 * t.square())
-        return t, phi, trap * phi
+        return ep_quadrature(
+            self.num_knots, self.t_max, symmetric=True, dtype=torch.float64, device=device
+        )
 
     def _get_quadrature(
         self, device: torch.device
@@ -118,7 +115,6 @@ class SharedGaussianizationLoss(nn.Module):
             y = r_chi * u_bar  # (B, D)
 
             t, phi_vec, weights = self._get_quadrature(z64.device)
-            phi_row = phi_vec.unsqueeze(0)
 
             dirs_all = F.normalize(
                 torch.randn(dim, self.num_slices, device=z64.device, dtype=torch.float64, generator=slice_generator),
@@ -132,11 +128,7 @@ class SharedGaussianizationLoss(nn.Module):
                 end = min(start + self.slice_chunk_size, self.num_slices)
                 proj = y @ dirs_all[:, start:end]  # (B, chunk)
                 angles = proj.unsqueeze(-1) * t.view(1, 1, -1)  # (B, chunk, K)
-                ecf_re = angles.cos().mean(dim=0)
-                ecf_im = angles.sin().mean(dim=0)
-                ecf_sq = ecf_re.square() + ecf_im.square()
-                u2 = (float(bsz) * ecf_sq - 1.0) / float(bsz - 1)
-                diff_sq = u2 - 2.0 * ecf_re * phi_row + phi_row.square()
+                diff_sq = ep_u_statistic(angles, phi_vec)
                 acc = acc + (diff_sq @ weights).sum()
 
             loss = (acc / float(self.num_slices)).to(dtype=torch.float32)
@@ -164,6 +156,7 @@ class SIGRegLoss(nn.Module):
       ``L = (1 - lamb) * L_inv_mse + lamb * (B * I_EP_sym)``
 
     Notes:
+      - The default anchor averages all views. Set n_global=2 for the image benchmark.
       - Literature default on balanced images (``B = 256, BatchNorm``): ``lamb = 0.02``.
       - Because ``I_EP`` is multiplied by ``B``, optimal ``lamb`` shifts across batch sizes.
       - Watch integration range across codebases: integrating ``[0, 3]`` instead of
@@ -195,13 +188,9 @@ class SIGRegLoss(nn.Module):
     def _build_quadrature(
         self, *, device: torch.device | None
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        t = torch.linspace(0.0, self.t_max, self.num_knots, device=device, dtype=torch.float32)
-        dt = self.t_max / max(self.num_knots - 1, 1)
-        trap = torch.full((self.num_knots,), 2.0 * dt, device=device, dtype=torch.float32)
-        trap[0] = dt
-        trap[-1] = dt
-        phi = torch.exp(-0.5 * t.square())
-        return t, phi, trap * phi
+        return ep_quadrature(
+            self.num_knots, self.t_max, symmetric=True, dtype=torch.float32, device=device
+        )
 
     def _get_quadrature(
         self, device: torch.device
@@ -300,7 +289,7 @@ class VISRegLoss(nn.Module):
         return_metrics: bool = False,
     ) -> torch.Tensor | tuple[torch.Tensor, dict[str, torch.Tensor]]:
         """Compute official VISReg loss on projected views ``(V, B, D)``."""
-        _, bsz, dim = validate_views(views)
+        _, bsz, _ = validate_views(views)
         dev_type = autocast_device_type(views)
 
         with torch.amp.autocast(device_type=dev_type, enabled=False):
@@ -316,15 +305,7 @@ class VISRegLoss(nn.Module):
 
             # Mandatory stop-gradient on std inside SWD shape term (prevents vanishing scale grad)
             z_norm = z_centered / std.detach().unsqueeze(1)
-            dirs = F.normalize(
-                torch.randn(dim, self.num_slices, device=zf.device, dtype=torch.float32, generator=generator),
-                p=2,
-                dim=0,
-                eps=1e-8,
-            )
-            proj_sorted = (z_norm @ dirs).sort(dim=1).values
-            target = get_standard_normal_quantiles(bsz, zf.device).view(1, bsz, 1)
-            shape_loss = (proj_sorted - target).square().mean()
+            shape_loss = sliced_wasserstein_2(z_norm, num_slices=self.num_slices, generator=generator)
 
             reg_loss = (
                 self.scale_weight * scale_loss

@@ -25,9 +25,15 @@
 
 ## 2. Exact Mathematics & Asymptotic Geometry
 
-Given L2-normalized projected views $u_{v,b} = z_{v,b} / \max(\|z_{v,b}\|_2, 10^{-6}) \in S^{D-1}$ flattened over all $N = V B$ views, for each anchor $i = (v, b)$ with positive set $P(i) = \{(v', b) : v' \neq v\}$ (`|P(i)| = V - 1`):
+Given L2-normalized projected views $u_{v,b} = z_{v,b} / \max(\|z_{v,b}\|_2, 10^{-6})$ (unit length only when the original norm reaches the floor) flattened over all $N = V B$ views, for each anchor $i = (v, b)$ with positive set $P(i) = \{(v', b) : v' \neq v\}$ (`|P(i)| = V - 1`):
 
 $$\mathcal{L}_{\text{InfoNCE}} = -\frac{1}{N(V-1)}\sum_{i=1}^{N}\sum_{p \in P(i)}\log\frac{\exp(\langle u_i, u_p\rangle / \tau)}{\sum_{j \neq i}\exp(\langle u_i, u_j\rangle / \tau)}.$$
+
+For one anchor write $s_j = \langle u_i,u_j\rangle/\tau$ with $\tau>0$. The [masked log-softmax](../../losses/contrastive.py) averages **after** taking logs. All positives stay in the denominator. Only the anchor itself drops out.
+
+$$\ell_i=\log\sum_{j\ne i} e^{s_j}-\frac{1}{V-1}\sum_{p\in P(i)}s_p.$$
+
+> **Lean** · For $V\ge2$, [`StableSSL.InfoNCE.positive_count` and `StableSSL.InfoNCE.row_eq`](../../lean/StableSSL/InfoNCE.lean) give $V-1$ positives and the row identity. [`StableSSL.InfoNCE.uniform_row`](../../lean/StableSSL/InfoNCE.lean) gives $\ell_i=\log(VB-1)$ for equal logits, including all-zero inputs. The proofs use finite real logits and omit self directly.
 
 For $V = 2$, this is exact SimCLR NT-Xent; for $V > 2$, averaging the log-probability across all $V - 1$ positives matches the multi-positive **SupCon** outer-average form (`arXiv:2004.11362`).
 
@@ -36,7 +42,7 @@ As the number of negatives $M \to \infty$, Wang & Isola ([arXiv:2005.10242](http
 
 $$\lim_{M \to \infty}\big(\mathcal{L}_{\text{InfoNCE}} - \log M\big) = -\frac{1}{\tau}\mathbb{E}_{(u, u^+)}[\langle u, u^+\rangle] + \mathbb{E}_{u}\log\mathbb{E}_{u'}\!\big[e^{\langle u, u'\rangle / \tau}\big].$$
 
-1. **Alignment:** pulling positive views $u, u^+$ together on the unit sphere (zero per-sample radial gradient).
+1. **Alignment:** pulling positive views $u, u^+$ together on the unit sphere (zero per-sample radial gradient above the normalization floor).
 2. **Uniformity:** spreading embeddings uniformly on $S^{D-1}$ under the Gaussian potential $e^{\langle u, u'\rangle / \tau} = e^{1/\tau} e^{-\|u - u'\|^2 / (2\tau)}$ with effective bandwidth $t = 1/(2\tau)$ *(Wang & Isola's standalone uniformity surrogate $\log\mathbb{E}[e^{-2\|u - u'\|^2}]$ sets $t = 2$, directly paralleling our deterministic [`Angular Log-MMD`](angular-log-mmd.md) loss at $t = 2/3$)*.
 
 ### Key Trade-Offs vs. Non-Contrastive Anti-Collapse Losses
