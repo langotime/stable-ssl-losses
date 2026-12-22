@@ -6,6 +6,7 @@ import torch
 import torch.nn.functional as F
 
 from losses import AngularLogMMDLoss
+from losses._common import spherical_positive_coherence
 from losses.spherical import _spherical_gaussian_uniform_expectation as baseline
 
 KAPPA, P = 4 / 3, 0.5
@@ -43,17 +44,23 @@ def _gradients(
     )
 
 
-def _case(b: int, d: int, v: int, g: int, rho: float | None, trials: int) -> None:
+def _iid(b: int, d: int, v: int, g: int) -> tuple[float, float, float, float]:
     c, tau = baseline(d, KAPPA), (d - 1) / d
     a = tau * baseline(d + 2, 2 * KAPPA)
     q = 2 * g * (v + g - 2) / v
     raw_rms = 2 * KAPPA * math.sqrt((b - 1) * a) / b**2
     inv_rms = math.sqrt(q * tau) / (b * g * (v - 1))
+    candidate = max(1e-6, P * raw_rms / (v * inv_rms) - (1 - c) / b)
+    return c, raw_rms, inv_rms, candidate
+
+
+def _case(b: int, d: int, v: int, g: int, rho: float | None, trials: int) -> None:
+    c, raw_rms, inv_rms, candidate = _iid(b, d, v, g)
     n = P * b * raw_rms / (v * inv_rms)
-    candidate = max(1e-6, (n - (1 - c)) / b)
     eps = torch.tensor([0.01, candidate], dtype=torch.float64)
     predicted = n / (1 - c + b * eps)
     if rho is not None:
+        q = 2 * g * (v + g - 2) / v
         # Sum of weights per row is V+G-2 for global rows and G for local rows.
         m2 = (g * (v + g - 2) ** 2 + (v - g) * g**2) / v
         inv_rms = math.sqrt((1 - rho) * (q + rho * m2)) / (b * g * (v - 1) * (1 + rho))
@@ -107,6 +114,66 @@ def _case(b: int, d: int, v: int, g: int, rho: float | None, trials: int) -> Non
         )
 
 
+def _historical_ratio(z: torch.Tensor, g: int, c: float) -> float:
+    # Last-batch text diagnostic. Differentiate through normalization at the raw projector output.
+    x = z.float().requires_grad_()
+    u = F.normalize(x, dim=-1, eps=1e-6)
+    coherence, _ = spherical_positive_coherence(u, n_global=g)
+    y = F.normalize(u.double(), dim=-1, eps=1e-6)
+    raw = ((KAPPA * (y @ y.mT - 1)).exp().mean((1, 2)) - c).clamp_min(0).float()
+
+    def norm(term: torch.Tensor) -> float:
+        grad = torch.autograd.grad(term, x, retain_graph=True)[0]
+        return (grad - (grad * u).sum(-1, keepdim=True) * u).norm().item()
+
+    return round(
+        norm(P * (raw + 0.01).log().mean()) / max(norm(-coherence.log()), 1e-12), 6
+    )
+
+
+def _anchors(v: int, b: int, d: int, corr: float, g: int, trials: int = 64) -> None:
+    """Pair G=2 and G=V on the same Gaussian draws. Keep actual row lengths."""
+    c, _, _, candidate = _iid(b, d, v, g)
+    rng = torch.Generator().manual_seed(20261222)
+    stats = []
+    ratios = []
+    for _ in range(trials):
+        shared = torch.randn(1, b, d, generator=rng, dtype=torch.float64)
+        noise = torch.randn(v, b, d, generator=rng, dtype=torch.float64)
+        z = math.sqrt(corr) * shared + math.sqrt(1 - corr) * noise
+        length = z.norm(dim=-1, keepdim=True)
+        raw, dr, inv = _gradients(z / length, g, c)
+        inv2 = (inv / length).square().sum()
+        energy = (P / v * dr / length).square().sum((1, 2))
+        stats.append((raw, energy, inv2))
+        ratios.append(_historical_ratio(z, g, c))
+
+    raw, energy, inv2 = (torch.stack(t) for t in zip(*stats, strict=True))
+    measured = torch.tensor(ratios, dtype=torch.float64)
+
+    def reg2(eps: float) -> torch.Tensor:
+        return (energy / (raw + eps).square()).sum(1)
+
+    def pooled(eps: float) -> float:
+        return (reg2(eps).mean() / inv2.mean()).sqrt().item()
+
+    per_batch = (reg2(0.01) / inv2).sqrt()
+    error = (measured - per_batch).abs().max()
+    lo, hi = 0.0, 1.0
+    assert pooled(lo) > 1 > pooled(hi)
+    for _ in range(24):
+        mid = (lo + hi) / 2
+        if pooled(mid) > 1:
+            lo = mid
+        else:
+            hi = mid
+    print(
+        f"{v=} {b=} {d=} {corr=} {g=} eps*={candidate:.5f} pooled={pooled(0.01):.4f}"
+        f" batch={measured.mean():.4f} SD={measured.std():.4f} max_error={error:.2g}"
+        f" candidate={pooled(candidate):.4f} balanced={(lo + hi) / 2:.5f}"
+    )
+
+
 if __name__ == "__main__":
     torch.set_num_threads(1)
     torch.manual_seed(20261222)
@@ -117,3 +184,13 @@ if __name__ == "__main__":
     for globals_ in (1, 2, 4):
         for cosine in (None, 0.75):
             _case(32, 64, 4, globals_, cosine, 512)
+    for views, size, dim in (
+        (4, 256, 256),
+        (4, 32, 64),
+        (8, 32, 256),
+        (8, 128, 256),
+        (8, 32, 64),
+    ):
+        for correlation in (0.0, 0.5):
+            for globals_ in (2, views):
+                _anchors(views, size, dim, correlation, globals_)

@@ -178,6 +178,43 @@ Run `python -m benchmarks.examples.angular_balance` from the repository root ([C
 
 Estimated Monte Carlo standard errors of the ratios were at most 0.006 (paired delta method over batches). The candidate can be close to one under independence and still overshoot by a factor of two with correlated views. Whether a different shift helps stability or downstream accuracy requires training experiments.
 
+#### What the historical text ratios measured [Tested]
+
+The warm-start and scratch results in Section 4 come from an earlier two-seed study. Both training and diagnostics used **two anchors**, the first two global crops followed by six local crops, $D=256$, $\kappa=4/3$, $p=0.5$ and $\varepsilon=0.01$. The public [single-seed benchmark](../../benchmarks/experiments/text-angular-mmd-vs-wristband/summary.md) is a different series. Its [preset](../../benchmarks/configs/presets.yaml) creates two global crops but omits `loss_kwargs.n_global`, so the public loss uses **eight anchors**. Its training loop does not record `tan_r`.
+
+The original diagnostic detached the raw projector output $z$ of the **last training batch** before the final optimizer update, converted it to float32 and differentiated the two log terms separately **with respect to $z$**. It normalized rows inside the graph, re-normalizing in float64 for the kernel, then removed each radial component along $u=z/\|z\|$. For lengths $l_{vi}=\|z_{vi}\|$ above the floor and inactive clamps, the resulting statistic is
+
+$$T=\frac{\sqrt{\sum_{v,i}\|g_{R,vi}\|^2/l_{vi}^2}}
+{\max\!\left(10^{-12},\sqrt{\sum_{v,i}\|g_{I,vi}\|^2/l_{vi}^2}\right)}.$$
+
+Here $g_R,g_I$ are the unit-sphere gradients above, including $p/V$, each view's $R_v+\varepsilon$ and the shared $I$. The reduction uses one norm across views, objects and coordinates per term. The code rounded each ratio to six decimals, read the final history entry per seed and averaged those ratios. Earlier steps, milestones and evaluation splits have no weight in that mean.
+
+| BatchNorm text, $B=128$ | Last step | Seed 42 | Seed 43 | Mean |
+| --- | ---: | ---: | ---: | ---: |
+| Warm start | 1,000 | 1.668694 | 1.695251 | 1.681973 |
+| Scratch | 1,500 | 1.690602 | 1.730092 | 1.710347 |
+
+The source and archived per-seed telemetry establish the reduction. The original last-batch tensors are unavailable here. The [CPU implementation](../../benchmarks/examples/angular_balance.py) reproduced the original diagnostic to all six reported decimals on 100 synthetic inputs.
+
+#### Paired anchor check [Tested]
+
+The same script draws 64 independent Gaussian batches per setting and reuses the draws for $G=2$ and $G=V$. Each raw row is $\sqrt{\gamma}\,h_i+\sqrt{1-\gamma}\,e_{vi}$ with independent standard Gaussian vectors. The shared part sets correlation **before** normalization. At $\gamma=0$, row lengths are independent of directions, so their common inverse-square moment cancels in the population RMS ratio for $D>2$. At $\gamma=0.5$ the realized pair cosines vary. The fixed-cosine identity is only a model for these batches.
+
+Entries show **mean batch $T$ / pooled RMS ratio** at the default shift, with actual denominators and row lengths. The last columns compare the iid candidate with the shift found numerically for pooled balance at $\gamma=0.5$.
+
+| $V,B,D$ | $G$ | Independent | Correlation 0.5 | iid candidate | Numerical shift at 0.5 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 4, 256, 256 | 2 | 1.2834 / 1.2836 | 1.8182 / 1.8185 | 0.01368 | 0.02055 |
+| 4, 256, 256 | 4 | 1.4821 / 1.4823 | 1.9919 / 1.9923 | 0.01624 | 0.02279 |
+| 8, 32, 256 | 2 | 1.6295 / 1.6295 | 1.8787 / 1.8786 | 0.03089 | 0.03898 |
+| 8, 32, 256 | 8 | 2.4623 / 2.4623 | 2.4605 / 2.4605 | 0.05847 | 0.05818 |
+| 8, 128, 256 | 2 | 1.7295 / 1.7296 | 1.9916 / 1.9919 | 0.02152 | 0.02562 |
+| 8, 128, 256 | 8 | 2.6150 / 2.6151 | 2.6083 / 2.6087 | 0.03547 | 0.03534 |
+
+At $V=8,B=128,G=2$, the empirical balancing shift moved from $0.02150$ to $0.02562$. At $D=64,B=32,V=8$ the corresponding move was $0.03186$ to $0.03957$. Across all 20 settings the absolute difference between the projected autograd ratio and its batch formula was below $8\times10^{-6}$. Similar values in training and simulation cannot identify the anchor count.
+
+**Possible training comparison.** For $V=8,B=128,D=256$, compare $(G,\varepsilon)$ at $(8,0.01)$, $(2,0.01)$, $(8,0.03547)$ and $(2,0.02152)$. The first two isolate anchor choice at a fixed shift. The other two test the iid candidates within each anchor count. None of these synthetic checks establishes an optimal training setting.
+
 ### Relation to CC-PR
 
 Keep the common factor $e^{-\kappa}$ and truncate both exponentials in the dot product through degree two. With row mean $\bar u$ and [CC-PR's off-diagonal second moment](cc-pr.md#2-exact-mathematics--symmetry) $M_2$, the resulting difference is
