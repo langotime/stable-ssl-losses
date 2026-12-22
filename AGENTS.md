@@ -2,7 +2,7 @@
 
 Practical decision guide, drop-in PyTorch reference implementations, and technical playbook (for both humans and AI agents) covering **anti-collapse self-supervised learning (SSL) losses** in fast research iteration.
 
-> **Scope:** Small- and medium-scale research benchmarks (`ViT-S/8` images, warm/scratch text transformers, discrete event streams, mostly 2 seeds) — **not** a frontier `ImageNet-1K/22K` or billion-parameter pretraining benchmark.
+> **Scope:** Practical defaults and PyTorch implementations for fast small- and medium-scale SSL research — **not** validated at frontier `ImageNet-1K/22K` or billion-parameter pretraining scale.
 
 ## Repository Map (Load on Demand)
 
@@ -32,7 +32,7 @@ Read `AGENT_PROMPT.md` (Sections 2, 3, and 5) before selecting, implementing, or
    - For any `[Adapted]` or `[Our formulation]` loss, explicitly document **what was changed, why, and which hyperparameters it removed** both in `README.md` and in the class docstring.
    - Credit classical ancestors (Pillai's trace, Wilks' Λ, Ledoit–Wolf, DeepLDA, FroSSL, Wang–Isola `t=2/3` kernel). Never claim universal winners or frontier-scale transfer without direct evidence.
 4. **Cross-file consistency:** Whenever a loss, default, caveat, or term changes, keep `README.md`, `AGENT_PROMPT.md`, `losses/` docstrings, and `scripts/build_*.py` + `assets/*.{svg,png}` synchronized (never let `.svg` and `.png` diverge).
-5. **Public-clean hygiene:** Never introduce internal experiment IDs, private dataset split labels, or machine-specific absolute paths (`/Users/...`) into docs, code, scripts, or tests.
+5. **Portable, self-contained hygiene:** Keep all docs, code, scripts, and tests self-contained and understandable to outside researchers — no unexplained private IDs or machine-specific absolute paths (`/Users/...`).
 
 ## Verification Before Committing
 

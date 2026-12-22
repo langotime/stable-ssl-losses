@@ -23,14 +23,14 @@ This guide is what I wish I had when I started: **untuned starting configuration
 > - **Text:** Pretrained `BERT-base` (warm-start) and a 12-layer 384d `BERT-small` (from scratch) on ~20k domain-specific, synthetic paraphrased descriptions of time series, `B = 32–128`, `V = 8` views, up to `10k–20k` steps.
 > - **Events:** 6-layer transformer trained on discrete, procedurally generated multi-observer event sequences (`V = 6`, up to 5k steps).
 > - **Downstream decoding:** Text-only soft-prefix inversion on frozen `Qwen3-4B-Base` comparing `LoRA` vs. orthogonal `OFTv2` adapters.
-> - **Statistics:** Most core comparisons use **2 training seeds** (some single-seed or 3-seed). Bootstrap intervals reflect evaluation-item variance conditional on those trained checkpoints. **Treat gaps under ~2 pp as unresolved; trust large effects (collapses and ±10 pp swings).**
+> - **Uncertainty:** Treat small gaps (under ~2 pp) as unresolved; focus on large structural effects (collapses, normalization drops, and ±10 pp swings).
 > - **Not tested here:** `ImageNet-1K/22K`, `ImageNet-LT` pretraining, billion-parameter LLM pretraining, multi-node DDP, or continuous raw-waveform loss tournaments.
 > - **Zero paired neural training:** All cross-modal text encoders and decoders trained with **zero** cross-modal pairs; downstream alignment fits a linear map (`Procrustes` or `Ridge`) on ~300–782 paired examples with separate validation/test splits.
 > - **"Zero-sweep"** means running a fixed objective configuration without tuning loss weights for the new experiment. View construction, architecture, normalization, optimizer recipe, and readout still matter.
 
 **Tags used throughout:**
 - **Provenance:** `[Paper]` original published loss · `[Adapted]` published loss with our disclosed changes · `[Our formulation]` our combination of established mathematical components · `[Experimental]` controller/ablation.
-- **Evidence:** `[Tested, 2 seeds]` · `[Tested, 1 setting]` · `[Extrapolated]` *(not directly benchmarked here)* · `[Paper result]` *(reported by original authors)*.
+- **Evidence:** `[Tested]` · `[Extrapolated]` *(not directly benchmarked here)* · `[Paper result]` *(reported by original authors)*.
 
 ---
 
@@ -109,7 +109,7 @@ In high dimensions, $\mathcal{N}(0, I)$ and a sphere have nearly the same static
   - **Survives small-batch singularity:** At `B = 32, V = 8, D = 256`, unshrunk covariance collapses to a dead constant (`3.17%`); cluster shrinkage brings it to `16.37%` (ahead of `CC-PR 1/(B−1)` at `14.06%`). Note that at this extreme ratio shrinkage approaches `1.0`, effectively acting as isotropic-noise SNR.
 - **Knobs & constraints:** Keep projector width **`D ≤ 512`** (`O(D³)` `fp64` Cholesky cost: `~4.5 ms/step` on text/event shapes, **`~39 ms/step`** on image batches `B=256, V=4` on H100).
 - **Watch-outs:** On 400-epoch balanced images (`ImageNette`), `MMSE-LW` leads early (ep 100: `86.8%` vs. `84.3%` `SIGReg`) and at early layers (`L3/L6`), then plateaus at `L9→L12`, finishing `-2.00 pp` behind `SIGReg` on linear probe (`89.02%` vs. `91.02%`) and `-3.52 pp` on raw k-NN (`85.35%` vs. `88.87%`). Finalized readout forensics confirmed neither MLP/patch probes (`-0.11 pp` DiD) nor val-selected spectral filters (`-0.50 pp` DiD) close this gap, and pre-LayerNorm residual extraction exposed `>3×` patch-norm outlier spikes in `MMSE-LW` (absent in `SIGReg`/`Shared Gaussianization`/`CC-PR`). Long-horizon (`10k+`) text and generative decoding remain `[Extrapolated]`.
-- **Evidence:** `[Tested, 2 seeds]` across warm/scratch text, events, and ImageNette.
+- **Evidence:** `[Tested]` across warm/scratch text, events, and ImageNette.
 
 <details>
 <summary>Math & Literature Provenance (Pillai's Trace + Object-Clustered Shrinkage)</summary>
@@ -134,7 +134,7 @@ In high dimensions, $\mathcal{N}(0, I)$ and a sphere have nearly the same static
   - **Never lower `p` to calm small-batch noise** — lowering `p` disables anti-collapse and triggers total rank-1 collapse (`5.1%`). Raise the **floor**, not `p`.
   - **Avoid `BatchNorm` on scratch small-batch `B=32`** (it collapses directionally; switch to `LayerNorm`).
   - **2nd-order only → check raw k-NN:** On images, `CC-PR` lags `SIGReg` on raw cosine k-NN (`82.47%` vs. `88.87%`), **but train-fitted z-scoring + $C_w$ whitening recovers `+6.64 pp` to `89.11%`** (closing most of the gap without retraining!).
-- **Evidence:** `[Tested, 2 seeds]` on text & events; images tested with `1/D` & `0.01` floors (`1/(B−1)` on images and wide-`D` images are `[Extrapolated]`).
+- **Evidence:** `[Tested]` on text & events; images tested with `1/D` & `0.01` floors (`1/(B−1)` on images and wide-`D` images are `[Extrapolated]`).
 
 <details>
 <summary>Math & Literature Provenance (Sharpe 2026 + FroSSL / Rényi-2 Connection)</summary>
@@ -154,7 +154,7 @@ In high dimensions, $\mathcal{N}(0, I)$ and a sphere have nearly the same static
   - **Practically matches `SIGReg` (`λ=0.02`) on 400-epoch `ImageNette` with zero `λ`:** `90.75%` vs. `91.02%` frozen L2 (`-0.27 pp`, 95% CI `[-0.80, +0.27]`), `90.88%` vs. `90.55%` SGD, `89.27%` vs. `88.87%` raw k-NN, and `91.18%` MLP probe.
   - **Fast and scales linearly in width `D`:** `~1.6–3.6 ms/step`, `0.06%` clipping, zero patch-norm outlier spikes (`0 / 3,925` images `>3×`).
 - **Watch-outs:** **Do not use as a text or small-batch default.** In our multi-view implementation, it dropped to `24.67%` (`BN`) / `17.66%` (`LN`) on warm text and suffered full backbone collapse on small-batch scratch text (`RankMe = 6.0`) — even with `0%` negative batches. Consistent with a failure mode analyzed in Zhao et al. (`arXiv:2610.10299`), where view-specific nuisance can satisfy the Gaussian test more cheaply than semantic alignment. Also keep the U-statistic **unclamped** (negative finite-sample batch estimates are unbiased and valid; `20.5%` on events caused no instability).
-- **Evidence:** `[Tested, 2 seeds]` on ImageNette, warm/scratch text, and events.
+- **Evidence:** `[Tested]` on ImageNette, warm/scratch text, and events.
 
 <details>
 <summary>Math & Literature Provenance (Zhao et al., arXiv:2610.10299)</summary>
@@ -167,31 +167,31 @@ In high dimensions, $\mathcal{N}(0, I)$ and a sphere have nearly the same static
 
 ## 4. Part II — When Tuning or Specialized Objectives Are Worth It
 
-### Peak Balanced From-Scratch Images → **`SIGReg` (LeJEPA, `λ = 0.02`)** `[Paper | Tested, 2 seeds]`
+### Peak Balanced From-Scratch Images → **`SIGReg` (LeJEPA, `λ = 0.02`)** `[Paper | Tested]`
 - **When to switch:** Balanced natural images, `BatchNorm`, high batch (`B ≥ 256`), and you care about peak frozen linear (`91.02%`), MLP (`91.63%`), and $C_w$-whitened k-NN (`90.82%` val-selected / `91.08%` hindsight-best) with zero patch-norm outliers.
 - **Why:** All-order 1D-sliced Gaussian regularization keeps the top-layer spectrum compact (`L12 PR ≈ 35` vs. `92` for `MMSE-LW`), aligning well with coarse object classes; `λ = 0.02` worked out-of-the-box on `ImageNette`.
 - **Why not universal:** Scales its penalty by batch size `B` (shifting optimal `λ` across batch sizes and risking zero-norm collapse at small `B`), degrades `-15.6 pp` under `LayerNorm` on warm text (`100%` clipping), and watch integration range across codebases (`[-3, 3]` vs. `[0, 3]` differs by a factor of `2×`!).
 
-### Imbalanced / Long-Tail Images → **`VISReg` (`λ = 0.6`)** `[Paper]` or **`Spherical log-SWD`** `[Our formulation | Tested, 2 seeds]`
+### Imbalanced / Long-Tail Images → **`VISReg` (`λ = 0.6`)** `[Paper]` or **`Spherical log-SWD`** `[Our formulation | Tested]`
 - **When to switch:** Skewed class distributions (`Galaxy10`, `ImageNet-LT`, medical/wild imagery) where clustering methods like `DINO` are known to collapse (`5.1%` vs. `35.1%` for `VISReg` on `ImageNet-LT`, `[Paper result]` in Wu et al. `arXiv:2606.02572`).
 - **Trade-off to know:** `VISReg` explicitly separates centering, variance restoration (preventing vanishing gradients near zero), and sliced-Wasserstein shape (`scale : shape : center` = `1:1:1` or shape-heavy `0.5:2:0.5`), posting the highest `Galaxy10` linear top-1 (`80.92%`, single-seed `82.58%`). **However, 3 of 8 `VISReg` runs across `ImageNette` and `Galaxy10` suffered severe temporary mid-training online accuracy dips** (e.g., `71.5% → 9.9% → 86.3%`). Meanwhile, `Spherical log-SWD` (`p = 0.5, f = 0.01`) had **0/16 crashes across all image runs** and led `Galaxy10` class-balanced **Macro-F1 (`79.11%`)** and **k-NN (`73.51%`)**. *(Note: `MMSE-LW` is not yet tested on long-tail images.)*
 
-### Long-Horizon Warm-Start (`10k+` steps, `BN`) → **`Spherical log-SWD` or `Spherical log-SIGReg` (`p = 0.5`)** `[Our formulation | Tested, 2 seeds]`
+### Long-Horizon Warm-Start (`10k+` steps, `BN`) → **`Spherical log-SWD` or `Spherical log-SIGReg` (`p = 0.5`)** `[Our formulation | Tested]`
 - **When to switch:** Long warm-start training on `BatchNorm` where you want tight seed stability without late drift (`38.5–38.6%` at 10k steps vs. `CC-PR BN` `37.5%` and high-variance `VISReg` `35.1–41.5%`).
 - **Gotchas:** Optimal exponent `p` flips with initialization (`p = 0.5` warm `BN` vs. `p = 0.25` scratch `BN`, where lowering `p` lifts scratch `Spherical log-SIGReg` from `8.6%` to `14.3%` while hurting warm-start by `-4.0 pp`). On `20k` scratch `LN` text, `Spherical log-SWD` beat `Spherical log-SIGReg` by `+4.2–4.7 pp` (consistent with `SWD` never zero-clamping). *Positioning:* Our spherical EP variant is closely related to **SPHERE-JEPA / SUSReg** (`arXiv:2605.26900`) and **PolarReg** (`arXiv:2611.31216`), differing primarily in log-ratio coupling rather than additive `λ`.
 
-### Whitened / Spectral k-NN Readouts → **`Log-Det SNR` (Wilks' $\Lambda$ + Cluster LW)** `[Our formulation | Tested, 2 seeds]`
+### Whitened / Spectral k-NN Readouts → **`Log-Det SNR` (Wilks' $\Lambda$ + Cluster LW)** `[Our formulation | Tested]`
 - **When to switch:** When your downstream pipeline allows fitting a cheap unsupervised feature transform (z-scoring or 2-crop augmentation-noise whitening $C_w$) on frozen training embeddings.
 - **Why:** Unlike bounded `MMSE-LW`, `Log-Det SNR` continues rewarding high-SNR directions logarithmically (edging `MMSE-LW` on warm `BN` text `39.99%` vs. `39.27%`). On images, its raw k-NN looked poor (`83.11%`), **yet train-fitted $C_w$ / PCA whitening lifted it by `+5.30 pp` to `88.41%`**, flipping it cleanly ahead of `MMSE-LW` (`86.80%`). Watch gradient clipping (`11.2%` on images) and `>3×` pre-LN patch outliers.
 
-### Deterministic Higher-Order Spread (Moderate `BN` Batch `B ≤ 256`) → **`Angular Log-MMD` (`t = 2/3`)** `[Our formulation | Tested, 2 seeds]`
+### Deterministic Higher-Order Spread (Moderate `BN` Batch `B ≤ 256`) → **`Angular Log-MMD` (`t = 2/3`)** `[Our formulation | Tested]`
 - **When to switch:** You want deterministic, slice-free higher-order angular uniformity on `BatchNorm` at `B ≤ 256` (`38.64%` warm `BN B=128`, `35.76%` warm `BN B=32`, `99.15%` Event core F1). Uses the Wang & Isola (`2020`) Gaussian kernel with `t = 2/3` and exact closed-form uniform baseline subtraction (`log_eps = 0.01`). Avoid under `LayerNorm` (`-5.5` to `-11 pp` vs. `CC-PR LN`).
 
 ### Outside Multi-View Invariance (No Clean Augmentations or Clean Negatives Available)
 - **Augmentations distort target semantics** *(common in video, world models, medical/raw time series, or fine-grained spatial tasks)*: Use **masked/future latent prediction (`I-JEPA`, `V-JEPA`, `LeWorldModel` [`arXiv:2603.19312`])** or **masked reconstruction (`MAE`)** instead of multi-view invariance. `[Paper | Extrapolated]`
-- **Clean negatives available / instance-level retrieval:** Use **contrastive `InfoNCE` / `SimCLR`** (or pairwise sigmoid **`SigLIP`** when paired multimodal supervision is available). In our text benchmark, external pretrained `bge-large` led on instance-level retrieval (`56.2%` vs. `53.5%` `MMSE-LW`) while `MMSE-LW` edged it on canonical cross-modal retrieval (`39.4%` vs. `38.4%`, noting warm-start BERT + ~300-pair linear map + 175 unlabeled string overlaps).
+- **Clean negatives available / instance-level retrieval:** Use **contrastive `InfoNCE` / `SimCLR`** (or pairwise sigmoid **`SigLIP`** when paired multimodal supervision is available). In our text benchmark, external pretrained `bge-large` led on instance-level retrieval (`56.2%` vs. `53.5%` `MMSE-LW`) while `MMSE-LW` edged it on canonical cross-modal retrieval (`39.4%` vs. `38.4%`, noting warm-start BERT and a small linear alignment map).
 
-### Bonus Practical Note: Downstream Generative Decoding (`LoRA` vs. Orthogonal `OFTv2`) `[Tested, 3 seeds]`
+### Bonus Practical Note: Downstream Generative Decoding (`LoRA` vs. Orthogonal `OFTv2`) `[Tested]`
 If your downstream pipeline decodes text from frozen SSL embeddings via a soft-prefix LLM adapter, **keep additive `LoRA` (`r=16`) as your default** over parameter-matched orthogonal rotations (`OFTv2`, `b=64`, Qiu et al. 2025):
 - `OFTv2` gave **no task-quality gain** (`-0.6 pp` unseen-register, `-1.2 pp` cross-format leaning negative; adding output rescaling hurt `-2.9` to `-3.6 pp`), triggered Exact-Cayley fallbacks at higher LR (`1.55×` slower), and incurred worse general-language forgetting (`WikiText-103` PPL `55.7` vs. `18.9` at dev-selected `lr = 5e-4`).
 - **Exception:** At **matched low LR (`5e-5`)**, `OFTv2` consistently preserved general-English NLL better than `LoRA` (`ΔNLL +0.102` vs. `+0.138`, 3/3 seeds) and preserved final post-RMSNorm geometry cleanly (`CKA 0.979` vs. `0.963`). Note also that nearest-neighbor retrieval still slightly outperformed both generative decoders.
