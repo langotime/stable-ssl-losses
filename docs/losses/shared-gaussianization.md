@@ -72,7 +72,7 @@ In Euclidean polar coordinates the normalized Gaussian density $c\exp(-\|y\|^2/2
 
 ### Diagnosing view disagreement and collapse
 
-For fixed views, the independent radius satisfies $\mathbb E R^2=D$. For unit rows let $\rho$ be the mean cosine over distinct view pairs of the same object. The pair identity above gives
+For fixed views, the independent radius satisfies $\mathbb E R^2=D$. For $V\ge 2$ unit rows let $\rho$ be the mean cosine over distinct view pairs of the same object. The pair identity above gives
 
 $$\frac{\mathbb E_R\|R\bar u\|^2}{D}=\|\bar u\|^2=\frac{1+(V-1)\rho}{V}.$$
 
@@ -83,7 +83,7 @@ Compute $Q=\frac1B\sum_b\|\bar u_b\|^2$ before drawing radii. The returned `cent
 - **Low $Q$** — Check for raw norms below $10^{-8}$ first. With unit rows, compare global–global, global–local and local–local cosines to locate disagreement.
 - **High $Q$** — Check backbone and projector `RankMe` across objects. Even if every object maps to the same unit vector, $Q=1$.
 
-**Which gradient vanishes?** Positive rescaling of one raw view leaves the loss unchanged while its norm stays above the floor. Separately, if the **whole batch** of slice projections scales as $a x$, the raw Epps–Pulley derivative in $a$ vanishes at zero. A single zero centroid can still receive gradients through other samples. At nonzero frequency the curvature is negative for centered, nonconstant $x$, so stationarity alone does not establish a collapse basin.
+**Which gradient vanishes?** Positive rescaling of one raw view leaves the loss unchanged while its norm stays above the floor. Separately, if the **whole batch** of slice projections scales as $a x$, the raw Epps–Pulley derivative in $a$ vanishes at zero. A single zero centroid can still receive gradients through other samples. For $B\ge 2$ at nonzero frequency the curvature is negative for centered, nonconstant $x$, so stationarity alone does not establish a collapse basin.
 
 > **Lean** · [`StableSSL.SIGReg.zero_slope`, `StableSSL.SIGReg.raw_second_deriv`](../../lean/StableSSL/Gradients.lean) · [Near-zero comparison](../glossary.md#near-zero-and-collapse-behavior).
 
@@ -110,7 +110,7 @@ Compute $Q=\frac1B\sum_b\|\bar u_b\|^2$ before drawing radii. The returned `cent
 
 The public warm-start sweep used one seed and eight views. With `BN`, Shared Gaussianization trailed `MMSE-LW` on both cross-modal splits (`split_a`, `split_b`) but led on pure-text retrieval. With `LN`, it trailed on all three. The [small-batch from-scratch run](../../benchmarks/experiments/text-paramfree-sweep/scratch-shared-gauss-ln-b32-s42/run.json) was retracted for under-convergence (`lr=1e-3`, 5% warmup). It cannot establish that this loss causes collapse.
 
-**[Extrapolated]** Local crops could disagree with global views, or the model could exploit view-specific noise as discussed by Zhao et al. Neither the population theorem nor retrieval scores identify the cause. Raw crop variance alone cannot establish directional disagreement after normalization.
+**[Extrapolated]** Local crops could disagree with global views, or the model could exploit view-specific noise as discussed by Zhao et al. Neither the population theorem nor retrieval scores identify the cause.
 
 ---
 
@@ -125,9 +125,9 @@ The public warm-start sweep used one seed and eight views. With `BN`, Shared Gau
 
 ## 5. Known Failure Modes & Limitations
 
-1. **View count and normalization** — The warm-start runs compare projector normalization methods at fixed view count. They do not isolate the effect of local crops or batch size.
+1. **Projector normalization** — On warm-start text, switching from `BN` to `LN` coincided with a drop in `split_a` R@10 from **58.40% to 13.57%**. The runs do not isolate the effect of local crops or batch size.
 2. **Early epochs lag `MMSE-LW`:** At epoch 100 on `ImageNette`, trails `MMSE-LW` by `-3.05 pp` (`83.7%` vs `86.8%`) before overtaking by epoch 200–400.
-3. **Untested regimes:** Long-tail images (`Galaxy10` / `ImageNet-LT`), `10k+` horizons, and `V = 2` vs `V = 8` text ablations remain `[Extrapolated]`.
+3. **Evidence gaps** — Small-batch from-scratch text, two versus eight text views, long-tail images and `10k+` steps remain `[Extrapolated]`.
 
 ---
 
