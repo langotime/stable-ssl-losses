@@ -30,13 +30,23 @@ Given projected views $Z \in \mathbb{R}^{V \times B \times D}$ ($V$ views, $B$ d
 
 $$I_{\text{inv}} = \frac{1}{2}\!\left(1 + \frac{1}{B V_g (V - 1)}\sum_{b=1}^{B}\sum_{u < V_g}\sum_{v \neq u}\langle u_{v,b}, u_{u,b}\rangle\right) \in [0, 1]$$
 
+For one object, let $x_v = u_{v,b}$ and let $G$ contain the global view indices. The [shared Python helper](../../losses/_common.py) avoids enumerating all ordered pairs by computing
+
+$$\sum_{u\in G}\sum_{v\ne u}\langle x_v,x_u\rangle = \left\langle\sum_v x_v,\sum_{u\in G}x_u\right\rangle - \sum_{u\in G}\|x_u\|^2.$$
+
+> **Lean** · [`StableSSL.coherence_sum` and `StableSSL.coherence_bounds`](../../lean/StableSSL/Common.lean). The identity holds for any anchor set. The raw batch bound requires $B > 0$, $V \ge 2$, at least one global view and row norms at most one.
+
+Two opposite unit views give $I_{\text{inv}} = 0$ ([`StableSSL.coherence_antipodal`](../../lean/StableSSL/Common.lean)). The helper returns both the raw value and $\max(I_{\text{inv}}, 10^{-6})$ for the logarithm.
+
 $$M_{2,\text{unb}}(u_v) = \frac{1}{B(B-1)}\sum_{i \neq j}\langle u_{v,i}, u_{v,j}\rangle^2 \in [0, 1]$$
+
+> **Lean** · [`StableSSL.CCPR.offdiag_eq`](../../lean/StableSSL/Spherical.lean). For any real matrix $U$ of rows $u_i$, the numerator equals $\|U^\top U\|_F^2 - \sum_i \|u_i\|^4$. This explains why the Gram and feature-space implementations agree in exact arithmetic, even for zero rows. [`StableSSL.CCPR.m2_bounds`](../../lean/StableSSL/Spherical.lean) proves the bounds for $B \ge 2$ and row norms at most one.
 
 $$\mathcal{L}_{\text{CC-PR}} = -\log\max(I_{\text{inv}}, 10^{-6}) + \frac{p}{V}\sum_{v=1}^{V}\log\!\big(M_{2,\text{unb}}(u_v) + f\big), \qquad p = 0.5.$$
 
 ### Symmetry & Radial Gradients
-- **Exact per-sample scale invariance:** Because every vector is L2-normalized before the loss, per-sample radial regularizer gradients vanish to machine precision (measured $7 \times 10^{-17}$ to $1.4 \times 10^{-14}$). Alignment cannot shrink norms toward zero.
-- **2nd-order nematic invariance:** $M_2$ depends only on $\langle u_i, u_j\rangle^2$, so it is sign-flip invariant ($u_i \leftrightarrow -u_i$) and sees only second moments. Note a fundamental 2nd-order limit: an isotropic sphere $\mathrm{Unif}(S^{D-1})$ and the discrete coordinate-axis distribution $\{\pm e_k\}$ share identical $M_2 = 1/D$, yet differ by **$86\times$** in 4th directional moment at $D = 256$.
+- **Per-sample scale invariance:** Positive rescaling preserves normalized rows when both original and rescaled norms are at least $10^{-6}$. Below this floor the normalized row can have length less than one. Strictly above the floor, where differentiable, per-sample radial regularizer gradients vanish in exact arithmetic (measured $7 \times 10^{-17}$ to $1.4 \times 10^{-14}$).
+- **2nd-order nematic invariance:** $M_2$ depends only on $\langle u_i, u_j\rangle^2$, so it is sign-flip invariant ($u_i \leftrightarrow -u_i$) and sees only second moments. Note a fundamental 2nd-order limit: an isotropic sphere $\mathrm{Unif}(S^{D-1})$ and the discrete coordinate-axis distribution $\{\pm e_k\}$ share identical $M_2 = 1/D$, yet differ by **$86\times$** in fourth moment along a coordinate axis at $D = 256$.
 
 ### Why the `1/D` Heuristic Floor Breaks & How Batch-Aware Floors Fix It
 The implied alignment-vs-spread gradient weight is:
@@ -47,11 +57,19 @@ $$\lambda_{\text{eff}} = \frac{p\,I_{\text{inv}}}{M_{2,\text{unb}} + f}.$$
 
 Using a dimension-only heuristic floor $f = 1/D$, near isotropy ($M_2 \approx 1/D$) $\lambda_{\text{eff}} \approx p\,I_{\text{inv}}\,D/2$ **grows linearly with projector width $D$**. On from-scratch text (`B = 128`), increasing $D = 64 \to 256 \to 1024$ drove $\lambda_{\text{eff}}$ from `11.8 → 39.5 → 126.8`, stalling view agreement (`0.749 → 0.506`) and collapsing retrieval (`17.8% → 15.8% → 3.5%`). While the scalar value of unbiased $M_2$ has small finite-batch standard deviation $O(1/(B D))$ under $\mathrm{Unif}(S^{D-1})$, the per-sample **gradient** noise-to-signal ratio grows as $\sim\sqrt{D/B}$ when $B < D$, pushing the tangential gradient ratio `tan_r` from `0.48` at `(D=64, B=512)` to **`4.89`** at `(D=1024, B=32)`.
 
-Adding the diagonal of the Gram matrix yields an exact algebraic identity:
+For $B \ge 2$ and **unit rows**, let $\hat C = U^\top U/B$ be the uncentered second moment, distinct from the centered covariance in [`PR_c`](../glossary.md). Adding the diagonal of the Gram matrix yields
 
 $$M_{2,\text{unb}} + \frac{1}{B - 1} = \frac{B}{B - 1}\|\hat{C}\|_F^2 = \frac{B}{B - 1}\cdot\frac{1}{\widehat{\mathrm{PR}}_{\text{batch}}},$$
 
-which matches Sharpe's (2026) full participation-ratio objective up to an additive constant and connects `CC-PR` at `floor = "exact_b1"` directly to **2nd-order matrix Rényi entropy / FroSSL** ([arXiv:2310.02903](https://arxiv.org/abs/2310.02903)). Raising `f` selectively damps near-isotropy gradient amplification ($M_2 \approx 1/D$) while preserving the full $1/(M_2 + f) \approx 1/M_2$ restoring force whenever $M_2 \to 1$ (unlike lowering `p`, which weakens anti-collapse globally).
+> **Lean** · [`StableSSL.CCPR.exact_batch_pr`](../../lean/StableSSL/Spherical.lean) proves the first equality for unit rows. [`StableSSL.CCPR.zero_rows`](../../lean/StableSSL/Spherical.lean) gives a counterexample when normalization hits its floor.
+
+**What happens near zero?** A row with norm below $10^{-6}$ stays shorter than one after normalization. The [Python implementation](../../losses/spherical.py) still adds the configured $1/(B-1)$. The actual diagonal contribution is
+
+$$f_{\mathrm{diag}} = \frac{\sum_i \|u_i\|^4}{B(B-1)}.$$
+
+For two zero rows, $M_2 + 1/(B-1) = 1$ while $2\|\hat C\|_F^2 = 0$. Both computational branches still agree on $M_2 = 0$. Only the interpretation of the fixed floor as the diagonal fails. The [CPU tests](../../tests/test_losses.py) cover zero, short and unit rows.
+
+For unit rows this matches Sharpe's (2026) full participation-ratio objective up to an additive constant and connects `CC-PR` at `floor = "exact_b1"` directly to **2nd-order matrix Rényi entropy / FroSSL** ([arXiv:2310.02903](https://arxiv.org/abs/2310.02903)). Raising `f` selectively damps near-isotropy gradient amplification ($M_2 \approx 1/D$) while preserving the full $1/(M_2 + f) \approx 1/M_2$ restoring force near $M_2 = 1$ if $f \ll M_2$ (unlike lowering `p`, which weakens anti-collapse globally).
 
 | Floor Mode (`floor=`) | Formula | Best Regime | Measured Trade-off |
 | :--- | :--- | :--- | :--- |

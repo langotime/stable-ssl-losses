@@ -1,0 +1,84 @@
+module
+
+public import Mathlib.Algebra.BigOperators.Fin
+public import Mathlib.Algebra.Order.BigOperators.Ring.Finset
+public import Mathlib.Data.Matrix.Mul
+public import Mathlib.Basic.Real.Basic
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Positivity
+
+/-! Ordered pairs in spherical_positive_coherence (losses/_common.py). -/
+open Finset
+
+@[expose] public section
+
+namespace StableSSL
+
+variable {V B D : ℕ}
+
+/-- Remove precisely the self-pairs of the selected anchors. -/
+theorem sum_excluding_self (G : Finset (Fin V)) (f : Fin V → Fin V → ℝ) :
+    (∑ u ∈ G, ∑ v ∈ univ.erase u, f u v) =
+      (∑ u ∈ G, ∑ v, f u v) - ∑ u ∈ G, f u u := by
+  simp_rw [sum_erase_eq_sub (mem_univ _), sum_sub_distrib]
+
+/-- Per object, the first n_global views are a special case of any anchor set G.
+The diagonal uses actual squared lengths, including for rows below epsilon. -/
+theorem coherence_sum (G : Finset (Fin V)) (z : Fin V → Fin D → ℝ) :
+    (∑ u ∈ G, ∑ v ∈ univ.erase u, z v ⬝ᵥ z u) =
+      (∑ v, z v) ⬝ᵥ (∑ u ∈ G, z u) - ∑ u ∈ G, z u ⬝ᵥ z u := by
+  rw [sum_excluding_self G (fun u v => z v ⬝ᵥ z u), dotProduct_sum]
+  simp_rw [sum_dotProduct]
+
+theorem dot_sq_le_one {x y : Fin D → ℝ} (hx : x ⬝ᵥ x ≤ 1) (hy : y ⬝ᵥ y ≤ 1) :
+    (x ⬝ᵥ y) ^ 2 ≤ 1 := by
+  calc
+    _ ≤ (x ⬝ᵥ x) * (y ⬝ᵥ y) := by
+      simpa only [dotProduct, sq] using sum_mul_sq_le_sq_mul_sq univ x y
+    _ ≤ 1 * (y ⬝ᵥ y) := mul_le_mul_of_nonneg_right hx (sum_nonneg fun i _ => mul_self_nonneg (y i))
+    _ ≤ 1 := by simpa using hy
+
+/-- Raw batch coherence, before the positive floor used by the logarithm. -/
+noncomputable def coherence (G : Finset (Fin V)) (z : Fin B → Fin V → Fin D → ℝ) : ℝ :=
+  (1 + (∑ b, ∑ u ∈ G, ∑ v ∈ univ.erase u, z b v ⬝ᵥ z b u) /
+    (B * G.card * ((V : ℝ) - 1))) / 2
+
+theorem coherence_bounds (G : Finset (Fin V)) (z : Fin B → Fin V → Fin D → ℝ)
+    (hB : 0 < B) (hV : 2 ≤ V) (hG : G.Nonempty)
+    (hz : ∀ b v, z b v ⬝ᵥ z b v ≤ 1) :
+    0 ≤ coherence G z ∧ coherence G z ≤ 1 := by
+  have pair (b : Fin B) (v u : Fin V) : |z b v ⬝ᵥ z b u| ≤ 1 := by
+    have hs := dot_sq_le_one (hz b v) (hz b u)
+    exact abs_le.mpr ⟨by nlinarith, by nlinarith⟩
+  have bound :
+      |∑ b, ∑ u ∈ G, ∑ v ∈ univ.erase u, z b v ⬝ᵥ z b u| ≤
+        B * G.card * ((V : ℝ) - 1) := by
+    calc
+      _ ≤ ∑ _b : Fin B, ∑ u ∈ G, ∑ _v ∈ univ.erase u, (1 : ℝ) := by
+        apply (abs_sum_le_sum_abs _ _).trans
+        refine sum_le_sum fun b _ => (abs_sum_le_sum_abs _ _).trans ?_
+        refine sum_le_sum fun u _ => (abs_sum_le_sum_abs _ _).trans ?_
+        exact sum_le_sum fun v _ => pair b v u
+      _ = _ := by
+        simp [card_erase_of_mem, Nat.cast_sub (show 1 ≤ V by omega), mul_assoc, mul_sub]
+  have hcard := card_pos.mpr hG
+  have hv : 1 < (V : ℝ) := by exact_mod_cast (show 1 < V by omega)
+  have hd : 0 < B * G.card * ((V : ℝ) - 1) := by positivity
+  have hm :
+      |(∑ b, ∑ u ∈ G, ∑ v ∈ univ.erase u, z b v ⬝ᵥ z b u) /
+        (B * G.card * ((V : ℝ) - 1))| ≤ 1 := by
+    rw [abs_div, abs_of_pos hd]
+    exact (div_le_one hd).mpr bound
+  unfold coherence
+  constructor <;> linarith [abs_le.mp hm]
+
+/-- Opposite unit views attain the lower bound, so a log needs a positive floor. -/
+theorem coherence_antipodal (z : Fin B → Fin 2 → Fin D → ℝ) (hB : 0 < B)
+    (opposite : ∀ b, z b 1 = -z b 0) (unit : ∀ b v, z b v ⬝ᵥ z b v = 1) :
+    coherence univ z = 0 := by
+  unfold coherence
+  simp_rw [coherence_sum, unit]
+  simp [Fin.sum_univ_two, opposite]
+  rw [show (2 : ℝ) - 1 = 1 by linarith, mul_one, neg_div, div_self (by positivity), add_neg_cancel]
+
+end StableSSL

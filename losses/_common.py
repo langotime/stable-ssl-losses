@@ -67,13 +67,15 @@ def spherical_positive_coherence(
     n_global: int | None = None,
     eps: float = 1e-6,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Self-excluded spherical positive coherence ``I_inv in (0, 1]`` on unit vectors ``z_hat: (V, B, D)``.
+    """Self-excluded spherical positive coherence on vectors of norm at most one ``z_hat: (V, B, D)``.
 
-    Computes the mean cosine similarity over all cross-view pairs ``(v, u)`` with
+    Requires V >= 2, B > 0 and 1 <= n_global <= V (default V).
+    Computes the mean dot product (cosine for unit vectors) over cross-view pairs ``(v, u)`` with
     ``u < n_global`` and ``v != u``, mapped linearly from ``[-1, 1]`` to ``[0, 1]``:
       ``I_inv = 0.5 * (1 + mean_{b, u < V_g, v != u} <z_hat_{v,b}, z_hat_{u,b}>)``.
 
-    Returns ``(i_inv_safe, i_inv_raw)``.
+    Returns ``(max(eps, i_inv_raw), i_inv_raw)``. In exact arithmetic the raw value
+    lies in ``[0, 1]`` and can be zero for opposite unit views.
     """
     n_views = z_hat.shape[0]
     ng = n_views if n_global is None else int(n_global)
