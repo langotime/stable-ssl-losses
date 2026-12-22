@@ -66,7 +66,7 @@ Across modalities, three engineering problems regularly decouple and move in opp
 
 ### Capability Matrix *(Eight Primary Non-Contrastive Losses)*
 
-**Legend:** `✅` strong / reliable · `~` works with caveat (see footnotes/cards) · `❌` avoid / known failure · `?` not tested here *(see also [`Angular Log-MMD`](docs/losses/angular-log-mmd.md) and [`InfoNCE`](docs/losses/infonce.md))*
+**Legend:** `✅` strong / reliable · `~` works with caveat (see footnotes/cards) · `❌` avoid / known failure · `?` no valid run here *(see also [`Angular Log-MMD`](docs/losses/angular-log-mmd.md) and [`InfoNCE`](docs/losses/infonce.md))*
 
 | Loss *(general → specialized)* | Zero-Sweep | `BN` | `LN` | `B ≤ 32` | `D ≥ 1024` (cost)‖ | Pretrained Text | From-Scratch Text | Balanced Images | Long-Tail Images | `10k+` Steps | Raw k-NN |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -75,7 +75,7 @@ Across modalities, three engineering problems regularly decouple and move in opp
 | [**`Log-Det SNR`**](docs/losses/logdet-snr.md) | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | `~` | `?` | `?` | ❌* |
 | [**`Spherical log-SWD`**](docs/losses/spherical-log-swd.md) | `~`‡ | ✅ | `~`‡ | ✅ | ✅ | ✅ | ✅ | `~` | ✅ | ✅ | `~` |
 | [**`Spherical log-SIGReg`**](docs/losses/spherical-log-sigreg.md) | `~`‡ | ✅ | `~` | `~`‡ | ✅ | ✅ | `~` | `~` | ✅ | `~`‡ | ✅ |
-| [**`Shared Gaussianization`**](docs/losses/shared-gaussianization.md) | ✅ | `~` | ❌ | ❌ | ✅ | ❌ | ❌ | ✅ | `?` | `?` | ✅ |
+| [**`Shared Gaussianization`**](docs/losses/shared-gaussianization.md) | ✅ | `~` | ❌ | `?` | ✅ | ❌ | `?` | ✅ | `?` | `?` | ✅ |
 | [**`SIGReg`**](docs/losses/sigreg.md) | ❌ | ✅ | ❌ | ❌ | ✅ | `~` | `~` | ✅ | `~` | `~` | ✅ |
 | [**`VISReg`**](docs/losses/visreg.md) | ❌ | `~`§ | `~` | `~` | ✅ | `~` | `~` | `~`§ | ✅§ | `~` | ✅§ |
 
@@ -98,7 +98,7 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 2. **Spherical** (`CC-PR`, `Spherical log-SWD`, `Spherical log-SIGReg`) — divides out vector length (`‖u‖ = 1`) before the loss, then spreads directions with zero per-sample radial gradient (above the normalization epsilon).
 3. **Gaussian Matching** (`SIGReg`, `VISReg`, and the hybrid `Shared Gaussianization`) — matches batch distributions toward an isotropic Gaussian $\mathcal{N}(0, I)$. `SIGReg` and `VISReg` directly pull on Euclidean vector lengths and directions, whereas **`Shared Gaussianization`** first L2-normalizes each raw view (zero radial gradient above the norm floor) and then tests randomly rescaled view centroids.
 
-**Working hypothesis (and counterexample):** Direct radial pull in `SIGReg`/`VISReg` often helps from-scratch `BatchNorm` image encoders while conflicting with `LayerNorm` and pretrained features — **however, `Shared Gaussianization` is a direct counterexample**: it has zero per-sample radial gradient above the norm floor, yet still matches `SIGReg` on balanced images and still fails on text/`LayerNorm`. Radial pull is therefore neither strictly necessary on images nor the sole reason Gaussian-matching tests fail on text.
+**Does radial pull explain the results?** Above the norm floor, `Shared Gaussianization` has zero per-sample radial gradient. It matched `SIGReg` on balanced images and trailed `MMSE-LW` on all three [warm-start text readouts](docs/losses/shared-gaussianization.md#what-the-text-runs-establish) with `LayerNorm`. Radial pull alone cannot explain that gap.
 
 ![Three Families of Anti-Collapse SSL Objectives](assets/ssl_three_geometries.png)
 
@@ -160,8 +160,8 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 - **Why it helps fast iteration:**
   - **Matches `SIGReg` (`λ=0.02`, official minimal-example default) on 400-epoch `ImageNette` with zero `λ`:** `90.75%` vs. `91.02%` frozen L2 (`-0.27 pp`, 95% CI `[-0.80, +0.27]`), `90.88%` vs. `90.55%` SGD, `89.27%` vs. `88.87%` raw k-NN (`last4`), and `91.18%` MLP probe.
   - **Fast and scales linearly in width `D`:** `~1.6–3.6 ms/step`, `0.06%` clipping, zero patch-norm outlier spikes (`0 / 3,925` images `>3×`).
-- **Watch-outs:** **Do not use as a text or small-batch default.** In our multi-view implementation, it dropped to `24.67%` (`BN`) / `17.66%` (`LN`) on warm text and suffered full backbone collapse on small-batch from-scratch text (`RankMe = 6.0`) — even with `0%` negative batches. Consistent with a failure mode analyzed in Zhao et al. (`arXiv:2610.10299`), where view-specific nuisance can satisfy the Gaussian test more cheaply than semantic alignment. Also keep the U-statistic **unclamped** (negative finite-sample values are valid realizations of the unbiased estimator for iid observations).
-- **Evidence:** `[Tested]` on ImageNette and warm-start and from-scratch text.
+- **Watch-outs:** [Check view agreement and rank separately](docs/losses/shared-gaussianization.md#diagnosing-view-disagreement-and-collapse). Crops can cancel within one example, and perfectly aligned crops can still point in the same direction across all examples. Keep the U-statistic unclamped.
+- **Evidence:** `[Tested]` on ImageNette and [warm-start text](benchmarks/experiments/text-paramfree-sweep/summary.md). Results depend on the readout and projector normalization. The small-batch from-scratch text run was retracted.
 
 <details>
 <summary>Math & Literature Provenance (Zhao et al., arXiv:2610.10299)</summary>
