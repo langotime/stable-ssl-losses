@@ -167,7 +167,7 @@ One pair costs one distribution test plus sampling and indexing. SWD costs $O(BM
 
 The public warm-start sweep used one seed and eight views. With `BN`, Shared Gaussianization trailed `MMSE-LW` on both cross-modal splits (`split_a`, `split_b`) but led on pure-text retrieval. With `LN`, it trailed on all three. The [small-batch from-scratch run](../../benchmarks/experiments/text-paramfree-sweep/scratch-shared-gauss-ln-b32-s42/run.json) was retracted for under-convergence (`lr=1e-3`, 5% warmup). It cannot establish that this loss causes collapse.
 
-**[Tested]** A [separate two-seed comparison](../../benchmarks/experiments/text-shared-edges/summary.md) uses filtered 256-item galleries and the corrected scratch schedule. With scratch LayerNorm, eight global views still gave near-unit projector rank. Two globals raised backbone rank. Shared SWD raised retrieval over mixed-crop SG, yet both scratch runs remained below random initialization on split B. Pair pooling did not reliably add to SWD. For warm-start BatchNorm, two globals were competitive with the new variants at lower cost.
+**[Tested]** A [separate two-seed comparison](../../benchmarks/experiments/text-shared-edges/summary.md) tracks RankMe and gradient flow with a lower scratch learning rate and longer warmup. With scratch LayerNorm, eight global views still gave low projector rank. Two globals raised backbone rank. Treat both the historical 1,024-candidate retrieval reference and the secondary 256-candidate diagnostic as preliminary. The new training corpus is smaller than in the earlier sweep. Only the secondary diagnostic changes the evaluation galleries.
 
 **[Extrapolated]** Local crops could disagree with global views, or the model could exploit view-specific noise as discussed by Zhao et al. Neither the population theorem nor retrieval scores identify the cause.
 
@@ -186,7 +186,7 @@ The public warm-start sweep used one seed and eight views. With `BN`, Shared Gau
 
 1. **Projector normalization** — On warm-start text, switching from `BN` to `LN` coincided with a drop in `split_a` R@10 from **58.40% to 13.57%**. The runs do not isolate the effect of local crops or batch size.
 2. **Early epochs lag `MMSE-LW`:** At epoch 100 on `ImageNette`, trails `MMSE-LW` by `-3.05 pp` (`83.7%` vs `86.8%`) before overtaking by epoch 200–400.
-3. **Evidence gaps** — Longer training (`10k+` steps), larger text galleries for the new variants, and long-tail images remain `[Extrapolated]`.
+3. **Evidence gaps** — Longer training (`10k+` steps), transfer to independent text corpora, and long-tail images remain `[Extrapolated]`.
 
 ---
 
