@@ -24,5 +24,7 @@
     "path": "text-ccpr-floor-scratch-ln-b32-c0p01-s42/model.safetensors",
     "checkpoint_sha256": "60c930f96904c8cce82f5d7351b206164e319248db1de90bef209d283f1b2f5b",
     "size_bytes": 154926936
-  }
+  },
+  "status": "retracted",
+  "retraction_reason": "Default lr=1e-3 with 5% warmup was too high for 12-layer post-LN BERT-small from scratch (under-converged near chance); superseded by lr=3e-4, 10% warmup, wd=0.05 runs in text-scratch-b32-singularity."
 }

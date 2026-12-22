@@ -168,7 +168,7 @@ On 400-epoch `ImageNette` (`ViT-S/8`, backbone width `384`, projector `D = 256`,
 | Regime | Setup | Observed Result | Comparison |
 | :--- | :--- | :--- | :--- |
 | **Warm-Start Text (`BN` / `LN`)** | `B=128, V=8, D=256` | **`39.27%` (`BN`) / `39.36%` (`LN`)** (`0.00%` clip) | `+0.08 pp` BN–LN gap (vs `-15.61 pp` `SIGReg`); edges `bge-large` (`38.35%`) on canonical retrieval. |
-| **Scratch Text Singularity (`LN`)** | `B=32, V=8, D=256` | **`16.37%`** canonical (`0.00%` clip, `0` retries) | **`+13.20 pp`** over unshrunk MMSE (`3.17%`), above `CC-PR exact_b1` (`14.06%`) & `SIGReg` (`5.36%`). |
+| **From-Scratch Text Singularity (`LN`)** | `B=32, V=8, D=256` | **`16.37%`** canonical (`0.00%` clip, `0` retries) | **`+13.20 pp`** over unshrunk MMSE (`3.17%`), above `CC-PR exact_b1` (`14.06%`) & `SIGReg` (`5.36%`). |
 | **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `D=256` | `89.02%` L2 · `89.50%` MLP · `85.35% → 86.80%` val-sel k-NN (`88.19%` hindsight) | Ahead at ep 100 (`+2.5 pp`) & `L3/L6`; trails `SIGReg` `-2.00 pp` at ep 400; `8.36 s/ep` (matches `SIGReg` `8.46 s/ep`). |
 
 ---

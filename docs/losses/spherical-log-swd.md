@@ -100,8 +100,8 @@ Even with zero radial regularizer gradient, $\frac{\partial \hat{z}}{\partial z}
 | **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `p=0.5` | **`79.11%` Macro-F1** · **`73.51%` k-NN** · `80.36%` L2 | Highest observed Macro-F1 & k-NN (`+1.18 pp` k-NN vs `VISReg 1:1:1`, within `< 2 pp` on L2); **`0/4` crashes** (`0/16` across spherical runs); highest at early layer `L3` (`68.66%`). |
 | **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `p=0.5` | `88.83%` L2 · `86.57%` raw k-NN (`88.4%` z-std) | `-2.19 pp` L2 vs `SIGReg`; `M_2` eval/train `1.07×`; `0` crashes. |
 | **Warm-Start Text (`10k`, `BN`)** | `B=128`, `p=0.5` | **`38.59%`** canonical R@10 (peak `39.89%` at 3k) | Highest observed at 10k (`+3.01 pp` vs `SIGReg`, tight stability vs `VISReg`). |
-| **Scratch Text (`20k`, `LN`)** | `B=128`, `p=0.5` | **`+4.24` to `+4.71 pp`** CF over `Spherical log-SIGReg` | `97.7–98.7%` of `bge-large` on generative counterfactual decoding (zero paired encoder/decoder training; paired linear alignment). |
-| **Scratch Text (`BN`, `B=128`)** | `p=0.5 → 0.25` | `7.05% → 13.64%` (`1k`) · `8.72% → 12.29%` (`10k`) | **`+6.59 pp`** rescue at `p=0.25` (matches tuned `SIGReg`/`VISReg` at 10k). |
+| **From-Scratch Text (`20k`, `LN`)** | `B=128`, `p=0.5` | **`+4.24` to `+4.71 pp`** CF over `Spherical log-SIGReg` | `97.7–98.7%` of `bge-large` on generative counterfactual decoding (zero paired encoder/decoder training; paired linear alignment). |
+| **From-Scratch Text (`BN`, `B=128`)** | `p=0.5 → 0.25` | `7.05% → 13.64%` (`1k`) · `8.72% → 12.29%` (`10k`) | **`+6.59 pp`** rescue at `p=0.25` (matches tuned `SIGReg`/`VISReg` at 10k). |
 
 ---
 

@@ -29,4 +29,5 @@ python -m benchmarks.run text --preset angular-mmd-vs-wristband --hf-anchors spl
 
 ## Limits
 - `FullWristbandRefLoss` is our 5-image truncated-kernel re-implementation (`docs/losses/angular-log-mmd.md`) and does not refute the original paper's own training recipe.
-- Single seed (`42`) per arm; 1,500-step scratch `BERT-small` arms at `lr = 1e-3` remained near chance (`~1%`).
+- Single seed (`42`) per arm.
+- **Retraction notice:** The 4 `scratch-*` runs in this directory were trained at `lr = 1e-3, warmup = 5%` (under-converged for 12-layer post-LN `BERT-small` from scratch) and have been marked `"status": "retracted"` in `run.json`; all 6 `warm-*` runs remain active. Converged from-scratch `Angular Log-MMD` vs. `Wristband` runs (`lr = 3e-4, warmup = 10%`) live in `text-scratch-b32-singularity`.

@@ -130,7 +130,7 @@ On warm-start `BERT-base` (`B=128`, historical `[0, 3]` `λ=0.5`, equivalent to 
 | **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `λ=0.02`, `BN` | **`91.02%`** L2 · **`91.63%`** MLP · **`90.82%`** whitened k-NN | Highest observed balanced images (statistically ties `Shared Gaussianization` `-0.27 pp` & `VISReg 1:1:1` `-0.13 pp`); `0/4` crashes; `0/3,925` spikes. |
 | **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `λ=0.02`, `BN` | `80.33%` L2 · `78.56%` Macro-F1 · `72.80%` k-NN | Solid (`0/4` crashes, `PR_c = 7.8`), slightly behind `VISReg 4:1` L2 and `Spherical log-SWD` Macro-F1/k-NN. |
 | **Warm-Start Text (`BN` vs `LN`)** | `B=128`, `[0, 3]` `λ=0.5` (`0.333` on `[-3, 3]`) | `28.89%` (`BN`) → **`13.28%` (`LN`)** | `-15.61 pp` `LN` drop, `100%` clipping. |
-| **Scratch Text (`10k`, `BN`)** | `B=128`, `[0, 3]` `λ=0.25` (`0.143` on `[-3, 3]`) | `12.43%` canonical R@10 | Trails untuned `CC-PR LN` (`13.64%`, `-1.20 pp`). |
+| **From-Scratch Text (`10k`, `BN`)** | `B=128`, `[0, 3]` `λ=0.25` (`0.143` on `[-3, 3]`) | `12.43%` canonical R@10 | Trails untuned `CC-PR LN` (`13.64%`, `-1.20 pp`). |
 
 ---
 

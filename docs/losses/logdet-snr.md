@@ -95,7 +95,7 @@ Because unbounded log-det SNR rewards strong directions logarithmically without 
 | Regime | Setup | Observed Result | Comparison |
 | :--- | :--- | :--- | :--- |
 | **Warm-Start Text (`BN` / `LN`)** | `B=128, V=8, D=256` | **`39.99%` (`BN`)** / `38.13%` (`LN`) canonical · **`54.17%` (`LN`)** multi-style | Highest observed warm `BN` canonical (within `< 2 pp` of `MMSE-LW`) & warm `LN` multi-style; `0.00%` clip. |
-| **Scratch Text Singularity (`LN`)** | `B=32, V=8, D=256` | `14.13%` canonical (`0.00%` clip) | `+8.77 pp` vs `SIGReg`; `-2.25 pp` vs `MMSE-LW`. |
+| **From-Scratch Text Singularity (`LN`)** | `B=32, V=8, D=256` | `14.13%` canonical (`0.00%` clip) | `+8.77 pp` vs `SIGReg`; `-2.25 pp` vs `MMSE-LW`. |
 | **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep` | `89.12%` L2 · `89.58%` MLP · **`83.11% → 88.41%` val-sel k-NN** | **`+5.30 pp`** k-NN lift via whitening (overtakes `MMSE-LW`); `11.17%` clip; `8.27 s/ep`. |
 
 ---

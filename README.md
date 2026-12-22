@@ -10,7 +10,7 @@ I got tired of tuning self-supervised loss weights every time I changed the moda
 - **Large-scale SoTA pretraining** optimizes **absolute** downstream scores — every last 1–2 percentage points matters, and tuning a task-specific loss is worth the sweep budget.
 - **Fast research iteration** optimizes **relative ranking** — you need reliable comparisons across architectures, data mixtures, views, and hypotheses. Leaving 2–3 pp on the table is fine because you can always reclaim it later by specializing the loss once the design is settled. What actually breaks research is an anti-collapse term that silently flips which **idea** looks better.
 
-That happened to us repeatedly: a loss that worked cleanly when tuning a pretrained text encoder collapsed when training an encoder from scratch; swapping `BatchNorm` for `LayerNorm` cost over 15 points of retrieval; an untrained scratch text encoder beat trained encoders on same-style retrieval while raw image k-NN misranked healthy models by over 6 percentage points until whitened.
+That happened to us repeatedly: a loss that worked cleanly when tuning a pretrained text encoder collapsed when training an encoder from scratch; swapping `BatchNorm` for `LayerNorm` cost over 15 points of retrieval; an untrained text encoder beat trained encoders on same-style retrieval while raw image k-NN misranked healthy models by over 6 percentage points until whitened.
 
 This guide is what I wish I had when I started: **untuned starting configurations so the loss stops confounding fast experiments, concrete failure modes that can invalidate a conclusion, and cheap diagnostics to catch them early.**
 
@@ -68,7 +68,7 @@ Across modalities, three engineering problems regularly decouple and move in opp
 
 **Legend:** `✅` strong / reliable · `~` works with caveat (see footnotes/cards) · `❌` avoid / known failure · `?` not tested here *(see also [`Angular Log-MMD`](docs/losses/angular-log-mmd.md) and [`InfoNCE`](docs/losses/infonce.md))*
 
-| Loss *(general → specialized)* | Zero-Sweep | `BN` | `LN` | `B ≤ 32` | `D ≥ 1024` (cost)‖ | Pretrained Text | Scratch Text | Balanced Images | Long-Tail Images | `10k+` Steps | Raw k-NN |
+| Loss *(general → specialized)* | Zero-Sweep | `BN` | `LN` | `B ≤ 32` | `D ≥ 1024` (cost)‖ | Pretrained Text | From-Scratch Text | Balanced Images | Long-Tail Images | `10k+` Steps | Raw k-NN |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | [**`MMSE-LW`**](docs/losses/mmse-lw.md) | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | `~` | `?` | `?` | `~` |
 | [**`CC-PR`**](docs/losses/cc-pr.md) | `~`¶ | `~`† | ✅ | `~`† | ✅ | ✅ | ✅ | `~` | `~` | ✅ | ❌* |
@@ -116,7 +116,7 @@ Every multi-view SSL objective pulls augmented views together while blocking two
   - **Survives small-batch singularity:** At `B = 32, V = 8, D = 256`, unshrunk MMSE approaches a near-constant (`3.17%`); cluster shrinkage brings it to `16.37%` (ahead of `CC-PR exact_b1` at `14.06%`). Note that at this extreme ratio shrinkage approaches `1.0`, effectively acting as isotropic-noise SNR.
 - **Knobs & constraints:** Keep projector width **`D ≤ 512`** (`O(D³)` `fp64` Cholesky cost: `~4.5 ms/step` on text shapes; live 400-ep `ViT-S/8` epoch wall-clock `8.36 s/ep` matched `SIGReg` `8.46 s/ep` at `D = 256`, though a standalone microbenchmark showed a `39 ms` outlier on `B=256, V=4`).
 - **Watch-outs:** On 400-epoch balanced images (`ImageNette`), `MMSE-LW` leads early (ep 100: `86.8%` vs. `84.3%` `SIGReg`) and at early layers (`L3/L6`), then plateaus at `L9→L12`, finishing `-2.00 pp` behind `SIGReg` on linear probe (`89.02%` vs. `91.02%`) and `-3.52 pp` on raw k-NN (`85.35%` vs. `88.87%`). Finalized readout forensics confirmed neither MLP/patch probes (`-0.11 pp` difference-in-differences) nor val-selected spectral filters (`-0.50 pp`) close this gap, and pre-LayerNorm residual extraction (`norm=False`) exposed `>3×` patch-norm outlier spikes in `MMSE-LW` (absent in `SIGReg`/`Shared Gaussianization`/`CC-PR`). Long-horizon (`10k+`) text and generative decoding remain `[Extrapolated]`.
-- **Evidence:** `[Tested]` across warm/scratch text and ImageNette.
+- **Evidence:** `[Tested]` across warm-start and from-scratch text and ImageNette.
 
 <details>
 <summary>Math & Literature Provenance (Pillai's Trace + Object-Clustered Shrinkage)</summary>
@@ -135,13 +135,13 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 - **How it works:** Normalizes embeddings onto the unit sphere above the norm floor and combines cross-view cosine alignment with average squared pairwise cosine between different examples inside logarithms (`-log(max(I_inv, 1e-6)) + 0.5 * mean_v log(M2_v + floor)`). Scaling spread alone gives an approximately constant loss shift when spread `≫ floor`. Near isotropy the floor controls the [gradient weights](docs/glossary.md#spherical-log-coupling). Using a batch-aware floor (`"exact_b1"` = `1/(B−1)` default, or `"inv_min_bd"` = `1/min(B, D)`) damps the spread coefficient at small `B` without lowering `p`.
 - **Why it helps fast iteration:**
   - **Deterministic, zero SVD, zero random projections:** `O(VBD·min(B, D))`.
-  - **Highest observed 10k-step scratch text mean (`LN`, `floor=0.01`):** `13.64%` vs. `12.43%` tuned `SIGReg` and `12.71%` tuned `VISReg` *(note: both comparators used `BN`, and margins are within the `< 2 pp` uncertainty band)*. **Directly verified for soft-prefix generative decoding (`LN`, `floor=1/D`):** `44.64%` unseen-style Macro-F1 (`+3.82 pp` vs. `SIGReg`, `+7.39 pp` vs. `bge-large`, noting `bge-large` kept higher strict counterfactual accuracy `30.53%` vs. `26.67%`).
+  - **Highest observed 10k-step from-scratch text mean (`LN`, `floor=0.01`):** `13.64%` vs. `12.43%` tuned `SIGReg` and `12.71%` tuned `VISReg` *(note: both comparators used `BN`, and margins are within the `< 2 pp` uncertainty band)*. **Directly verified for soft-prefix generative decoding (`LN`, `floor=1/D`):** `44.64%` unseen-style Macro-F1 (`+3.82 pp` vs. `SIGReg`, `+7.39 pp` vs. `bge-large`, noting `bge-large` kept higher strict counterfactual accuracy `30.53%` vs. `26.67%`).
   - **Batch-aware floor rescues small-batch `LN`:** Switching `1/D` to `1/min(B, D)` (`floor="inv_min_bd"`, `1/B` at `B=32`) lifted warm-start `LN B=32` by **`+22.50 pp`** (`14.06% → 36.56%`).
 - **Watch-outs:**
   - **Never lower `p` to calm small-batch noise** — lowering `p` disables anti-collapse and triggers total rank-1 collapse (`5.1%`). Adjust the **floor**, not `p`.
   - **Avoid `BatchNorm` on scratch small-batch `B=32`** (it collapses directionally; switch to `LayerNorm`).
   - **2nd-order only → check raw k-NN:** On images (`floor=1/D`), `CC-PR` lags `SIGReg` on raw cosine k-NN (`82.47%` vs. `88.87%`), **but train-fitted z-scoring + 2-crop augmentation-noise whitening (`C_w`) recovers `+6.64 pp` to `89.11%`** without retraining.
-- **Evidence:** `[Tested]` on text (strongest per-regime numbers used `inv_min_bd`, `inv_sqrt_bd`, or `0.01`; shipped default `"exact_b1"` tested on warm/scratch text); images tested with `1/D` & `0.01` floors (`1/(B−1)` on images and wide-`D` images are `[Extrapolated]`).
+- **Evidence:** `[Tested]` on text (strongest per-regime numbers used `inv_min_bd`, `inv_sqrt_bd`, or `0.01`; shipped default `"exact_b1"` tested on warm-start and from-scratch text); images tested with `1/D` & `0.01` floors (`1/(B−1)` on images and wide-`D` images are `[Extrapolated]`).
 
 <details>
 <summary>Math & Literature Provenance (Sharpe 2026 + FroSSL / Rényi-2 Connection)</summary>
@@ -160,8 +160,8 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 - **Why it helps fast iteration:**
   - **Matches `SIGReg` (`λ=0.02`, official minimal-example default) on 400-epoch `ImageNette` with zero `λ`:** `90.75%` vs. `91.02%` frozen L2 (`-0.27 pp`, 95% CI `[-0.80, +0.27]`), `90.88%` vs. `90.55%` SGD, `89.27%` vs. `88.87%` raw k-NN (`last4`), and `91.18%` MLP probe.
   - **Fast and scales linearly in width `D`:** `~1.6–3.6 ms/step`, `0.06%` clipping, zero patch-norm outlier spikes (`0 / 3,925` images `>3×`).
-- **Watch-outs:** **Do not use as a text or small-batch default.** In our multi-view implementation, it dropped to `24.67%` (`BN`) / `17.66%` (`LN`) on warm text and suffered full backbone collapse on small-batch scratch text (`RankMe = 6.0`) — even with `0%` negative batches. Consistent with a failure mode analyzed in Zhao et al. (`arXiv:2610.10299`), where view-specific nuisance can satisfy the Gaussian test more cheaply than semantic alignment. Also keep the U-statistic **unclamped** (negative finite-sample values are valid realizations of the unbiased estimator for iid observations).
-- **Evidence:** `[Tested]` on ImageNette and warm/scratch text.
+- **Watch-outs:** **Do not use as a text or small-batch default.** In our multi-view implementation, it dropped to `24.67%` (`BN`) / `17.66%` (`LN`) on warm text and suffered full backbone collapse on small-batch from-scratch text (`RankMe = 6.0`) — even with `0%` negative batches. Consistent with a failure mode analyzed in Zhao et al. (`arXiv:2610.10299`), where view-specific nuisance can satisfy the Gaussian test more cheaply than semantic alignment. Also keep the U-statistic **unclamped** (negative finite-sample values are valid realizations of the unbiased estimator for iid observations).
+- **Evidence:** `[Tested]` on ImageNette and warm-start and from-scratch text.
 
 <details>
 <summary>Math & Literature Provenance (Zhao et al., arXiv:2610.10299)</summary>
@@ -241,7 +241,7 @@ Before trusting a new SSL run, log:
 
 | Objective / Variant | Reference | Where It Struggled (1–2 Sentences) |
 | :--- | :--- | :--- |
-| **Full Wristband (our 5-image impl.)** `[Adapted]` | Parakhin et al. (2026), [arXiv:2605.08749](https://arxiv.org/abs/2605.08749) | In our 5-image radial+angular re-implementation (with added radial W2 and diagonal KL), radial gradients took `99.2%–99.9%` of gradient norm, collapsing log-coupled scratch text below random-init and trailing our angular-only adaptation by `3.9–35.7 pp`. *(Specific to our re-implementation; does not refute the original paper's own recipe.)* |
+| **Full Wristband (our 5-image impl.)** `[Adapted]` | Parakhin et al. (2026), [arXiv:2605.08749](https://arxiv.org/abs/2605.08749) | In our 5-image radial+angular re-implementation (with added radial W2 and diagonal KL), radial gradients took `99.2%–99.9%` of gradient norm, collapsing log-coupled from-scratch text below random-init and trailing our angular-only adaptation by `3.9–35.7 pp`. *(Specific to our re-implementation; does not refute the original paper's own recipe.)* |
 | **Euclidean `log-SIGReg`** `[Our formulation]` | [arXiv:2511.08544](https://arxiv.org/abs/2511.08544) + [Sharpe (2026)](https://coherence.greenloom.org/papers/the-platonic-manifold.pdf) | Unnormalized radial gradients under log-coupling trailed spherical `log-SIGReg` by `-16.8` to `-18.2 pp` on warm-start text and collapsed directionally under `LayerNorm` and small `p ≤ 0.15`. |
 | **Fixed-Scale `SIGReg` (`B_ref=128`)** `[Adapted]` | Debiased variant of [arXiv:2511.08544](https://arxiv.org/abs/2511.08544) | Removed `16×` batch-size instability via fixed reference scaling and U-statistics, but did not restore competitive accuracy and still required tuning `λ`. |
 | **Mixed Spherical-Invariance + Euclidean-`SIGReg`** `[Our formulation]` | Hybrid of $S^{D-1}$ alignment + [arXiv:2511.08544](https://arxiv.org/abs/2511.08544) | Retained additive `λ` sensitivity without matching pure spherical log-coupled or covariance-SNR losses. *(The reverse mix — Euclidean MSE invariance + spherical spread — has a trivial zero-norm collapse path.)* |

@@ -122,7 +122,7 @@ At `floor="inv_d"` (`1/D`), `BatchNorm` slightly edged `LayerNorm` on embedding 
 | :--- | :--- | :--- | :--- |
 | **Warm-start Text (`LN`, `B=32`)** | `floor="inv_min_bd"` | **`36.56%`** canonical R@10 | **`+22.50 pp`** over `1/D` (`14.06%`), `+5.62 pp` over `0.01`. |
 | **Warm-start Text (`BN`, `B=128`)** | `floor="inv_sqrt_bd"` / `"exact_b1"` | **`39.01%`** / `37.34%` | Competitive with `MMSE-LW` (`39.27%`); `BN ≈ LN` at `exact_b1` (`0.67 pp` gap). |
-| **Scratch Text (`LN`, `10k` steps)** | `B=128`, `floor=0.01` | **`13.64%`** canonical R@10 | Highest observed mean (within `< 2 pp` of dev-tuned **`BN`** comparators `SIGReg 12.43%` & `VISReg 12.71%`). |
+| **From-Scratch Text (`LN`, `10k` steps)** | `B=128`, `floor=0.01` | **`13.64%`** canonical R@10 | Highest observed mean (within `< 2 pp` of dev-tuned **`BN`** comparators `SIGReg 12.43%` & `VISReg 12.71%`). |
 | **Soft-Prefix Decoding** | Warm `LN`, `floor="inv_d"`, `Qwen3-4B-Base` | **`44.64%`** unseen-style F1 · `26.67%` CF | `+3.82 pp` F1 vs `SIGReg`, `+7.39 pp` F1 vs `bge-large` (`bge-large` higher CF `30.53%`). |
 | **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `floor="inv_d"` | `89.68%` L2 · `90.19%` MLP · `82.47% → 89.11%` val-sel k-NN | `-1.34 pp` L2 vs `SIGReg`; `+6.64 pp` k-NN lift via whitening; `0/3,925` spikes. |
 | **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `floor="inv_d"` / `0.01` | `79.48%` (`1/D`) / `79.93%` (`0.01`) L2 | Trails `VISReg 4:1` (`-0.99` to `-1.44 pp`) and `Spherical log-SWD` Macro-F1. |

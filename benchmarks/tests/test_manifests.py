@@ -355,3 +355,42 @@ def test_extract_text_embeddings_and_safetensors_roundtrip(tmp_path: Path) -> No
             a1, a2 = f1.get_tensor(k), f2.get_tensor(k)
             assert a1.dtype == np.float32
             assert np.allclose(a1, a2, atol=1e-5), f"Shuffled extraction diverged on {k}"
+
+    # Verify projector-free (MLM-only) roundtrip and extraction without proj_z
+    cfg_noproj = TextModelConfig(
+        mode="micro_smoke",
+        proj_hidden_dim=128,
+        proj_out_dim=32,
+        proj_layers=3,
+        proj_norm="layer",
+        vocab_size=256,
+        max_length=32,
+        has_projector=False,
+    )
+    enc_np = build_text_encoder(cfg_noproj)
+    assert enc_np.projector is None
+    np_ckpt_dir = tmp_path / "text_noproj_ckpt"
+    save_text_encoder_safetensors(enc_np, np_ckpt_dir)
+    reloaded_np = load_text_encoder_safetensors(np_ckpt_dir, device="cpu")
+    assert reloaded_np.projector is None
+    out_np = tmp_path / "ext_noproj"
+    extract_text_embeddings(
+        reloaded_np,
+        split_texts=split_texts,
+        tokenizer=None,
+        split_name="toy_text",
+        split_jsonl_gz=split_path,
+        run_ref="toy-text/mlm-s42",
+        extract_id="fp32-v1",
+        checkpoint_sha256=sha256_file(np_ckpt_dir / "model.safetensors"),
+        output_dir=out_np,
+        device=torch.device("cpu"),
+        batch_size=4,
+        max_length=32,
+        layer_sweep_splits=("split_a_test_canonical",),
+        allow_dirty=True,
+    )
+    with safetensors.safe_open(str(out_np / "core.safetensors"), framework="numpy") as fnp:
+        assert all(not k.endswith("/proj_z") for k in fnp.keys())
+        assert "split_a_fit/cls_last" in fnp.keys()
+        assert "split_a_test_canonical/cls_last" in fnp.keys()

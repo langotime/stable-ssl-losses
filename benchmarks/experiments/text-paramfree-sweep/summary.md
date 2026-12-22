@@ -33,4 +33,5 @@ python -m benchmarks.run text --preset paramfree-sweep --hf-anchors split_a
 ```
 
 ## Limits
-- Single seed (`42`) per arm for fast public reproducibility; the 1,500-step from-scratch `BERT-small` arms used the default `lr = 1e-3` (high for 12-layer post-LN BERT from scratch, leaving most scratch arms in early optimization; see [`text-scratch-20k-ln`](../text-scratch-20k-ln/summary.md) for converged 20k-step scratch trajectories).
+- Single seed (`42`) per arm for fast public reproducibility.
+- **Retraction notice:** The 6 `scratch-*` runs in this directory were originally trained at `lr = 1e-3, warmup = 5%` (too aggressive for 12-layer post-LN `BERT-small` from scratch) and have been marked `"status": "retracted"` in their `run.json` manifests; all 10 `warm-*` runs remain active. Use `text-scratch-b32-singularity` (`lr = 3e-4, warmup = 10%, wd = 0.05`) for converged small-batch from-scratch comparisons and [`text-scratch-20k-ln`](../text-scratch-20k-ln/summary.md) for 20k-step trajectories.

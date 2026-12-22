@@ -19,7 +19,7 @@
 - **Best for:** **Long-tail / imbalanced image pretraining** (`Galaxy10`, `ImageNet-LT`, medical/wild imagery) where clustering methods like `DINO` collapse (`5.1%` vs `35.1%` for `VISReg` on `ImageNet-LT`, `[Paper result]`), when you want peak linear probe accuracy (`80.92%` on `Galaxy10`, single-seed `82.58%`) and can monitor/tune `λ` and `(scale, shape, center)` weights.
 - **Avoid when:**
   - You need **crash-free zero-sweep stability** across seeds — **3 of 8 `VISReg` image runs suffered severe temporary mid-training accuracy dips**, and warm-start text had wide seed variance (`6.35 pp` spread vs `0.13 pp` for `Spherical log-SIGReg`). Prefer [`Spherical log-SWD`](spherical-log-swd.md) for crash-free long-tail stability without `λ` sweeps.
-  - **Small-batch scratch text (`B = 32`)** — suffered `tan_r` explosion (`71,379`) at `λ = 0.5`.
+  - **Small-batch from-scratch text (`B = 32`)** — suffered `tan_r` explosion (`71,379`) at `λ = 0.5`.
 
 ---
 
@@ -80,7 +80,7 @@ Across 8 image runs (`4` on `ImageNette`, `4` on `Galaxy10`), **3 `VISReg` runs 
 
 ### Text Regimes
 - **Warm-start Text (`10k`, `BN`, `λ=0.85`):** Starts slowly (`34.07%` at 1k, `36.78%` at 5k), climbs to `38.30%` at 10k, **but with `6.35 pp` seed spread (`35.12%`–`41.47%`)** vs `0.13 pp` for `Spherical log-SIGReg`, and carries `49–58%` radial regularizer gradient.
-- **Scratch Text (`10k`, `BN`, `B=128`):** Reaches `12.71%` canonical R@10 (note: this run used **`BatchNorm`**, not `LayerNorm`), slightly ahead of `SIGReg BN` (`12.43%`) and behind `CC-PR LN` (`13.64%`). At `B = 32` with `λ = 0.5`, one seed suffered severe explosion (`tan_r = 71,379`).
+- **From-Scratch Text (`10k`, `BN`, `B=128`):** Reaches `12.71%` canonical R@10 (note: this run used **`BatchNorm`**, not `LayerNorm`), slightly ahead of `SIGReg BN` (`12.43%`) and behind `CC-PR LN` (`13.64%`). At `B = 32` with `λ = 0.5`, one seed suffered severe explosion (`tan_r = 71,379`).
 
 ---
 
@@ -92,7 +92,7 @@ Across 8 image runs (`4` on `ImageNette`, `4` on `Galaxy10`), **3 `VISReg` runs 
 | **Long-Tail (`ImageNet-LT`)** | `ViT-S/8`, `400 ep`, `4:1` `[Paper result]` | **`35.14%`** (`32.11%` `1:1:1`) | Above `SIGReg` (`32.0%`), `VICReg` (`33.1%`), and `DINO` (`5.1%` collapse). |
 | **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `1:1:1`, `λ=0.6` | **`90.89 ± 0.05%`** L2 · **`90.14%`** raw `L12` k-NN | Matches `SIGReg` (`91.02%`); `4:1` dropped to `88.89 ± 2.77%` due to ep-60 dip. |
 | **Warm-Start Text (`10k`, `BN`)** | `B=128`, `λ=0.85` | `38.30%` (`35.12%–41.47%` spread) | High seed variance (`6.35 pp`) and weak soft-prefix generative decoding (`38.80%` F1 vs `44.64%` `CC-PR`). |
-| **Scratch Text (`10k`, `BN`)** | `B=128`, dev-tuned `λ` | `12.71%` canonical R@10 | Slightly above `SIGReg BN` (`12.43%`), below `CC-PR LN` (`13.64%`). |
+| **From-Scratch Text (`10k`, `BN`)** | `B=128`, dev-tuned `λ` | `12.71%` canonical R@10 | Slightly above `SIGReg BN` (`12.43%`), below `CC-PR LN` (`13.64%`). |
 
 ---
 
@@ -100,7 +100,7 @@ Across 8 image runs (`4` on `ImageNette`, `4` on `Galaxy10`), **3 `VISReg` runs 
 
 1. **Mid-training accuracy dips (3/8 image runs):** Always log frequent online probe curves and save best-val checkpoints; expect higher seed dispersion on `shape 4:1`.
 2. **Four coupled hyperparameters (`λ`, `scale`, `shape`, `center`):** Requires retuning across domains (`0.6` images vs `0.7–0.85` text).
-3. **Small-batch instability on scratch text:** `tan_r` blow-up (`71,379`) on scratch text at `B = 32`, `λ = 0.5`.
+3. **Small-batch instability on from-scratch text:** `tan_r` blow-up (`71,379`) on from-scratch text at `B = 32`, `λ = 0.5`.
 4. **Weak soft-prefix generative decoding:** Trailed `CC-PR LN` by `-5.84 pp` unseen-style F1 and `-14.33 pp` counterfactual accuracy.
 
 ---

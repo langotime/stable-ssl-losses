@@ -202,14 +202,17 @@ def analyze_text_run(
     )
     pure_text_cross = _csls_r10(h["split_a_test_seen/cls_last"], h["split_a_test_unseen_lex/cls_last"])
     geom_bb = compute_rankme_and_pr(h["split_a_test_canonical/cls_last"])
-    geom_proj = compute_rankme_and_pr(h["split_a_test_canonical/proj_z"])
+    has_proj = "split_a_test_canonical/proj_z" in h.keys()
+    proj_rankme = (
+        round(compute_rankme_and_pr(h["split_a_test_canonical/proj_z"])["rankme"], 1) if has_proj else None
+    )
     return {
         "run_ref": run_ref,
         "crossmodal_r10_split_a": round(r10_a_canon, 4),
         "crossmodal_r10_split_b": round(r10_b_canon, 4),
         "pure_text_cross_reg_r10": round(pure_text_cross, 4),
         "bb_rankme": round(geom_bb["rankme"], 1),
-        "proj_rankme": round(geom_proj["rankme"], 1),
+        "proj_rankme": proj_rankme,
     }
 
 

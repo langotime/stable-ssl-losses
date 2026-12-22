@@ -85,7 +85,7 @@ The diagonal contributes $1/B$ and the uniform reference subtracts $1/D$. For th
 > **Lean** · [`StableSSL.Angular.quadratic`](../../lean/StableSSL/Angular.lean) proves the polynomial identity after factoring out $e^{-\kappa}$, for $B\ge2$ and unit rows. It gives no bound on the omitted higher degrees.
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
-- **Dropped the radial Wristband branch completely:** In our five-image truncated reflected-kernel radial+angular re-implementation of Parakhin et al. (`arXiv:2605.08749`) with radial $W_2$ and diagonal KL, **radial gradients took `99.2%–99.9%` of gradient norm** (`total_grad_ratio = 14.5×–69.4×`), collapsing scratch text below `random_init` and trailing `Angular Log-MMD` by `3.9–35.7 pp`. Dropping the radial branch eliminated `λ_rad`, `λ_mom`, and radial gradient takeover. *(Note: specific to our re-implementation; does not refute the original paper's own training recipe.)*
+- **Dropped the radial Wristband branch completely:** In our five-image truncated reflected-kernel radial+angular re-implementation of Parakhin et al. (`arXiv:2605.08749`) with radial $W_2$ and diagonal KL, **radial gradients took `99.2%–99.9%` of gradient norm** (`total_grad_ratio = 14.5×–69.4×`), collapsing from-scratch text below `random_init` and trailing `Angular Log-MMD` by `3.9–35.7 pp`. Dropping the radial branch eliminated `λ_rad`, `λ_mom`, and radial gradient takeover. *(Note: specific to our re-implementation; does not refute the original paper's own training recipe.)*
 - **Exact `_0F_1` baseline + log-coupling:** Eliminated Monte Carlo baseline calibration, random projection slice counts (`M`), and additive `λ` tuning.
 
 ---
@@ -117,8 +117,8 @@ With `BatchNorm1d` in the projector's hidden layers (stabilizing hidden-layer ce
 | :--- | :--- | :--- | :--- |
 | **Warm-Start Text (`BN`, `B=128`)** | `D=256`, `p=0.5` | **`38.64%`** canonical R@10 (`tan_r = 1.68`) | **`+1.30 pp`** vs `Spherical log-SWD`, `+5.34 pp` vs `VISReg`, `+9.18 pp` vs `SIGReg`; ties `CC-PR BN` on canonical (trails `-2.4 pp` on multi-style). |
 | **Warm-Start Text (`BN`, `B=32`)** | `D=256`, `p=0.5` | **`35.76%`** canonical · `54.33%` multi-style | **`+2.26 pp`** vs `Spherical log-SWD`, `+4.35 pp` vs `VISReg`; ties `CC-PR BN inv_sqrt`. |
-| **Scratch Text (`BN`, `B=128`)** | `1.5k` steps | **`14.10%`** canonical R@10 (`tan_r = 1.71`) | **`+7.05 pp`** vs `Spherical log-SWD (p=0.5)`, ties `SIGReg` & `CC-PR BN`. |
-| **Warm / Scratch Text (`LN`)** | `B=32–128` | `30.8% / 24.6%` warm · `9.1% / 7.7%` scratch | **`-5.55` to `-11.00 pp`** behind `CC-PR LN`; avoid with `LayerNorm`. |
+| **From-Scratch Text (`BN`, `B=128`)** | `1.5k` steps | **`14.10%`** canonical R@10 (`tan_r = 1.71`) | **`+7.05 pp`** vs `Spherical log-SWD (p=0.5)`, ties `SIGReg` & `CC-PR BN`. |
+| **Warm-Start / From-Scratch Text (`LN`)** | `B=32–128` | `30.8% / 24.6%` warm · `9.1% / 7.7%` scratch | **`-5.55` to `-11.00 pp`** behind `CC-PR LN`; avoid with `LayerNorm`. |
 
 ---
 

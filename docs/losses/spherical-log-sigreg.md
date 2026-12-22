@@ -86,7 +86,7 @@ On `20k`-step scratch `LN` runs, `Spherical log-SIGReg` compressed backbone rank
 | **Warm-Start Text (`1k`, `BN`, `B=32`)** | `p=0.5`, `log_eps=0.01` | **`35.58%`** canonical R@10 | **`+18.21 pp`** over Euclidean `log-SIGReg`; `16.5%` clamp rate. |
 | **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `p=0.5` | `89.67%` L2 · **`88.20%`** raw k-NN · `90.00%` SGD | `-1.35 pp` L2 vs `SIGReg`; `+1.63 pp` raw k-NN vs `Spherical log-SWD`; `0/4` crashes. |
 | **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `p=0.5` | **`80.55%`** L2 · `78.93%` Macro-F1 · `73.25%` k-NN | Matches `SIGReg` / `VISReg` within CI; highest observed online probe (`79.14%`); `0/4` crashes. |
-| **Scratch Text (`BN`, `B=128`)** | `p=0.5 → 0.25` | `8.61% → 14.26%` (`1k`) · `8.43% → 10.76%` (`10k`) | **`+5.65 pp`** rescue at `p=0.25` (matches `SIGReg` at 1k, drifts at 10k). |
+| **From-Scratch Text (`BN`, `B=128`)** | `p=0.5 → 0.25` | `8.61% → 14.26%` (`1k`) · `8.43% → 10.76%` (`10k`) | **`+5.65 pp`** rescue at `p=0.25` (matches `SIGReg` at 1k, drifts at 10k). |
 
 ---
 

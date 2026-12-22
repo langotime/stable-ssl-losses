@@ -18,8 +18,8 @@
 
 - **Best for:** **Balanced from-scratch image pretraining (`ViT` / CNN, `BatchNorm`, large batch $B \ge 256$)** when you want **`SIGReg`-grade accuracy (`90.75%` L2, `90.88%` SGD, `89.27%` raw `last4` k-NN, `0` pre-LN patch spikes) with zero `λ` tuning** and fast linear-$D$ scaling.
 - **Avoid when:**
-  - **Text / discrete tokens or small batches ($B \le 32$):** Dropped sharply on warm-start text (`24.7%` `BN`, `17.7%` `LN`) and suffered **complete backbone collapse** (`RankMe = 6.0`, projector `RankMe = 1.1`) on small-batch scratch text.
-  - **`LayerNorm` projectors** (fails on both warm and scratch text).
+  - **Text / discrete tokens or small batches ($B \le 32$):** Dropped sharply on warm-start text (`24.7%` `BN`, `17.7%` `LN`) and suffered **complete backbone collapse** (`RankMe = 6.0`, projector `RankMe = 1.1`) on small-batch from-scratch text.
+  - **`LayerNorm` projectors** (fails on both warm-start and from-scratch text).
 
 ---
 
@@ -97,7 +97,7 @@ Theorem 3 of Zhao et al. (`arXiv:2610.10299`) shows that away from the global op
 
 Our Text benchmarks are consistent with this vulnerability:
 - **Warm-start Text (`B=128, V=8`):** Drops to **`24.67%`** (`BN`, `proj RankMe = 36.6`) and **`17.66%`** (`LN`, `proj RankMe = 29.7`), with **`5.5×` higher local-crop within-view variance** (`2.335` vs `0.428` global, compared to `0.055 / 0.037` for `MMSE-LW`).
-- **Small-batch scratch Text (`B=32, V=8, D=256`):** Complete backbone and projector collapse (`BB RankMe = 6.0`, `Proj RankMe = 1.1`, retrieval `6.35%`).
+- **Small-batch from-scratch text (`B=32, V=8, D=256`):** Complete backbone and projector collapse (`BB RankMe = 6.0`, `Proj RankMe = 1.1`, retrieval `6.35%`).
 - **Rules out negative-loss runaway:** The fraction of batches with `neg_batch_flag == 1` was **`0.0%`** across every text run — ruling out negative U-statistic runaway (whether the failure stems primarily from nuisance preference, `V = 8` multi-view pooling, or normalization remains unresolved without further ablations).
 
 ---
@@ -108,13 +108,13 @@ Our Text benchmarks are consistent with this vulnerability:
 | :--- | :--- | :--- | :--- |
 | **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `BN`, `B=256` | **`90.75%`** L2 · **`90.88%`** SGD · **`89.27%`** raw `last4` k-NN · `91.18%` MLP | Statistically ties `SIGReg (λ=0.02)` (`-0.27 pp`) with **zero `λ`**; ties `VISReg 1:1:1` on `last4` raw k-NN; `0/3,925` spikes; `0.06%` clip. |
 | **Warm-Start Text (`BN` / `LN`)** | `B=128, V=8, D=256` | `24.67%` (`BN`) / `17.66%` (`LN`) | **Fails** (`-14.6` to `-21.7 pp` vs `MMSE-LW`; `proj RankMe 30–37`). |
-| **Scratch Text (`LN`, `B=32`)** | `B=32, V=8, D=256` | `6.35%` canonical (`BB RankMe = 6.0`, `Proj = 1.1`) | **Full collapse** (even with `0%` negative batches). |
+| **From-Scratch Text (`LN`, `B=32`)** | `B=32, V=8, D=256` | `6.35%` canonical (`BB RankMe = 6.0`, `Proj = 1.1`) | **Full collapse** (even with `0%` negative batches). |
 
 ---
 
 ## 5. Known Failure Modes & Limitations
 
-1. **Do not use on text, small batches, or `LayerNorm`:** Collapses completely at `B = 32` scratch text and underperforms badly on warm text (consistent with Zhao et al.'s nuisance-preference theorem).
+1. **Do not use on text, small batches, or `LayerNorm`:** Collapses completely at `B = 32` from-scratch text and underperforms badly on warm text (consistent with Zhao et al.'s nuisance-preference theorem).
 2. **Early epochs lag `MMSE-LW`:** At epoch 100 on `ImageNette`, trails `MMSE-LW` by `-3.05 pp` (`83.7%` vs `86.8%`) before overtaking by epoch 200–400.
 3. **Untested regimes:** Long-tail images (`Galaxy10` / `ImageNet-LT`), `10k+` horizons, and `V = 2` vs `V = 8` text ablations remain `[Extrapolated]`.
 

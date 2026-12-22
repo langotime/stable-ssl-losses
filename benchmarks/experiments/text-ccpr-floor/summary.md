@@ -28,4 +28,5 @@ python -m benchmarks.run text --preset ccpr-floor --hf-anchors split_a
 ```
 
 ## Limits
-- Single seed (`42`) per arm; the 1,500-step from-scratch `BERT-small` `B = 32` arms at default `lr = 1e-3` remained near early optimization (`1.0–2.0%` R@10; lower LR `3e-4` and longer horizons are required to converge 12L `BERT-small` from scratch).
+- Single seed (`42`) per arm.
+- **Retraction notice:** The 6 `scratch-*` runs in this directory were trained at `lr = 1e-3, warmup = 5%` (under-converged for 12-layer post-LN `BERT-small` from scratch) and have been marked `"status": "retracted"` in `run.json`; all 6 `warm-*` runs remain active. Converged from-scratch `CC-PR` floor comparisons (`lr = 3e-4, warmup = 10%`) live in `text-scratch-b32-singularity`.
