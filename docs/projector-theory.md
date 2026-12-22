@@ -80,3 +80,41 @@ Indeed the decoder above attains this bound. No linear head that kills $N$ and h
 - The loss sees $D$. For $B,D\ge 1$ and $V\ge 2$ views per object, centered signal rank is at most $\min(D,B-1)$ and within-object rank at most $\min(D,B(V-1))$. The [MMSE floor](losses/mmse-lw.md#what-shrinkage-cannot-fix) for the mean over $D$ coordinates with positive definite noise gives a lower bound of $1-\min(D,B-1)/D$. For nonzero signal and strictly positive noise, finite strengths leave a strict gap to this floor. Increasing the number of views $V$ cannot lift the signal rank ceiling. A narrow batch does not impose a population dimension limit.
 
 [Lean proof](../lean/StableSSL/Projectors/Width.lean) · `reject_eq_zero`, `decoder`, `necessary_gain`, `width_iff`, `stable_iff`, `unit_gain_iff`, `minimal_coordinates`, `recovery_error` use the variational inequality directly. [CPU checks](../tests/test_projector_width.py) use SVD and a pseudoinverse to evaluate it. See also [centroid_rank and mmse_rank_floor](../lean/StableSSL/Shrinkage.lean) and [Helmert contrasts](../lean/StableSSL/Helmert.lean).
+
+## 4. Does an invisible direction stay fixed during learning?
+
+Use column vectors in this section. Let $P$ be the orthogonal projection onto a subspace $K$, $Q=I-P$, $\delta=x-y$, and $L=\|P\delta\|^2/2$. This isolates view agreement. A trainable zero head would already minimize this term. A full SSL objective also needs an anti-collapse mechanism.
+
+**Free features.** The slope for velocity $v$ of the difference is $\langle P\delta,v\rangle$. Updating both features simultaneously by plain gradient descent preserves their sum and gives
+
+$$
+P\delta'=(1-2\eta)P\delta,\qquad Q\delta'=Q\delta.
+$$
+
+Every nonzero visible difference contracts exactly for $0<\eta<1$. At $\eta=1/2$ it vanishes in one update. Identity removes all differences at that step. A fixed head leaves the invisible component intact in this model. With an independent frozen target only one feature moves, giving factor $1-\eta$ and contraction for $0<\eta<2$.
+
+**Shared weights.** Let $\delta(\theta)=A\theta+b$ with a fixed affine difference map. The gradient is $A^\top P\delta$. The feature update is now
+
+$$
+\delta'=\delta-\eta AA^\top P\delta.
+$$
+
+For nonzero step size the invisible component stays fixed for **every ambient difference** exactly when $QAA^\top P=0$. Equivalently $AA^\top$ sends $K$ into $K$. In finite Euclidean coordinates, even for **one fixed offset** it suffices to check all parameters. Write $T=QAA^\top P$. Subtract the test at zero from that at arbitrary parameters to obtain $TA=0$. Then $TT^\top=(TA)A^\top Q^\top=0$ because $P^2=P=P^\top$, so $T=0$. For a particular trajectory the operator need only vanish on the observed differences. For a batch, stack differences and Jacobians vertically and use a block-diagonal projection. The resulting test includes every cross-pair block $QA_i A_j^\top P=0$ for a sum of pair losses with one fixed offset per pair. Per-pair checks alone miss those terms. Free features correspond to $A=[I,-I]$. In contrast, for $\delta(t)=(t,t)$ and a loss on the first coordinate, both coordinates change by $-\eta t$.
+
+**Local version.** For differentiable differences take $A$ to be the Jacobian at the current parameters. The displayed update then has an additional $o(\eta)$ term as $\eta$ tends to zero. For $\delta(t)=(t,(t-1)^2)$ at $t=1$, the hidden derivative vanishes but one step changes that coordinate by $\eta^2$. Measure $QAA^\top P\delta$ with a reverse pass followed by a Jacobian-vector product. Compare its product with $-\eta$ to $Q(\delta'-\delta)$ on the same batch. Momentum, adaptive preconditioning, weight decay and other losses can all change the result.
+
+**Joint training.** For an end-to-end linear map $WU$ with encoder $U$, head $W$ and loss gradient $G$ with respect to the product, the simultaneous Euclidean gradients are $B=GU^\top$ and $A=W^\top G$ respectively for $W,U$. With these gradient formulas the following are exact finite-step identities
+
+$$
+W'U'=WU-\eta(GU^\top U+WW^\top G)+\eta^2 BA,
+$$
+
+$$
+W'^\top W'-U'U'^\top=W^\top W-UU^\top+\eta^2(B^\top B-AA^\top).
+$$
+
+The first-order drift cancels. The second-order term can break balance even without regularization. When $W^\top W=UU^\top$, the product's right Gram equals $(U^\top U)^2$. Every right singular mode of the encoder with gain $\sigma$ then has gain $\sigma^2$ through both layers. The relative gain of any two nonzero modes is squared. This can sharpen preference for already strong modes. It does not predict whether those modes matter to the task. Holding the product fixed and factoring it through identity at hidden width equal to input width shows why the product alone is insufficient. Balance is sufficient and can be stronger than necessary when the encoder has deficient row rank.
+
+**Scope.** [Xue et al., Theorems 3.5 and 3.8](https://arxiv.org/pdf/2403.11391) treat a particular contrastive data model and a separate nonlinear diagonal example. [λ-JEPA, Theorem 3.1](https://arxiv.org/pdf/2609.35288) studies a regularized factorization at fixed product with positive definite encoder row Gram. Its offset balance condition differs from zero balance. Log the balance matrix and singular spectra before invoking progressive feature weighting.
+
+[Lean proof](../lean/StableSSL/Projectors/Dynamics.lean) · `pair_slope`, `free_step`, `contraction`, `visible_contracts`, `shared_slope`, `affine_step`, `preservation_iff`, `fixed_bias_iff`, `local_step`, `coupled_example`, `joint_product`, `balance`, `progressive`. The free updates use the two opposite gradients read off from the difference slope. The matrix identities take the stated factor gradients as update definitions. [CPU checks](../tests/test_projector_dynamics.py) verify them against autograd.
