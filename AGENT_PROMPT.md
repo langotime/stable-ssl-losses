@@ -1,4 +1,4 @@
-# Agent System Prompt & Technical Playbook: SSL / JEPA Anti-Collapse Losses (Layer 2 Reference)
+# Agent System Prompt & Technical Playbook: SSL / JEPA Anti-Collapse Losses
 
 > **Usage:** Load this prompt into any ML research or coding agent designing, implementing, or debugging self-supervised representation learning pipelines for fast research iteration across Images, Text, Event Streams, World Models, or Time Series.
 >

@@ -128,7 +128,7 @@ In high dimensions, $\mathcal{N}(0, I)$ and a sphere have nearly the same static
 - **How it works:** Normalizes embeddings onto the unit sphere and combines cross-view cosine alignment with average squared pairwise cosine between different examples inside logarithms (`-log(alignment) + 0.5 * log(pairwise_spread + floor)`). Log-coupling makes the trade-off scale-invariant (`p = 0.5` acts like an elasticity rather than a unit-dependent `λ`). Because small batches make pairwise spread noisy near isotropy, adding a batch-aware floor (~`1/(B−1)` or `1/B`) stops the loss from chasing batch noise while keeping full anti-collapse pressure if representations start collapsing.
 - **Why it helps fast iteration:**
   - **Deterministic, zero SVD, zero random projections:** `O(VBD·min(B, D))`.
-  - **Strongest 10k-step scratch text (`LN`)** (`13.64%` vs. `12.44–12.71%` tuned `SIGReg`/`VISReg`) and **directly verified for Level-2 generative decoding** (`44.64%` Macro-F1, beating tuned `SIGReg` by `+3.82 pp` and `bge-large` by `+7.39 pp`).
+  - **Strongest 10k-step scratch text (`LN`)** (`13.64%` vs. `12.44–12.71%` tuned `SIGReg`/`VISReg`) and **directly verified for soft-prefix generative decoding** (`44.64%` Macro-F1, beating tuned `SIGReg` by `+3.82 pp` and `bge-large` by `+7.39 pp`).
   - **Batch-aware floor rescues small-batch `LN`:** Changing `1/D` to `1/B` lifted warm-start `LN B=32` by **`+22.50 pp`** (`14.06% → 36.56%`).
 - **Watch-outs:**
   - **Never lower `p` to calm small-batch noise** — lowering `p` disables anti-collapse and triggers total rank-1 collapse (`5.1%`). Raise the **floor**, not `p`.
