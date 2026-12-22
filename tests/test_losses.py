@@ -29,7 +29,6 @@ from losses._common import (
     sliced_wasserstein_2,
     spherical_positive_coherence,
 )
-from losses.covariance_snr import _cluster_lw_anova_cholesky
 from losses.spherical import (
     _spherical_gaussian_uniform_expectation,
     _unbiased_m2_per_view,
@@ -171,16 +170,66 @@ def test_mmse_lw_rescues_small_batch_singularity_and_edge_cases() -> None:
     assert abs(l_zero.item() - 1.0) < 1e-5
 
 
-def test_logdet_snr_matches_independent_slogdet() -> None:
-    views = _make_views(v=4, b=16, d=20, seed=17).detach()
-    loss = LogDetSNRLoss()(views)
-    cov = _cluster_lw_anova_cholesky(views, shrink=True)
-    sigma_w_tilde = cov["l_w"] @ cov["l_w"].T
-    sigma_t_tilde = cov["l_t"] @ cov["l_t"].T
-    _, logdet_w = torch.linalg.slogdet(sigma_w_tilde)
-    _, logdet_t = torch.linalg.slogdet(sigma_t_tilde)
-    expected = ((logdet_w - logdet_t) / (2.0 * 20.0)).to(torch.float32)
-    assert torch.allclose(loss, expected, atol=1e-6, rtol=1e-5)
+@pytest.mark.parametrize("criterion", [MMSELWLoss, LogDetSNRLoss])
+@pytest.mark.parametrize(("shrink", "b", "d"), [(True, 16, 5), (False, 3, 12)])
+def test_covariance_ratios(criterion: type[torch.nn.Module], shrink: bool, b: int, d: int) -> None:
+    # Direct object scatters and deviations, independent of the flattened and Gram shortcuts.
+    v = 3
+    views = _make_views(v=v, b=b, d=d, seed=17).detach()
+    views[..., 0] *= 4
+    views.requires_grad_()
+    z = views.double()
+    means = z.mean(0)
+    residuals = (z - means).transpose(0, 1)
+    clusters = residuals.mT @ residuals / (v - 1)
+    w = clusters.mean(0)
+    c = means - means.mean(0)
+    signal = c.T @ c / b
+    eye = torch.eye(d, dtype=z.dtype)
+    mu = w.trace() / d
+    delta = (w - mu * eye).square().sum()
+    dispersion = (clusters - w).square().sum() / (b * (b - 1))
+    alpha = (dispersion / delta).detach() if shrink else 0.0
+    if shrink:
+        assert 0 < alpha < 1  # Test the stop-gradient away from clipping and degeneracy.
+    # Larger relative jitter keeps the independent dense solve well-conditioned
+    # even when unshrunk MMSE uses the reduced Woodbury branch.
+    rel = 1e-3
+    noise = (1 - alpha) * w + (alpha + rel) * mu * eye
+    total = noise + signal
+    inv_l = torch.linalg.inv(torch.linalg.cholesky(noise.detach()))
+    gamma = torch.linalg.eigvalsh(inv_l @ signal.detach() @ inv_l.T)
+    if criterion is MMSELWLoss:
+        expected = torch.linalg.solve(total, noise).trace() / d
+        spectral = (1 + gamma).reciprocal().mean()
+    else:
+        expected = (torch.linalg.slogdet(noise)[1] - torch.linalg.slogdet(total)[1]) / (2 * d)
+        spectral = -0.5 * torch.log1p(gamma).mean()
+    actual, metrics = criterion(shrink=shrink, chol_floor_rel=rel)(views, return_metrics=True)
+    assert metrics["chol_retry_count"] == 0
+    assert metrics["alpha_lw"].item() == pytest.approx(float(alpha))
+    torch.testing.assert_close(expected.detach(), spectral)
+    _check_value_and_grad(actual, expected.float(), views)
+
+
+@pytest.mark.parametrize("amplitude", [0.0, 1.0])
+def test_covariance_no_signal(amplitude: float) -> None:
+    # Identical centroids, possibly nonzero within-object noise, BV - 1 = D.
+    views = torch.tensor([-amplitude, amplitude])[:, None, None].expand(2, 2, 3)
+    for criterion, expected in [(MMSELWLoss, 1.0), (LogDetSNRLoss, 0.0)]:
+        loss, metrics = criterion()(views, return_metrics=True)
+        # Zero noise triggers the fallback. Identical anisotropic scatters have zero dispersion.
+        assert metrics["alpha_lw"] == (1 if amplitude == 0 else 0)
+        assert loss == expected
+        assert criterion(shrink=False, chol_floor_rel=1e-3)(views) == expected
+
+
+def test_logdet_diagonal_floor() -> None:
+    # L_W = 1e-31 and L_T = sqrt(5) * 1e-31. Both are clamped to 1e-30.
+    views = torch.tensor([[-2e-31], [2e-31]], dtype=torch.float64).expand(2, 2, 1)
+    loss = LogDetSNRLoss(chol_floor_abs=1e-60, chol_floor_rel=1e-2)(views)
+    assert loss == 0
+    assert MMSELWLoss(chol_floor_abs=1e-60, chol_floor_rel=1e-2)(views).item() == pytest.approx(0.2)
 
 
 @pytest.mark.parametrize("floor", ["exact_b1", "inv_min_bd", "inv_sqrt_bd", "const_tan_bd", "inv_d", 0.01])

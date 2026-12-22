@@ -50,7 +50,12 @@ def _cluster_lw_anova_cholesky(
     chol_floor_abs: float = 1e-30,
     max_chol_retries: int = 8,
 ) -> dict[str, torch.Tensor]:
-    """Compute within-view ``Sigma_W``, between-object ``S_B``, cluster LW shrinkage, and Cholesky factors."""
+    """Factor regularized noise N and total T = N + S_B for both losses.
+
+    With W_b the per-object scatter and W its mean, the Gram shortcut computes
+    sum_b ||W_b - W||_F² / (B (B - 1)). The denominator for shrinkage is
+    ||W - mu_w I||_F². Degenerate estimates use full shrinkage when enabled.
+    """
     n_views, bsz, dim = validate_views(views)
     dev_type = autocast_device_type(views)
 
@@ -71,7 +76,7 @@ def _cluster_lw_anova_cholesky(
         s_b = (c_bd.T @ c_bd) / float(bsz)
         s_b = 0.5 * (s_b + s_b.T)
 
-        # Keep mu_w differentiable so shrinkage & floor remain globally scale-equivariant
+        # Keep gradients through the shrinkage target and the relative jitter.
         mu_w = torch.diagonal(sigma_w).mean()
 
         with torch.no_grad():
@@ -204,7 +209,9 @@ class MMSELWLoss(nn.Module):
 
     Minimizes the bounded noise-to-total-variance fraction across dimensions:
       ``L = (1 / D) * tr((Sigma_W_tilde + S_B)^{-1} Sigma_W_tilde) in (0, 1]``
-    with zero balance weight ``lambda`` and global scale invariance.
+    with no balance weight ``lambda``. Both covariance ratios are scale invariant
+    when noise and total scale together. Absolute floors can break this.
+    Identical object centroids give MMSE 1 and Log-Det SNR 0.
 
     What we changed & why (hyperparameters removed):
       - Replaced additive invariance + covariance penalties (which need a balance
@@ -281,8 +288,10 @@ class LogDetSNRLoss(nn.Module):
     object-clustered Ledoit-Wolf shrinkage on ``Sigma_W``.
 
     Minimizes:
-      ``L = -(1 / D) * sum_i log((L_T)_{ii} / (L_W)_{ii}) <= 0``
-    which continues rewarding high-SNR directions logarithmically (unlike bounded
+      ``L = mean_i(log(max(L_W[ii], c)) - log(max(L_T[ii], c)))``
+    with c = 1e-30. When the clamp is inactive this equals
+    ``-log(det(T) / det(N)) / (2 D)`` for regularized noise N and total T.
+    It continues rewarding high-SNR directions logarithmically (unlike bounded
     ``MMSELWLoss``). Pairs especially well with train-fitted z-scoring or 2-crop
     augmentation-noise whitening for frozen k-NN readouts; watch gradient clipping
     on from-scratch image training.
@@ -290,7 +299,7 @@ class LogDetSNRLoss(nn.Module):
     What we changed & why (hyperparameters removed):
       - Replaced additive invariance + log-det weights and a tuned statistical
         ridge penalty (as in CorInfoMax; related to W-MSE whitening) with a single
-        scale-invariant log-ratio + analytical object-clustered Ledoit-Wolf-style
+        dimensionless log-ratio + analytical object-clustered Ledoit-Wolf-style
         shrinkage on ``Sigma_W`` (retaining numerical Cholesky safeguards).
     """
 

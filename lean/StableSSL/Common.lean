@@ -2,21 +2,39 @@ module
 
 public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Algebra.Order.BigOperators.Ring.Finset
-public import Mathlib.Data.Matrix.Mul
+public import Mathlib.LinearAlgebra.Matrix.Trace
 public import Mathlib.Basic.Real.Basic
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Positivity
 
-/-! Shared view alignment in losses/_common.py. -/
-open Finset
+/-! Shared matrix identities and view alignment in losses/_common.py. -/
+open Finset Matrix
 
 @[expose] public section
 
 namespace StableSSL
 
 variable {V B D : ℕ}
+
+noncomputable def frobSq (A : Matrix (Fin B) (Fin D) ℝ) : ℝ :=
+  ∑ i, ∑ j, A i j ^ 2
+
+theorem frobSq_smul (r : ℝ) (A : Matrix (Fin B) (Fin D) ℝ) :
+    frobSq (r • A) = r ^ 2 * frobSq A := by
+  simp [frobSq, mul_pow, Finset.mul_sum]
+
+theorem frobSq_trace (A : Matrix (Fin B) (Fin D) ℝ) :
+    frobSq A = trace (A * Aᵀ) := by
+  simp [frobSq, trace, Matrix.mul_apply, sq]
+
+/-- The smaller Gram matrix can be used on either side of a rectangular matrix. -/
+theorem gram_frobSq (U : Matrix (Fin B) (Fin D) ℝ) :
+    frobSq (U * Uᵀ) = frobSq (Uᵀ * U) := by
+  rw [frobSq_trace, frobSq_trace, transpose_mul, transpose_mul, transpose_transpose,
+    ← Matrix.mul_assoc, trace_mul_cycle]
+  simp only [Matrix.mul_assoc]
 
 /-- One coordinate of mse_view_invariance. The anchor can be the mean of any
 nonempty group of views. A subset adds a squared offset to the all-view variance. -/
