@@ -30,7 +30,7 @@ Read `SKILL.md` (and the relevant `docs/losses/` deep-dive page) before choosing
    - Credit classical ancestors and never claim universal winners or frontier-scale transfer without direct evidence.
 4. **Cross-file consistency:** Keep `README.md`, `SKILL.md`, `docs/glossary.md`, `docs/losses/`, `losses/` docstrings, and `scripts/` + `assets/` synchronized (always regenerate `.png` from `.svg` and visually inspect after diagram edits).
 5. **Portable, self-contained hygiene:** Keep all docs, code, scripts, and tests self-contained and understandable to outside researchers — no unexplained private IDs or machine-specific paths.
-6. **GitHub-safe Markdown math:** Avoid `\operatorname` in `.md` files; use `\mathrm{...}` or built-in operators.
+6. **GitHub-compatible Markdown math:** Follow GitHub MathJax limitations in all `.md` files.
 
 ## Required synchronization of Python, Lean and human-readable math
 
