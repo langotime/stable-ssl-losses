@@ -135,12 +135,13 @@ theorem whiten_psd (L : Mat D) {S : Mat D} (hs : S.PosSemidef) :
     (L⁻¹ * S * L⁻¹ᵀ).PosSemidef := by
   simpa only [conjTranspose_eq_transpose_of_trivial] using hs.mul_mul_conjTranspose_same L⁻¹
 
-/-- Both losses use the very same eigenvalues of the whitened signal. -/
-theorem spectrum {L S : Mat D} (hl : IsUnit L.det) (hs : S.PosSemidef) :
-    let N := L * Lᵀ
+/-- Keep the same eigenbasis as the signal or noise changes scale. -/
+theorem scaled_spectrum {L S : Mat D} (hl : IsUnit L.det) (hs : S.PosSemidef)
+    {c t : ℝ} (hc : 0 < c) (ht : 0 ≤ t) :
+    let N := c • (L * Lᵀ)
     let γ := (whiten_psd L hs).isHermitian.eigenvalues
-    mmse N (N + S) = (∑ i, (1 + γ i)⁻¹) / D ∧
-    logDet N (N + S) = -(∑ i, Real.log (1 + γ i)) / (2 * D) := by
+    mmse N (N + t • S) = (∑ i, c / (c + t * γ i)) / D ∧
+    logDet N (N + t • S) = -(∑ i, Real.log ((c + t * γ i) / c)) / (2 * D) := by
   intro N γ
   let h := (whiten_psd L hs).isHermitian
   let U : Mat D := h.eigenvectorUnitary
@@ -157,26 +158,42 @@ theorem spectrum {L S : Mat D} (hl : IsUnit L.det) (hs : S.PosSemidef) :
     refine hl.mul (isUnit_iff_ne_zero.mpr fun hz => ?_)
     have := congrArg det hu
     simp [det_mul, hz] at this
-  have hn : P * (1 : Mat D) * Pᵀ = N := by
-    simp only [P, N, mul_one, transpose_mul, ← Matrix.mul_assoc, Matrix.mul_assoc L U Uᵀ, hu]
-  have ht : P * diagonal (fun i => 1 + γ i) * Pᵀ = N + S := by
-    rw [← diagonal_add (fun _ => 1) γ, diagonal_one, Matrix.mul_add, Matrix.add_mul, hn]
+  have hn : P * (1 : Mat D) * Pᵀ = L * Lᵀ := by
+    simp only [P, mul_one, transpose_mul, ← Matrix.mul_assoc, Matrix.mul_assoc L U Uᵀ, hu]
+  have hS : P * diagonal γ * Pᵀ = S := by
     have e : L⁻¹ᵀ * Lᵀ = 1 := by rw [← transpose_mul, mul_nonsing_inv _ hl, transpose_one]
     have eq : P * diagonal γ * Pᵀ = L * (U * diagonal γ * Uᵀ) * Lᵀ := by
       simp only [P, transpose_mul, Matrix.mul_assoc]
     rw [eq, ← hd, ← Matrix.mul_assoc, ← Matrix.mul_assoc, mul_nonsing_inv _ hl,
       one_mul, Matrix.mul_assoc, e, mul_one]
-  have pos (i) : 0 < 1 + γ i := add_pos_of_pos_of_nonneg one_pos
-    ((whiten_psd L hs).eigenvalues_nonneg i)
-  have hi : (diagonal (fun i => 1 + γ i))⁻¹ = diagonal (fun i => (1 + γ i)⁻¹) := by
+  let q := fun i => c + t * γ i
+  have pos (i) : 0 < q i := add_pos_of_pos_of_nonneg hc
+    (mul_nonneg ht ((whiten_psd L hs).eigenvalues_nonneg i))
+  have hi : (diagonal q)⁻¹ = diagonal (fun i => (q i)⁻¹) := by
     apply Matrix.inv_eq_right_inv
     rw [diagonal_mul_diagonal]
     simp [fun i => (pos i).ne']
-  have q := congruence 1 (diagonal (fun i => 1 + γ i)) P hp
-  rw [hn, ht] at q
-  rw [q.1, q.2, mmse, hi, mul_one, trace_diagonal, logDet, det_diagonal, det_one,
-    div_one, Real.log_prod (fun i _ => (pos i).ne')]
-  exact ⟨rfl, rfl⟩
+  have eq : diagonal q = c • (1 : Mat D) + t • diagonal γ := by
+    rw [← diagonal_one, ← diagonal_smul, ← diagonal_smul, diagonal_add]
+    simp [q]
+  have h := congruence (c • 1) (diagonal q) P hp
+  have hq : P * diagonal q * Pᵀ = N + t • S := by
+    rw [eq, Matrix.mul_add, Matrix.add_mul, Matrix.mul_smul, Matrix.mul_smul,
+      Matrix.smul_mul, Matrix.smul_mul, hn, hS]
+  rw [hq, Matrix.mul_smul, Matrix.smul_mul, hn] at h
+  unfold N
+  rw [h.1, h.2, mmse, hi, ← diagonal_one, ← diagonal_smul, diagonal_mul_diagonal,
+    trace_diagonal, logDet, det_diagonal, det_diagonal, ← Finset.prod_div_distrib,
+    Real.log_prod (fun i _ => div_ne_zero (pos i).ne' (by simp [hc.ne']))]
+  simp [q, div_eq_inv_mul]
+
+/-- Both losses use the very same eigenvalues of the whitened signal. -/
+theorem spectrum {L S : Mat D} (hl : IsUnit L.det) (hs : S.PosSemidef) :
+    let N := L * Lᵀ
+    let γ := (whiten_psd L hs).isHermitian.eigenvalues
+    mmse N (N + S) = (∑ i, (1 + γ i)⁻¹) / D ∧
+    logDet N (N + S) = -(∑ i, Real.log (1 + γ i)) / (2 * D) := by
+  simpa using scaled_spectrum hl hs (c := 1) (t := 1) zero_lt_one zero_le_one
 
 theorem bounds {L S : Mat D} (hl : IsUnit L.det) (hs : S.PosSemidef) (hd : 0 < D) :
     let N := L * Lᵀ

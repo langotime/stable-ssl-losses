@@ -271,6 +271,34 @@ def test_covariance_no_signal(amplitude: float) -> None:
         assert criterion(shrink=False, chol_floor_rel=1e-3)(views) == expected
 
 
+@pytest.mark.parametrize(
+    ("offsets", "mu", "alpha"),
+    [
+        ([[0, 0, 0], [0, 0, 0]], 0.0, 1.0),  # duplicate views
+        ([[0, 1, 0], [0, 1, 0]], 2 / 3, 0.0),  # identical anisotropic scatters
+        ([[0, 1, 0], [0, 0, 1]], 2 / 3, 1.0),  # dispersion clips the ratio to one
+    ],
+)
+def test_shrunk_centroid_expansion(offsets: list[list[int]], mu: float, alpha: float) -> None:
+    # S(s) = diag(s², 0, 0) at s = 1. Only shrinkage and jitter supply noise on this axis.
+    centers = torch.tensor([[1.0, 0, 0], [-1.0, 0, 0]], dtype=torch.float64)
+    residual = torch.tensor(offsets)
+    views = torch.stack([centers + residual, centers - residual]).requires_grad_()
+    eps = 1e-3 * max(mu, 0.1)
+    g = 1 / (alpha * mu + eps)
+    for criterion, expected, slope in [
+        (MMSELWLoss, 1 - g / (3 * (1 + g)), -2 * g / (3 * (1 + g) ** 2)),
+        (LogDetSNRLoss, -math.log1p(g) / 6, -g / (3 * (1 + g))),
+    ]:
+        loss, metrics = criterion(chol_floor_rel=1e-3, chol_floor_abs=0.1)(views, return_metrics=True)
+        assert metrics["alpha_lw"] == alpha
+        assert metrics["mu_w"].item() == pytest.approx(mu)
+        assert metrics["chol_retry_count"] == 0
+        assert loss.item() == pytest.approx(expected)
+        grad = torch.autograd.grad(loss, views)[0]
+        assert (grad * centers).sum().item() == pytest.approx(slope)
+
+
 def test_logdet_diagonal_floor() -> None:
     # L_W = 1e-31 and L_T = sqrt(5) * 1e-31. Both are clamped to 1e-30.
     views = torch.tensor([[-2e-31], [2e-31]], dtype=torch.float64).expand(2, 2, 1)

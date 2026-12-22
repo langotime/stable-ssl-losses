@@ -81,6 +81,33 @@ For relative jitter $j\max(\mu_W,a)$, $d\varepsilon=j\,d\mu_W$ above the floor a
 
 > **Lean** · [`StableSSL.Covariance.det_slope`, `StableSSL.Covariance.mmse_slope`, `StableSSL.Covariance.snr_slope`, `StableSSL.Covariance.noise_slope`, `StableSSL.Covariance.mode_slopes`, `StableSSL.Covariance.zero_scatter_slope`, `StableSSL.Covariance.no_signal_slope`](../../lean/StableSSL/Gradients.lean). The [CPU tests](../../tests/test_losses.py) use independent solves and log determinants with the same frozen shrinkage convention.
 
+### What shrinkage cannot fix
+
+**A high MMSE can be forced by batch geometry.** Write $q=\mathrm{rank}(S_B)$. Whitening by invertible $L_W$ preserves this rank, so $D-q$ terms of the MMSE sum equal one. Centering $B$ centroids leaves at most $B-1$ independent directions. For any positive definite $N$, including with shrinkage,
+
+$$1-\frac{\min(D,B-1)}{D}\le 1-\frac{q}{D}\le\mathcal L_{\mathrm{MMSE}}\le 1.$$
+
+At $B=32,D=256$ the entire range fits in $[0.87890625,1]$. More views can improve the noise estimate but cannot widen this interval. To widen it, increase the number of distinct objects or reduce the projector width.
+
+> **Lean** · [`StableSSL.Covariance.centroid_rank`, `StableSSL.Covariance.mmse_rank_floor`](../../lean/StableSSL/Shrinkage.lean).
+
+**Check the product $\alpha_{\mathrm{LW}}\mu_W$.** A positive product makes $N$ invertible even at zero jitter. With `shrink=True` it can still vanish in two ways.
+
+- On the regular branch $\alpha_{\mathrm{LW}}=0$ exactly when all $W_b$ coincide (in exact arithmetic). For example, two views $\bar z_b\pm u$ with the same nonzero offset $u$ give $W_b=2uu^\top$. For $D>1$ and offsets above the fallback thresholds, the [unshrunk rank analysis](#woodbury-and-rank-boundaries) applies. The code still uses direct Cholesky.
+- If every object's views are identical, $\mu_W=0$. The fallback sets $\alpha_{\mathrm{LW}}=1$ but $N=\varepsilon I$. For fixed $S_B$ as $\varepsilon\downarrow0$, MMSE tends to $1-q/D$ and the ideal [Log-Det loss](logdet-snr.md#rank-gain-and-divergence) tends to $-\infty$ for $q>0$. The implementation uses finite jitter and clamps the log inputs.
+
+> **Lean** · [`StableSSL.Covariance.lw_zero_iff`, `StableSSL.Covariance.zero_noise_limits`](../../lean/StableSSL/Shrinkage.lean). [`test_shrunk_centroid_expansion`](../../tests/test_losses.py) checks both cases and a positive shrinkage contribution with distinct centroids.
+
+**Stationarity versus saturation.** Treat the embeddings as free variables on a smooth branch with fixed retry count, positive definite noise and inactive log clamps. Move all views of each object together by setting $z_{v,b}(s)=z_{v,b}+(s-1)(\bar z_b-\bar z)$. This preserves the residuals and $N$ while replacing $S_B$ by $s^2 S_B$. Differentiating at $s=1$ gives
+
+$$\mathcal L'_{\mathrm{MMSE}}(1)=-\frac{2}{D}\sum_i\frac{\gamma_i}{(1+\gamma_i)^2},\qquad \mathcal L'_{\mathrm{LogDet}}(1)=-\frac{1}{D}\sum_i\frac{\gamma_i}{1+\gamma_i}=\mathcal L_{\mathrm{MMSE}}(1)-1.$$
+
+Both slopes are strictly negative if any centroids differ. Together with the [zero first variation](#gradients-through-the-covariance-ratios) this makes coincident centroids the only stationary case for either loss in free embedding space. Constraints and the network Jacobian can remove this direction in parameter space.
+
+For $\gamma_i\to\infty$ that mode's contribution to the **expansion slope** tends to zero for MMSE and to $-1/D$ for Log-Det. A small MMSE slope can therefore reflect strong signal. Compare centroid spread $\mathrm{tr}(S_B)/D$ with `mu_w` and check `alpha_lw` and `chol_retry_count` before diagnosing collapse. In floating point, rounding can obscure even the sign of a nearly zero slope.
+
+> **Lean** · [`StableSSL.Covariance.scale_centroids`, `StableSSL.Covariance.centroid_slopes`, `StableSSL.Covariance.centroid_descent`, `StableSSL.Covariance.scatter_zero_iff`, `StableSSL.Covariance.coincident_slopes`, `StableSSL.Covariance.high_snr`](../../lean/StableSSL/Shrinkage.lean) use the [`StableSSL.Covariance.scaled_spectrum`](../../lean/StableSSL/Covariance.lean).
+
 ### Helmert contrasts and direct centering
 
 Given $N\ge1$ rows of features $Z$, the Helmert matrix $Q_N$ has $N$ rows and $N-1$ orthonormal columns. Column $k$ compares the first $k$ rows with the next row. Using **one-based** indices, for $1\le k<N$,
@@ -126,7 +153,7 @@ If $G=LL^\top$, the trace is $\|L^{-1}E_B\|_F^2$, where $E_B$ selects the last $
 
 > **Lean** · [`StableSSL.Covariance.woodbury`, `StableSSL.Covariance.mmse_woodbury`, `StableSSL.Covariance.block_solve`, `StableSSL.Covariance.mmse_floor`](../../lean/StableSSL/Woodbury.lean) require no rank assumption for positive jitter, $D>0$ and $b>0$.
 
-If $R$ has full row rank, $G^{-1}$ stays bounded as $\varepsilon\downarrow0$, so the correction vanishes and $\mathcal L_{\mathrm{MMSE}}\to1-b/D$. Dependent rows can leave a nonzero correction. See the [same-size examples for both losses](logdet-snr.md#rank-gain-and-divergence).
+If $R$ has full row rank, $G^{-1}$ stays bounded as $\varepsilon\downarrow0$, so the correction vanishes and $\mathcal L_{\mathrm{MMSE}}\to1-b/D$. The shape condition $BV-1\le D$ alone does not determine the limit. At $V=2,B=3,D=5$, changing only the signal directions gives limits $0.75$, $0.70$ and $0.60$. Dependent rows can leave a nonzero correction. See the [same-size examples for both losses](logdet-snr.md#rank-gain-and-divergence).
 
 > **Lean** · [`StableSSL.Covariance.mmse_limit`](../../lean/StableSSL/Woodbury.lean) proves the full-row-rank limit. With shrinkage, [`StableSSL.Covariance.noise_posDef`](../../lean/StableSSL/Covariance.lean) proves that $\alpha_{\mathrm{LW}}\mu_W>0$ keeps the noise positive definite even at zero jitter. If $\mu_W=0$, full shrinkage alone cannot do this.
 

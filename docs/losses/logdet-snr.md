@@ -45,6 +45,8 @@ Python replaces each diagonal entry $x$ by $\max(x,10^{-30})$ before taking logs
 
 The [matrix derivatives and frozen shrinkage convention](mmse-lw.md#gradients-through-the-covariance-ratios) apply even at repeated eigenvalues. [`StableSSL.Covariance.mode_slopes`](../../lean/StableSSL/Gradients.lean) gives the two scalar slopes.
 
+With `shrink=True`, check [what shrinkage cannot fix](mmse-lw.md#what-shrinkage-cannot-fix). A positive $\alpha_{\mathrm{LW}}\mu_W$ gives a finite zero-jitter limit at fixed signal and noise estimates. If the product vanishes, the rank rule below still applies. In particular, duplicate views within every object give $k=\mathrm{rank}(S_B)$ even at $\alpha_{\mathrm{LW}}=1$. Coincident centroids instead give zero loss and zero first derivatives on the smooth branch.
+
 ### Rank gain and divergence
 
 For `shrink=False`, use the [raw covariances](mmse-lw.md#woodbury-and-rank-boundaries) $W$ and $T_0=W+S_B$. Let $k=\mathrm{rank}\,T_0-\mathrm{rank}\,W$ count the new directions supplied by the centroids. Write $\ell_+(A)$ for the sum of logs of the positive eigenvalues of $A$ (zero for an empty sum). Each zero eigenvalue contributes $\log\varepsilon$ to the regularized log determinant. Hence as $\varepsilon\downarrow0$,
