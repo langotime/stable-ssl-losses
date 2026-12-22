@@ -244,6 +244,21 @@ theorem moment_step (hy : ∀ ω, Y ω ⬝ᵥ Y ω = 1) (hc : Continuous Y)
   unfold c
   ring
 
+/-- Second moment averaged over a spherical direction. -/
+theorem scaled_projection
+    (hd : 0 < D) (W : Ω → Fin D → ℝ) (hw : ∀ ω, W ω ⬝ᵥ W ω = 1) (hc : Continuous W)
+    (hs : IsSpherical μ W) (x : Fin D → ℝ) :
+    (∫ ω, ((√(D : ℝ) • x) ⬝ᵥ W ω) ^ 2 ∂μ) = x ⬝ᵥ x := by
+  let i : Fin D := ⟨0, hd⟩
+  have h := moment_step hw hc hs i 0
+  norm_num at h
+  have hn : 0 ≤ x ⬝ᵥ x := sum_nonneg fun _ _ => mul_self_nonneg _
+  have e := hs 2 x (√(x ⬝ᵥ x) • Pi.single i 1) (by
+    simp [dotProduct_smul, Real.mul_self_sqrt hn])
+  simp only [smul_dotProduct, single_dotProduct, one_mul, smul_eq_mul, mul_pow,
+    integral_const_mul, sq_sqrt hn, sq_sqrt (Nat.cast_nonneg D)] at e ⊢
+  rw [e, mul_left_comm, h, mul_one]
+
 /-- The m-th term of ₀F₁(D/2; κ²/4) before multiplication by exp(-κ). -/
 def term (D : ℕ) (κ : ℝ) (m : ℕ) : ℝ :=
   (κ ^ 2 / 4) ^ m / (m.factorial * ∏ j ∈ range m, ((D : ℝ) / 2 + j))

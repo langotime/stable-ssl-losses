@@ -46,6 +46,21 @@ $$T_{\rm full}=h\left[F(0)+2\sum_{k=1}^{n-1}F(kh)+F(nh)\right]=2T_{\rm half}.$$
 
 > **Lean** · [`StableSSL.SIGReg.plugin_nonneg`, `StableSSL.SIGReg.plugin_even` and `StableSSL.SIGReg.fold_trapezoid`](../../lean/StableSSL/SIGReg.lean) justify folding $2K-1$ knots into $K$ evaluations, including 33 into 17. This equality compares two discrete sums. It gives no bound on integration error.
 
+### Estimator bias and finite slices
+
+Fix a direction $w$ and frequency $t$. Write $X=\langle z,w\rangle$, $c=\mathbb E\cos(tX)$, $s=\mathbb E\sin(tX)$ and $d=((c-\phi)^2+s^2)\phi$. For $B\ge2$ pairwise independent projections across objects with these common trigonometric means, the expected **weighted integrands** are
+
+$$\mathbb E F_{\rm raw}=d,\qquad
+\mathbb E F_{\rm SIGReg}=B\,d+(1-c^2-s^2)\phi.$$
+
+The raw estimator removes self-pairs. The plug-in estimate used by SIGReg includes them and multiplies by $B$. Even at a standard normal target, its expected contribution is $(1-\phi^2)\phi$ at each knot. Batch-dependent preprocessing may violate independence.
+
+> **Lean** · [`StableSSL.SIGReg.ecf`, `StableSSL.SIGReg.expectations`](../../lean/StableSSL/Estimators.lean) relate the complex exponential to the real implementation and derive both expectations on a probability space.
+
+On the half grid each term gets step $h$ with half weight at both endpoints. The code includes $\phi$ in the weight exactly once. Averaging the resulting trapezoids over $M>0$ fixed slices commutes with expectation for integrable terms, even when slices share the same rows. This estimates a finite directional average. Resampling directions introduces another expectation.
+
+> **Lean** · [`StableSSL.SIGReg.weights`, `StableSSL.SIGReg.estimate_mean`](../../lean/StableSSL/Estimators.lean). Shared Gaussianization uses the doubled half grid with the raw integrand. Spherical log-SIGReg uses the half grid and clips after averaging.
+
 ### Exact Configuration & Porting Matrix (Important for Comparing `λ`)
 Because small differences in quadrature range, slice count, and view anchoring shift the effective regularization scale, keep these four configurations distinct:
 
