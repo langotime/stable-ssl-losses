@@ -45,10 +45,31 @@ $$U_2(t)=\frac{\sum_{i\ne j}\cos(t x_i-t x_j)}{B(B-1)}.$$
 
 At $t=1$ with $x=(0,\pi)$ the real and imaginary means vanish, so $U_2=-1$ and the weighted contribution $(\phi(1)^2-1)\phi(1)$ is negative. Shared Gaussianization retains the signed estimate. The code uses the [full trapezoid sum](sigreg.md#what-the-implementation-computes) with a finite positive upper limit and at least two nonnegative knots.
 
-> **Lean** · [`StableSSL.SIGReg.raw_negative` and `StableSSL.SIGReg.raw_even`](../../lean/StableSSL/SIGReg.lean) cover the counterexample at one knot and evenness before any clipping. The population characterization below is outside these proofs.
+> **Lean** · [`StableSSL.SIGReg.raw_negative` and `StableSSL.SIGReg.raw_even`](../../lean/StableSSL/SIGReg.lean) cover the counterexample at one knot and evenness before any clipping.
 
 ### Population Theorem & Radial Gradient Behavior
-- **Single-term coupling:** At the population optimum, $y \sim \mathcal{N}(0, I_D)$ **if and only if** views agree almost surely ($\|\bar{u}\| = 1$) **and** the shared direction is uniform on $S^{D-1}$. Thus one normality test enforces both invariance and all-order spread with **zero balance weight `λ`**.
+
+For one object, the missing squared length splits into short rows and view disagreement.
+
+$$1-\|\bar u\|^2=\frac1V\sum_v(1-\|u_v\|^2+\|u_v-\bar u\|^2).$$
+
+Since $\|u_v\|\le1$, both terms are nonnegative. Thus $\|\bar u\|\le1$ with equality exactly when all views are identical unit vectors. For unit rows with **all** views as anchors, the per-object [coherence](cc-pr.md#2-exact-mathematics--symmetry) satisfies $2I-1=(V\|\bar u\|^2-1)/(V-1)$. Two opposite views give $\bar u=0$ and $y=0$ for every radius. Identical unit views pointing in a fixed direction preserve the radius but fail angular uniformity.
+
+> **Lean** · [`StableSSL.Shared.deficit`, `StableSSL.Shared.agreement`, `StableSSL.Shared.pairs`](../../lean/StableSSL/Shared.lean). With short rows the ordered-pair sum is $V^2\|\bar u\|^2-\sum_v\|u_v\|^2$.
+
+**Full distribution.** For an independent $R\sim\chi_D$ and $D\ge1$,
+
+$$R\bar u\sim\mathcal N(0,I_D)\quad\Longleftrightarrow\quad
+\|\bar u\|=1\ \text{almost surely and the common direction is uniform}.$$
+
+In Euclidean polar coordinates the normalized Gaussian density $c\exp(-\|y\|^2/2)$ factors into normalized surface measure and a radial density proportional to $r^{D-1}e^{-r^2/2}$ on $r>0$. This proves sufficiency. Conversely, $\|R\bar u\|\le R$. Equality in law forces equality almost surely, since any strict shrinkage on a set of positive probability would raise the mean of $e^{-\|R\bar u\|}$ above that of $e^{-R}$. Dividing by the positive radius then recovers the uniform direction.
+
+> **Lean** · [`StableSSL.Shared.polar`, `StableSSL.Shared.no_shrink`, `StableSSL.Shared.gaussian_iff`](../../lean/StableSSL/Shared.lean) use the centroid law on the closed ball and a product measure for independence. The density constant is assumed to normalize the distribution. The proof also identifies the law of the Gaussian norm.
+
+**Finite test.** The equally spaced grid used here cannot certify Gaussianity. In one projection, shifting every observation by $2\pi/h$ leaves the U-statistic and plug-in integrands unchanged at every knot $kh$. Even a shifted standard normal then matches the target characteristic function there. This illustrates a limitation of the test on general inputs, without assuming every such shift can arise from the centroid construction.
+
+> **Lean** · [`StableSSL.SIGReg.grid_shift`](../../lean/StableSSL/SIGReg.lean) proves the finite-grid identity for $h>0$. Evenness covers negative knots.
+
 - **Per-sample spherical invariance:** Above the normalization floor, because $z_{v,b}$ is L2-normalized before averaging, both `global_rad_frac` and `per_sample_rad_frac` vanish (`~2.5e-18`), while the *centroid length* $\|\bar{u}_b\|$ carries the view-alignment gradient into the Gaussianity test.
 - **Why the U-statistic stays unclamped:** Negative batch values are valid. For fixed projection directions and independent, identically distributed observations, the raw estimator is unbiased for the discretized target. On Images and Text, `0.0%` of batches were negative; occasional negative realizations on other distributions are expected U-statistic noise and should not be clamped.
 

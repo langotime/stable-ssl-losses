@@ -27,6 +27,17 @@ def u2 := (B * (re x t ^ 2 + im x t ^ 2) - 1) / (B - 1 : ℝ)
 
 def raw := (u2 x t - 2 * re x t * phi t + phi t ^ 2) * phi t
 
+/-- A finite equally spaced grid cannot identify the projected law. -/
+theorem grid_shift {h : ℝ} (hh : 0 < h) (k : ℕ) :
+    let y := fun i => x i + 2 * π / h
+    raw y (k * h) = raw x (k * h) ∧ plugin y (k * h) = plugin x (k * h) := by
+  intro y
+  have phase (i) : k * h * y i = k * h * x i + k * (2 * π) := by
+    unfold y
+    field_simp
+  simp only [raw, u2, plugin, re, im, phase, cos_add_nat_mul_two_pi, sin_add_nat_mul_two_pi,
+    and_self]
+
 theorem plugin_nonneg : 0 ≤ plugin x t := by
   unfold plugin phi
   positivity
