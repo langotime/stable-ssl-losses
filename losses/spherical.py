@@ -43,8 +43,10 @@ def resolve_cc_floor(floor: float | str, *, batch_size: int, dim: int) -> float:
     """Resolve the additive floor ``f`` for ``CCPRLoss`` given batch size ``B`` and width ``D``.
 
     Modes:
-      - ``"exact_b1"``:     ``1 / (B - 1)`` — exact uncentered batch-PR / FroSSL form
-        ``M_2 + 1/(B-1) = (B/(B-1)) ||C_hat||_F^2`` (recommended default).
+      - ``"exact_b1"``:     ``1 / (B - 1)`` — exact uncentered batch-PR / FroSSL form for unit rows
+        ``M_2 + 1/(B-1) = (B/(B-1)) ||C_hat||_F^2`` for C_hat = U.T @ U / B.
+        Below the normalization floor rows can be shorter. The additive floor
+        stays fixed even though it no longer restores the exact diagonal.
       - ``"inv_min_bd"``:   ``1 / min(B, D)`` — strong damping when ``B < D``.
       - ``"inv_sqrt_bd"``:  ``1 / sqrt(B * D)`` — balanced isotropic noise scale.
       - ``"const_tan_bd"``: ``max(1/D, 2/sqrt(B*D) - 1/D)`` — conservative drop-in upgrade.
@@ -100,7 +102,7 @@ class CCPRLoss(nn.Module):
     https://coherence.greenloom.org/papers/the-platonic-manifold.pdf; upstream repo:
     https://github.com/project-89/platonic-manifolds) to multi-view SSL.
     Sharpe's Coherence Capital uses the full spectral participation ratio (including
-    diagonal terms), which corresponds up to constants to ``floor="exact_b1"``
+    diagonal terms), which for unit rows corresponds up to constants to ``floor="exact_b1"``
     (``1 / (B - 1)``), connecting algebraically to FroSSL / 2nd-order matrix Renyi entropy:
       - Related official repo (FroSSL, ECCV 2024): https://github.com/OFSkean/frossl
       - FroSSL paper: https://arxiv.org/abs/2310.02903

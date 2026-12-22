@@ -147,7 +147,7 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 <summary>Math & Literature Provenance (Sharpe 2026 + FroSSL / Rényi-2 Connection)</summary>
 
 - **Original & connection:** Adapted from Sharpe (Dec 2026, non-peer-reviewed manuscript, [The Platonic Manifold](https://coherence.greenloom.org/papers/the-platonic-manifold.pdf); repo [project-89/platonic-manifolds](https://github.com/project-89/platonic-manifolds)) to multi-view SSL using self-excluded spherical positive coherence $I_{\text{inv}} \in [0, 1]$ and unbiased $M_2 = \frac{1}{B(B-1)}\sum_{i\neq j}\langle u_i, u_j\rangle^2$.
-- **Algebraic link to FroSSL & Sharpe's full PR:** Sharpe's Coherence Capital uses the full batch participation ratio (including diagonal terms). Adding the diagonal gives $M_2 + \frac{1}{B-1} = \frac{B}{B-1}\|\hat{C}\|_F^2$, so `floor="exact_b1"` (`1/(B-1)`) reproduces the full uncentered batch-PR regularizer up to constants (2nd-order matrix Rényi entropy, **FroSSL**, [OFSkean/frossl](https://github.com/OFSkean/frossl), `arXiv:2310.02903`). `1/D` and the other floors are alternative finite-batch heuristics evaluated here.
+- **Algebraic link to FroSSL & Sharpe's full PR:** Sharpe's Coherence Capital uses the full batch participation ratio (including diagonal terms). For unit-length rows, adding the diagonal gives $M_2 + \frac{1}{B-1} = \frac{B}{B-1}\|\hat{C}\|_F^2$, so `floor="exact_b1"` (`1/(B-1)`) reproduces the full uncentered batch-PR regularizer up to constants (2nd-order matrix Rényi entropy, **FroSSL**, [OFSkean/frossl](https://github.com/OFSkean/frossl), `arXiv:2310.02903`). `1/D` and the other floors are alternative finite-batch heuristics evaluated here.
 - **Heuristic floors tested:** `1/min(B, D)` (`"inv_min_bd"`) led warm `LN B=32` (`+22.5 pp`), `1/√(BD)` (`"inv_sqrt_bd"`) led scratch `LN` (`D/B ≤ 8`) and warm `BN` (`39.01%`), while `max(1/D, 2/√(BD) − 1/D)` (`"const_tan_bd"`) was the safest drop-in upgrade (worst-case `-0.16 pp` across 16 non-collapsed cells). `exact_b1` (`1/(B-1)`) cut scratch `LN B=32` clipping from `100%` to `38.5%` (`14.06%` vs. `14.96%` for `1/D`).
 </details>
 
@@ -310,6 +310,8 @@ Run the included CPU verification suite (shapes, `bf16` autocast & module-cast s
 pip install -e ".[dev]"
 pytest tests/
 ```
+
+**Optional Lean proofs.** [CC-PR and shared spherical coherence](docs/losses/cc-pr.md#2-exact-mathematics--symmetry) include proofs over the reals. With [Elan](https://lean-lang.org/install/) installed, run `cd lean && lake build` from the repository root. For a faster first build, run `lake exe cache get` inside `lean/` first. Python users can skip Lean entirely.
 
 ---
 

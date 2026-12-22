@@ -22,8 +22,12 @@ from losses import (
     VISRegLoss,
     build_loss,
 )
+from losses._common import spherical_positive_coherence
 from losses.covariance_snr import _cluster_lw_anova_cholesky
-from losses.spherical import _spherical_gaussian_uniform_expectation
+from losses.spherical import (
+    _spherical_gaussian_uniform_expectation,
+    _unbiased_m2_per_view,
+)
 
 ALL_LOSS_NAMES = list(LOSS_REGISTRY.keys())
 
@@ -174,23 +178,82 @@ def test_logdet_snr_matches_independent_slogdet() -> None:
 
 
 @pytest.mark.parametrize("floor", ["exact_b1", "inv_min_bd", "inv_sqrt_bd", "const_tan_bd", "inv_d", 0.01])
-def test_ccpr_floor_modes_and_gram_cov_equivalence(floor: str | float) -> None:
-    for b, d in ((12, 32), (32, 12)):  # exercises both B <= D (Gram) and B > D (covariance) branches
-        views = _make_views(v=3, b=b, d=d, seed=5)
-        loss, metrics = CCPRLoss(floor=floor)(views, return_metrics=True)
-        assert torch.isfinite(loss)
-        assert metrics["floor"].item() > 0.0
+@pytest.mark.parametrize(("b", "d"), [(12, 32), (32, 12)])
+def test_ccpr_floor_modes(floor: str | float, b: int, d: int) -> None:
+    views = _make_views(v=3, b=b, d=d, seed=5)
+    loss, metrics = CCPRLoss(floor=floor)(views, return_metrics=True)
+    assert torch.isfinite(loss)
+    assert metrics["floor"].item() > 0.0
+    loss.backward()
+    assert views.grad is not None and torch.isfinite(views.grad).all()
 
-        # Verify M2 against explicit pairwise off-diagonal sum
-        z_hat = F.normalize(views.detach().float(), p=2, dim=-1, eps=1e-6)
-        m2_ref = []
-        for v_idx in range(3):
-            g = z_hat[v_idx] @ z_hat[v_idx].T
-            off = g[~torch.eye(b, dtype=torch.bool)]
-            m2_ref.append(off.square().mean())
-        assert torch.allclose(metrics["m2_mean"], torch.stack(m2_ref).mean(), atol=1e-5)
-        loss.backward()
-        assert views.grad is not None and torch.isfinite(views.grad).all()
+
+def _coherence_reference(z: torch.Tensor, n_global: int | None) -> torch.Tensor:
+    anchors = range(n_global or len(z))
+    pairs = [(z[v] * z[u]).sum(-1) for u in anchors for v in range(len(z)) if v != u]
+    return (1 + torch.stack(pairs).mean()) / 2
+
+
+@pytest.mark.parametrize(("b", "d"), [(2, 3), (4, 4), (5, 3)])
+@pytest.mark.parametrize("tiny_rows", [False, True])
+def test_ccpr_pair_sum_and_diagonal(b: int, d: int, tiny_rows: bool) -> None:
+    views = _make_views(v=3, b=b, d=d).detach()
+    if tiny_rows:
+        views[:, :2] = 0
+        views[:, 1, 0] = 5e-7
+    views.requires_grad_()
+    z = F.normalize(views, dim=-1, eps=1e-6)
+    # Independent ordered-pair reference for both optimized branches.
+    pairs = [(z[:, i] * z[:, j]).sum(-1).square() for i in range(b) for j in range(b) if i != j]
+    m2 = _unbiased_m2_per_view(z)
+    reference = torch.stack(pairs).mean(0)
+    torch.testing.assert_close(m2, reference)
+
+    loss, metrics = CCPRLoss(n_global=2)(views, return_metrics=True)
+    torch.testing.assert_close(metrics["m2_mean"], m2.mean())
+    torch.testing.assert_close(metrics["floor"], torch.tensor(1 / (b - 1)))
+    second_moment = z.transpose(1, 2) @ z / b
+    full = b / (b - 1) * second_moment.square().sum((1, 2))
+    diagonal = z.square().sum(-1).square().sum(-1) / (b * (b - 1))
+    torch.testing.assert_close(m2 + diagonal, full)
+    if tiny_rows:
+        assert (m2 + metrics["floor"] > full).all()
+    else:
+        torch.testing.assert_close(m2 + metrics["floor"], full)
+
+    inv = _coherence_reference(z, 2).clamp_min(1e-6)
+    expected = -inv.log() + 0.5 * (reference + 1 / (b - 1)).log().mean()
+    torch.testing.assert_close(loss, expected)
+    torch.testing.assert_close(torch.autograd.grad(loss, views)[0], torch.autograd.grad(expected, views)[0])
+
+
+@pytest.mark.parametrize("d", [1, 2])
+def test_ccpr_zero_rows(d: int) -> None:
+    # Both branches have M2 = 0 and full second moment zero, but the floor is 1.
+    _, metrics = CCPRLoss()(torch.zeros(2, 2, d), return_metrics=True)
+    assert metrics["m2_mean"] == 0
+    assert metrics["floor"] == 1
+
+
+@pytest.mark.parametrize("n_global", [1, 2, None])
+def test_coherence_matches_ordered_pairs(n_global: int | None) -> None:
+    views = _make_views(v=4, b=3, d=5).detach()
+    views[0, :2] = 0
+    views[0, 1, 0] = 5e-7
+    z = F.normalize(views, dim=-1, eps=1e-6)
+    expected = _coherence_reference(z, n_global)
+    safe, raw = spherical_positive_coherence(z, n_global=n_global)
+    torch.testing.assert_close(raw, expected)
+    torch.testing.assert_close(safe, expected.clamp_min(1e-6))
+
+
+def test_coherence_antipodal_views() -> None:
+    views = torch.stack([torch.eye(2), -torch.eye(2)])
+    safe, raw = spherical_positive_coherence(views)
+    assert raw.item() == 0
+    assert safe.item() == pytest.approx(1e-6)
+    # Orthogonal rows give M2 = 0 and B = 2 gives floor = 1.
+    torch.testing.assert_close(CCPRLoss()(views), -safe.log())
 
 
 def test_visreg_stop_grad_differs_from_unstopped_std() -> None:

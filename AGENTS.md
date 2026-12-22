@@ -31,9 +31,19 @@ Read `SKILL.md` (and the relevant `docs/losses/` deep-dive page) before choosing
 4. **Cross-file consistency:** Keep `README.md`, `SKILL.md`, `docs/glossary.md`, `docs/losses/`, `losses/` docstrings, and `scripts/` + `assets/` synchronized (always regenerate `.png` from `.svg` and visually inspect after diagram edits).
 5. **Portable, self-contained hygiene:** Keep all docs, code, scripts, and tests self-contained and understandable to outside researchers — no unexplained private IDs or machine-specific paths.
 
+## Required synchronization of Python, Lean and human-readable math
+
+- **Keep all three in sync in the same PR.** When a formula, assumption or mathematical finding changes, check the Python implementation and docstrings, Lean statements and proofs, and the relevant human-readable page. Update every affected representation and its CPU regression tests.
+- **Lean → Python and docs.** Carry proof discoveries, missing assumptions and counterexamples back to the code or its documented contract. Show the corrected formula, conditions and a plain-language explanation of what changes for users.
+- **Python and experiments → Lean and docs.** Reproduce the finding in pytest. Prove the underlying mathematical claim or formalize its counterexample in Lean. Show the result in words and equations next to the implementation and proof links. Keep measured training outcomes labeled as empirical. Clearly mark conjectures and numerical effects outside the proof.
+- Keep reusable proofs in the optional `lean/` package and link by file and declaration name from existing pages. Avoid separate registries, coverage manifests and generated Python. Lean checks theorems over the reals, pytest checks numerical values and gradients, and benchmarks measure training outcomes.
+- Pin Lean and Mathlib together and commit `lake-manifest.json`. Import proof modules through `StableSSL.lean`. CI runs `lean-action` with `axiom-audit` enabled. No `sorry` or project axioms.
+
 ## Verification Before Committing
 
 ```bash
 pytest -q tests/
 ruff check losses tests scripts
 ```
+
+For changes to the math, run `cd lean && lake build` from the repository root. On a fresh checkout, `lake exe cache get` inside `lean/` can speed up the first build.
