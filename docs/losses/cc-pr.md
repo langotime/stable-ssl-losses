@@ -2,7 +2,7 @@
 
 # `CC-PR` (Coherence Capital with Batch-Aware Floor)
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, 6L event transformer, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
 | Property | Value |
 | :--- | :--- |
@@ -81,9 +81,6 @@ Three forensic findings explain this behavior:
 2. **~75% of the raw k-NN gap is an uncentered/anisotropic readout artifact:** Fitting simple unsupervised centering / z-scoring / 2-crop augmentation-noise whitening $C_w$ on frozen training embeddings lifted `L12` k-NN by **`+6.9 pp`** (`81.89% → 88.79%`, `1/D`) and **`+8.9 pp`** (`79.58% → 88.47%`, `0.01`), and lifted `last4` k-NN on `CC-PR` (`1/D`) by **`+6.64 pp`** (`82.47% → 89.11%` val-selected; `89.21%` full $C_w$ whitening), overtaking `MMSE-LW` (`86.80%`).
 3. **Lowest residual-stream outlier ratios across tested losses:** Pre-LayerNorm (`norm=False`) `L12` patch-norm `max/p50` ratio averaged **`1.306`** with **`0 / 3,925` (`0.00%`)** images above `3×` across seeds (lowest observed across the 7 tested loss families).
 
-### Intermediate Layers in Compositional Event Streams (`L2` vs. `L6`)
-Over 5,000 steps on discrete multi-observer event streams (`6`-layer transformer, `V=6`, symmetric protocol), `CC-PR` (`floor="exact_b1"`) reached `99.97%` view retrieval and `99.27%` coarse state F1 at final layer `L6`, while compositional accuracy drifted down (`0.963 → 0.861`) as the rare compositional factor fell from `99.0%` (`random_init` at `L6`) to `65.2%`. Probing intermediate layers showed a reversal: **`L2 → L4 → L6 = 95.48% → 88.24% → 86.14%`**, outperforming `Shared Gaussianization` at `L2` (`92.90%`) and preserving almost all compositional information before upper layers compress it *(note: layer-matched `L2` `random_init` was not archived)*.
-
 ### Soft-Prefix Generative Decoding (`BN` vs. `LN` Flip)
 At `floor="inv_d"` (`1/D`), `BatchNorm` slightly edged `LayerNorm` on embedding retrieval (`38.72%` vs `35.64%`), yet `CC-PR` with **`LayerNorm`** produced the strongest text-only soft-prefix generative decoding on frozen `Qwen3-4B-Base` (**`44.64%`** unseen-style Macro-F1, `26.67%` counterfactual accuracy), outperforming tuned `SIGReg` (`+3.82 pp` F1 / `+9.67 pp` CF), tuned `VISReg` (`+5.84 pp` F1 / `+14.33 pp` CF), `CC-PR BN` (`+2.91 pp` F1), and external contrastive `bge-large` on unseen-style F1 (`+7.39 pp`; note `bge-large` retained higher strict CF at `30.53%`).
 
@@ -99,7 +96,6 @@ At `floor="inv_d"` (`1/D`), `BatchNorm` slightly edged `LayerNorm` on embedding 
 | **Soft-Prefix Decoding** | Warm `LN`, `floor="inv_d"`, `Qwen3-4B-Base` | **`44.64%`** unseen-style F1 · `26.67%` CF | `+3.82 pp` F1 vs `SIGReg`, `+7.39 pp` F1 vs `bge-large` (`bge-large` higher CF `30.53%`). |
 | **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `floor="inv_d"` | `89.68%` L2 · `90.19%` MLP · `82.47% → 89.11%` val-sel k-NN | `-1.34 pp` L2 vs `SIGReg`; `+6.64 pp` k-NN lift via whitening; `0/3,925` spikes. |
 | **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `floor="inv_d"` / `0.01` | `79.48%` (`1/D`) / `79.93%` (`0.01`) L2 | Trails `VISReg 4:1` (`-0.99` to `-1.44 pp`) and `Spherical log-SWD` Macro-F1. |
-| **Event Streams (`5k` steps, symmetric `V=6`)** | `floor="exact_b1"` | `L6: 86.1%` · **`L2: 95.5%`** comp. F1 | Highest observed at `L2` (tied with `MMSE-LW`; reverses `L6` ranking vs `Shared Gaussianization`). |
 
 ---
 

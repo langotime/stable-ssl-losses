@@ -21,7 +21,7 @@ Shared definitions for metrics, probes, notation, and evaluation setups referenc
 - **Backbone directional uniformity**: Wang–Isola pairwise Gaussian uniformity $\log\mathbb{E}[e^{-2\|u_i - u_j\|^2}]$ on normalized backbone features (more negative = more uniform/dispersed).
 
 ## Readouts & Evaluation Metrics
-- **`L2` probe vs. `L2` layer**: We write **`L2` linear probe** (or `L2_last4`) for L2-regularized multinomial logistic regression on frozen features, and **Layer `L2` / `L3` / `L6` / `L9` / `L12`** for transformer depth.
+- **`L2` probe vs. transformer depth**: We write **`L2` linear probe** (or `L2_last4`) for L2-regularized multinomial logistic regression on frozen features, and **Layer `L3` / `L4` / `L6` / `L8` / `L9` / `L12`** for transformer depth.
 - **`last4`**: Concatenation of the `[CLS]` token outputs from the final four transformer blocks (`4 × 384 = 1536` dims on `ViT-S/8`).
 - **`CLS+PM` / `PM`**: Concatenated `[CLS]` + mean-pooled patch tokens (`CLS+PM`) vs. mean-pooled patch tokens alone (`PM`).
 - **`C_w` Whitening**: Train-fitted unsupervised whitening using the 2-crop augmentation-noise covariance $C_w = \frac{1}{2N}\sum_i (h_{i1} - h_{i2})(h_{i1} - h_{i2})^\top$ (with analytical Ledoit–Wolf shrinkage), applied to frozen features before cosine k-NN.
@@ -32,7 +32,6 @@ Shared definitions for metrics, probes, notation, and evaluation setups referenc
 - **`DiD` (Difference-in-Differences)**: Change in gap between two encoders when switching readouts or normalizations (e.g., `(Method A filtered − raw) − (Method B filtered − raw)`).
 - **`random_init`**: Untrained randomly initialized encoder baseline evaluated with the exact same frozen readout.
 - **Image Training Dip / Crash**: A mid-training drop of `> 10 pp` in online linear probe accuracy during 400-epoch `ViT-S/8` training.
-- **Event-Stream Compositional Benchmark**: Synthetic discrete multi-observer event sequences (`6`-layer transformer, `V = 6`) scored on coarse state Macro-F1 and multi-factor compositional accuracy across three independent semantic factors (system archetype, timing regime, and a rare recovery factor). Note: `5k`-step `CC-PR` (`1/D` with anchor head) and symmetric `V=6` `CC-PR` (`exact_b1` without anchor head) are distinct protocols and are labeled explicitly when compared.
 
 ## Evidence & Uncertainty Convention
 - **`[Tested]`**: Directly benchmarked in our small/medium-scale runs (typically `2` training seeds, `3` for adapter comparisons; bootstrap CIs condition on the trained checkpoints). Treat `< 2 pp` gaps as unresolved.

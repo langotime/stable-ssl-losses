@@ -19,7 +19,7 @@ from losses import SIGRegLoss
 
 def test_core_losses_import_purity() -> None:
     """Core losses/ must never import heavy benchmark packages (timm, transformers, etc.)."""
-    forbidden = {"timm", "torchvision", "transformers", "datasets", "sklearn", "scipy", "aionoscope_fsm", "benchmarks"}
+    forbidden = {"timm", "torchvision", "transformers", "datasets", "sklearn", "scipy", "benchmarks"}
     losses_dir = Path(__file__).resolve().parents[2] / "losses"
     for py_file in losses_dir.glob("*.py"):
         tree = ast.parse(py_file.read_text(), filename=str(py_file))
@@ -99,14 +99,3 @@ def test_vision_smoke_and_safetensors_replay(tmp_path: Path) -> None:
     assert replay["forensics"]["linear_l2_last4_acc"] == pytest.approx(
         res["forensics"]["linear_l2_last4_acc"], abs=1e-6
     )
-
-
-def test_events_smoke() -> None:
-    pytest.importorskip("aionoscope_fsm")
-    from benchmarks.events.train_and_eval import run_event_benchmark
-
-    res = run_event_benchmark(loss_name="mmse_lw", smoke=True)
-    assert "control_bag_of_tuples" in res
-    assert "control_random_init" in res
-    assert "L2" in res["layers"]
-    assert "final" in res["layers"]

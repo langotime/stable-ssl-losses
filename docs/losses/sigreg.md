@@ -2,7 +2,7 @@
 
 # `SIGReg` (LeJEPA — Sketched Isotropic Gaussian Regularizer)
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, 6L event transformer, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
 | Property | Value |
 | :--- | :--- |
@@ -46,7 +46,7 @@ Because small differences in quadrature range, slice count, and view anchoring s
 1. **The hidden factor-of-2 quadrature trap (`[-3, 3]` vs. `[0, 3]`):** Integrating symmetrically over `[-3, 3]` (`2*dt` interior weights, `dt` endpoints) is **exactly `2×`** integrating only `[0, 3]` (`dt` interior, `0.5*dt` endpoints). Always convert $\lambda_{\text{sym}} = \frac{\lambda_{\text{half}}}{2 - \lambda_{\text{half}}}$ when porting `λ` across codebases.
 2. **Batch-size `B`-scaling shifts optimal `λ` (`16×` batch shift):** Because `SIGReg` multiplies the biased V-statistic $|\hat{\varphi} - \phi|^2$ by `B`, changing `B = 32 → 128 → 512` sweeps effective regularization along a sharp non-monotonic curve:
    - At `B = 32` on from-scratch text, `SIGReg` hits **zero-norm projector collapse** (`pNorm = 0.01`, leaving the backbone near `random_init`), and warm-start text drops `-18.43 pp` (`34.36% → 15.93%`).
-   - Removing `B`-scaling + debiasing (`Fixed-Scale SIGReg`, `B_ref = 128` + U-stat) stabilized `16×` batch swings (`2.5 pp` spread vs zero-norm collapse; `+10.10 pp` on Event `B=32`), **but** did not restore competitive accuracy and still required tuning `λ`.
+   - Removing `B`-scaling + debiasing (`Fixed-Scale SIGReg`, `B_ref = 128` + U-stat) stabilized `16×` batch swings (`2.5 pp` spread vs zero-norm collapse), **but** did not restore competitive accuracy and still required tuning `λ`.
 3. **Active radial pull (`reg_rad_frac`):** `SIGReg` puts `61%–74%` of regularizer gradient into radial length at epoch 1 (`15.3%–23.7%` at epoch 400). This helps from-scratch `BatchNorm` image encoders lock into a clean Gaussian shell, while coinciding with strong conflict under `LayerNorm` and pretrained warm-starts.
 
 ---
@@ -66,8 +66,7 @@ Because small differences in quadrature range, slice count, and view anchoring s
 ### `LayerNorm` Gradient Conflict on Text (`-15.61 pp`)
 On warm-start `BERT-base` (`B=128`, historical `[0, 3]` `λ=0.5`, equivalent to `0.333` on `[-3, 3]`), swapping `BatchNorm → LayerNorm` plunged canonical retrieval **`28.89% → 13.28%` (`-15.61 pp`)** and multi-style **`52.99% → 30.21%` (`-22.78 pp`)** with **`100%` gradient clipping** (`58.3%` on `BN`). At backbone Layer 12, the raw gradient cosine against view invariance flipped **negative** (`-0.301 / -0.197`; AdamW cosine `-0.023 / -0.027`), locally *worsening* view agreement. *(Disclosed caveat: `SIGReg` anchored to 2 global views while `MMSE-LW` pooled all 8 views uniformly.)*
 
-### Small-$\Delta$ Dead Zone & Rare-Factor Erasure on Discrete Events
-- On **Event streams (`5k` steps, `λ=0.02`)**, `SIGReg` achieved `97.46%` coarse F1 but suffered the **steepest rare-factor collapse**: `L6` compositional accuracy dropped to **`71.71%`** (`L2 80.7% → L4 73.9% → L6 71.7%`) with the rare compositional factor falling from `99.0%` (`random_init` at `L6`) to **`17.2%`**.
+### Small-$\Delta$ Dead Zone on Minimal-Pair Text Twins
 - On **minimal-pair text twins** at `λ = 0.02`, near-identical twins sat in Epps–Pulley's small-$\Delta$ dead zone (`twin_sigreg_grad_share = 0.6%` vs `5.3%` unrelated batchmate); raising `λ` to `0.10` widened separation, though seed-to-seed twin stability remained fragile.
 
 ---
@@ -80,7 +79,6 @@ On warm-start `BERT-base` (`B=128`, historical `[0, 3]` `λ=0.5`, equivalent to 
 | **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `λ=0.02`, `BN` | `80.33%` L2 · `78.56%` Macro-F1 · `72.80%` k-NN | Solid (`0/4` crashes, `PR_c = 7.8`), slightly behind `VISReg 4:1` L2 and `Spherical log-SWD` Macro-F1/k-NN. |
 | **Warm-Start Text (`BN` vs `LN`)** | `B=128`, `[0, 3]` `λ=0.5` (`0.333` on `[-3, 3]`) | `28.89%` (`BN`) → **`13.28%` (`LN`)** | `-15.61 pp` `LN` drop, `100%` clipping. |
 | **Scratch Text (`10k`, `BN`)** | `B=128`, `[0, 3]` `λ=0.25` (`0.143` on `[-3, 3]`) | `12.43%` canonical R@10 | Trails untuned `CC-PR LN` (`13.64%`, `-1.20 pp`). |
-| **Event Streams (`5k` steps)** | `B=128, V=6`, `λ=0.02` | `L6: 71.71%` (`rare factor: 17.2%`) | Lowest observed rare compositional factor (`17.2%`). |
 
 ---
 
@@ -88,7 +86,7 @@ On warm-start `BERT-base` (`B=128`, historical `[0, 3]` `λ=0.5`, equivalent to 
 
 1. **Must retune `λ` across batch sizes, domains, and quadrature ranges (`[-3, 3]` vs `[0, 3]`).**
 2. **Fails under `LayerNorm`** (`-15.6 pp` warm text, `100%` clip, negative Layer-12 invariance alignment) and **collapses norms to zero at small `B = 32`** (`pNorm = 0.01`).
-3. **Aggressive compression of rare factors:** Low `PR_c` (`35.6` `ImageNette`, `7.8` `Galaxy10`) helps coarse balanced object classes, but erases rare compositional factors (`17.2%` on Event streams).
+3. **Compact spectrum on imbalanced domains:** Low `PR_c` (`35.6` `ImageNette`, `7.8` `Galaxy10`) aligns strongly with coarse balanced object classes, but trails `Spherical log-SWD` on `Galaxy10` Macro-F1 and k-NN.
 4. **Trails `CC-PR LN` on soft-prefix generative decoding** (`40.81%` vs `44.64%` unseen-style F1; `17.0%` vs `26.7%` CF).
 
 ---
@@ -121,6 +119,5 @@ loss.backward()
 - **Conditional symptom → action triage:**
   - `BN → LN` causes `> 50%` clipping or large accuracy drop, or `B <= 64` → switch to `MMSELWLoss` or `CCPRLoss`.
   - Want `SIGReg`-grade balanced-image accuracy without tuning `λ` → switch to `SharedGaussianizationLoss`.
-  - Rare compositional factors vanish at final layer → probe intermediate layers (`L2`/`L4`) or switch to `CCPRLoss` / `SharedGaussianizationLoss`.
 
 </details>

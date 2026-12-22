@@ -2,7 +2,7 @@
 
 # `Spherical log-SIGReg`
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, 6L event transformer; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
 | Property | Value |
 | :--- | :--- |
@@ -18,7 +18,7 @@
 
 - **Best for:** **Long-horizon warm-start `BatchNorm` runs** (`10k` steps, tight seed stability `0.13 pp` spread) and **imbalanced or balanced images** where you want zero-`λ` stability (`0/4` crashes; `0/16` across spherical runs) **plus stronger raw cosine k-NN** than `Spherical log-SWD` (`88.20%` vs `86.57%` on `ImageNette`).
 - **Avoid when:**
-  - **Long from-scratch `LayerNorm` runs (`20k` steps)** or discrete event streams — per-view zero-clamping (`34–90%` of views) weakens spread pressure (`-4.2` to `-4.7 pp` behind `Spherical log-SWD`).
+  - **Long from-scratch `LayerNorm` runs (`20k` steps)** — per-view zero-clamping (`34–58%` of views on images) weakens spread pressure (`-4.2` to `-4.7 pp` behind `Spherical log-SWD`).
   - **Small-batch from-scratch `BatchNorm` (`B = 32`)** — high clamp rate (`18.5%`) coincides with rank collapse (`RankMe = 10.0`).
   - **Lowering `p` on `LayerNorm` scratch runs** (`p = 0.15` collapses completely with `tan_r = 20–29`).
 
@@ -42,7 +42,7 @@ $$\mathcal{L}_{\text{sph-log-SIGReg}} = -\log\max(I_{\text{inv}}, 10^{-6}) + \fr
 ### Finite-Sample Null Expectation, Effectively Linear Regime & Zero-Clamping
 The raw off-diagonal statistic $\mathrm{EP}_{\text{unb}}(x_v)$ is unbiased for the `[0, 3]` discretized integral under independent samples, while per-view clamping $\max(\cdot, 0)$ and the outer `log` introduce bias. Two practical consequences follow near Gaussianity:
 - **Effectively linear regime near isotropy:** Across 16 draws of $\mathcal{N}(0, I_{256})$ (`B=256, D=256, M=4096`), clamped $\mathrm{EP}_{\text{unb}}$ has empirical expectation **`4.08e-5`** — **$245\times$ smaller** than `log_eps = 0.01`. Because $\log(x + 0.01) \approx \log(0.01) + 100 x$ for $x \ll 0.01$, log-coupling is **not scale-invariant** in this regime: `log_eps` pins the local implied weight at `implied_lamb ≈ 46.2–46.8` on images.
-- **Measured per-view zero-clamp rates:** Individual views with negative $\mathrm{EP}_{\text{unb}}$ clamp to `0.0` and emit **zero regularizer gradient** for that view: `33.7%` on `ImageNette` (ep 400), `58.3%` on `Galaxy10` (ep 400), `0.00%` on `B = 128` text, `16.5–18.5%` on `B = 32` `BN` text, and **`68.8%` mean / `89.8%` final window** on 5k Event streams (driving final `tan_r → 0.00`).
+- **Measured per-view zero-clamp rates:** Individual views with negative $\mathrm{EP}_{\text{unb}}$ clamp to `0.0` and emit **zero regularizer gradient** for that view: `33.7%` on `ImageNette` (ep 400), `58.3%` on `Galaxy10` (ep 400), `0.00%` on `B = 128` text, and `16.5–18.5%` on `B = 32` `BN` text.
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
 - Dropping the batch-size multiplier $B$ and debiasing the $O(1/B)$ diagonal **eliminated batch-size `λ` drift**.
@@ -80,7 +80,7 @@ On `20k`-step scratch `LN` runs, `Spherical log-SIGReg` compressed backbone rank
 
 ## 5. Known Failure Modes & Limitations
 
-1. **Per-view zero-clamping silences spread late in training:** On Event streams (`68.8–89.8%` clamped) and `20k` scratch `LN` text, clamping cuts off regularizer gradients; switch to `Spherical log-SWD` when clamp rate climbs persistently.
+1. **Per-view zero-clamping silences spread late in training:** On images (`33.7–58.3%` clamped) and `20k` scratch `LN` text, clamping cuts off regularizer gradients; switch to `Spherical log-SWD` when clamp rate climbs persistently.
 2. **Severe `BN` vs. `LN` gap (`-8 pp`) on text:** Coincides with `~2.6–3.5×` Layer-12 Jacobian amplification and negative $S_{\text{inv}}$ under `LN`. Use `MMSE-LW` or `CC-PR` under `LayerNorm`.
 3. **Initialization-dependent `p` flip:** `p = 0.25` rescues scratch `BN` text (`+5.65 pp`) but hurts warm-start `BN` (`-4.05 pp`; `p = 0.15` hurts `-11.30 pp`). On scratch `LN`, `p = 0.15` triggers collapse (`tan_r = 20–29`, canonical R@10 `5.5%`).
 4. **Small-batch scratch `BN` (`B = 32`) collapse:** `18.5%` clamp rate coincides with backbone `RankMe` collapse to `10.0` (`3.45%` retrieval).

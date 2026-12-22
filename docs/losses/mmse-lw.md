@@ -2,7 +2,7 @@
 
 # `MMSE-LW` (Pillai-Trace SNR + Cluster Ledoit–Wolf Shrinkage)
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, 6L event transformer; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
 | Property | Value |
 | :--- | :--- |
@@ -16,7 +16,7 @@
 
 ## 1. TL;DR — When to Use (and When to Avoid)
 
-- **Best for:** A **single zero-sweep default** when iterating fast across architectures, normalizations (`BatchNorm` or `LayerNorm`), pretrained warm-starts, tokenized text, or small batches ($B \le 32$, even when $B \cdot V \le D$) — with zero `λ` tuning and `0.00%` gradient clipping on text/events.
+- **Best for:** A **single zero-sweep default** when iterating fast across architectures, normalizations (`BatchNorm` or `LayerNorm`), pretrained warm-starts, tokenized text, or small batches ($B \le 32$, even when $B \cdot V \le D$) — with zero `λ` tuning and `0.00%` gradient clipping on text.
 - **Avoid when:**
   - Projector width **`D ≥ 1024`** ($O(D^3)$ `fp64` Cholesky becomes expensive — use [`CC-PR`](cc-pr.md) or sliced losses).
   - You are optimizing **peak final accuracy on balanced from-scratch images** (`400`-epoch `ViT-S/8` trails `SIGReg` by `-2.00 pp` linear / `-3.52 pp` raw k-NN and develops pre-LN patch-norm outlier tails).
@@ -44,7 +44,7 @@ where $\gamma_i \ge 0$ are the generalized eigenvalues of $(S_B, \widetilde{\Sig
 
 ### Bounded Saturation, Symmetry & Two Distinct Rank Boundaries
 - **Quadratic saturation:** $\frac{\partial \mathcal{L}}{\partial \gamma_i} = -\frac{1}{D(1 + \gamma_i)^2}$. High-SNR directions saturate gracefully instead of dominating gradients, shifting budget to weaker dimensions (consistent with both its zero-clipping stability and its flat, high-rank spectrum).
-- **Exact symmetry ($O(D) \times \mathbb{R}_{>0}$ + translation invariance, NOT full $\mathrm{GL}(D)$):** Only the idealized unshrunk ($\alpha_{\text{LW}} = 0$), zero-jitter ($\varepsilon = 0$) loss is $\mathrm{GL}(D)$-invariant. Adding isotropic shrinkage $\alpha_{\text{LW}}\mu_W I$ preserves exact **translation invariance, orthogonal invariance, and global scale invariance** away from the numerical safeguards (`1e-30` on $\mu_W$, `1e-60` on $\delta^2$, and `1e-6` in the unshrunk Woodbury fallback), giving `global_rad_frac ≈ 0` (measured `0.0` to `1.8e-21`), while retaining small nonzero **per-sample radial gradients** (`per_sample_rad_frac ≈ 0.01–0.04` on text/events, `0.052–0.060` on images). Note also that `BatchNorm` introduces cross-object coupling, violating strict i.i.d. cluster assumptions.
+- **Exact symmetry ($O(D) \times \mathbb{R}_{>0}$ + translation invariance, NOT full $\mathrm{GL}(D)$):** Only the idealized unshrunk ($\alpha_{\text{LW}} = 0$), zero-jitter ($\varepsilon = 0$) loss is $\mathrm{GL}(D)$-invariant. Adding isotropic shrinkage $\alpha_{\text{LW}}\mu_W I$ preserves exact **translation invariance, orthogonal invariance, and global scale invariance** away from the numerical safeguards (`1e-30` on $\mu_W$, `1e-60` on $\delta^2$, and `1e-6` in the unshrunk Woodbury fallback), giving `global_rad_frac ≈ 0` (measured `0.0` to `1.8e-21`), while retaining small nonzero **per-sample radial gradients** (`per_sample_rad_frac ≈ 0.01–0.04` on text, `0.052–0.060` on images). Note also that `BatchNorm` introduces cross-object coupling, violating strict i.i.d. cluster assumptions.
 - **Two distinct finite-sample rank boundaries** ($\operatorname{rank}(\Sigma_W) \le B(V-1)$, $\operatorname{rank}(S_B) \le B - 1$ regardless of $V$, $\operatorname{rank}(\Sigma_{T,\text{raw}}) \le BV - 1$):
   1. **$B(V - 1) < D$:** $\Sigma_W$ is guaranteed singular ($\ge D - B(V-1)$ zero eigenvalues).
   2. **$B \cdot V - 1 \le D$ (Woodbury constant trap for unshrunk MMSE):** $\Sigma_{T,\text{raw}}$ is guaranteed singular when $BV - 1 < D$ and may be full-rank at the boundary $BV - 1 = D$; in either case, stacking the $B(V-1)$ within-object and $B-1$ between-object orthonormal Helmert contrast rows $R = [U_W; U_B] \in \mathbb{R}^{(BV-1)\times D}$ gives the exact Woodbury identity whenever $R$ has full row rank (for degenerate all-zero inputs, the loss stays `1.0`):
@@ -60,7 +60,7 @@ where $\gamma_i \ge 0$ are the generalized eigenvalues of $(S_B, \widetilde{\Sig
 ## 3. Mechanistic & Layer-by-Layer Behavior
 
 ### Nearly Normalization-Agnostic on Pretrained Text (`BN ≈ LN`)
-On warm-start `BERT-base` (`B=128, V=8, D=256`), `MMSE-LW` scored **`39.27%`** (`BN`) vs. **`39.36%`** (`LN`) — a **`+0.08 pp`** gap, while `SIGReg` (`λ=0.5`) plunged **`-15.61 pp`** under `LN` with `100%` clipping *(disclosed caveat: `MMSE-LW` pools all 8 views uniformly, whereas `SIGReg` anchored to 2 global views)*. At backbone Layer 12 (step 1,000, warm `LN`), `MMSE-LW` maintained **positive invariance alignment** (`raw cos = +0.05 to +0.11`, `AdamW cos = +0.003 to +0.034`) versus negative conflict in `SIGReg` (`raw -0.20 to -0.30`, `AdamW -0.025`), with **`0.00%` gradient clipping across all text and event runs**.
+On warm-start `BERT-base` (`B=128, V=8, D=256`), `MMSE-LW` scored **`39.27%`** (`BN`) vs. **`39.36%`** (`LN`) — a **`+0.08 pp`** gap, while `SIGReg` (`λ=0.5`) plunged **`-15.61 pp`** under `LN` with `100%` clipping *(disclosed caveat: `MMSE-LW` pools all 8 views uniformly, whereas `SIGReg` anchored to 2 global views)*. At backbone Layer 12 (step 1,000, warm `LN`), `MMSE-LW` maintained **positive invariance alignment** (`raw cos = +0.05 to +0.11`, `AdamW cos = +0.003 to +0.034`) versus negative conflict in `SIGReg` (`raw -0.20 to -0.30`, `AdamW -0.025`), with **`0.00%` gradient clipping across all text runs**.
 
 ### Why It Leads Early on Images, Then Plateaus at `L9 → L12`
 On 400-epoch `ImageNette` (`ViT-S/8`, backbone width `384`, projector `D = 256`, `B = 256, V = 4`), `MMSE-LW` shows an early-vs-late convergence reversal and spectrum expansion:
@@ -77,9 +77,8 @@ On 400-epoch `ImageNette` (`ViT-S/8`, backbone width `384`, projector `D = 256`,
 - **Spectral / $C_w$ k-NN filters help modestly but do not close the gap:** `last4` k-NN moves `85.35%` raw → `86.80%` val-selected (`pca_top_32`) / `88.19%` hindsight-best (`z_std`), vs `SIGReg` `88.87% → 90.82%` val-selected / `91.08%` hindsight-best (val-selected DiD **`-0.50 pp [-1.25, +0.23]`**).
 - **Pre-LN (`norm=False`) patch-norm spikes at `L9–L12`:** At `L12` pre-LN, `MMSE-LW` developed `>3×` patch-norm spikes (`4` and `159 / 3,925` images across two seeds, max `5.55×`, vs **`0 / 3,925`** in `SIGReg`, `Shared Gaussianization`, and `CC-PR`; `[CLS]` itself stayed normal at `1.07×`). Reading post-LN (`norm=True`) hid and reversed the sign (`1.045` vs `SIGReg` `1.078`). Trimming the top-5% spiked patches did not improve post-LN patch-mean accuracy (`-0.28 pp`).
 
-### Event Streams (`L2` vs. `L6` Compositional Reversal) & Text Layer Sweep
+### Text Layer Sweep
 - **Text (`BERT-base` / `BERT-small`):** Monotonic rise to final layer (`warm LN` `L4 13.0% → L8 16.6% → L12 39.4%`; `small LN B=32` `L2 9.3% → L4 11.0% → final 16.4%`).
-- **Event streams (`5k` steps):** Final layer `L6` hits `99.93%` view retrieval and `99.23%` coarse F1, while compositional accuracy drops `0.895 → 0.798` as the rare factor falls to `42.3%` (from `99.0%` for `random_init` at `L6`). Probing **`L2` recovers `95.31%`** (`L2 95.3% → L4 82.7% → L6 79.8%`), above `Shared Gaussianization` (`92.9%`) and tied with `CC-PR` (`95.5%`; note layer-matched `L2` `random_init` was not archived).
 
 ---
 
@@ -90,13 +89,12 @@ On 400-epoch `ImageNette` (`ViT-S/8`, backbone width `384`, projector `D = 256`,
 | **Warm-Start Text (`BN` / `LN`)** | `B=128, V=8, D=256` | **`39.27%` (`BN`) / `39.36%` (`LN`)** (`0.00%` clip) | `+0.08 pp` BN–LN gap (vs `-15.61 pp` `SIGReg`); edges `bge-large` (`38.35%`) on canonical retrieval. |
 | **Scratch Text Singularity (`LN`)** | `B=32, V=8, D=256` | **`16.37%`** canonical (`0.00%` clip, `0` retries) | **`+13.20 pp`** over unshrunk MMSE (`3.17%`), above `CC-PR exact_b1` (`14.06%`) & `SIGReg` (`5.36%`). |
 | **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `D=256` | `89.02%` L2 · `89.50%` MLP · `85.35% → 86.80%` val-sel k-NN (`88.19%` hindsight) | Ahead at ep 100 (`+2.5 pp`) & `L3/L6`; trails `SIGReg` `-2.00 pp` at ep 400; `8.36 s/ep` (matches `SIGReg` `8.46 s/ep`). |
-| **Event Streams (`5k` steps)** | `B=128, V=6, D=256` | `99.23%` coarse · `L6: 79.8%` · **`L2: 95.3%`** comp. | `+8.07 pp` over `SIGReg` at `L6`; tied for highest observed at `L2`. |
 
 ---
 
 ## 5. Known Failure Modes & Limitations
 
-1. **`O(D³)` Cholesky scaling:** Practical at $D = 256$ (live 400-ep `ViT-S/8` wall-clock `8.36 s/ep` matches `SIGReg` `8.46 s/ep`; text/event loss step overhead `~4.5 ms/step`, though an unamortized single-step image pilot measured `39 ms/step` at `B=256, V=4`), but prohibitive for wide projectors $D \ge 1024$.
+1. **`O(D³)` Cholesky scaling:** Practical at $D = 256$ (live 400-ep `ViT-S/8` wall-clock `8.36 s/ep` matches `SIGReg` `8.46 s/ep`; text loss step overhead `~4.5 ms/step`, though an unamortized single-step image pilot measured `39 ms/step` at `B=256, V=4`), but prohibitive for wide projectors $D \ge 1024$.
 2. **Late image plateau & pre-LN patch spikes:** Plateaus from `L9 → L12` on 400-epoch balanced images (`-2.00 pp` behind `SIGReg`) and develops `>3×` pre-LN patch-norm tails (`4–159 / 3,925` images).
 3. **Late `alpha_lw` saturation on images:** Shrinkage climbs to `~0.999` by epoch 400 on `ImageNette`, turning $\widetilde{\Sigma}_W$ nearly isotropic.
 4. **Same-style text lexical trap:** On `small LN B=32` same-style retrieval, untrained `BERT-small` (`27.4%`) exceeds all short scratch runs (`MMSE-LW` `18.8%`); always evaluate cross-style/canonical (`MMSE-LW` `16.4%` vs `random_init` `5.8%`).

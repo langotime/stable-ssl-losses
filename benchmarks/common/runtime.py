@@ -70,7 +70,7 @@ def collect_environment_metadata(*, use_bf16: bool = False, allow_tf32: bool | N
         meta["torch"] = None
         meta["cuda_available"] = False
 
-    for pkg in ("numpy", "safetensors", "huggingface_hub", "timm", "torchvision", "transformers", "datasets", "sklearn", "aionoscope_fsm"):
+    for pkg in ("numpy", "safetensors", "huggingface_hub", "timm", "torchvision", "transformers", "datasets", "sklearn"):
         try:
             mod = __import__(pkg)
             meta[f"pkg_{pkg}"] = getattr(mod, "__version__", "installed")

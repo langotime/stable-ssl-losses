@@ -29,10 +29,6 @@ benchmark = [
     "scipy>=1.14",
     "pyyaml>=6.0",
 ]
-events = [
-    { include-group = "benchmark" },
-    "aionoscope-fsm @ git+https://github.com/langotime/aionoscope-fsm.git@841e9ecddf6f1dc48f2791a7cb2591b8b20ebea4",
-]
 vision = [
     { include-group = "benchmark" },
     "timm>=1.0",
@@ -47,7 +43,6 @@ text = [
     "pyarrow>=17.0",
 ]
 all-benchmarks = [
-    { include-group = "events" },
     { include-group = "vision" },
     { include-group = "text" },
 ]

@@ -2,7 +2,7 @@
 
 # `Spherical log-SWD`
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, 6L event transformer, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
 | Property | Value |
 | :--- | :--- |
@@ -82,8 +82,7 @@ Even with zero radial regularizer gradient, $\frac{\partial \hat{z}}{\partial z}
    - **Warm-start `BN`:** The opposite sign — lowering `p: 0.5 → 0.25 → 0.15` degrades retrieval monotonically (`37.34% → 33.92% → 30.05%`, `-3.42` / `-7.29 pp`).
 2. **Weak on warm-start `LayerNorm` text:** Unguided warm `LN` retrieval stayed at `26.24%` (`M=1024`) to `29.15%` (`M=4096`) — roughly `10 pp` behind `MMSE-LW` (`39.36%`) and `CC-PR` (`36.67%`).
 3. **Trails `SIGReg` / `Shared Gaussianization` on balanced images:** `-2.19 pp` L2 and `-2.30 pp` raw k-NN on `ImageNette` at `p = 0.5` (coincides with high `tan_r = 3.42` and projector norm drift).
-4. **Trails `CC-PR` on discrete event streams:** Under the anchor-head Event protocol (`use_anchor_proj=True`, 5k steps), compositional accuracy stayed flat at `64.1–64.7%` across all `p ∈ [0.15, 0.5]` (`~10 pp` behind `74.06%` for `CC-PR (1/D)` under that same protocol — distinct from the later symmetric `V=6` `86.14%` `CC-PR (exact_b1)` protocol), while coarse state F1 dropped monotonically with `p` (`97.5% → 88.2%`).
-5. **Slice count matters under `LN`:** Using too few projections (`M < 1024`) raises gradient variance; use `M = 1024–4096`.
+4. **Slice count matters under `LN`:** Using too few projections (`M < 1024`) raises gradient variance; use `M = 1024–4096`.
 
 ---
 

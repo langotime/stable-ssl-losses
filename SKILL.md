@@ -1,13 +1,13 @@
 ---
 name: stable-ssl-losses
-description: Practical routing, implementation invariants, precision rules, and debugging triage for anti-collapse self-supervised learning (SSL / JEPA) losses across images, text, and discrete event streams. Use when selecting, implementing, porting, or debugging multi-view SSL objectives without wasting sweeps on loss hyperparameters.
+description: Practical routing, implementation invariants, precision rules, and debugging triage for anti-collapse self-supervised learning (SSL / JEPA) losses across images and text. Use when selecting, implementing, porting, or debugging multi-view SSL objectives without wasting sweeps on loss hyperparameters.
 ---
 
 # `stable-ssl-losses` — Agent Routing Skill & Playbook
 
 > **Core principle:** *Before concluding that a research idea failed, check whether the SSL objective changed what the encoder was learning.* Collapse prevention, semantic preservation, and downstream readout accessibility are three separate problems. In fast research, optimize **relative ranking reliability** first — you can always reclaim the last 2–3 pp later by specializing the loss once the design is settled.
 >
-> **Experimental scope:** First-hand defaults come from small- and medium-scale benchmarks (`ViT-S/8` 128px `ImageNette`/`Galaxy10`, `BERT-base` warm-start & `BERT-small` scratch text, 6L discrete event transformer) — **not** validated at `ImageNet-1K/22K` or billion-parameter scale. Treat `< 2 pp` gaps conservatively.
+> **Experimental scope:** First-hand defaults come from small- and medium-scale benchmarks (`ViT-S/8` 128px `ImageNette`/`Galaxy10`, `BERT-base` warm-start & `BERT-small` scratch text) — **not** validated at `ImageNet-1K/22K` or billion-parameter scale. Treat `< 2 pp` gaps conservatively.
 
 ## Progressive Disclosure — Read Only the Deep-Dive Page You Need
 
@@ -20,12 +20,11 @@ Do **not** guess per-loss math, floor formulas, or numerical edge cases from mem
 | Regime / Setup | Primary Default | Alternative / Tuned | Deep-Dive Page & Key Guardrail |
 | :--- | :--- | :--- | :--- |
 | **Warm-start text, `LN` or `BN`, or small batch (`B ≤ 32`, `D ≤ 512`)** | **`MMSE-LW`** `[Our formulation]` | **`Log-Det SNR`** `[Our formulation]` · **`CC-PR`** `[Adapted]` | [`docs/losses/mmse-lw.md`](docs/losses/mmse-lw.md) · [`logdet-snr.md`](docs/losses/logdet-snr.md) — `[Tested]`. `BN ≈ LN`; survives `B·V − 1 ≤ D` with `shrink=True`. |
-| **Wide projector (`D ≥ 1024`), long scratch `LN` (`10k+`), or soft-prefix decoding** | **`CC-PR`** (`floor="exact_b1"` or `"inv_min_bd"`) `[Adapted]` | **`Spherical log-SWD`** (`20k` `LN`) `[Our formulation]` | [`docs/losses/cc-pr.md`](docs/losses/cc-pr.md) — `[Tested]` on text/events (`1/(B−1)` on images & `D≥1024` images `[Extrapolated]`). Never lower `p < 0.5`; avoid scratch `BN` at `B=32`. |
+| **Wide projector (`D ≥ 1024`), long scratch `LN` (`10k+`), or soft-prefix decoding** | **`CC-PR`** (`floor="exact_b1"` or `"inv_min_bd"`) `[Adapted]` | **`Spherical log-SWD`** (`20k` `LN`) `[Our formulation]` | [`docs/losses/cc-pr.md`](docs/losses/cc-pr.md) — `[Tested]` on text (`1/(B−1)` on images & `D≥1024` images `[Extrapolated]`). Never lower `p < 0.5`; avoid scratch `BN` at `B=32`. |
 | **Balanced from-scratch images (`BN`, `B ≥ 256`)** | **`Shared Gaussianization`** `[Adapted]` (zero `λ`) | **`SIGReg`** (`λ=0.02`) `[Paper]` · **`VISReg`** (`1:1:1`, `λ=0.6`) `[Paper]` | [`docs/losses/shared-gaussianization.md`](docs/losses/shared-gaussianization.md) · [`sigreg.md`](docs/losses/sigreg.md) — `[Tested]`. Never use `Shared Gaussianization` on text, `LN`, or small `B`. |
 | **Imbalanced / long-tail images or long warm-start `BN` (`10k+`)** | **`Spherical log-SWD`** (`p=0.5`, 0 dips) `[Our formulation]` | **`VISReg`** (`0.5:2:0.5`, `λ=0.6`) `[Paper]` · **`Spherical log-SIGReg`** `[Our formulation]` | [`docs/losses/spherical-log-swd.md`](docs/losses/spherical-log-swd.md) · [`visreg.md`](docs/losses/visreg.md) · [`spherical-log-sigreg.md`](docs/losses/spherical-log-sigreg.md) — `[Tested]` (`ImageNet-LT` `[Paper result]`). `VISReg` dipped in 3/8 image runs; never lower `p < 0.5` on warm-start (`−3.4` to `−11.3 pp`). |
-| **Deterministic higher-order spread (`BN`, `B ≤ 256`)** | **`Angular Log-MMD`** (`t=2/3`) `[Our formulation]` | **`CC-PR`** (`inv_sqrt_bd`) `[Adapted]` | [`docs/losses/angular-log-mmd.md`](docs/losses/angular-log-mmd.md) — `[Tested]` on text/events (images `[Extrapolated]`). Avoid under `LN` (`−5.5` to `−11 pp`). |
+| **Deterministic higher-order spread (`BN`, `B ≤ 256`)** | **`Angular Log-MMD`** (`t=2/3`) `[Our formulation]` | **`CC-PR`** (`inv_sqrt_bd`) `[Adapted]` | [`docs/losses/angular-log-mmd.md`](docs/losses/angular-log-mmd.md) — `[Tested]` on text (images `[Extrapolated]`). Avoid under `LN` (`−5.5` to `−11 pp`). |
 | **Clean negatives / high-cardinality instance retrieval** | **`InfoNCE` / `SimCLR`** `[Paper/Adapted]` | `SigLIP` (paired multimodal) | [`docs/losses/infonce.md`](docs/losses/infonce.md) — Reference baseline (not head-to-head trained from scratch here). Avoid on low-class-count benchmarks. |
-| **Discrete event streams / compositional tasks** | **`random_init` + bag-of-tuples first**, then `L2` probe on **`CC-PR`** / **`MMSE-LW`** | **`Shared Gaussianization`** (final `L6`) | Check intermediate layers (`L2`/`L4`): final-layer SSL hit `99.9%` view retrieval while eroding rare compositional factors (`99% → 17–79%`). |
 | **No semantic-preserving augmentations** *(video, world models, raw TS)* | **`I-JEPA` / `V-JEPA` / `LeWorldModel` / `MAE`** `[Paper]` | Exploratory `MMSE-LW` / `CC-PR` only if views preserve semantics | `[Extrapolated]` for continuous waveforms. Validate the view contract before tuning any loss. |
 
 ---
@@ -55,7 +54,7 @@ Treat metrics as **investigation prompts**, not universal cutoffs (`tan_r` is un
 1. **Before blaming an encoder on frozen image k-NN:** Test train-fitted `z_std` and 2-crop augmentation-noise whitening $C_w$ (recovers `+5.30 pp` on `Log-Det SNR` and `+6.64 pp` on `CC-PR`).
 2. **Pre-LN residual-stream check:** Inspect ViT patch-norm `max/p50` **before** final `LayerNorm` (`norm=False`); post-LN masks and reverses outlier ratios.
 3. **Causal LLM pooling:** Check for pre-RMSNorm token-0 attention sinks (train-fitted `z_std` is safe both pre- and post-RMSNorm).
-4. **Always run `random_init` + cross-register + intermediate-layer dev checks:** Catches lexical traps on short scratch text and final-layer compositional erasure on event streams.
+4. **Always run `random_init` + cross-register + intermediate-layer dev checks:** Catches lexical traps on short scratch text and late-layer plateaus on images.
 5. **Known dead ends to avoid re-inventing:** Our 5-image truncated-kernel `Full Wristband` (`>99%` radial grad), `Euclidean log-SIGReg`, `Reduced-p CC-PR` (`p < 0.5`), `JEPA + MLM`, and same-batch counterfactual twin sampling (see [`README.md`](README.md#7-alternatives-we-tested-where-they-struggled-and-what-remains-unresolved) for details).
 
 ---

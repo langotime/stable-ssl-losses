@@ -2,7 +2,7 @@
 
 # `Log-Det SNR` (Wilks' $\Lambda$ + Cluster Ledoit–Wolf Shrinkage)
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, 6L event transformer; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
 | Property | Value |
 | :--- | :--- |
@@ -10,7 +10,7 @@
 | **Provenance** | `[Our formulation]` combining classical MANOVA **Wilks' $\Lambda$** (Wilks 1932; W-MSE / CorInfoMax lineage) with object-clustered **Ledoit–Wolf (2004)** shrinkage on $\Sigma_W$ |
 | **Implementation** | [`losses/covariance_snr.py`](../../losses/covariance_snr.py) · `LogDetSNRLoss` · `build_loss("logdet_snr")` |
 | **Upstream / Related** | Classical Wilks' $\Lambda$ (1932) · W-MSE ([arXiv:2007.06346](https://arxiv.org/abs/2007.06346)) · CorInfoMax ([arXiv:2209.07999](https://arxiv.org/abs/2209.07999)) |
-| **Precision & Cost** | **`fp64`** (`@compiler_disable`, AMP disabled) · $O(B V D^2 + B V^2 D + D^3)$ · skips triangular solve (`~4.4–4.7 ms/step` at $D=256$ on Text/Event; `8.27 s/ep` on `ViT-S/8`) |
+| **Precision & Cost** | **`fp64`** (`@compiler_disable`, AMP disabled) · $O(B V D^2 + B V^2 D + D^3)$ · skips triangular solve (`~4.4–4.7 ms/step` at $D=256$ on Text; `8.27 s/ep` on `ViT-S/8`) |
 
 ---
 
@@ -56,10 +56,9 @@ Because unbounded log-det SNR rewards strong directions logarithmically without 
 - **Diagnostic implication:** `Log-Det SNR` achieved a larger `L9 → L12` gain (`+1.04 pp` vs `+0.27 pp` for `MMSE-LW`) and compressed `L12 PR_c` (`58.7`) down to `Shared Gaussianization` (`60.9`) — **yet final `last4` linear accuracy (`89.12%`, `-1.90 pp` vs `SIGReg 91.02%`) and `last4` MLP accuracy (`89.58%`, `-2.05 pp` vs `SIGReg 91.63%`) still trailed `SIGReg`**, which is evidence against `MMSE-LW`'s quadratic saturation being the sole cause of the balanced-image gap.
 - **Heaviest pre-LN patch-norm outlier tail:** At `L12` pre-LN (`norm=False`), `Log-Det SNR` produced `6` and **`206 / 3,925`** (`5.25%`) images with `>3×` spikes and **`19` images `>5×`** (max `6.45×`, vs `0 / 3,925` in `SIGReg`, `Shared Gaussianization`, and `CC-PR`). Post-LN (`norm=True`) masked and reversed this (`1.040` vs `SIGReg` `1.078`). Unlike `MMSE-LW`, trimming the top-5% spiked patches gave a small positive gain on post-LN patch-mean (`+0.29 pp` over random 5% trimming).
 
-### Text & Event Streams
+### Text Regimes
 - **Warm-start Text (`B=128`):** **`0.00%` clipping** and positive L12 invariance alignment (`raw +0.10 to +0.38`). Achieved the **highest observed mean on canonical `BN` retrieval (`39.99%`, within `< 2 pp` of `MMSE-LW 39.27%`)** and **warm `LN` multi-style retrieval (`54.17%`)**, though with a slightly larger `BN → LN` shift (`-1.86 pp` canonical, `+3.40 pp` multi-style) and wider `BN` seed spread (`4.19 pp` on multi-style) than `MMSE-LW`.
 - **Small-batch singularity (`B=32, V=8, D=256`):** Survives cleanly (`14.13%` canonical, `0.00%` clip, `0` Cholesky retries), trailing `MMSE-LW` (`16.37%`) by `-2.25 pp`.
-- **Event streams (`5k` steps):** Unbounded log-det pushes harder on the easy timing factor (`97.7%`), eroding the rare compositional factor faster than `MMSE-LW` (`L6 rare factor = 33.9%` vs `42.3%`, `L2 → L6 = 91.7% → 77.2%`) and driving `raw_cond_w` to `10k–15k` (`30×` worse than `MMSE-LW`).
 
 ---
 
@@ -70,16 +69,15 @@ Because unbounded log-det SNR rewards strong directions logarithmically without 
 | **Warm-Start Text (`BN` / `LN`)** | `B=128, V=8, D=256` | **`39.99%` (`BN`)** / `38.13%` (`LN`) canonical · **`54.17%` (`LN`)** multi-style | Highest observed warm `BN` canonical (within `< 2 pp` of `MMSE-LW`) & warm `LN` multi-style; `0.00%` clip. |
 | **Scratch Text Singularity (`LN`)** | `B=32, V=8, D=256` | `14.13%` canonical (`0.00%` clip) | `+8.77 pp` vs `SIGReg`; `-2.25 pp` vs `MMSE-LW`. |
 | **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep` | `89.12%` L2 · `89.58%` MLP · **`83.11% → 88.41%` val-sel k-NN** | **`+5.30 pp`** k-NN lift via whitening (overtakes `MMSE-LW`); `11.17%` clip; `8.27 s/ep`. |
-| **Event Streams (`5k` steps)** | `B=128, V=6, D=256` | `98.77%` coarse · `L6: 77.2%` · `L2: 91.7%` comp. | Steeper rare-factor erosion (`33.9%`) than `MMSE-LW` (`42.3%`). |
 
 ---
 
 ## 5. Known Failure Modes & Limitations
 
-1. **Higher gradient volatility than `MMSE-LW`:** Unbounded log-det coincided with `11.17%` gradient clipping on images, `raw_cond_w ≈ 10k–15k` on events, and `3.4×` larger per-sample radial gradients (`0.19`).
+1. **Higher gradient volatility than `MMSE-LW`:** Unbounded log-det coincided with `11.17%` gradient clipping on images and `3.4×` larger per-sample radial gradients (`0.19`).
 2. **Severe raw k-NN anisotropy:** Requires train-fitted z-scoring or $C_w$ whitening on frozen image features (`+5.30` to `+5.50 pp`).
 3. **Heaviest pre-LN patch spikes:** Up to `206 / 3,925` images `>3×` and `19` `>5×` (max `6.45×`) on `ViT-S/8` `L12`.
-4. **`O(D³)` Cholesky scaling:** Fast at $D \le 512$ (`4.4–4.7 ms/step` on Text/Event at $D=256$), prohibitive at $D \ge 1024$.
+4. **`O(D³)` Cholesky scaling:** Fast at $D \le 512$ (`4.4–4.7 ms/step` on Text at $D=256$), prohibitive at $D \ge 1024$.
 5. **Untested regimes:** Long-horizon (`10k+`) text, long-tail images, soft-prefix decoding, and wide $D \ge 1024$ remain `[Extrapolated]`.
 
 ---

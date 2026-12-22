@@ -105,14 +105,14 @@ def _print_dry_run(suite: str, preset_name: str, preset: dict[str, Any]) -> None
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m benchmarks.run",
-        description="Reproducible Vision, Event-Stream, and Text SSL benchmark runner.",
+        description="Reproducible Vision and Text SSL benchmark runner.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_smoke = sub.add_parser("smoke", help="Run fast Tier-0 CPU end-to-end smoke across all 3 suites.")
+    p_smoke = sub.add_parser("smoke", help="Run fast Tier-0 CPU end-to-end smoke across Vision and Text suites.")
     p_smoke.add_argument("--output-dir", type=Path, default=None)
 
-    for suite_name in ("events", "vision", "text"):
+    for suite_name in ("vision", "text"):
         ps = sub.add_parser(suite_name, help=f"Run {suite_name} benchmark presets or single arms.")
         ps.add_argument("--preset", type=str, required=True, help="Preset name in benchmarks/configs/presets.yaml")
         ps.add_argument("--arm", type=str, default=None, help="Run only one named arm from the preset")
@@ -149,18 +149,16 @@ def main(argv: list[str] | None = None) -> int:
     presets = _load_presets()
 
     if args.command == "smoke":
-        from benchmarks.events.train_and_eval import run_event_benchmark
         from benchmarks.text.train_and_eval import run_text_benchmark
         from benchmarks.vision.train_and_eval import run_vision_benchmark
 
         summary = {
-            "events": run_event_benchmark(loss_name="mmse_lw", smoke=True),
             "vision": run_vision_benchmark(loss_name="shared_gaussianization", smoke=True),
             "text": run_text_benchmark(loss_name="mmse_lw", smoke=True),
         }
         if args.output_dir is not None:
             save_run_result(args.output_dir / "smoke_summary.json", summary)
-        print("Tier-0 CPU smoke PASSED across events, vision, and text!")
+        print("Tier-0 CPU smoke PASSED across vision and text!")
         return 0
 
     suite = args.command
@@ -190,11 +188,7 @@ def main(argv: list[str] | None = None) -> int:
         kwargs["grad_accum_steps"] = int(args.grad_accum_steps)
         kwargs["allow_grad_accum_mismatch"] = bool(args.allow_grad_accum_mismatch)
 
-        if suite == "events":
-            from benchmarks.events.train_and_eval import run_event_benchmark
-
-            res = run_event_benchmark(**kwargs)
-        elif suite == "vision":
+        if suite == "vision":
             from benchmarks.vision.train_and_eval import run_vision_benchmark
 
             kwargs["cache_dir"] = args.cache_dir

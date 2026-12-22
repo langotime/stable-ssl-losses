@@ -2,7 +2,7 @@
 
 # `Shared Gaussianization`
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, 6L event transformer; not validated on long-tail images, ImageNet-1K, or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text; not validated on long-tail images, ImageNet-1K, or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
 | Property | Value |
 | :--- | :--- |
@@ -38,7 +38,7 @@ $$\mathcal{L}_{\text{SG}} = \frac{1}{M}\sum_{m=1}^{M}\int_{-3}^{3}\!\Big(U_2 - 2
 ### Population Theorem & Radial Gradient Behavior
 - **Single-term coupling:** At the population optimum, $y \sim \mathcal{N}(0, I_D)$ **if and only if** views agree almost surely ($\|\bar{u}\| = 1$) **and** the shared direction is uniform on $S^{D-1}$. Thus one normality test enforces both invariance and all-order spread with **zero balance weight `λ`**.
 - **Per-sample spherical invariance:** Because $z_{v,b}$ is L2-normalized before averaging, both `global_rad_frac` and `per_sample_rad_frac` vanish (`~2.5e-18`), while the *centroid length* $\|\bar{u}_b\|$ carries the view-alignment gradient into the Gaussianity test.
-- **Why the U-statistic stays unclamped:** Negative finite-sample batch estimates are valid, unbiased realizations of the discretized integral under independent samples. On Event streams, `20.45%` of batches had `neg_batch_flag == 1` with zero instability (`0.28%` clipping), and on Images and Text `0.0%` of batches were negative.
+- **Why the U-statistic stays unclamped:** Negative finite-sample batch estimates are valid, unbiased realizations of the discretized integral under independent samples. On Images and Text, `0.0%` of batches were negative; occasional negative realizations on other distributions are expected U-statistic noise and should not be clamped.
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
 - Extended Zhao et al. (`arXiv:2610.10299`) from `V = 2` to **arbitrary `V ≥ 2` views**.
@@ -65,9 +65,6 @@ Our Text benchmarks are consistent with this vulnerability:
 - **Small-batch scratch Text (`B=32, V=8, D=256`):** Complete backbone and projector collapse (`BB RankMe = 6.0`, `Proj RankMe = 1.1`, retrieval `6.35%`).
 - **Rules out negative-loss runaway:** The fraction of batches with `neg_batch_flag == 1` was **`0.0%`** across every text run — ruling out negative U-statistic runaway (whether the failure stems primarily from nuisance preference, `V = 8` multi-view pooling, or normalization remains unresolved without further ablations).
 
-### Event Streams (`L6` Lead vs. `L2` Reversal)
-On 5k Event streams (`V = 6`, symmetric protocol), `Shared Gaussianization` was the **highest-scoring trained SSL loss at final layer `L6`** (`90.18%` compositional F1, retaining `78.9%` on the rare factor vs `42.3%` `MMSE-LW` and `17.2%` `SIGReg`, despite `20.45%` negative U-stat batches). However, on the **intermediate layer sweep**, it stayed nearly flat (`L2 92.90% → L4 92.60% → L6 90.18%`) and was overtaken at `L2` by `CC-PR` (`95.48%`) and `MMSE-LW` (`95.31%`; note layer-matched `L2` `random_init` was not archived).
-
 ---
 
 ## 4. Empirical Behavior Across Regimes
@@ -75,7 +72,6 @@ On 5k Event streams (`V = 6`, symmetric protocol), `Shared Gaussianization` was 
 | Regime | Setup | Observed Result | Comparison |
 | :--- | :--- | :--- | :--- |
 | **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `BN`, `B=256` | **`90.75%`** L2 · **`90.88%`** SGD · **`89.27%`** raw `last4` k-NN · `91.18%` MLP | Statistically ties `SIGReg (λ=0.02)` (`-0.27 pp`) with **zero `λ`**; ties `VISReg 1:1:1` on `last4` raw k-NN; `0/3,925` spikes; `0.06%` clip. |
-| **Event Streams (`5k` steps, symmetric `V=6`)** | `B=128, V=6, D=256` | `99.04%` coarse · **`L6: 90.18%`** · `L2: 92.90%` comp. | Highest trained SSL at `L6` (`+18.5 pp` vs `SIGReg`); overtaken at `L2` by `CC-PR`/`MMSE-LW`. |
 | **Warm-Start Text (`BN` / `LN`)** | `B=128, V=8, D=256` | `24.67%` (`BN`) / `17.66%` (`LN`) | **Fails** (`-14.6` to `-21.7 pp` vs `MMSE-LW`; `proj RankMe 30–37`). |
 | **Scratch Text (`LN`, `B=32`)** | `B=32, V=8, D=256` | `6.35%` canonical (`BB RankMe = 6.0`, `Proj = 1.1`) | **Full collapse** (even with `0%` negative batches). |
 

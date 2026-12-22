@@ -17,7 +17,6 @@ pip install --group analysis
 pip install -e .
 
 # Full benchmark suites (includes torch + suite dependencies)
-pip install -e . --group events          # Zero downloads — installs langotime/aionoscope-fsm
 pip install -e . --group vision          # ImageNette v2, Galaxy10 DECaLS, readout forensics
 pip install -e . --group text            # Warm-start BERT-base & scratch BERT-small
 pip install -e . --group all-benchmarks  # Everything
@@ -50,9 +49,9 @@ X, Y, y = a["val/cls_l12_post_ln"], b["val/cls_l12_post_ln"], a.y("val")
 | Tier | Purpose | Compute Budget | Command |
 | :--- | :--- | :--- | :--- |
 | **Tier 0 — Smoke (`verify`)** | End-to-end install, numerical & pipeline check | `< 2 min` (CPU) | `python -m benchmarks.run smoke` |
-| **Tier 1 — Quick (`demo`)** | Reproduce headline failure mechanisms live | `~5–15 min/suite` (1 GPU) | `python -m benchmarks.run events --preset quick-layerwise` |
+| **Tier 1 — Quick (`demo`)** | Reproduce headline failure mechanisms live | `~5–15 min/suite` (1 GPU) | `python -m benchmarks.run text --preset scratch-b32-singularity --hf-anchors split_a` |
 | **Tier 2 — Replay (`replay`)** | Recompute frozen readouts & forensics without retraining | `~2–35 min` (1 GPU) | `python -m benchmarks.run vision --preset replay-imagenette-forensics --hf-checkpoint imagenette-400ep/logdet-snr-s42` |
-| **Tier 3 — Full (`retrain`)** | Full 400-epoch / 5k-step / 10k-step matrix | Hours (`~16.5 H100h` for full Vision matrix) | `python -m benchmarks.run vision --preset imagenette-400ep` |
+| **Tier 3 — Full (`retrain`)** | Full 400-epoch Vision / 10k-step Text matrix | Hours (`~16.5 H100h` for full Vision matrix) | `python -m benchmarks.run vision --preset imagenette-400ep` |
 
 Pass `--dry-run` to any command to inspect required downloads, estimated compute, and planned arms before starting.
 
@@ -66,7 +65,6 @@ Pass `--dry-run` to any command to inspect required downloads, estimated compute
 
 | Published Claim (`README.md`) | Suite & Preset / Experiment | Reference Artifact / External Data |
 | :--- | :--- | :--- |
-| **Event streams:** `99.9%` view retrieval with final-layer rare-factor erasure (`99% → 17–79%`) vs. `L2` recovery (`95.3–95.5%`) | `events --preset full-5k-symmetric` | Zero external downloads ([`langotime/aionoscope-fsm`](https://github.com/langotime/aionoscope-fsm)) |
 | **Balanced images (`ImageNette`):** `Shared Gaussianization` (`90.75%`) ties `SIGReg` (`91.02%`) with zero `λ`; `MMSE-LW` (`89.02%`) plateaus late | [`experiments/imagenette-400ep/summary.md`](experiments/imagenette-400ep/summary.md) · `vision --preset imagenette-400ep` | Upstream Fast.ai `imagenette2-160.tgz` (`~99 MB`) + 20 pinned `safetensors` checkpoints on HF Hub |
 | **Long-tail images (`Galaxy10`):** `Spherical log-SWD` (`79.11%` F1, `0` crashes) vs. `VISReg 4:1` (`80.92%` L2, `3/8` mid-run dips) | `vision --preset galaxy10-400ep` | Upstream HF `matthieulel/galaxy10_decals` (`15,962` train / `1,774` test) |
 | **Frozen readout forensics:** 2-crop $C_w$ whitening lifts `Log-Det SNR` `+5.30 pp` & `CC-PR` `+6.64 pp`; pre-LN (`norm=False`) patch spikes | `vision --preset replay-imagenette-forensics --hf-checkpoint imagenette-400ep/logdet-snr-s42` | Sanitized `safetensors` checkpoints on HF Hub (`langotime/stable-ssl-losses-vision-checkpoints`) |

@@ -2,7 +2,7 @@
 
 # `Angular Log-MMD`
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`BERT-base`/`BERT-small` text, 6L event transformer; not yet benchmarked on images, `10k+` horizons, or ImageNet-1K/billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`BERT-base`/`BERT-small` text; not yet benchmarked on images, `10k+` horizons, or ImageNet-1K/billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
 | Property | Value |
 | :--- | :--- |
@@ -16,7 +16,7 @@
 
 ## 1. TL;DR — When to Use (and When to Avoid)
 
-- **Best for:** Moderate **`BatchNorm`** batches ($B \le 256$) where you want **deterministic, slice-free higher-order angular uniformity** with zero random projections and zero Monte Carlo gradient noise (strong on warm-start `BN` text at `B = 32–128` and discrete event streams).
+- **Best for:** Moderate **`BatchNorm`** batches ($B \le 256$) where you want **deterministic, slice-free higher-order angular uniformity** with zero random projections and zero Monte Carlo gradient noise (strong on warm-start `BN` text at `B = 32–128`).
 - **Avoid when:**
   - **`LayerNorm` projectors** — consistently drops `-5.5` to `-11.0 pp` behind [`CC-PR`](cc-pr.md) and compresses projector rank (projector `RankMe = 26–84` vs `157–182`).
   - **Large batches ($B \ge 512$)** — quadratic $O(V B^2 D)$ pairwise cost grows fast (switch to `CC-PR` or sliced [`Spherical log-SWD`](spherical-log-swd.md)).
@@ -74,7 +74,6 @@ With `BatchNorm1d` in the projector's hidden layers (stabilizing hidden-layer ce
 | **Warm-Start Text (`BN`, `B=128`)** | `D=256`, `p=0.5` | **`38.64%`** canonical R@10 (`tan_r = 1.68`) | **`+1.30 pp`** vs `Spherical log-SWD`, `+5.34 pp` vs `VISReg`, `+9.18 pp` vs `SIGReg`; ties `CC-PR BN` on canonical (trails `-2.4 pp` on multi-style). |
 | **Warm-Start Text (`BN`, `B=32`)** | `D=256`, `p=0.5` | **`35.76%`** canonical · `54.33%` multi-style | **`+2.26 pp`** vs `Spherical log-SWD`, `+4.35 pp` vs `VISReg`; ties `CC-PR BN inv_sqrt`. |
 | **Scratch Text (`BN`, `B=128`)** | `1.5k` steps | **`14.10%`** canonical R@10 (`tan_r = 1.71`) | **`+7.05 pp`** vs `Spherical log-SWD (p=0.5)`, ties `SIGReg` & `CC-PR BN`. |
-| **Event Streams (`1k`, `BN`, `B=128/32`)** | `D=256`, `p=0.5` | **`99.15%` / `99.50%`** coarse F1 · `78.7% / 77.5%` comp. F1 | Above `Spherical log-SWD` (`+0.92 pp`) and `Spherical log-SIGReg` (`+1.37 / +5.04 pp`) at `B=32`. |
 | **Warm / Scratch Text (`LN`)** | `B=32–128` | `30.8% / 24.6%` warm · `9.1% / 7.7%` scratch | **`-5.55` to `-11.00 pp`** behind `CC-PR LN`; avoid with `LayerNorm`. |
 
 ---

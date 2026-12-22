@@ -1,32 +1,5 @@
 # Neutral, self-contained benchmark presets mapping directly to published README claims.
 
-events:
-  quick-layerwise:
-    description: "Fast 1-GPU demo of final-layer rare-factor erasure vs. Layer-2 recovery on aionoscope-fsm."
-    estimated_compute: "~5-10 min per arm on 1x GPU (no dataset download)"
-    required_downloads: []
-    runs:
-      - name: "events-mmse-lw-s42"
-        kwargs: { loss_name: "mmse_lw", steps: 2000, batch_size: 128, proj_norm: "batch", use_anchor_proj: false, seed: 42 }
-      - name: "events-sigreg-l0p02-s42"
-        kwargs: { loss_name: "sigreg", loss_kwargs: { lamb: 0.02, num_slices: 512 }, steps: 2000, batch_size: 128, proj_norm: "batch", use_anchor_proj: false, seed: 42 }
-
-  full-5k-symmetric:
-    description: "Full 5,000-step symmetric V=6 Event-SSL comparison across all 5 core objectives + controls."
-    estimated_compute: "~10-15 min per arm on 1x GPU (no dataset download)"
-    required_downloads: []
-    runs:
-      - name: "events-mmse-lw-5k-s42"
-        kwargs: { loss_name: "mmse_lw", steps: 5000, batch_size: 128, proj_norm: "batch", use_anchor_proj: false, seed: 42 }
-      - name: "events-logdet-snr-5k-s42"
-        kwargs: { loss_name: "logdet_snr", steps: 5000, batch_size: 128, proj_norm: "batch", use_anchor_proj: false, seed: 42 }
-      - name: "events-ccpr-exact-b1-5k-s42"
-        kwargs: { loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "exact_b1" }, steps: 5000, batch_size: 128, proj_norm: "batch", use_anchor_proj: false, seed: 42 }
-      - name: "events-shared-gauss-5k-s42"
-        kwargs: { loss_name: "shared_gaussianization", loss_kwargs: { num_slices: 1024 }, steps: 5000, batch_size: 128, proj_norm: "batch", use_anchor_proj: false, seed: 42 }
-      - name: "events-sigreg-l0p02-5k-s42"
-        kwargs: { loss_name: "sigreg", loss_kwargs: { lamb: 0.02, num_slices: 512 }, steps: 5000, batch_size: 128, proj_norm: "batch", use_anchor_proj: false, seed: 42 }
-
 vision:
   imagenette-400ep:
     description: "400-epoch ViT-S/8 (128px, V=4, B=256) balanced ImageNette pretraining + readout forensics."

@@ -18,7 +18,7 @@
 
 - **Best for:** **Instance-level retrieval** and high-cardinality datasets where in-batch samples are almost always true **clean negatives** (e.g., millions of distinct entities, text bi-encoders with mined negatives, or paired multimodal retrieval via `CLIP` / `SigLIP`).
 - **Avoid when:**
-  - **Small class count** (e.g., 10-class images or finite-state event benchmarks) — in-batch negatives repeatedly repel distinct examples of the **same** semantic class (**false-negative collisions**).
+  - **Small class count** (e.g., 10-class image benchmarks like `ImageNette` or `Galaxy10`) — in-batch negatives repeatedly repel distinct examples of the **same** semantic class (**false-negative collisions**).
   - **Small batches without a memory bank/queue** — requires large batches (or `MoCo`-style queues) to approximate asymptotic uniformity and needs temperature `τ` tuning.
 
 ---

@@ -2,7 +2,7 @@
 
 # `VISReg` (Variance–Invariance–Sketching Regularization)
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px `ImageNette`/`Galaxy10`, `BERT-base`/`BERT-small` text, 6L event transformer; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px `ImageNette`/`Galaxy10`, `BERT-base`/`BERT-small` text; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
 | Property | Value |
 | :--- | :--- |
@@ -19,7 +19,7 @@
 - **Best for:** **Long-tail / imbalanced image pretraining** (`Galaxy10`, `ImageNet-LT`, medical/wild imagery) where clustering methods like `DINO` collapse (`5.1%` vs `35.1%` for `VISReg` on `ImageNet-LT`, `[Paper result]`), when you want peak linear probe accuracy (`80.92%` on `Galaxy10`, single-seed `82.58%`) and can monitor/tune `λ` and `(scale, shape, center)` weights.
 - **Avoid when:**
   - You need **crash-free zero-sweep stability** across seeds — **3 of 8 `VISReg` image runs suffered severe temporary mid-training accuracy dips**, and warm-start text had wide seed variance (`6.35 pp` spread vs `0.13 pp` for `Spherical log-SIGReg`). Prefer [`Spherical log-SWD`](spherical-log-swd.md) for crash-free long-tail stability without `λ` sweeps.
-  - **Small-batch discrete events (`B = 32`)** — collapsed to near-rank-1 (`PR = 1.0`, top-eigenvalue anisotropy `0.990`).
+  - **Small-batch scratch text (`B = 32`)** — suffered `tan_r` explosion (`71,379`) at `λ = 0.5`.
 
 ---
 
@@ -64,10 +64,9 @@ Across 8 image runs (`4` on `ImageNette`, `4` on `Galaxy10`), **3 `VISReg` runs 
 
 *Causal caveat:* Because `SIGReg` also had substantial `reg_rad_frac` (`0.61–0.74` ep 1) with `0` crashes, whether `VISReg`'s mid-run dips are driven by `stop_grad(σ)`, `λ = 0.6`, or `shape 4:1` remains an open hypothesis.
 
-### Text & Event Streams
+### Text Regimes
 - **Warm-start Text (`10k`, `BN`, `λ=0.85`):** Starts slowly (`34.07%` at 1k, `36.78%` at 5k), climbs to `38.30%` at 10k, **but with `6.35 pp` seed spread (`35.12%`–`41.47%`)** vs `0.13 pp` for `Spherical log-SIGReg`, and carries `49–58%` radial regularizer gradient.
 - **Scratch Text (`10k`, `BN`, `B=128`):** Reaches `12.71%` canonical R@10 (note: this run used **`BatchNorm`**, not `LayerNorm`), slightly ahead of `SIGReg BN` (`12.43%`) and behind `CC-PR LN` (`13.64%`). At `B = 32` with `λ = 0.5`, one seed suffered severe explosion (`tan_r = 71,379`).
-- **Event streams (`B=128` & `B=32`, anchor-head protocol `use_anchor_proj=True`):** At `B = 128` (`5k`), coarse F1 drifted `88.4% → 85.4%` (`comp 65.2%`, **`-8.9 pp` behind `74.06%` for `CC-PR (1/D)`** under that same anchor-head protocol — distinct from the later symmetric `V=6` `86.14%` `CC-PR (exact_b1)` protocol). At **`B = 32` (`λ = 0.7`)**, `VISReg` collapsed to **near-rank-1 (`PR = 1.0`, `RankMe = 24.3`, top-eigenvalue anisotropy `0.990`)** — producing a deceptive `90.02%` compositional F1 artifact that mimics untrained `random_init`.
 
 ---
 
@@ -87,7 +86,7 @@ Across 8 image runs (`4` on `ImageNette`, `4` on `Galaxy10`), **3 `VISReg` runs 
 
 1. **Mid-training accuracy dips (3/8 image runs):** Always log frequent online probe curves and save best-val checkpoints; expect higher seed dispersion on `shape 4:1`.
 2. **Four coupled hyperparameters (`λ`, `scale`, `shape`, `center`):** Requires retuning across domains (`0.6` images vs `0.7–0.85` text).
-3. **Small-batch collapse on discrete domains:** Rank-1 collapse on Event streams at `B = 32` (`PR = 1.0`, top-eigenvalue anisotropy `0.990`) and `tan_r` blow-up on scratch text `B = 32` at `λ = 0.5`.
+3. **Small-batch instability on scratch text:** `tan_r` blow-up (`71,379`) on scratch text at `B = 32`, `λ = 0.5`.
 4. **Weak soft-prefix generative decoding:** Trailed `CC-PR LN` by `-5.84 pp` unseen-style F1 and `-14.33 pp` counterfactual accuracy.
 
 ---

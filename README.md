@@ -1,6 +1,6 @@
 # Your SSL Loss Can Change the Answer to Your Research Question
 
-*Practical anti-collapse defaults for fast research experiments across images, text, and event streams*
+*Practical anti-collapse defaults for fast research experiments across images and text*
 
 > **Before concluding that your research idea failed, check whether your SSL objective changed what the encoder was learning.**
 
@@ -10,7 +10,7 @@ I got tired of tuning self-supervised loss weights every time I changed the moda
 - **Large-scale SoTA pretraining** optimizes **absolute** downstream scores — every last 1–2 percentage points matters, and tuning a task-specific loss is worth the sweep budget.
 - **Fast research iteration** optimizes **relative ranking** — you need reliable comparisons across architectures, data mixtures, views, and hypotheses. Leaving 2–3 pp on the table is fine because you can always reclaim it later by specializing the loss once the design is settled. What actually breaks research is an anti-collapse term that silently flips which **idea** looks better.
 
-That happened to us repeatedly: a loss that worked cleanly when tuning a pretrained text encoder collapsed when training an encoder from scratch; swapping `BatchNorm` for `LayerNorm` cost over 15 points of retrieval; an event-stream model retrieved augmented views 99.9% of the time while losing a compositional factor that an untrained transformer preserved.
+That happened to us repeatedly: a loss that worked cleanly when tuning a pretrained text encoder collapsed when training an encoder from scratch; swapping `BatchNorm` for `LayerNorm` cost over 15 points of retrieval; an untrained scratch text encoder beat trained encoders on same-style retrieval while raw image k-NN misranked healthy models by over 6 percentage points until whitened.
 
 This guide is what I wish I had when I started: **untuned starting configurations so the loss stops confounding fast experiments, concrete failure modes that can invalidate a conclusion, and cheap diagnostics to catch them early.**
 
@@ -25,7 +25,6 @@ This guide is what I wish I had when I started: **untuned starting configuration
 >
 > - **Images:** `ViT-S/8` trained from scratch on `128×128` `ImageNette` (10 classes, 9,469 train / 3,925 val) and imbalanced `Galaxy10 DECaLS` (15,962 train / 1,774 test), `B = 256`, `V = 4` crops, 400 epochs.
 > - **Text:** Pretrained `BERT-base` (warm-start) and a 12-layer 384d `BERT-small` (from scratch) on ~20k domain-specific, synthetic paraphrased descriptions of time series, `B = 32–128`, `V = 8` views, up to `10k–20k` steps.
-> - **Events:** 6-layer transformer trained on discrete, procedurally generated multi-observer event sequences ([`aionoscope-fsm`](https://github.com/langotime/aionoscope-fsm), `V = 6`, up to 5k steps).
 > - **Uncertainty:** Treat small gaps (under ~2 pp) as unresolved; focus on large structural effects (collapses, normalization drops, and ±10 pp swings).
 > - **Not tested here:** `ImageNet-1K/22K`, `ImageNet-LT` pretraining, billion-parameter LLM pretraining, multi-node DDP, or continuous raw-waveform loss tournaments.
 > - **Zero paired neural training:** All cross-modal text encoders and decoders trained with **zero** cross-modal pairs; downstream alignment fits a linear map (`Procrustes` or `Ridge`) on ~300–782 paired examples with separate validation/test splits.
@@ -45,7 +44,7 @@ This guide is what I wish I had when I started: **untuned starting configuration
 Across modalities, three engineering problems regularly decouple and move in opposite directions:
 
 1. **Did the loss prevent representation collapse?** *(Rank and variance stay healthy — necessary, never sufficient.)*
-2. **Did the encoder preserve the information your task needs?** *(High view-agreement can coexist with erasing minority or compositional factors.)*
+2. **Did the encoder preserve the information your task needs?** *(High view-agreement can coexist with erasing minority or fine-grained factors.)*
 3. **Can your downstream readout actually extract that information?** *(Linear probes, raw cosine k-NN, whitened k-NN, cross-modal Procrustes, and generative decoders can rank the exact same encoders in opposite orders.)*
 
 ---
@@ -115,9 +114,9 @@ Every multi-view SSL objective pulls augmented views together while blocking two
   - **Nearly normalization-agnostic:** On warm-start `BERT-base`, `BN` (`39.27%`) and `LN` (`39.36%`) produced almost identical cross-modal retrieval (`≈ 0.1 pp` gap; `+0.08 pp` unrounded), whereas fixed `SIGReg` dropped `-15.61 pp` under `LN` with `100%` gradient clipping *(disclosed caveat: `SIGReg` anchored views to 2 global views while `MMSE-LW` pooled all 8 views uniformly)*.
   - **Zero clipping across all 6 `MMSE-LW` text runs** (`0.005%` on images).
   - **Survives small-batch singularity:** At `B = 32, V = 8, D = 256`, unshrunk MMSE approaches a near-constant (`3.17%`); cluster shrinkage brings it to `16.37%` (ahead of `CC-PR exact_b1` at `14.06%`). Note that at this extreme ratio shrinkage approaches `1.0`, effectively acting as isotropic-noise SNR.
-- **Knobs & constraints:** Keep projector width **`D ≤ 512`** (`O(D³)` `fp64` Cholesky cost: `~4.5 ms/step` on text/event shapes; live 400-ep `ViT-S/8` epoch wall-clock `8.36 s/ep` matched `SIGReg` `8.46 s/ep` at `D = 256`, though a standalone microbenchmark showed a `39 ms` outlier on `B=256, V=4`).
+- **Knobs & constraints:** Keep projector width **`D ≤ 512`** (`O(D³)` `fp64` Cholesky cost: `~4.5 ms/step` on text shapes; live 400-ep `ViT-S/8` epoch wall-clock `8.36 s/ep` matched `SIGReg` `8.46 s/ep` at `D = 256`, though a standalone microbenchmark showed a `39 ms` outlier on `B=256, V=4`).
 - **Watch-outs:** On 400-epoch balanced images (`ImageNette`), `MMSE-LW` leads early (ep 100: `86.8%` vs. `84.3%` `SIGReg`) and at early layers (`L3/L6`), then plateaus at `L9→L12`, finishing `-2.00 pp` behind `SIGReg` on linear probe (`89.02%` vs. `91.02%`) and `-3.52 pp` on raw k-NN (`85.35%` vs. `88.87%`). Finalized readout forensics confirmed neither MLP/patch probes (`-0.11 pp` difference-in-differences) nor val-selected spectral filters (`-0.50 pp`) close this gap, and pre-LayerNorm residual extraction (`norm=False`) exposed `>3×` patch-norm outlier spikes in `MMSE-LW` (absent in `SIGReg`/`Shared Gaussianization`/`CC-PR`). Long-horizon (`10k+`) text and generative decoding remain `[Extrapolated]`.
-- **Evidence:** `[Tested]` across warm/scratch text, events, and ImageNette.
+- **Evidence:** `[Tested]` across warm/scratch text and ImageNette.
 
 <details>
 <summary>Math & Literature Provenance (Pillai's Trace + Object-Clustered Shrinkage)</summary>
@@ -142,7 +141,7 @@ Every multi-view SSL objective pulls augmented views together while blocking two
   - **Never lower `p` to calm small-batch noise** — lowering `p` disables anti-collapse and triggers total rank-1 collapse (`5.1%`). Adjust the **floor**, not `p`.
   - **Avoid `BatchNorm` on scratch small-batch `B=32`** (it collapses directionally; switch to `LayerNorm`).
   - **2nd-order only → check raw k-NN:** On images (`floor=1/D`), `CC-PR` lags `SIGReg` on raw cosine k-NN (`82.47%` vs. `88.87%`), **but train-fitted z-scoring + 2-crop augmentation-noise whitening (`C_w`) recovers `+6.64 pp` to `89.11%`** without retraining.
-- **Evidence:** `[Tested]` on text & events (strongest per-regime numbers used `inv_min_bd`, `inv_sqrt_bd`, or `0.01`; shipped default `"exact_b1"` tested on warm/scratch text and events); images tested with `1/D` & `0.01` floors (`1/(B−1)` on images and wide-`D` images are `[Extrapolated]`).
+- **Evidence:** `[Tested]` on text (strongest per-regime numbers used `inv_min_bd`, `inv_sqrt_bd`, or `0.01`; shipped default `"exact_b1"` tested on warm/scratch text); images tested with `1/D` & `0.01` floors (`1/(B−1)` on images and wide-`D` images are `[Extrapolated]`).
 
 <details>
 <summary>Math & Literature Provenance (Sharpe 2026 + FroSSL / Rényi-2 Connection)</summary>
@@ -161,8 +160,8 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 - **Why it helps fast iteration:**
   - **Matches `SIGReg` (`λ=0.02`, official minimal-example default) on 400-epoch `ImageNette` with zero `λ`:** `90.75%` vs. `91.02%` frozen L2 (`-0.27 pp`, 95% CI `[-0.80, +0.27]`), `90.88%` vs. `90.55%` SGD, `89.27%` vs. `88.87%` raw k-NN (`last4`), and `91.18%` MLP probe.
   - **Fast and scales linearly in width `D`:** `~1.6–3.6 ms/step`, `0.06%` clipping, zero patch-norm outlier spikes (`0 / 3,925` images `>3×`).
-- **Watch-outs:** **Do not use as a text or small-batch default.** In our multi-view implementation, it dropped to `24.67%` (`BN`) / `17.66%` (`LN`) on warm text and suffered full backbone collapse on small-batch scratch text (`RankMe = 6.0`) — even with `0%` negative batches. Consistent with a failure mode analyzed in Zhao et al. (`arXiv:2610.10299`), where view-specific nuisance can satisfy the Gaussian test more cheaply than semantic alignment. Also keep the U-statistic **unclamped** (negative finite-sample values are valid realizations of the unbiased estimator under independent samples; `20.5%` on events caused no instability).
-- **Evidence:** `[Tested]` on ImageNette, warm/scratch text, and events.
+- **Watch-outs:** **Do not use as a text or small-batch default.** In our multi-view implementation, it dropped to `24.67%` (`BN`) / `17.66%` (`LN`) on warm text and suffered full backbone collapse on small-batch scratch text (`RankMe = 6.0`) — even with `0%` negative batches. Consistent with a failure mode analyzed in Zhao et al. (`arXiv:2610.10299`), where view-specific nuisance can satisfy the Gaussian test more cheaply than semantic alignment. Also keep the U-statistic **unclamped** (negative finite-sample values are valid realizations of the unbiased estimator under independent samples).
+- **Evidence:** `[Tested]` on ImageNette and warm/scratch text.
 
 <details>
 <summary>Math & Literature Provenance (Zhao et al., arXiv:2610.10299)</summary>
@@ -196,7 +195,7 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 - **What it is:** Same spherical log-ratio skeleton as `Spherical log-SWD`, but replaces sorted 1D quantile matching (`SWD²`) with an off-diagonal 1D **Epps–Pulley characteristic-function test** (`EP_unb`, clamped $\ge 0$ per view) on $\sqrt{D}\,S^{D-1}$. Closely related to **SPHERE-JEPA / SUSReg** (`arXiv:2605.26900`) and **PolarReg** (`arXiv:2611.31216`), differing via log-ratio coupling rather than additive `λ`.
 - **How it differs from `Spherical log-SWD` (when to pick which):**
   - **Prefer `Spherical log-SIGReg`** when you care about **raw cosine k-NN on balanced images** (`88.20%` vs. `86.57%` on `ImageNette`; `80.55%` L2 & `73.25%` k-NN on `Galaxy10`, `0/4` dips) or `10k` warm-start `BN` stability (`38.51%`).
-  - **Prefer `Spherical log-SWD`** on **long from-scratch `LayerNorm` runs (`20k` steps)**, where `Spherical log-SWD` led counterfactual accuracy by **`+4.2` to `+4.7 pp`** (`Spherical log-SIGReg` compressed backbone rank more strongly, and on images/events its per-view `EP_unb` clamp fired on `34–58%` / `69–90%` of views).
+  - **Prefer `Spherical log-SWD`** on **long from-scratch `LayerNorm` runs (`20k` steps)**, where `Spherical log-SWD` led counterfactual accuracy by **`+4.2` to `+4.7 pp`** (`Spherical log-SIGReg` compressed backbone rank more strongly, and on images its per-view `EP_unb` clamp fired on `34–58%` of views).
 - **Watch-out:** Same initialization sensitivity for `p`: lowering `p` from `0.5 → 0.25` lifts scratch `BN` text (`8.6% → 14.3%`) while hurting warm-start `BN` by `-4.0 pp`. Collapses on scratch `BN B=32` (`RankMe = 10.0`).
 
 ### Whitened / Spectral k-NN Readouts → [**`Log-Det SNR`**](docs/losses/logdet-snr.md) (Wilks' $\Lambda$ + Cluster LW) `[Our formulation | Tested]`
@@ -204,7 +203,7 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 - **Why:** Unlike bounded `MMSE-LW`, `Log-Det SNR` continues rewarding high-SNR directions logarithmically (edging `MMSE-LW` on warm `BN` text `39.99%` vs. `39.27%`). On images, its raw k-NN looked poor (`83.11%`), **yet train-fitted $C_w$ / PCA whitening lifted it by `+5.30 pp` to `88.41%`**, flipping it cleanly ahead of `MMSE-LW` (`86.80%`). Watch gradient clipping (`11.2%` on images) and `>3×` pre-LN patch outliers.
 
 ### Deterministic Higher-Order Spread (Moderate `BN` Batch `B ≤ 256`) → [**`Angular Log-MMD`**](docs/losses/angular-log-mmd.md) (`t = 2/3`) `[Our formulation | Tested]`
-- **When to switch:** You want deterministic, slice-free higher-order angular uniformity on `BatchNorm` at `B ≤ 256` (`38.64%` warm `BN B=128`, `35.76%` warm `BN B=32`, `99.15%` Event core F1). Uses the Wang & Isola (`2020`) Gaussian kernel with `t = 2/3` and exact closed-form uniform baseline subtraction (`log_eps = 0.01`). Avoid under `LayerNorm` (`-5.5` to `-11 pp` vs. `CC-PR LN`).
+- **When to switch:** You want deterministic, slice-free higher-order angular uniformity on `BatchNorm` at `B ≤ 256` (`38.64%` warm `BN B=128`, `35.76%` warm `BN B=32`). Uses the Wang & Isola (`2020`) Gaussian kernel with `t = 2/3` and exact closed-form uniform baseline subtraction (`log_eps = 0.01`). Avoid under `LayerNorm` (`-5.5` to `-11 pp` vs. `CC-PR LN`).
 
 ### Outside Multi-View Invariance (No Clean Augmentations or Clean Negatives Available)
 - **Augmentations distort target semantics** *(common in video, world models, medical/raw time series, or fine-grained spatial tasks)*: Use **masked/future latent prediction (`I-JEPA`, `V-JEPA`, `LeWorldModel` [`arXiv:2603.19312`])** or **masked reconstruction (`MAE`)** instead of multi-view invariance. `[Paper | Extrapolated]`
@@ -216,7 +215,7 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 
 1. **Eight views of one example are still one example (small-batch covariance degeneracy):** If `B = 32` distinct objects with `V = 8` crops enter a `D = 256` projector, an unshrunk **MMSE/Pillai** covariance loss approaches a near-constant with negligible learning signal (`3.2%`, while unshrunk log-det diverges instead) without throwing a `NaN`. *Check:* compare `B × V` and `B` against `D`; use cluster shrinkage (`MMSE-LW`), spherical `CC-PR`, or shrink `D`.
 2. **A healthy projector can send conflicting gradients back into the encoder (`BN` vs. `LN`):** Under `LayerNorm`, `SIGReg` variants looked fine on projector metrics yet sent updates that locally *worsened* view agreement at backbone Layer 12 (negative invariance descent $S_{\text{inv}} = 1 + \rho c < 0$, costing `8–15.6 pp`). *Check:* always verify `BN` vs. `LN` explicitly, or log top-layer invariance descent $S_{\text{inv}}$.
-3. **High effective rank (`RankMe`) and `99.9%` view retrieval can still hide semantic damage:** On 400-ep images, `MMSE-LW` hit `RankMe = 246/256` while trailing `SIGReg` (`64/256`) by `2 pp`. On 5k Event streams, `MMSE-LW` hit `99.93%` view retrieval while final-layer rare-factor F1 fell from `99.0%` (`random_init`) to `42.3%` — while **Layer 2 degraded far less (`95.3%` aggregate compositional F1; layer-matched `random_init` at L2 not archived)**. *Check:* always log `random_init`, classical controls, and intermediate layers (`L2/L6`, `L3/L6/L9/L12`).
+3. **High effective rank (`RankMe`) and early-layer leads do not guarantee final-layer superiority:** On 400-ep images, `MMSE-LW` hit `RankMe = 246/256` and led `SIGReg` at `L3`/`L6` (`+2.75 pp` at `L3`), yet plateaued from `L9 → L12` (`+0.27 pp` vs. `+2.50 pp`) and finished `2.00 pp` behind `SIGReg` (`RankMe = 64/256`). *Check:* always log `random_init`, classical controls, and intermediate layers (`L3/L6/L9/L12`, `L4/L8/L12`).
 4. **Raw evaluation metrics can misrank healthy encoders:**
    - **Same-register lexical trap:** Untrained `BERT-small` scored **`27.4%`** on same-style text retrieval — beating healthy trained encoders (`18–20%`) and tricking naive dev selection into picking rank-1 collapsed checkpoints. Always validate cross-style/cross-register or gate dev selection by rank.
    - **k-NN & attention-sink traps:** Train-fitted z-scoring / 2-crop $C_w$ whitening lifted `CC-PR` image k-NN by **`+6.64 pp`** (`82.5% → 89.1%`) and `Log-Det SNR` by **`+5.30 pp`** (`83.1% → 88.4%`) without retraining. On two tested pre-RMSNorm causal `Qwen3` models, token-0 attention sinks took `94%–99.9%` of energy; dropping token 0 gained `+14.9–27.6 pp` over raw mean, and per-channel z-scoring of plain mean added another `+3.5–8.2 pp` while staying safe post-RMSNorm.
@@ -229,7 +228,7 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 
 Before trusting a new SSL run, log:
 1. **`random_init` + simple classical baseline** on the *actual* downstream task and readout.
-2. **Intermediate layers** (`L3/L6/L9/L12` or `L2/L4/L6`) — not just the final layer.
+2. **Intermediate layers** (`L3/L6/L9/L12` on ViT, `L4/L8/L12` on BERT) — not just the final layer.
 3. **Effective rank (`RankMe` / centered `PR`) + projector norm `‖z‖`** (treat sudden collapse OR near-`D` saturation as a prompt to inspect downstream metrics).
 4. **Train-fitted feature standardization (`z-score` / $C_w$ whitening)** alongside raw cosine k-NN.
 5. **Loss-specific health telemetry:** `alpha_lw` & Cholesky retries (for covariance losses), per-view EP zero-clamp rate (for `Spherical log-SIGReg`), radial gradient fraction (when testing Euclidean/hybrid losses), and pre-LN patch/token norm max-to-median ratios.
@@ -314,6 +313,6 @@ pytest tests/
 
 ---
 
-*Reproducing our benchmarks? See **[`benchmarks/README.md`](benchmarks/README.md)** for the isolated benchmark suite across Events ([`aionoscope-fsm`](https://github.com/langotime/aionoscope-fsm)), Images (`ImageNette`, `Galaxy10 DECaLS`, and frozen readout forensics), and Multi-View Text.*
+*Reproducing our benchmarks? See **[`benchmarks/README.md`](benchmarks/README.md)** for the isolated benchmark suite and CPU embedding bank across Images (`ImageNette`, `Galaxy10 DECaLS`, and frozen readout forensics) and Multi-View Text.*
 
 *Using an AI research or coding agent? Load **[`SKILL.md`](SKILL.md)** as a thin routing skill — it points agents directly to each loss's deep-dive page in [`docs/losses/`](docs/losses/) (each with a collapsible **Agent Implementation & Debugging Notes** checklist) and enforces per-loss precision and scientific-honesty guardrails.*
