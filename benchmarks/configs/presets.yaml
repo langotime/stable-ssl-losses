@@ -1,6 +1,38 @@
-# Neutral, self-contained benchmark presets mapping directly to published README claims.
+# Match loss anchors to global crops in new runs. Original presets remain available for replay.
 
 vision:
+  global-anchors:
+    description: "ImageNette, four global crops. Use the four global views for alignment."
+    runs:
+      - name: "vision-sigreg-g4-s42"
+        kwargs: &vision_g4 { dataset_name: "imagenette", n_views: 4, epochs: 400, batch_size: 256, seed: 42, loss_name: "sigreg", loss_kwargs: { n_global: 4, num_slices: 4096 } }
+      - name: "vision-visreg-g4-s42"
+        kwargs: { <<: *vision_g4, loss_name: "visreg", loss_kwargs: { n_global: 4, num_slices: 4096 } }
+      - name: "vision-cc-pr-g4-s42"
+        kwargs: { <<: *vision_g4, loss_name: "cc_pr", loss_kwargs: { n_global: 4 } }
+      - name: "vision-spherical-log-swd-g4-s42"
+        kwargs: { <<: *vision_g4, loss_name: "spherical_log_swd", loss_kwargs: { n_global: 4, num_slices: 4096 } }
+      - name: "vision-spherical-log-sigreg-g4-s42"
+        kwargs: { <<: *vision_g4, loss_name: "spherical_log_sigreg", loss_kwargs: { n_global: 4, num_slices: 4096 } }
+      - name: "vision-angular-log-mmd-g4-s42"
+        kwargs: { <<: *vision_g4, loss_name: "angular_log_mmd", loss_kwargs: { n_global: 4 } }
+
+  two-anchors:
+    description: "Ablation on the same four global crops. Use the first two views for alignment."
+    runs:
+      - name: "vision-sigreg-g2-s42"
+        kwargs: { <<: *vision_g4, loss_name: "sigreg", loss_kwargs: { n_global: 2, num_slices: 4096 } }
+      - name: "vision-visreg-g2-s42"
+        kwargs: { <<: *vision_g4, loss_name: "visreg", loss_kwargs: { n_global: 2, num_slices: 4096 } }
+      - name: "vision-cc-pr-g2-s42"
+        kwargs: { <<: *vision_g4, loss_name: "cc_pr", loss_kwargs: { n_global: 2 } }
+      - name: "vision-spherical-log-swd-g2-s42"
+        kwargs: { <<: *vision_g4, loss_name: "spherical_log_swd", loss_kwargs: { n_global: 2, num_slices: 4096 } }
+      - name: "vision-spherical-log-sigreg-g2-s42"
+        kwargs: { <<: *vision_g4, loss_name: "spherical_log_sigreg", loss_kwargs: { n_global: 2, num_slices: 4096 } }
+      - name: "vision-angular-log-mmd-g2-s42"
+        kwargs: { <<: *vision_g4, loss_name: "angular_log_mmd", loss_kwargs: { n_global: 2 } }
+
   imagenette-400ep:
     description: "400-epoch ViT-S/8 (128px, V=4, B=256) balanced ImageNette pretraining + readout forensics."
     estimated_compute: "~55 min per arm/seed on 1x H100 (~16.5 H100h for full 2-seed matrix)"
@@ -46,6 +78,24 @@ vision:
         kwargs: { dataset_name: "imagenette", loss_name: "random_init", epochs: 0, batch_size: 256, seed: 42 }
 
 text:
+  global-anchors: &text_global_anchors
+    description: "Warm-start BERT-base, two global and six local crops. Use the first two views for alignment."
+    runs:
+      - name: "text-sigreg-g2-s42"
+        kwargs: &text_g2 { model_mode: "warm_base", proj_norm: "batch", n_views: 8, n_global_views: 2, steps: 1000, batch_size: 128, seed: 42, loss_name: "sigreg", loss_kwargs: { n_global: 2 } }
+      - name: "text-visreg-g2-s42"
+        kwargs: { <<: *text_g2, loss_name: "visreg", loss_kwargs: { n_global: 2 } }
+      - name: "text-cc-pr-g2-s42"
+        kwargs: { <<: *text_g2, loss_name: "cc_pr", loss_kwargs: { n_global: 2 } }
+      - name: "text-spherical-log-swd-g2-s42"
+        kwargs: { <<: *text_g2, loss_name: "spherical_log_swd", loss_kwargs: { n_global: 2 } }
+      - name: "text-spherical-log-sigreg-g2-s42"
+        kwargs: { <<: *text_g2, loss_name: "spherical_log_sigreg", loss_kwargs: { n_global: 2 } }
+      - name: "text-angular-log-mmd-g2-s42"
+        kwargs: { <<: *text_g2, loss_name: "angular_log_mmd", loss_kwargs: { n_global: 2 } }
+
+  two-anchors: *text_global_anchors  # The text baseline already has two global crops.
+
   warm-bn-ln:
     description: "Reproduce warm-start BERT-base BN vs LN normalization sensitivity (MMSE-LW invariant vs. historical SIGReg -15.6 pp)."
     estimated_compute: "~5-10 min per arm on 1x GPU"
@@ -61,18 +111,153 @@ text:
         kwargs: { model_mode: "warm_base", loss_name: "historical_sigreg_half_range", loss_kwargs: { lamb: 0.5, num_slices: 1024, n_global: 2 }, proj_norm: "layer", batch_size: 128, steps: 1000, seed: 42 }
 
   scratch-b32-singularity:
-    description: "Reproduce small-batch B*V - 1 <= D covariance singularity (B=32, V=8, D=256): MMSE-LW vs. Unshrunk MMSE vs. CC-PR."
-    estimated_compute: "~3-6 min per arm on 1x GPU"
-    required_downloads: ["langotime/stable-ssl-losses-text (~10 MB)"]
+    description: "From-scratch BERT-small (lr=3e-4, 10% warmup, wd=0.05) small-batch singularity (B=32, V=8, D=256), CC-PR floors, Angular Log-MMD vs Wristband, and InfoNCE baselines."
+    estimated_compute: "~25-30 min total on 1x H100"
+    required_downloads: ["langotime/stable-ssl-losses-text (~1.6 MB)"]
     runs:
-      - name: "text-scratch-b32-mmse-lw-s42"
-        kwargs: { model_mode: "scratch_small", loss_name: "mmse_lw", loss_kwargs: { shrink: true }, proj_norm: "layer", batch_size: 32, steps: 1500, seed: 42 }
-      - name: "text-scratch-b32-unshrunk-mmse-s42"
-        kwargs: { model_mode: "scratch_small", loss_name: "mmse_lw", loss_kwargs: { shrink: false }, proj_norm: "layer", batch_size: 32, steps: 1500, seed: 42 }
-      - name: "text-scratch-b32-ccpr-exact-b1-s42"
-        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "exact_b1" }, proj_norm: "layer", batch_size: 32, steps: 1500, seed: 42 }
-      - name: "text-scratch-b32-shared-gauss-s42"
-        kwargs: { model_mode: "scratch_small", loss_name: "shared_gaussianization", proj_norm: "layer", batch_size: 32, steps: 1500, seed: 42 }
+      # Small-batch covariance singularity & core objectives (B=32, V=8, D=256, LN, 2000 steps)
+      - name: "scratch-b32-mmse-lw-ln-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "mmse_lw", loss_kwargs: { shrink: true }, proj_norm: "layer", batch_size: 32, steps: 2000, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "scratch-b32-unshrunk-mmse-ln-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "mmse_lw", loss_kwargs: { shrink: false }, proj_norm: "layer", batch_size: 32, steps: 2000, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "scratch-b32-logdet-snr-ln-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "logdet_snr", proj_norm: "layer", batch_size: 32, steps: 2000, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "scratch-b32-shared-gauss-ln-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "shared_gaussianization", proj_norm: "layer", batch_size: 32, steps: 2000, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "scratch-b32-sigreg-hist-ln-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "historical_sigreg_half_range", loss_kwargs: { lamb: 0.5, num_slices: 1024, n_global: 2 }, proj_norm: "layer", batch_size: 32, steps: 2000, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      # CC-PR floor regimes at B=32 < D=256 (LN, 2000 steps)
+      - name: "scratch-b32-ccpr-exact-b1-ln-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "exact_b1" }, proj_norm: "layer", batch_size: 32, steps: 2000, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "scratch-b32-ccpr-inv-sqrt-bd-ln-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "inv_sqrt_bd" }, proj_norm: "layer", batch_size: 32, steps: 2000, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "scratch-b32-ccpr-inv-min-bd-ln-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "inv_min_bd" }, proj_norm: "layer", batch_size: 32, steps: 2000, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "scratch-b32-ccpr-const-tan-bd-ln-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "const_tan_bd" }, proj_norm: "layer", batch_size: 32, steps: 2000, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "scratch-b32-ccpr-inv-d-ln-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "inv_d" }, proj_norm: "layer", batch_size: 32, steps: 2000, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "scratch-b32-ccpr-c0p01-ln-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: 0.01 }, proj_norm: "layer", batch_size: 32, steps: 2000, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      # Angular Log-MMD vs 5-image Wristband (from-scratch BN vs LN, B=128, 1500 steps)
+      - name: "scratch-b128-ang-mmd-bn-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "angular_log_mmd", proj_norm: "batch", batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "scratch-b128-ang-mmd-ln-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "angular_log_mmd", proj_norm: "layer", batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "scratch-b128-wristband-bn-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "full_wristband_ref", proj_norm: "batch", batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "scratch-b128-wristband-ln-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "full_wristband_ref", proj_norm: "layer", batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      # InfoNCE contrastive reference (covers 10/10 losses in the embedding bank)
+      - name: "scratch-b32-infonce-ln-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "infonce", loss_kwargs: { temperature: 0.1 }, proj_norm: "layer", batch_size: 32, steps: 2000, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "scratch-b128-infonce-bn-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "infonce", loss_kwargs: { temperature: 0.1 }, proj_norm: "batch", batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "warm-b128-infonce-bn-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "infonce", loss_kwargs: { temperature: 0.1 }, proj_norm: "batch", batch_size: 128, steps: 1000, seed: 42 }
+      - name: "warm-b128-infonce-ln-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "infonce", loss_kwargs: { temperature: 0.1 }, proj_norm: "layer", batch_size: 128, steps: 1000, seed: 42 }
+
+  ccpr-width-batch-scaling:
+    description: "CC-PR width (D=64/256/1024) x batch-size (B=32/128/512) x norm (BN/LN) x floor (inv_d vs 0.01 vs exact_b1) scaling sweep on from-scratch BERT-small."
+    estimated_compute: "~20-25 min total on 1x H100"
+    required_downloads: ["langotime/stable-ssl-losses-text (~1.6 MB)"]
+    runs:
+      # Width scaling at B=128 LN: inv_d stalls at D=1024 while 0.01 / exact_b1 stay healthy
+      - name: "ln-d64-b128-inv-d-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "inv_d" }, proj_norm: "layer", proj_out_dim: 64, batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "ln-d256-b128-inv-d-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "inv_d" }, proj_norm: "layer", proj_out_dim: 256, batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "ln-d1024-b128-inv-d-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "inv_d" }, proj_norm: "layer", proj_out_dim: 1024, batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "ln-d64-b128-c0p01-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: 0.01 }, proj_norm: "layer", proj_out_dim: 64, batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "ln-d256-b128-c0p01-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: 0.01 }, proj_norm: "layer", proj_out_dim: 256, batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "ln-d1024-b128-c0p01-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: 0.01 }, proj_norm: "layer", proj_out_dim: 1024, batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "ln-d1024-b128-exact-b1-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "exact_b1" }, proj_norm: "layer", proj_out_dim: 1024, batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      # Extreme D/B = 32 (D=1024, B=32) vs large batch B=512
+      - name: "ln-d1024-b32-inv-d-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "inv_d" }, proj_norm: "layer", proj_out_dim: 1024, batch_size: 32, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "ln-d1024-b32-c0p01-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: 0.01 }, proj_norm: "layer", proj_out_dim: 1024, batch_size: 32, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "ln-d1024-b32-exact-b1-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "exact_b1" }, proj_norm: "layer", proj_out_dim: 1024, batch_size: 32, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "ln-d1024-b512-inv-d-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "inv_d" }, proj_norm: "layer", proj_out_dim: 1024, batch_size: 512, steps: 1000, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "ln-d1024-b512-c0p01-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: 0.01 }, proj_norm: "layer", proj_out_dim: 1024, batch_size: 512, steps: 1000, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      # BN controls (small-batch BN collapse at B=32 vs healthy B=128)
+      - name: "bn-d256-b128-inv-d-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "inv_d" }, proj_norm: "batch", proj_out_dim: 256, batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "bn-d256-b32-inv-d-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "inv_d" }, proj_norm: "batch", proj_out_dim: 256, batch_size: 32, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "bn-d1024-b128-inv-d-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "inv_d" }, proj_norm: "batch", proj_out_dim: 1024, batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "bn-d64-b128-inv-d-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "inv_d" }, proj_norm: "batch", proj_out_dim: 64, batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+
+  spherical-p-flip-warm:
+    description: "Warm-start BERT-base BN B=128 sweep over p in {0.15, 0.25, 0.5} for Spherical log-SWD and Spherical log-SIGReg (2 seeds)."
+    estimated_compute: "~25 min total on 1x H100"
+    required_downloads: ["google-bert/bert-base-uncased", "langotime/stable-ssl-losses-text (~1.6 MB)"]
+    runs:
+      - name: "warm-swd-p0p15-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "spherical_log_swd", loss_kwargs: { p: 0.15, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1000, seed: 42 }
+      - name: "warm-swd-p0p15-s43"
+        kwargs: { model_mode: "warm_base", loss_name: "spherical_log_swd", loss_kwargs: { p: 0.15, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1000, seed: 43 }
+      - name: "warm-swd-p0p25-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "spherical_log_swd", loss_kwargs: { p: 0.25, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1000, seed: 42 }
+      - name: "warm-swd-p0p25-s43"
+        kwargs: { model_mode: "warm_base", loss_name: "spherical_log_swd", loss_kwargs: { p: 0.25, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1000, seed: 43 }
+      - name: "warm-swd-p0p5-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "spherical_log_swd", loss_kwargs: { p: 0.5, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1000, seed: 42 }
+      - name: "warm-swd-p0p5-s43"
+        kwargs: { model_mode: "warm_base", loss_name: "spherical_log_swd", loss_kwargs: { p: 0.5, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1000, seed: 43 }
+      - name: "warm-sigreg-p0p15-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "spherical_log_sigreg", loss_kwargs: { p: 0.15, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1000, seed: 42 }
+      - name: "warm-sigreg-p0p15-s43"
+        kwargs: { model_mode: "warm_base", loss_name: "spherical_log_sigreg", loss_kwargs: { p: 0.15, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1000, seed: 43 }
+      - name: "warm-sigreg-p0p25-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "spherical_log_sigreg", loss_kwargs: { p: 0.25, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1000, seed: 42 }
+      - name: "warm-sigreg-p0p25-s43"
+        kwargs: { model_mode: "warm_base", loss_name: "spherical_log_sigreg", loss_kwargs: { p: 0.25, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1000, seed: 43 }
+      - name: "warm-sigreg-p0p5-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "spherical_log_sigreg", loss_kwargs: { p: 0.5, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1000, seed: 42 }
+      - name: "warm-sigreg-p0p5-s43"
+        kwargs: { model_mode: "warm_base", loss_name: "spherical_log_sigreg", loss_kwargs: { p: 0.5, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1000, seed: 43 }
+
+  spherical-p-flip-scratch:
+    description: "From-scratch BERT-small BN B=128 sweep over p in {0.15, 0.25, 0.5} for Spherical log-SWD and Spherical log-SIGReg (2 seeds, lr=3e-4)."
+    estimated_compute: "~25 min total on 1x H100"
+    required_downloads: ["langotime/stable-ssl-losses-text (~1.6 MB)"]
+    runs:
+      - name: "scratch-swd-p0p15-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "spherical_log_swd", loss_kwargs: { p: 0.15, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "scratch-swd-p0p15-s43"
+        kwargs: { model_mode: "scratch_small", loss_name: "spherical_log_swd", loss_kwargs: { p: 0.15, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 43 }
+      - name: "scratch-swd-p0p25-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "spherical_log_swd", loss_kwargs: { p: 0.25, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "scratch-swd-p0p25-s43"
+        kwargs: { model_mode: "scratch_small", loss_name: "spherical_log_swd", loss_kwargs: { p: 0.25, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 43 }
+      - name: "scratch-swd-p0p5-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "spherical_log_swd", loss_kwargs: { p: 0.5, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "scratch-swd-p0p5-s43"
+        kwargs: { model_mode: "scratch_small", loss_name: "spherical_log_swd", loss_kwargs: { p: 0.5, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 43 }
+      - name: "scratch-sigreg-p0p15-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "spherical_log_sigreg", loss_kwargs: { p: 0.15, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "scratch-sigreg-p0p15-s43"
+        kwargs: { model_mode: "scratch_small", loss_name: "spherical_log_sigreg", loss_kwargs: { p: 0.15, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 43 }
+      - name: "scratch-sigreg-p0p25-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "spherical_log_sigreg", loss_kwargs: { p: 0.25, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "scratch-sigreg-p0p25-s43"
+        kwargs: { model_mode: "scratch_small", loss_name: "spherical_log_sigreg", loss_kwargs: { p: 0.25, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 43 }
+      - name: "scratch-sigreg-p0p5-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "spherical_log_sigreg", loss_kwargs: { p: 0.5, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
+      - name: "scratch-sigreg-p0p5-s43"
+        kwargs: { model_mode: "scratch_small", loss_name: "spherical_log_sigreg", loss_kwargs: { p: 0.5, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 43 }
 
   paramfree-sweep:
     description: "Clean public sweep across parameter-free & Gaussian SSL losses on warm-start (B=128 BN/LN) and small-batch scratch singularity (B=32 LN)."

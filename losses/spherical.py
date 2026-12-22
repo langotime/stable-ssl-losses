@@ -1,15 +1,14 @@
-"""Family 2 — Spherical log-coupled anti-collapse losses (zero radial gradient).
+"""Family 2 — Spherical log-coupled anti-collapse losses.
 
-Every loss in this module projects embeddings onto the unit hypersphere
-``||u|| = 1`` before computing the objective, so per-sample radial gradients are
-identically zero and alignment cannot shrink norms toward zero. Alignment and
-spread are coupled in log space (``-log(I_inv) + p * mean_v log(R_v + floor)``),
+Above the normalization floor, each embedding projects onto the unit hypersphere
+``||u|| = 1`` and per-sample radial gradients vanish wherever differentiable. Alignment and
+spread are coupled in log space (``-log(max(I_inv, 1e-6)) + p * mean_v log(R_v + floor)``),
 eliminating unit-dependent additive ``lambda`` tuning.
 
 Implements:
   - ``CCPRLoss``              [Adapted]: Coherence Capital / batch-PR (FroSSL lineage)
   - ``SphericalLogSWDLoss``   [Our formulation]: Log-coupled 1D Sliced-Wasserstein on S^{D-1}
-  - ``SphericalLogSIGRegLoss``[Our formulation]: Log-coupled unbiased Epps-Pulley on S^{D-1}
+  - ``SphericalLogSIGRegLoss``[Our formulation]: Log-coupled clipped Epps-Pulley on S^{D-1}
   - ``AngularLogMMDLoss``     [Our formulation]: Deterministic Wang-Isola (t=2/3) Gaussian
     kernel MMD^2 on S^{D-1} with exact closed-form ``_0F_1`` uniform baseline
 """
@@ -25,6 +24,8 @@ from torch import nn
 from ._common import (
     autocast_device_type,
     compiler_disable,
+    ep_quadrature,
+    ep_u_statistic,
     sliced_wasserstein_2,
     spherical_positive_coherence,
     validate_views,
@@ -40,11 +41,13 @@ VALID_CC_FLOOR_MODES: tuple[str, ...] = (
 
 
 def resolve_cc_floor(floor: float | str, *, batch_size: int, dim: int) -> float:
-    """Resolve the additive floor ``f`` for ``CCPRLoss`` given batch size ``B`` and width ``D``.
+    """Resolve the ``CCPRLoss`` floor for ``batch_size >= 2`` and ``dim >= 1``.
 
     Modes:
-      - ``"exact_b1"``:     ``1 / (B - 1)`` — exact uncentered batch-PR / FroSSL form
-        ``M_2 + 1/(B-1) = (B/(B-1)) ||C_hat||_F^2`` (recommended default).
+      - ``"exact_b1"``:     ``1 / (B - 1)`` — exact uncentered batch-PR / FroSSL form for unit rows
+        ``M_2 + 1/(B-1) = (B/(B-1)) ||C_hat||_F^2`` for C_hat = U.T @ U / B.
+        Below the normalization floor rows can be shorter. The additive floor
+        stays fixed even though it no longer restores the exact diagonal.
       - ``"inv_min_bd"``:   ``1 / min(B, D)`` — strong damping when ``B < D``.
       - ``"inv_sqrt_bd"``:  ``1 / sqrt(B * D)`` — balanced isotropic noise scale.
       - ``"const_tan_bd"``: ``max(1/D, 2/sqrt(B*D) - 1/D)`` — conservative drop-in upgrade.
@@ -76,14 +79,13 @@ def resolve_cc_floor(floor: float | str, *, batch_size: int, dim: int) -> float:
 
 
 def _unbiased_m2_per_view(z_hat: torch.Tensor) -> torch.Tensor:
-    """Exact unbiased nematic 2nd moment ``M_2 = mean_{i != j} <u_i, u_j>^2`` in ``O(V B D min(B, D))``."""
-    n_views, bsz, dim = z_hat.shape
+    """Off-diagonal moment (unbiased for iid rows) ``M_2 = mean_{i != j} <u_i, u_j>^2`` in ``O(V B D min(B, D))``."""
+    _, bsz, dim = z_hat.shape
+    mask_off = ~torch.eye(bsz, device=z_hat.device, dtype=torch.bool) if bsz <= dim else None
     terms = []
-    for v in range(n_views):
-        zv = z_hat[v]
-        if bsz <= dim:
+    for zv in z_hat:
+        if mask_off is not None:
             gram = zv @ zv.T
-            mask_off = ~torch.eye(bsz, device=zv.device, dtype=torch.bool)
             terms.append((gram[mask_off].square().sum() / float(bsz * (bsz - 1))).clamp_min(0.0))
         else:
             cov = zv.T @ zv
@@ -100,22 +102,20 @@ class CCPRLoss(nn.Module):
     https://coherence.greenloom.org/papers/the-platonic-manifold.pdf; upstream repo:
     https://github.com/project-89/platonic-manifolds) to multi-view SSL.
     Sharpe's Coherence Capital uses the full spectral participation ratio (including
-    diagonal terms), which corresponds up to constants to ``floor="exact_b1"``
+    diagonal terms), which for unit rows corresponds up to constants to ``floor="exact_b1"``
     (``1 / (B - 1)``), connecting algebraically to FroSSL / 2nd-order matrix Renyi entropy:
       - Related official repo (FroSSL, ECCV 2024): https://github.com/OFSkean/frossl
       - FroSSL paper: https://arxiv.org/abs/2310.02903
 
     Objective (``fp32``, deterministic, ``O(V B D min(B, D))``):
-      ``L = -log(I_inv) + p * mean_v log(M2_unb(u_v) + floor)``
+      ``L = -log(max(I_inv, 1e-6)) + p * mean_v log(M2_unb(u_v) + floor)``
 
     What we changed & why (hyperparameters removed):
       - Extended Sharpe (2026) to multi-view SSL using self-excluded spherical
         positive coherence ``I_inv`` and per-view log coupling, replacing additive
         ``lambda`` sweeps with a fixed exponent ``p = 0.5`` and analytical floor.
-      - Note: log coupling is scale-invariant only when ``M2_unb >> floor``; near
-        isotropy, ``floor`` sets the local effective weight ``p * I_inv / (M2 + floor)``.
-        Using ``exact_b1`` (or other batch-aware floors) stabilizes gradient scaling
-        for ``B < D`` without lowering ``p`` (which weakens the collapse barrier).
+      - Each view's spread weight is capped at p / (V * floor). A batch-aware
+        floor damps the weight near isotropy without lowering p.
 
     Recommended for:
       - Wide projectors (``D >= 1024``), unknown domains, cheapest deterministic baseline,
@@ -178,7 +178,7 @@ class SphericalLogSWDLoss(nn.Module):
       - VISReg paper: https://arxiv.org/abs/2606.02572
 
     Objective (``fp32``, ``O(V B D M + V M B log B)``, no additive ``lambda``):
-      ``L = -log(I_inv) + p * mean_v log(SWD^2(sqrt(D) * u_v) + log_eps)``
+      ``L = -log(max(I_inv, 1e-6)) + p * mean_v log(SWD^2(sqrt(D) * u_v) + log_eps)``
 
     What we changed & why (hyperparameters removed):
       - Compared to Euclidean VISReg (4 weights: ``lamb``, ``scale_weight``,
@@ -253,17 +253,18 @@ class SphericalLogSWDLoss(nn.Module):
 
 
 class SphericalLogSIGRegLoss(nn.Module):
-    """Spherical log-SIGReg: log-coupled unbiased Epps-Pulley test on ``sqrt(D) * S^{D-1}``.
+    """Spherical log-SIGReg: log-coupled clipped Epps-Pulley test on ``sqrt(D) * S^{D-1}``.
 
     Provenance: ``[Our formulation]`` combining self-excluded spherical positive coherence
     with an off-diagonal unbiased U-statistic Epps-Pulley characteristic-function test
-    on ``[0, t_max]`` in log space.
+    on ``[0, t_max]``. Only the raw estimate is unbiased under iid sampling.
+    Clamp after averaging the weighted slices, before taking the logarithm.
       - Related official repo (LeJEPA / SIGReg): https://github.com/galilai-group/lejepa
       - Related papers: Balestriero & LeCun (arXiv:2511.08544), SPHERE-JEPA (arXiv:2605.26900),
         PolarReg (arXiv:2611.31216).
 
     Objective (``fp32``, ``O(V B D M + V B M K)``, no additive ``lambda``):
-      ``L = -log(I_inv) + p * mean_v log(max(EP_unb(sqrt(D) * u_v), 0) + log_eps)``
+      ``L = -log(max(I_inv, 1e-6)) + p * mean_v log(max(EP_unb(sqrt(D) * u_v), 0) + log_eps)``
 
     What we changed & why (hyperparameters removed):
       - Compared to official SIGReg (Euclidean MSE + ``B``-scaled plug-in EP + ``lamb``),
@@ -304,13 +305,9 @@ class SphericalLogSIGRegLoss(nn.Module):
     def _build_quadrature(
         self, *, device: torch.device | None
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        t = torch.linspace(0.0, self.t_max, self.num_knots, device=device, dtype=torch.float32)
-        dt = self.t_max / max(self.num_knots - 1, 1)
-        trap = torch.full((self.num_knots,), dt, device=device, dtype=torch.float32)
-        trap[0] *= 0.5
-        trap[-1] *= 0.5
-        phi = torch.exp(-0.5 * t.square())
-        return t, phi, trap * phi
+        return ep_quadrature(
+            self.num_knots, self.t_max, symmetric=False, dtype=torch.float32, device=device
+        )
 
     def _get_quadrature(
         self, device: torch.device
@@ -329,7 +326,7 @@ class SphericalLogSIGRegLoss(nn.Module):
         *,
         generator: torch.Generator | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
-        bsz, dim = zv.shape
+        _, dim = zv.shape
         t, phi, weights = self._get_quadrature(zv.device)
 
         dirs = F.normalize(
@@ -339,12 +336,7 @@ class SphericalLogSIGRegLoss(nn.Module):
             eps=1e-8,
         )
         angles = (zv @ dirs).unsqueeze(-1) * t.view(1, 1, -1)  # (B, M, K)
-        ecf_re = angles.cos().mean(dim=0)
-        ecf_im = angles.sin().mean(dim=0)
-        ecf_sq = ecf_re.square() + ecf_im.square()
-        u2 = (float(bsz) * ecf_sq - 1.0) / float(bsz - 1)
-        phi_row = phi.unsqueeze(0)
-        diff_sq = u2 - 2.0 * ecf_re * phi_row + phi_row.square()
+        diff_sq = ep_u_statistic(angles, phi)
         raw_mean = (diff_sq @ weights).mean()
         was_clamped = (raw_mean.detach() <= 0.0).float()
         return raw_mean.clamp_min(0.0), was_clamped
@@ -391,12 +383,12 @@ class SphericalLogSIGRegLoss(nn.Module):
 
 
 def _spherical_gaussian_uniform_expectation(dim: int, kappa: float) -> float:
-    """Exact ``E_{u,u' ~ Unif(S^{D-1})}[exp(kappa * (<u, u'> - 1))]`` via ``_0F_1(D/2; kappa^2/4)``.
+    """Evaluate the uniform spherical kernel mean exp(-kappa) * 0F1(D/2, kappa²/4).
 
-    For default ``t_kernel = 2/3`` (``kappa = 4/3``) and ``D >= 2``, the series converges to
-    full IEEE-754 ``fp64`` precision in <= 32 terms. Raises ``OverflowError``/``RuntimeError``
-    if a very large ``kappa`` fails to converge within the iteration cap rather than silently
-    returning a truncated value.
+    The even projection moments satisfy M[2m+2] / M[2m] = (2m+1) / (D+2m).
+    This gives the term ratio below after including the exponential factorial.
+
+    Stop at a relative term size of 1e-18. Raise on overflow or nonconvergence.
     """
     if dim < 2:
         raise ValueError(f"Angular Log-MMD requires dim >= 2, got dim={dim}")
@@ -430,7 +422,13 @@ class AngularLogMMDLoss(nn.Module):
     Provenance: ``[Our formulation]`` using the Wang & Isola (ICML 2020) Gaussian
     uniformity kernel ``k(u, u') = exp(-t * ||u - u'||^2)`` at ``t = 2/3`` (``kappa = 4/3``),
     minus the exact closed-form uniform expectation ``exp(-kappa) * _0F_1(D/2; kappa^2/4)``,
-    coupled with spherical positive coherence in log space:
+    coupled with spherical positive coherence in log space.
+
+    On unit rows the raw V-statistic is nonnegative and its expectation for
+    independent uniform rows is (1 - uniform_mean) / B. Below the 1e-6 norm
+    floor, the dot-product form can differ from the distance kernel. For an
+    all-zero view the raw difference is negative and gets clamped before log.
+
       - Related official repo (Alignment & Uniformity, ICML 2020): https://github.com/SsnL/align_uniform
       - Papers: Wang & Isola (arXiv:2005.10242); Parakhin et al. (arXiv:2605.08749).
 
@@ -459,7 +457,7 @@ class AngularLogMMDLoss(nn.Module):
         if not math.isfinite(t_val) or t_val <= 0.0:
             raise ValueError(f"t_kernel must be finite and > 0, got {t_kernel!r}")
         self.p = float(p)
-        self.kappa = 2.0 * t_val  # exp(-t ||u - u'||^2) = exp(2t (<u,u'> - 1))
+        self.kappa = 2.0 * t_val  # Distance and dot-product forms agree on unit rows.
         self.log_eps = float(log_eps)
         self.n_global = n_global
 

@@ -25,35 +25,143 @@
 
 ## 2. Exact Mathematics & Symmetry
 
-Given projected views $Z \in \mathbb{R}^{V \times B \times D}$ ($V \ge 2$, $B \ge 2$) in `float64`, define object centroids $\bar{z}_b = \frac{1}{V}\sum_v z_{v,b}$, grand mean $\bar{z} = \frac{1}{B}\sum_b \bar{z}_b$, within-object residuals $E_{v,b} = z_{v,b} - \bar{z}_b$, within-view covariance $\Sigma_W$, and between-object covariance $S_B$:
+Given projected views $Z \in \mathbb{R}^{V \times B \times D}$ ($V \ge 2$, $B \ge 2$, $D \ge 1$) in `float64`, define object centroids $\bar{z}_b = \frac{1}{V}\sum_v z_{v,b}$, grand mean $\bar{z} = \frac{1}{B}\sum_b \bar{z}_b$, within-object residuals $E_{v,b} = z_{v,b} - \bar{z}_b$ (stacked as rows of $E_b$), within-view covariance $\Sigma_W$, and between-object covariance $S_B$:
 
-$$\Sigma_W = \frac{1}{B(V-1)}\sum_{b=1}^{B}\sum_{v=1}^{V} E_{v,b} E_{v,b}^\top, \qquad S_B = \frac{1}{B}\sum_{b=1}^{B}(\bar{z}_b - \bar{z})(\bar{z}_b - \bar{z})^\top, \qquad \mu_W = \frac{1}{D}\operatorname{tr}(\Sigma_W).$$
+$$\Sigma_W = \frac{1}{B(V-1)}\sum_{b=1}^{B}\sum_{v=1}^{V} E_{v,b} E_{v,b}^\top, \qquad S_B = \frac{1}{B}\sum_{b=1}^{B}(\bar{z}_b - \bar{z})(\bar{z}_b - \bar{z})^\top, \qquad \mu_W = \frac{1}{D}\mathrm{tr}(\Sigma_W).$$
 
-### Object-Clustered Ledoit–Wolf Shrinkage (Only on $\Sigma_W$; $S_B$ Never Shrunk)
+### Object-clustered Ledoit–Wolf shrinkage on within-view noise only
 Each object plus its $V$ views forms one statistical cluster with per-object scatter $W_b = \frac{1}{V-1}E_b^\top E_b$. Using the exact $O(B V^2 D)$ Gram identity $\|W_b\|_F^2 = \|E_b E_b^\top\|_F^2 / (V-1)^2$:
 
 $$\hat{\pi}_{\text{cluster}} = \frac{\max\!\big(\frac{1}{B}\sum_b \|W_b\|_F^2 - \|\Sigma_W\|_F^2,\, 0\big)}{B - 1}, \qquad \delta^2 = \max\!\big(\|\Sigma_W\|_F^2 - D\mu_W^2,\, 0\big)$$
 
-$$\alpha_{\text{LW}} = \operatorname{clip}\!\left(\operatorname{sg}\!\left(\frac{\hat{\pi}_{\text{cluster}}}{\delta^2}\right),\, 0,\, 1\right), \qquad \widetilde{\Sigma}_W = (1-\alpha_{\text{LW}})\Sigma_W + \alpha_{\text{LW}}\mu_W I + \varepsilon I, \qquad \widetilde{\Sigma}_T = \widetilde{\Sigma}_W + S_B,$$
+Since $\Sigma_W = \frac{1}{B}\sum_b W_b$, the same quantities in exact arithmetic are
 
-with scale-equivariant floor $\varepsilon = 10^{-12}\max(\mu_W, 10^{-30})$ ($\alpha_{\text{LW}}$ detached; $\mu_W$ kept **differentiable**; `cholesky_ex` retry ladder up to $8\times$). The loss is computed via Cholesky factors $L_W, L_T$ and triangular solve:
+$$\hat{\pi}_{\text{cluster}} = \frac{\sum_b \|W_b-\Sigma_W\|_F^2}{B(B-1)}, \qquad \delta^2 = \|\Sigma_W-\mu_W I\|_F^2.$$
 
-$$\mathcal{L}_{\text{MMSE-LW}} = \frac{1}{D}\operatorname{tr}(\widetilde{\Sigma}_T^{-1}\widetilde{\Sigma}_W) = \frac{1}{D}\|L_T^{-1} L_W\|_F^2 = \frac{1}{D}\sum_{i=1}^{D}\frac{1}{1 + \gamma_i} \in (0, 1],$$
+The first measures variation between objects' noise estimates. The second measures departure from isotropy. The clamps protect against roundoff when subtracting nearly equal terms.
 
-where $\gamma_i \ge 0$ are the generalized eigenvalues of $(S_B, \widetilde{\Sigma}_W)$ — algebraically $1 - \frac{1}{D}V_{\text{Pillai}}$ (**Pillai's trace**, Pillai 1955).
+> **Lean** · [`StableSSL.Covariance.scatter_gram`, `StableSSL.Covariance.lw_dispersion`, `StableSSL.Covariance.lw_delta`](../../lean/StableSSL/Covariance.lean) justify the small Gram computation and both centered formulas.
 
-### Bounded Saturation, Symmetry & Two Distinct Rank Boundaries
+On the regular branch we use
+
+$$\alpha_{\text{LW}} = \mathrm{clip}\left(\mathrm{sg}\left(\frac{\hat{\pi}_{\text{cluster}}}{\delta^2}\right),\, 0,\, 1\right), \qquad \widetilde{\Sigma}_W = (1-\alpha_{\text{LW}})\Sigma_W + \alpha_{\text{LW}}\mu_W I + \varepsilon I, \qquad \widetilde{\Sigma}_T = \widetilde{\Sigma}_W + S_B,$$
+
+with $\alpha_{\text{LW}}$ detached and $\mu_W$ **differentiable**. Set $\alpha_{\text{LW}}=1$ if $\delta^2 \le \max(10^{-24}D\mu_W^2,10^{-60})$ or $\mu_W \le a$, where $a=$ `chol_floor_abs` (default $10^{-30}$). Disabling shrinkage overrides both rules with $\alpha_{\text{LW}}=0$.
+
+The shared Cholesky path starts with $\varepsilon = r\max(\mu_W,a)$, where $r=$ `chol_floor_rel` (default $10^{-12}$). If either Cholesky factorization fails, multiply $r$ by ten and retry both, up to eight retries by default. The last fallback uses $\varepsilon=10^{-4}\max(\mu_W,a)+10^{-6}$. The unshrunk MMSE Woodbury branch uses the same schedule for one reduced Gram factorization.
+
+> **Lean** · [`StableSSL.Covariance.scatter_psd`, `StableSSL.Covariance.regularized_posDef`](../../lean/StableSSL/Covariance.lean) prove that normalized scatters with positive divisors are positive semidefinite and both regularized matrices are positive definite for $0\le\alpha_{\text{LW}}\le1$ and $\varepsilon>0$. Rounding and retries are numerical concerns.
+
+### Shared spectrum
+
+Write $N=\widetilde{\Sigma}_W=L_W L_W^\top$ and $T=\widetilde{\Sigma}_T=L_T L_T^\top$. Both losses use the eigenvalues $\gamma_i$ of $L_W^{-1} S_B L_W^{-\top}$. MMSE-LW computes a triangular solve.
+
+$$\mathcal{L}_{\text{MMSE-LW}} = \frac{1}{D}\mathrm{tr}(\widetilde{\Sigma}_T^{-1}\widetilde{\Sigma}_W) = \frac{1}{D}\|L_T^{-1} L_W\|_F^2 = \frac{1}{D}\sum_{i=1}^{D}\frac{1}{1 + \gamma_i} \in (0, 1],$$
+
+Equivalently, the loss is $1 - \mathrm{tr}(T^{-1} S_B)/D$ by **Pillai's trace** (Pillai 1955). When all object centroids coincide, $S_B=0$. Then MMSE-LW is exactly $1$ and [Log-Det SNR](logdet-snr.md#2-exact-mathematics--symmetry) is $0$, even with nonzero within-object noise.
+
+> **Lean** · [`StableSSL.Covariance.mmse_cholesky`, `StableSSL.Covariance.pillai`](../../lean/StableSSL/Covariance.lean) connect the solve and trace formulas. [`StableSSL.Covariance.spectrum`, `StableSSL.Covariance.bounds`, `StableSSL.Covariance.no_signal`](../../lean/StableSSL/Covariance.lean) cover both objectives over the reals for invertible $L_W$, positive semidefinite $S_B$ and $D>0$. The [Woodbury proof](#woodbury-and-rank-boundaries) below covers the reduced trace and its triangular solve.
+
+### Saturation and symmetry
 - **Quadratic saturation:** $\frac{\partial \mathcal{L}}{\partial \gamma_i} = -\frac{1}{D(1 + \gamma_i)^2}$. High-SNR directions saturate gracefully instead of dominating gradients, shifting budget to weaker dimensions (consistent with both its zero-clipping stability and its flat, high-rank spectrum).
-- **Exact symmetry ($O(D) \times \mathbb{R}_{>0}$ + translation invariance, NOT full $\mathrm{GL}(D)$):** Only the idealized unshrunk ($\alpha_{\text{LW}} = 0$), zero-jitter ($\varepsilon = 0$) loss is $\mathrm{GL}(D)$-invariant. Adding isotropic shrinkage $\alpha_{\text{LW}}\mu_W I$ preserves exact **translation invariance, orthogonal invariance, and global scale invariance** away from the numerical safeguards (`1e-30` on $\mu_W$, `1e-60` on $\delta^2$, and `1e-6` in the unshrunk Woodbury fallback), giving `global_rad_frac ≈ 0` (measured `0.0` to `1.8e-21`), while retaining small nonzero **per-sample radial gradients** (`per_sample_rad_frac ≈ 0.01–0.04` on text, `0.052–0.060` on images). Note also that `BatchNorm` introduces cross-object coupling, violating strict i.i.d. cluster assumptions.
-- **Two distinct finite-sample rank boundaries** ($\operatorname{rank}(\Sigma_W) \le B(V-1)$, $\operatorname{rank}(S_B) \le B - 1$ regardless of $V$, $\operatorname{rank}(\Sigma_{T,\text{raw}}) \le BV - 1$):
-  1. **$B(V - 1) < D$:** $\Sigma_W$ is guaranteed singular ($\ge D - B(V-1)$ zero eigenvalues).
-  2. **$B \cdot V - 1 \le D$ (Woodbury constant trap for unshrunk MMSE):** $\Sigma_{T,\text{raw}}$ is guaranteed singular when $BV - 1 < D$ and may be full-rank at the boundary $BV - 1 = D$; in either case, stacking the $B(V-1)$ within-object and $B-1$ between-object orthonormal Helmert contrast rows $R = [U_W; U_B] \in \mathbb{R}^{(BV-1)\times D}$ gives the exact Woodbury identity whenever $R$ has full row rank (for degenerate all-zero inputs, the loss stays `1.0`):
-     $$\mathcal{L}_{\text{MMSE,unshrunk}} = 1 - \frac{B-1}{D} + \frac{\varepsilon}{D}\operatorname{tr}\!\Big([(RR^\top + \varepsilon I)^{-1}]_{BB}\Big) \xrightarrow{\varepsilon \to 0} 1 - \frac{B-1}{D}.$$
-     At $B = 32, V = 8, D = 256$ ($BV - 1 = 255 < D$), unshrunk MMSE sits on the exact dead constant $225/256 = 0.878906$ with vanishing gradient (`raw_cond_w = 3.78e29`, `grad_norm ≈ 0`, retrieval `3.17%`), whereas cluster LW shrinkage brings `shrunk_cond_w` down to `4.2` (`0` Cholesky retries) and raises retrieval to **`16.37%` (`+13.20 pp`)**.
+- **Symmetry.** [`StableSSL.Covariance.congruence`](../../lean/StableSSL/Covariance.lean) proves invariance under $(N,T)\mapsto(PNP^\top,PTP^\top)$ for invertible $P$. Recomputing isotropic shrinkage after transforming the inputs need not produce that pair. The idealized unshrunk ($\alpha_{\text{LW}} = 0$), zero-jitter ($\varepsilon = 0$) loss is $\mathrm{GL}(D)$-invariant wherever defined. Adding isotropic shrinkage $\alpha_{\text{LW}}\mu_W I$ preserves exact **translation invariance, orthogonal invariance, and global scale invariance** when absolute floors are inactive and the relative jitter stays fixed, giving `global_rad_frac ≈ 0` (measured `0.0` to `1.8e-21`), while retaining small nonzero **per-sample radial gradients** (`per_sample_rad_frac ≈ 0.01–0.04` on text, `0.052–0.060` on images). Note also that `BatchNorm` introduces cross-object coupling, violating strict i.i.d. cluster assumptions.
+
+### Gradients through the covariance ratios
+
+Along a smooth path of regularized noise $N$ and total $T=N+S_B$, let $P=dN$, $Q=dT$ and $X=T^{-1}N$. Differentiating the linear solve and the log determinants gives
+
+$$dL_{\rm MMSE}=\frac{\mathrm{tr}(T^{-1}(P-QX))}{D},\qquad
+dL_{\rm LogDet}=\frac{\mathrm{tr}(N^{-1}P)-\mathrm{tr}(T^{-1}Q)}{2D}.$$
+
+These formulas allow repeated eigenvalues. The abstract MMSE solve needs invertible $T$. The Cholesky paths use positive definite $N,T$, and the log-ratio formula assumes inactive diagonal clamps. Lean's real log also extends to negative arguments via absolute value. On a fixed numerical branch PyTorch freezes $\alpha$ while differentiating the trace target and jitter $\varepsilon$.
+
+$$P=(1-\alpha)dW+\left(\alpha\mathrm{tr}(dW)/D+d\varepsilon\right)I,\qquad W=\Sigma_W.$$
+
+For relative jitter $j\max(\mu_W,a)$, $d\varepsilon=j\,d\mu_W$ above the floor and zero below it. Finite differences that recompute $\alpha$ can disagree with backward. If all centroids coincide, $S_B=dS_B=0$ because the centered scatter is quadratic. Then $T=N$, $Q=P$ and both slopes vanish.
+
+> **Lean** · [`StableSSL.Covariance.det_slope`, `StableSSL.Covariance.mmse_slope`, `StableSSL.Covariance.snr_slope`, `StableSSL.Covariance.noise_slope`, `StableSSL.Covariance.mode_slopes`, `StableSSL.Covariance.zero_scatter_slope`, `StableSSL.Covariance.no_signal_slope`](../../lean/StableSSL/Gradients.lean). The [CPU tests](../../tests/test_losses.py) use independent solves and log determinants with the same frozen shrinkage convention.
+
+### What shrinkage cannot fix
+
+**A high MMSE can be forced by batch geometry.** Write $q=\mathrm{rank}(S_B)$. Whitening by invertible $L_W$ preserves this rank, so $D-q$ terms of the MMSE sum equal one. Centering $B$ centroids leaves at most $B-1$ independent directions. For any positive definite $N$, including with shrinkage,
+
+$$1-\frac{\min(D,B-1)}{D}\le 1-\frac{q}{D}\le\mathcal L_{\mathrm{MMSE}}\le 1.$$
+
+At $B=32,D=256$ the entire range fits in $[0.87890625,1]$. More views can improve the noise estimate but cannot widen this interval. To widen it, increase the number of distinct objects or reduce the projector width.
+
+> **Lean** · [`StableSSL.Covariance.centroid_rank`, `StableSSL.Covariance.mmse_rank_floor`](../../lean/StableSSL/Shrinkage.lean).
+
+**Check the product $\alpha_{\mathrm{LW}}\mu_W$.** A positive product makes $N$ invertible even at zero jitter. With `shrink=True` it can still vanish in two ways.
+
+- On the regular branch $\alpha_{\mathrm{LW}}=0$ exactly when all $W_b$ coincide (in exact arithmetic). For example, two views $\bar z_b\pm u$ with the same nonzero offset $u$ give $W_b=2uu^\top$. For $D>1$ and offsets above the fallback thresholds, the [unshrunk rank analysis](#woodbury-and-rank-boundaries) applies. The code still uses direct Cholesky.
+- If every object's views are identical, $\mu_W=0$. The fallback sets $\alpha_{\mathrm{LW}}=1$ but $N=\varepsilon I$. For fixed $S_B$ as $\varepsilon\downarrow0$, MMSE tends to $1-q/D$ and the ideal [Log-Det loss](logdet-snr.md#rank-gain-and-divergence) tends to $-\infty$ for $q>0$. The implementation uses finite jitter and clamps the log inputs.
+
+> **Lean** · [`StableSSL.Covariance.lw_zero_iff`, `StableSSL.Covariance.zero_noise_limits`](../../lean/StableSSL/Shrinkage.lean). [`test_shrunk_centroid_expansion`](../../tests/test_losses.py) checks both cases and a positive shrinkage contribution with distinct centroids.
+
+**Stationarity versus saturation.** Treat the embeddings as free variables on a smooth branch with fixed retry count, positive definite noise and inactive log clamps. Move all views of each object together by setting $z_{v,b}(s)=z_{v,b}+(s-1)(\bar z_b-\bar z)$. This preserves the residuals and $N$ while replacing $S_B$ by $s^2 S_B$. Differentiating at $s=1$ gives
+
+$$\mathcal L'_{\mathrm{MMSE}}(1)=-\frac{2}{D}\sum_i\frac{\gamma_i}{(1+\gamma_i)^2},\qquad \mathcal L'_{\mathrm{LogDet}}(1)=-\frac{1}{D}\sum_i\frac{\gamma_i}{1+\gamma_i}=\mathcal L_{\mathrm{MMSE}}(1)-1.$$
+
+Both slopes are strictly negative if any centroids differ. Together with the [zero first variation](#gradients-through-the-covariance-ratios) this makes coincident centroids the only stationary case for either loss in free embedding space. Constraints and the network Jacobian can remove this direction in parameter space.
+
+For $\gamma_i\to\infty$ that mode's contribution to the **expansion slope** tends to zero for MMSE and to $-1/D$ for Log-Det. A small MMSE slope can therefore reflect strong signal. Compare centroid spread $\mathrm{tr}(S_B)/D$ with `mu_w` and check `alpha_lw` and `chol_retry_count` before diagnosing collapse. In floating point, rounding can obscure even the sign of a nearly zero slope.
+
+> **Lean** · [`StableSSL.Covariance.scale_centroids`, `StableSSL.Covariance.centroid_slopes`, `StableSSL.Covariance.centroid_descent`, `StableSSL.Covariance.scatter_zero_iff`, `StableSSL.Covariance.coincident_slopes`, `StableSSL.Covariance.high_snr`](../../lean/StableSSL/Shrinkage.lean), with the expansion slopes derived from [`StableSSL.Covariance.scaled_spectrum`](../../lean/StableSSL/Covariance.lean).
+
+### Helmert contrasts and direct centering
+
+Given $N\ge1$ rows of features $Z$, the Helmert matrix $Q_N$ has $N$ rows and $N-1$ orthonormal columns. Column $k$ compares the first $k$ rows with the next row. Using **one-based** indices, for $1\le k<N$,
+
+$$Q_N[i,k]=\frac{1}{\sqrt{k(k+1)}}\begin{cases}1 & i\le k,\\-k & i=k+1,\\0 & i>k+1.\end{cases}$$
+
+The entries sum to zero. Every later column is constant on the support of this column, so their inner product is zero. The denominator makes the squared norm one. Together these $N-1$ columns span the space perpendicular to the constant vector.
+
+$$Q_N^\top\mathbf 1=0,\quad Q_N^\top Q_N=I_{N-1},\quad Q_NQ_N^\top=I_N-\frac{\mathbf 1\mathbf 1^\top}{N}.$$
+
+> **Lean** · [`StableSSL.Covariance.helmert_dot`, `StableSSL.Covariance.helmert_zero_sum`, `StableSSL.Covariance.helmert_orthonormal`, `StableSSL.Covariance.helmert_projector`](../../lean/StableSSL/Helmert.lean). Lean's `helmert n` takes the column count $n=N-1$. Python's `_build_helmert_matrix(N)` takes the row count. Both store column $k$ at index $k-1$.
+
+Write $H=Q_N^\top Z$ and let $C$ be $Z$ with the mean feature vector subtracted from each row. Multiplying by $Q_N$ reconstructs $C$. The shorter matrix $H$ preserves every feature cross-product, including off-diagonal entries.
+
+$$Q_N H=C,\qquad H^\top H=C^\top C.$$
+
+> **Lean** · [`StableSSL.Covariance.helmert_center`, `StableSSL.Covariance.helmert_gram`, `StableSSL.Covariance.contrast_scatter`](../../lean/StableSSL/Helmert.lean) hold for arbitrary real features, including repeated or constant rows. Dividing $H$ by $\sqrt d$ gives the directly centered scatter $C^\top C/d$ for $d>0$.
+
+### Woodbury and rank boundaries
+
+MMSE uses the reduced Woodbury solve when `shrink=False` and $BV-1\le D$. All other MMSE calls and all Log-Det SNR calls center directly. The reduced solve uses the Helmert identity twice. For each object $i$, let $Z_i$ contain its $V$ views. Let $M$ contain the $B$ object centroids. Stack the contrast rows object by object with $w=B(V-1)$ and $b=B-1$.
+
+$$X=\frac{1}{\sqrt{w}}\begin{bmatrix}Q_V^\top Z_1\\\vdots\\Q_V^\top Z_B\end{bmatrix},\qquad Y=\frac{Q_B^\top M}{\sqrt B},\qquad R=\begin{bmatrix}X\\Y\end{bmatrix}.$$
+
+$$W=\Sigma_W=X^\top X,\quad S_B=Y^\top Y,\quad T_0=W+S_B=R^\top R.$$
+
+> **Lean** · [`StableSSL.Covariance.helmert_anova`](../../lean/StableSSL/Helmert.lean) proves both covariance equalities from the views. $X$ has $w$ rows and $Y$ has $b$ rows. The divisor for $S_B$ is still $B$, even though the transform removes one row.
+
+- If $w<D$, $W$ is singular. The signal has rank at most $b$, regardless of the number of views.
+- If $w+b=BV-1<D$, even $T_0$ is singular. At equality it can be invertible.
+
+> **Lean** · [`StableSSL.Covariance.rank_bounds`, `StableSSL.Covariance.full_rank_gain`](../../lean/StableSSL/Woodbury.lean) give $0\le k=\mathrm{rank}\,T_0-\mathrm{rank}\,W\le b$, with $k=b$ when $R$ has full row rank.
+
+For any $\varepsilon>0$, put $G=RR^\top+\varepsilon I$. Woodbury gives
+
+$$R(T_0+\varepsilon I)^{-1}R^\top=I-\varepsilon G^{-1}.$$
+
+Taking the trace of the last $b$ rows and columns gives the exact loss
+
+$$\mathcal L_{\mathrm{MMSE}}=1-\frac bD+\frac{\varepsilon}{D}\mathrm{tr}([G^{-1}]_{BB})>1-\frac bD.$$
+
+If $G=LL^\top$, the trace is $\|L^{-1}E_B\|_F^2$, where $E_B$ selects the last $b$ columns of the identity. This is the triangular solve in `_unshrunk_mmse_woodbury`. The strict inequality holds before rounding.
+
+> **Lean** · [`StableSSL.Covariance.woodbury`, `StableSSL.Covariance.mmse_woodbury`, `StableSSL.Covariance.block_solve`, `StableSSL.Covariance.mmse_floor`](../../lean/StableSSL/Woodbury.lean) require no rank assumption for positive jitter, $D>0$ and $b>0$.
+
+If $R$ has full row rank, $G^{-1}$ stays bounded as $\varepsilon\downarrow0$, so the correction vanishes and $\mathcal L_{\mathrm{MMSE}}\to1-b/D$. The shape condition $BV-1\le D$ alone does not determine the limit. At $V=2,B=3,D=5$, changing only the signal directions gives limits $0.75$, $0.70$ and $0.60$. Dependent rows can leave a nonzero correction. See the [same-size examples for both losses](logdet-snr.md#rank-gain-and-divergence).
+
+> **Lean** · [`StableSSL.Covariance.mmse_limit`](../../lean/StableSSL/Woodbury.lean) proves the full-row-rank limit. With shrinkage, [`StableSSL.Covariance.noise_posDef`](../../lean/StableSSL/Covariance.lean) proves that $\alpha_{\mathrm{LW}}\mu_W>0$ keeps the noise positive definite even at zero jitter. If $\mu_W=0$, full shrinkage alone cannot do this.
+
+At $B = 32, V = 8, D = 256$ ($BV - 1 = 255 < D$), unshrunk MMSE is numerically close to the limiting constant $225/256 = 0.878906$ with vanishing gradient (`raw_cond_w = 3.78e29`, `grad_norm ≈ 0`, retrieval `3.17%`), whereas cluster LW shrinkage brings `shrunk_cond_w` down to `4.2` (`0` Cholesky retries) and raises retrieval to **`16.37%` (`+13.20 pp`)**.
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
 - Replaced additive invariance + covariance penalties (`VICReg` / `Barlow Twins` / `CorInfoMax`) with a **single bounded dimensionless SNR ratio** — **removing balance weight `λ`**.
-- Added **analytical object-clustered Ledoit–Wolf shrinkage** on $\Sigma_W$ — **removing manual ridge/jitter `ε` tuning** and automatically adapting across batch sizes and `BN`/`LN`.
+- Added **analytical object-clustered Ledoit–Wolf shrinkage** on $\Sigma_W$ — replacing a tuned statistical ridge while retaining numerical Cholesky safeguards.
 
 ---
 
@@ -87,7 +195,7 @@ On 400-epoch `ImageNette` (`ViT-S/8`, backbone width `384`, projector `D = 256`,
 | Regime | Setup | Observed Result | Comparison |
 | :--- | :--- | :--- | :--- |
 | **Warm-Start Text (`BN` / `LN`)** | `B=128, V=8, D=256` | **`39.27%` (`BN`) / `39.36%` (`LN`)** (`0.00%` clip) | `+0.08 pp` BN–LN gap (vs `-15.61 pp` `SIGReg`); edges `bge-large` (`38.35%`) on canonical retrieval. |
-| **Scratch Text Singularity (`LN`)** | `B=32, V=8, D=256` | **`16.37%`** canonical (`0.00%` clip, `0` retries) | **`+13.20 pp`** over unshrunk MMSE (`3.17%`), above `CC-PR exact_b1` (`14.06%`) & `SIGReg` (`5.36%`). |
+| **From-Scratch Text Singularity (`LN`)** | `B=32, V=8, D=256` | **`16.37%`** canonical (`0.00%` clip, `0` retries) | **`+13.20 pp`** over unshrunk MMSE (`3.17%`), above `CC-PR exact_b1` (`14.06%`) & `SIGReg` (`5.36%`). |
 | **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `D=256` | `89.02%` L2 · `89.50%` MLP · `85.35% → 86.80%` val-sel k-NN (`88.19%` hindsight) | Ahead at ep 100 (`+2.5 pp`) & `L3/L6`; trails `SIGReg` `-2.00 pp` at ep 400; `8.36 s/ep` (matches `SIGReg` `8.46 s/ep`). |
 
 ---
@@ -123,7 +231,7 @@ loss.backward()
   - Run strictly in **`fp64`** with **`@torch.compiler.disable`** and AMP autocast disabled internally; return an `fp32` scalar.
   - Compute $\hat{\pi}_{\text{cluster}}$ in $O(B V^2 D)$ via `torch.bmm(e_bvd, e_bvd.transpose(1, 2))` (never materialize $B$ separate $D \times D$ matrices).
   - **Detach `alpha_lw`**, keep **`mu_w = diag(Sigma_W).mean()` differentiable**, and **never shrink `S_B`**.
-  - Set `alpha_lw = 1.0` whenever `delta_sq <= 1e-24 * D * mu_w^2` (or `<= 1e-60`) or `mu_w <= 1e-30`.
+  - Use the degeneracy checks in section 2 before dividing by `delta_sq`.
   - Use `torch.linalg.cholesky_ex` with a `10×` relative jitter retry ladder (`chol_floor_rel = 1e-12`, up to 8 retries) + `torch.linalg.solve_triangular(L_T, L_W, upper=False)`.
   - Keep `shrink=True` in real training (`shrink=False` uses the reduced-row Helmert Woodbury branch when `B * V - 1 <= D` for singularity ablations only).
 - **Minimal regression check:** Verify finite loss/grad at `B=32, V=8, D=256` (`shrink=True`), global scale invariance `loss(c * views) == loss(views)` for `c = 10.0`, and `loss ∈ (0, 1]` with `chol_retry_count == 0`.

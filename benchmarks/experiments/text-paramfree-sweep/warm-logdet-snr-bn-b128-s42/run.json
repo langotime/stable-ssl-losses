@@ -1,0 +1,24 @@
+{
+  "train_code_commit": "76f7781d58fd6e57f191d4df79509d23501bf26a",
+  "seed": 42,
+  "resolved_config": {
+    "batch_size": 128,
+    "loss_name": "logdet_snr",
+    "model_mode": "warm_base",
+    "n_views": 8,
+    "pooling": "cls",
+    "proj_hidden_dim": 2048,
+    "proj_layers": 3,
+    "proj_norm": "batch",
+    "proj_out_dim": 256,
+    "seed": 42,
+    "steps": 1000
+  },
+  "checkpoint": {
+    "repo_id": "langotime/stable-ssl-losses-text-checkpoints",
+    "hf_revision": "daa8970f24c3d39319696d784d39d7f1ad57a596",
+    "path": "text-paramfree-sweep-warm-logdet-snr-bn-b128-s42/model.safetensors",
+    "checkpoint_sha256": "823161afc4d31239c82411875f514b8b8b6270037102a347783511b505148264",
+    "size_bytes": 460824184
+  }
+}

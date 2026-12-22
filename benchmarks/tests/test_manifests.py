@@ -23,11 +23,19 @@ def test_bank_imports_without_torch() -> None:
     """CPU-only analysis (`pip install --group analysis`) must never import PyTorch."""
     repo_root = Path(__file__).resolve().parents[2]
     code = (
-        "import sys; sys.modules['torch'] = None; "
-        "import benchmarks.bank as bank; "
-        "from benchmarks.common.runtime import compute_rankme_and_pr, paired_bootstrap_diff_ci; "
-        "assert len(bank.list_runs()) >= 20; "
-        "print('TORCH_FREE_OK')"
+        "import sys\n"
+        "class _BlockTorch:\n"
+        "  def find_spec(self, name, *a, **kw):\n"
+        "    if name == 'torch' or name.startswith('torch.'):\n"
+        "      raise ModuleNotFoundError('torch blocked in CPU analysis test')\n"
+        "sys.meta_path.insert(0, _BlockTorch())\n"
+        "import benchmarks.bank as bank\n"
+        "import benchmarks.examples.cpu_analysis as cpu_an\n"
+        "from benchmarks.common.runtime import compute_rankme_and_pr, paired_bootstrap_diff_ci\n"
+        "assert 'torch' not in sys.modules\n"
+        "assert len(bank.list_runs()) >= 20\n"
+        "assert hasattr(cpu_an, 'analyze_vision_run') and hasattr(cpu_an, 'analyze_text_run')\n"
+        "print('TORCH_FREE_OK')\n"
     )
     res = subprocess.run(
         [sys.executable, "-c", code],
@@ -43,9 +51,13 @@ def test_bank_imports_without_torch() -> None:
 def test_committed_experiment_manifests_valid() -> None:
     """Validate all committed run.json and extraction JSON files under benchmarks/experiments/."""
     runs = list_runs(include_retracted=True)
-    assert len(runs) >= 20, f"Expected >= 20 migrated ImageNette runs, found {len(runs)}"
+    exts = list_extractions(include_retracted=True)
+    assert len(runs) >= 136, f"Expected >= 136 migrated runs across 7 experiments, found {len(runs)}"
+    assert len(exts) >= 136, f"Expected >= 136 published extractions across 7 experiments, found {len(exts)}"
 
-    for exp_dir in sorted(p for p in EXPERIMENTS_ROOT.iterdir() if p.is_dir()):
+    exp_dirs = sorted(p for p in EXPERIMENTS_ROOT.iterdir() if p.is_dir())
+    assert len(exp_dirs) >= 7, f"Expected >= 7 experiment directories, found {len(exp_dirs)}"
+    for exp_dir in exp_dirs:
         assert (exp_dir / "summary.md").is_file(), f"Missing summary.md in {exp_dir}"
 
     for run_ref in runs:
@@ -343,3 +355,42 @@ def test_extract_text_embeddings_and_safetensors_roundtrip(tmp_path: Path) -> No
             a1, a2 = f1.get_tensor(k), f2.get_tensor(k)
             assert a1.dtype == np.float32
             assert np.allclose(a1, a2, atol=1e-5), f"Shuffled extraction diverged on {k}"
+
+    # Verify projector-free (MLM-only) roundtrip and extraction without proj_z
+    cfg_noproj = TextModelConfig(
+        mode="micro_smoke",
+        proj_hidden_dim=128,
+        proj_out_dim=32,
+        proj_layers=3,
+        proj_norm="layer",
+        vocab_size=256,
+        max_length=32,
+        has_projector=False,
+    )
+    enc_np = build_text_encoder(cfg_noproj)
+    assert enc_np.projector is None
+    np_ckpt_dir = tmp_path / "text_noproj_ckpt"
+    save_text_encoder_safetensors(enc_np, np_ckpt_dir)
+    reloaded_np = load_text_encoder_safetensors(np_ckpt_dir, device="cpu")
+    assert reloaded_np.projector is None
+    out_np = tmp_path / "ext_noproj"
+    extract_text_embeddings(
+        reloaded_np,
+        split_texts=split_texts,
+        tokenizer=None,
+        split_name="toy_text",
+        split_jsonl_gz=split_path,
+        run_ref="toy-text/mlm-s42",
+        extract_id="fp32-v1",
+        checkpoint_sha256=sha256_file(np_ckpt_dir / "model.safetensors"),
+        output_dir=out_np,
+        device=torch.device("cpu"),
+        batch_size=4,
+        max_length=32,
+        layer_sweep_splits=("split_a_test_canonical",),
+        allow_dirty=True,
+    )
+    with safetensors.safe_open(str(out_np / "core.safetensors"), framework="numpy") as fnp:
+        assert all(not k.endswith("/proj_z") for k in fnp.keys())
+        assert "split_a_fit/cls_last" in fnp.keys()
+        assert "split_a_test_canonical/cls_last" in fnp.keys()

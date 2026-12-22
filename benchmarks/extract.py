@@ -353,6 +353,7 @@ def extract_text_embeddings(
         encoder.to(device).eval()
         depth = int(encoder.depth)
         embed_dim = int(encoder.embed_dim)
+        has_proj = getattr(encoder, "projector", None) is not None
         proj_dim = int(encoder.proj_dim)
         sweep_indices = (3, 7, 11) if depth >= 12 else tuple(range(depth))
         last_li = depth - 1
@@ -367,7 +368,7 @@ def extract_text_embeddings(
             layer_ids = sweep_indices if want_sweep else (last_li,)
 
             layer_bufs = {li: np.full((n_rows, embed_dim), np.nan, dtype=np.float32) for li in layer_ids}
-            proj_buf = np.full((n_rows, proj_dim), np.nan, dtype=np.float32)
+            proj_buf = np.full((n_rows, proj_dim), np.nan, dtype=np.float32) if has_proj else None
             seen = np.zeros(n_rows, dtype=bool)
 
             order = np.arange(n_rows, dtype=np.int64)
@@ -394,16 +395,24 @@ def extract_text_embeddings(
                 attn_mask = attn_mask.to(device=device)
                 with torch.amp.autocast(device_type=device.type, enabled=False):
                     pooled_layers = encoder.extract_layers(input_ids, attn_mask, layer_indices=layer_ids)
-                    z = encoder.projector(pooled_layers[-1])
+                    z = encoder.projector(pooled_layers[-1]) if has_proj else None
 
-                for li, emb_l in zip(layer_ids, pooled_layers, strict=True):
-                    _scatter_checked(layer_bufs[li], seen.copy(), idx_np, emb_l.float().cpu().numpy())
-                _scatter_checked(proj_buf, seen, idx_np, z.float().cpu().numpy())
+                for j, (li, emb_l) in enumerate(zip(layer_ids, pooled_layers, strict=True)):
+                    mark_seen = (not has_proj) and (j == len(layer_ids) - 1)
+                    _scatter_checked(
+                        layer_bufs[li],
+                        seen if mark_seen else seen.copy(),
+                        idx_np,
+                        emb_l.float().cpu().numpy(),
+                    )
+                if proj_buf is not None and z is not None:
+                    _scatter_checked(proj_buf, seen, idx_np, z.float().cpu().numpy())
 
             for li in layer_ids:
                 key_name = f"{sp_key}/cls_last" if li == last_li else f"{sp_key}/cls_l{li + 1:02d}"
                 core_tensors[key_name] = _finalize_checked(layer_bufs[li], seen, key_name)
-            core_tensors[f"{sp_key}/proj_z"] = _finalize_checked(proj_buf, seen, f"{sp_key}/proj_z")
+            if proj_buf is not None:
+                core_tensors[f"{sp_key}/proj_z"] = _finalize_checked(proj_buf, seen, f"{sp_key}/proj_z")
     finally:
         torch.backends.cuda.matmul.allow_tf32 = prev_tf32_mm
         torch.backends.cudnn.allow_tf32 = prev_tf32_cudnn

@@ -1,0 +1,29 @@
+{
+  "train_code_commit": "76f7781d58fd6e57f191d4df79509d23501bf26a",
+  "seed": 42,
+  "resolved_config": {
+    "batch_size": 128,
+    "loss_kwargs": {
+      "lamb": 0.5,
+      "n_global": 2,
+      "num_slices": 1024
+    },
+    "loss_name": "historical_sigreg_half_range",
+    "model_mode": "warm_base",
+    "n_views": 8,
+    "pooling": "cls",
+    "proj_hidden_dim": 2048,
+    "proj_layers": 3,
+    "proj_norm": "batch",
+    "proj_out_dim": 256,
+    "seed": 42,
+    "steps": 1000
+  },
+  "checkpoint": {
+    "repo_id": "langotime/stable-ssl-losses-text-checkpoints",
+    "hf_revision": "daa8970f24c3d39319696d784d39d7f1ad57a596",
+    "path": "text-paramfree-sweep-warm-sigreg-hist-bn-b128-s42/model.safetensors",
+    "checkpoint_sha256": "8e8cbae13d08280982db5493f1955bf8d5141875fe4b8ba3e3309cb8e5a5e61d",
+    "size_bytes": 460824184
+  }
+}

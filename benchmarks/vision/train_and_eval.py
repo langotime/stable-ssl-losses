@@ -132,6 +132,7 @@ def run_vision_benchmark(
     if replay_checkpoint_dir is not None:
         encoder = load_encoder_safetensors(replay_checkpoint_dir, device=device)
     else:
+        out.update(n_views=n_views, n_global_views=aug_cfg.n_global)
         encoder = build_vision_encoder(
             arch=arch,
             proj_dim=proj_dim,
@@ -204,7 +205,11 @@ def run_vision_benchmark(
             }
 
         if save_checkpoint_dir is not None:
-            save_encoder_safetensors(encoder, save_checkpoint_dir, metadata={"loss_name": loss_name, "seed": seed})
+            save_encoder_safetensors(
+                encoder,
+                save_checkpoint_dir,
+                metadata={key: out[key] for key in ("loss_name", "loss_kwargs", "seed", "n_views", "n_global_views")},
+            )
 
     out["forensics"] = run_vision_readout_forensics(
         encoder,

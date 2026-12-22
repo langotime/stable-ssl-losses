@@ -1,0 +1,28 @@
+{
+  "train_code_commit": "private-pre-release",
+  "seed": 43,
+  "resolved_config": {
+    "batch_size": 32,
+    "init_from": "google-bert/bert-base-uncased",
+    "loss": "historical_sigreg_half_range",
+    "loss_kwargs": {
+      "lamb": 0.5,
+      "n_global": 2,
+      "num_slices": 1024
+    },
+    "model_mode": "warm_base",
+    "n_views": 8,
+    "pooling": "cls",
+    "proj_hidden_dim": 2048,
+    "proj_layers": 3,
+    "proj_norm": "batch",
+    "proj_out_dim": 256
+  },
+  "checkpoint": {
+    "repo_id": "langotime/stable-ssl-losses-text-checkpoints",
+    "hf_revision": "21f8b6cfc88e893ccc57e571496b306b2af879a6",
+    "path": "text-warm-bn-ln-sigreg-bn-b32-s43/model.safetensors",
+    "checkpoint_sha256": "6c95f5c0b8b4668a036b34d48c5eb326549577c3013cc82a5ef6fa8dbeeb0037",
+    "size_bytes": 460824184
+  }
+}

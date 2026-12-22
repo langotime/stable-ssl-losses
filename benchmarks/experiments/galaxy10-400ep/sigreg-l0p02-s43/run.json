@@ -1,0 +1,30 @@
+{
+  "train_code_commit": "private-pre-release",
+  "seed": 43,
+  "resolved_config": {
+    "arch": "vit_small_patch8_224",
+    "batch_size": 256,
+    "dataset": "galaxy10_decals",
+    "epochs": 400,
+    "img_size": 128,
+    "loss": "sigreg",
+    "loss_kwargs": {
+      "lamb": 0.02,
+      "n_global": 2,
+      "num_slices": 4096
+    },
+    "lr": 0.001,
+    "n_views": 4,
+    "proj_dim": 256,
+    "proj_hidden_dim": 2048,
+    "warmup_epochs": 5,
+    "weight_decay": 0.05
+  },
+  "checkpoint": {
+    "repo_id": "langotime/stable-ssl-losses-vision-checkpoints",
+    "hf_revision": "fe090121721ecc9d61b3faf8a6a2807a64aac014",
+    "path": "galaxy10-sigreg-l0p02-s43/model.safetensors",
+    "checkpoint_sha256": "37951b187cc354ee06b5c3f1b376fa58fa8111937015c84d92ee42254c2712e0",
+    "size_bytes": 107989504
+  }
+}

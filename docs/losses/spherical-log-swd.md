@@ -30,16 +30,46 @@ computes it separately over the tokens of each series and layer.
 
 ## 2. Exact Mathematics & Symmetry
 
-Project each view onto the $\sqrt{D}$-scaled unit hypersphere $x_{v,b} = \sqrt{D}\,z_{v,b}/\max(\|z_{v,b}\|_2, 10^{-6})$, draw $M$ unit random directions $W \in \mathbb{R}^{D \times M}$, sort projected coordinates along the batch dimension, and compare against standard normal quantiles $q_i = \Phi^{-1}\!\big(\frac{i}{B+1}\big)$ for $i = 1,\dots,B$:
+See [shared log coupling](../glossary.md#spherical-log-coupling) for the floors, effective weights and scale conditions.
 
-$$\mathrm{SWD}^2(x_v) = \frac{1}{B M}\sum_{m=1}^{M}\sum_{i=1}^{B}\Big(\operatorname{sort}_i\big((x_v W)_{:,m}\big) - q_i\Big)^2$$
+Use $\sqrt{D}$-scaled normalized rows $x_{v,b} = \sqrt{D}\,z_{v,b}/\max(\|z_{v,b}\|_2, 10^{-6})$, draw $M$ unit random directions $W \in \mathbb{R}^{D \times M}$, sort projected coordinates along the batch dimension, and compare against standard normal quantiles $q_i = \Phi^{-1}\!\big(\frac{i}{B+1}\big)$ for $i = 1,\dots,B$:
+
+$$\mathrm{SWD}^2(x_v) = \frac{1}{B M}\sum_{m=1}^{M}\sum_{i=1}^{B}\Big(\mathrm{sort}_i\big((x_v W)_{:,m}\big) - q_i\Big)^2$$
 
 $$\mathcal{L}_{\text{sph-log-SWD}} = -\log\max(I_{\text{inv}}, 10^{-6}) + \frac{p}{V}\sum_{v=1}^{V}\log\!\big(\mathrm{SWD}^2(x_v) + \varepsilon_{\log}\big), \qquad p = 0.5,\;\varepsilon_{\log} = 0.01.$$
+
+### Why sorting works
+
+For one slice, sort the projected batch into $x_1\le\dots\le x_B$. Matching in the same order as the quantiles minimizes the squared cost over every permutation $\sigma$, including when values coincide.
+
+$$0\le C(x,q)=\frac1B\sum_i(x_i-q_i)^2\le C(x,q\circ\sigma).$$
+
+> **Lean** · [`StableSSL.SWD.sorted_optimal`, `StableSSL.SWD.cost_nonneg` and `StableSSL.SWD.cost_zero_iff`](../../lean/StableSSL/SWD.lean) prove optimality for two nondecreasing sequences and zero cost exactly for identical sequences for the mathematical cost when $B>0$. Both losses require $B\ge2$. The [Python helper](../../losses/_common.py) uses a finite, equally weighted Gaussian quantile grid. This approximates matching to a continuous Gaussian.
+
+For a spherical unit direction $W$ and a fixed row $u$,
+
+$$\mathbb E_W\langle\sqrt D\,u,W\rangle^2=\|u\|^2.$$
+
+This gives one for a unit row, less for a short row. A finite set of sampled directions need not attain that average. Each empirical slice uses its own optimal assignment. VISReg shares directions across views, whereas log-SWD draws a new set per view.
+
+> **Lean** · [`StableSSL.Angular.scaled_projection`, `StableSSL.Angular.surface_spherical`](../../lean/StableSSL/Angular.lean) establish this for the uniform sphere. [`StableSSL.SWD.sliced_optimal`](../../lean/StableSSL/SWD.lean) proves the finite average is minimal over per-slice permutations.
+
+### Near-zero escape vs SIGReg
+
+Because positive scaling preserves sort order, for any $a \ge 0$ the sliced cost is an exact quadratic polynomial in $a$:
+
+$$\mathrm{SWD}^2(a X) = \frac{1}{B}\sum_{i=1}^{B} q_i^2 - 2 a\, c_1 + a^2 c_2, \qquad c_1 = \frac{1}{B M}\sum_{m=1}^{M}\sum_{i=1}^{B} q_i\, y_{m,i}, \qquad c_2 = \frac{1}{B M}\sum_{m=1}^{M}\sum_{i=1}^{B} y_{m,i}^2,$$
+
+where $y_m = \mathrm{sort}(X w_m)$. For centered strictly increasing quantiles ($\sum_i q_i = 0$), Chebyshev's rearrangement identity gives $c_1 > 0$ whenever at least one slice is non-constant, so the right-hand derivative at $a = 0^+$ is **strictly negative** ($-2 c_1 < 0$). Consequently:
+- **Against Euclidean MSE invariance:** For any $\lambda > 0$ and any batch size $B \ge 2$, the linear outward pull $-2\lambda c_1 a$ beats quadratic invariance $(1-\lambda)c_{\rm inv} a^2$ near $a = 0^+$, so $Z = 0$ is **never** a local minimum — in sharp contrast to [`SIGReg`](sigreg.md#near-zero-collapse-basin).
+- **Inside `Spherical log-SWD`:** Above the $\delta = 10^{-6}$ normalization floor, projection onto $\sqrt{D}\,S^{D-1}$ already removes radial MSE shrinkage ([`StableSSL.LogCoupling.radial`](../../lean/StableSSL/Gradients.lean)). Even strictly below $\delta$, normalization becomes linear ($u = z/\delta$, [`StableSSL.LogCoupling.short_slope`](../../lean/StableSSL/Gradients.lean)), so $\mathrm{SWD}^2(\sqrt{D}\,u)$ still exerts a non-vanishing linear outward pull away from $0$.
+
+> **Lean** · [`StableSSL.SWD.sliced_quad`, `StableSSL.SWD.right_slope_zero`, `StableSSL.SWD.sorted_corr_nonneg`, `StableSSL.SWD.sorted_corr_pos`, `StableSSL.SWD.no_zero_local_min`](../../lean/StableSSL/SWD.lean).
 
 ### Why It Has No Zero-Clamping Step (Finite-Sample Null Expectation)
 - Because $\mathrm{SWD}^2$ is a squared $L_2$ distance between empirical order statistics and exact Gaussian quantiles, it is **nonnegative** (zero only if every sorted projection matches the Gaussian quantiles identically) and **has no zero-clamping step**.
 - Note a mathematical nuance: 1D marginals of $\sqrt{D}\,S^{D-1}$ are only *approximately* $\mathcal{N}(0, 1)$ (4th moment $3D/(D+2)$), making this ordinary 1D projected `SWD²` rather than intrinsic spherical Wasserstein distance.
-- Across 16 draws of $\mathcal{N}(0, I_{256})$ at **`B = 256`**, `D = 256, M = 4096`, the empirical finite-sample null expectation is **`0.01160`** — the same order as $\varepsilon_{\log} = 0.01$ (unlike unbiased Epps–Pulley at `4.08e-5`; note that this null expectation grows as batch size $B$ shrinks). Because `0.01160` is an expectation rather than a hard floor, epoch-400 geometric-mean training `SWD²` reaches `0.0107` (`ImageNette`) and `0.0098` (`Galaxy10`), and full-test offline `SWD²` drops to `0.0057` / `0.0047`.
+- Across 16 draws of $\mathcal{N}(0, I_{256})$ at **`B = 256`**, `D = 256, M = 4096`, the empirical finite-sample null expectation is **`0.01160`** — the same order as $\varepsilon_{\log} = 0.01$ (compared with clamped Epps–Pulley at `4.08e-5`; note that this null expectation grows as batch size $B$ shrinks). Because `0.01160` is an expectation rather than a hard floor, epoch-400 geometric-mean training `SWD²` reaches `0.0107` (`ImageNette`) and `0.0098` (`Galaxy10`), and full-test offline `SWD²` drops to `0.0057` / `0.0047`.
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
 - Official `VISReg` operates in Euclidean space with **4 weights** (`λ`, `scale_weight`, `shape_weight`, `center_weight`).
@@ -75,8 +105,8 @@ Even with zero radial regularizer gradient, $\frac{\partial \hat{z}}{\partial z}
 | **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `p=0.5` | **`79.11%` Macro-F1** · **`73.51%` k-NN** · `80.36%` L2 | Highest observed Macro-F1 & k-NN (`+1.18 pp` k-NN vs `VISReg 1:1:1`, within `< 2 pp` on L2); **`0/4` crashes** (`0/16` across spherical runs); highest at early layer `L3` (`68.66%`). |
 | **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `p=0.5` | `88.83%` L2 · `86.57%` raw k-NN (`88.4%` z-std) | `-2.19 pp` L2 vs `SIGReg`; `M_2` eval/train `1.07×`; `0` crashes. |
 | **Warm-Start Text (`10k`, `BN`)** | `B=128`, `p=0.5` | **`38.59%`** canonical R@10 (peak `39.89%` at 3k) | Highest observed at 10k (`+3.01 pp` vs `SIGReg`, tight stability vs `VISReg`). |
-| **Scratch Text (`20k`, `LN`)** | `B=128`, `p=0.5` | **`+4.24` to `+4.71 pp`** CF over `Spherical log-SIGReg` | `97.7–98.7%` of `bge-large` on generative counterfactual decoding (zero paired encoder/decoder training; paired linear alignment). |
-| **Scratch Text (`BN`, `B=128`)** | `p=0.5 → 0.25` | `7.05% → 13.64%` (`1k`) · `8.72% → 12.29%` (`10k`) | **`+6.59 pp`** rescue at `p=0.25` (matches tuned `SIGReg`/`VISReg` at 10k). |
+| **From-Scratch Text (`20k`, `LN`)** | `B=128`, `p=0.5` | **`+4.24` to `+4.71 pp`** CF over `Spherical log-SIGReg` | `97.7–98.7%` of `bge-large` on generative counterfactual decoding (zero paired encoder/decoder training; paired linear alignment). |
+| **From-Scratch Text (`BN`, `B=128`)** | `p=0.5 → 0.25` | `7.05% → 13.64%` (`1k`) · `8.72% → 12.29%` (`10k`) | **`+6.59 pp`** rescue at `p=0.25` (matches tuned `SIGReg`/`VISReg` at 10k). |
 
 ---
 
@@ -110,10 +140,10 @@ loss.backward()
 
 - **Implementation invariants:**
   - Run in **`fp32`** with AMP disabled internally (sorting in `bf16` introduces quantization ties and noisy quantile gradients).
-  - Multiply unit vectors by **`sqrt(D)`** before 1D projection (`z_hat * math.sqrt(D)`) so 1D projected variance matches $\mathcal{N}(0, 1)$.
+  - Multiply unit vectors by **`sqrt(D)`** before 1D projection (`z_hat * math.sqrt(D)`) so the second moment over uniform directions equals one.
   - Cache standard normal quantiles `Phi^{-1}(i / (B + 1))` per `(B, device)`.
   - Keep gradient clipping enabled (`max_norm = 1.0`), especially under `LayerNorm`, and use `num_slices >= 1024` (`4096` under `LayerNorm` if budget permits).
-- **Minimal regression check:** Verify finite loss/grad on `(4, 64, 128)`, per-sample scale invariance `loss(scale * views) == loss(views)`, and `swd2_mean >= 0`.
+- **Minimal regression check:** Verify finite loss/grad on `(4, 64, 128)`, invariance to positive row rescaling above the norm floor with fixed directions, and `swd2_mean >= 0`.
 - **Returned metrics vs. external diagnostics:**
   - *Returned by `criterion(..., return_metrics=True)`:* `i_inv`, `swd2_mean`.
   - *External diagnostics to compute in trainer:* `tan_r`, backbone/projector `RankMe` & `PR_c`, projector norm `‖z‖`, and online Macro-F1 on imbalanced datasets.

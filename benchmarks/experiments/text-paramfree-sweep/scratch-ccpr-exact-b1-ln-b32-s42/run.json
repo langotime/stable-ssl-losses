@@ -1,0 +1,30 @@
+{
+  "train_code_commit": "76f7781d58fd6e57f191d4df79509d23501bf26a",
+  "seed": 42,
+  "resolved_config": {
+    "batch_size": 32,
+    "loss_kwargs": {
+      "floor": "exact_b1",
+      "p": 0.5
+    },
+    "loss_name": "cc_pr",
+    "model_mode": "scratch_small",
+    "n_views": 8,
+    "pooling": "cls",
+    "proj_hidden_dim": 2048,
+    "proj_layers": 3,
+    "proj_norm": "layer",
+    "proj_out_dim": 256,
+    "seed": 42,
+    "steps": 1500
+  },
+  "checkpoint": {
+    "repo_id": "langotime/stable-ssl-losses-text-checkpoints",
+    "hf_revision": "daa8970f24c3d39319696d784d39d7f1ad57a596",
+    "path": "text-paramfree-sweep-scratch-ccpr-exact-b1-ln-b32-s42/model.safetensors",
+    "checkpoint_sha256": "15ea788e46fa3e5b89e710af6909150a00407adc451600c429e31e9dac675717",
+    "size_bytes": 154926936
+  },
+  "status": "retracted",
+  "retraction_reason": "Default lr=1e-3 with 5% warmup was too high for 12-layer post-LN BERT-small from scratch (under-converged near chance); superseded by lr=3e-4, 10% warmup, wd=0.05 runs in text-scratch-b32-singularity."
+}

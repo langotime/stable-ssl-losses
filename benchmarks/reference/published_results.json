@@ -67,5 +67,36 @@
     "scratch_b32_unshrunk_mmse_ln": { "metrics": { "canonical_r10": { "mean": 0.0317 } } },
     "scratch_b32_ccpr_exact_b1_ln": { "metrics": { "canonical_r10": { "mean": 0.1406 } } },
     "scratch_b32_shared_gauss_ln": { "metrics": { "canonical_r10": { "mean": 0.0635 } } }
+  },
+  "cpu_bank_replay_public_text_2000pair_ridge": {
+    "gallery_size": 1024,
+    "fit_pairs": 2000,
+    "chance_r_at_10": 0.009765625,
+    "text_paramfree_sweep": {
+      "warm_mmse_lw_bn_b128_s42": { "metrics": { "crossmodal_r10_split_a": { "mean": 0.9473 }, "crossmodal_r10_split_b": { "mean": 0.6924 } } },
+      "warm_mmse_lw_ln_b128_s42": { "metrics": { "crossmodal_r10_split_a": { "mean": 0.9395 }, "crossmodal_r10_split_b": { "mean": 0.6973 } } },
+      "warm_logdet_snr_bn_b128_s42": { "metrics": { "crossmodal_r10_split_a": { "mean": 0.9512 }, "crossmodal_r10_split_b": { "mean": 0.6904 } } },
+      "warm_logdet_snr_ln_b128_s42": { "metrics": { "crossmodal_r10_split_a": { "mean": 0.9395 }, "crossmodal_r10_split_b": { "mean": 0.7002 } } },
+      "warm_ccpr_exact_b1_bn_b128_s42": { "metrics": { "crossmodal_r10_split_a": { "mean": 0.9473 }, "crossmodal_r10_split_b": { "mean": 0.6904 } } },
+      "warm_ccpr_exact_b1_ln_b128_s42": { "metrics": { "crossmodal_r10_split_a": { "mean": 0.9316 }, "crossmodal_r10_split_b": { "mean": 0.6250 } } },
+      "warm_shared_gauss_bn_b128_s42": { "metrics": { "crossmodal_r10_split_a": { "mean": 0.5840 }, "crossmodal_r10_split_b": { "mean": 0.6250 } } },
+      "warm_shared_gauss_ln_b128_s42": { "metrics": { "crossmodal_r10_split_a": { "mean": 0.1357 }, "crossmodal_r10_split_b": { "mean": 0.5020 } } },
+      "warm_sigreg_hist_bn_b128_s42": { "metrics": { "crossmodal_r10_split_a": { "mean": 0.8232 }, "crossmodal_r10_split_b": { "mean": 0.6719 } } },
+      "warm_sigreg_hist_ln_b128_s42": { "metrics": { "crossmodal_r10_split_a": { "mean": 0.3350 }, "crossmodal_r10_split_b": { "mean": 0.5361 } } }
+    },
+    "text_ccpr_floor_warm_ln_b32": {
+      "inv_d": { "metrics": { "crossmodal_r10_split_a": { "mean": 0.3271 }, "crossmodal_r10_split_b": { "mean": 0.4521 } } },
+      "c0p01": { "metrics": { "crossmodal_r10_split_a": { "mean": 0.6445 }, "crossmodal_r10_split_b": { "mean": 0.5615 } } },
+      "inv_sqrt_bd": { "metrics": { "crossmodal_r10_split_a": { "mean": 0.7207 }, "crossmodal_r10_split_b": { "mean": 0.5830 } } },
+      "inv_min_bd": { "metrics": { "crossmodal_r10_split_a": { "mean": 0.8672 }, "crossmodal_r10_split_b": { "mean": 0.6816 } } },
+      "const_tan_bd": { "metrics": { "crossmodal_r10_split_a": { "mean": 0.8721 }, "crossmodal_r10_split_b": { "mean": 0.6143 } } },
+      "exact_b1": { "metrics": { "crossmodal_r10_split_a": { "mean": 0.8965 }, "crossmodal_r10_split_b": { "mean": 0.6816 } } }
+    },
+    "text_angular_mmd_vs_wristband_warm": {
+      "ang_mmd_bn_b128": { "metrics": { "crossmodal_r10_split_a": { "mean": 0.9473 }, "crossmodal_r10_split_b": { "mean": 0.7041 } } },
+      "ang_mmd_ln_b128": { "metrics": { "crossmodal_r10_split_a": { "mean": 0.7051 }, "crossmodal_r10_split_b": { "mean": 0.5879 } } },
+      "wristband_bn_b128": { "metrics": { "crossmodal_r10_split_a": { "mean": 0.2275 }, "crossmodal_r10_split_b": { "mean": 0.3535 } } },
+      "wristband_ln_b128": { "metrics": { "crossmodal_r10_split_a": { "mean": 0.3154 }, "crossmodal_r10_split_b": { "mean": 0.5645 } } }
+    }
   }
 }

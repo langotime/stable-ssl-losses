@@ -16,7 +16,7 @@
 
 ## 1. TL;DR — When to Use (and When to Avoid)
 
-- **Best for:** **Peak accuracy on balanced from-scratch images** (`ViT` / CNN, `BatchNorm`, large batch $B \ge 256$) — highest observed frozen linear (`91.02%`), MLP (`91.63%`), and $C_w$-whitened k-NN (`90.82%` val-selected / `91.08%` hindsight-best), `0/4` crashes, and `0 / 3,925` pre-LN patch-norm spikes at the official minimal-example default `λ = 0.02`.
+- **Best for:** **Peak accuracy on balanced from-scratch images** (`ViT` / CNN, `BatchNorm`, large batch $B \ge 256$) — highest observed frozen linear (`91.02%`), MLP (`91.63%`), and $C_w$-whitened k-NN (`90.82%` val-selected / `91.08%` hindsight-best), and `0 / 3,925` pre-LN patch-norm spikes at the official minimal-example default `λ = 0.02`.
 - **Avoid when:**
   - **`LayerNorm` projectors** (suffers severe Layer-12 gradient conflict: `-15.61 pp` drop and `100%` clipping on warm-start text).
   - **Varying batch sizes without retuning `λ`** (the `B` multiplier shifts effective `λ` linearly with batch size and triggers zero-norm collapse at small `B`).
@@ -28,24 +28,77 @@
 
 Combining Euclidean view invariance (anchored to the mean $\bar{z}_b^{(g)} = \frac{1}{V_g}\sum_{v=1}^{V_g} z_{v,b}$ of the first $V_g$ global views) with the 1D-sliced Epps–Pulley characteristic-function test integrated symmetrically over $[-t_{\max}, t_{\max}]$ (`K = 17` nonnegative knots on `[0, 3]` representing the symmetric `33`-knot grid on `[-3, 3]` via even symmetry, with empirical CF $\hat{\varphi}_{v,m}(t) = \frac{1}{B}\sum_{b=1}^{B} e^{i t \langle z_{v,b}, w_m\rangle}$ and standard-normal CF $\phi(t) = e^{-t^2/2}$):
 
-$$\mathcal{L}_{\text{inv}}^{\text{MSE}} = \frac{1}{V B D}\sum_{v,b}\|z_{v,b} - \bar{z}^{(g)}_b\|_2^2, \qquad \mathrm{SIGReg}(z_v) = \frac{B}{M}\sum_{m=1}^{M}\int_{-3}^{3}\!\Big|\hat{\varphi}_{v,m}(t) - \phi(t)\Big|^2 \phi(t)\,dt$$
+$$\mathcal{L}_{\text{inv}}^{\text{MSE}} = \frac{1}{V B D}\sum_{v,b}\|z_{v,b} - \bar{z}^{(g)}_b\|_2^2, \qquad \mathrm{SIGReg}(z_v) = \frac{B}{M}\sum_{m=1}^{M}T_{\rm full}\!\left[t\mapsto \Big|\hat{\varphi}_{v,m}(t) - \phi(t)\Big|^2 \phi(t)\right]$$
 
 $$\mathcal{L}_{\text{LeJEPA}} = (1 - \lambda)\mathcal{L}_{\text{inv}}^{\text{MSE}} + \frac{\lambda}{V}\sum_{v=1}^{V}\mathrm{SIGReg}(z_v).$$
 
+### What the implementation computes
+
+By default `n_global=None` uses every view. Setting `n_global=2` uses the first two views as anchors and changes the invariance term when their mean differs from the full mean. For one object and coordinate, with anchor $a$ and all-view mean $\bar x$,
+
+$$\frac1V\sum_v(x_v-a)^2=\frac1V\sum_v(x_v-\bar x)^2+(\bar x-a)^2.$$
+
+> **Lean** · [`StableSSL.mse_anchor`](../../lean/StableSSL/Common.lean) proves this for $V>0$ and any anchor. The same [helper](../../losses/_common.py) serves VISReg.
+
+For a fixed slice, let $F(t)=B[(\mathrm{Re}\,\hat\varphi(t)-\phi(t))^2+(\mathrm{Im}\,\hat\varphi(t))^2]\phi(t)$. Cosine is even and sine is odd, so $F(-t)=F(t)\ge0$. The [quadrature code](../../losses/_common.py) uses $T_{\rm full}[F]$ to approximate $\int_{-t_{\max}}^{t_{\max}} F(t)\,dt$. For finite $t_{\max}>0$ and $K\ge2$ nonnegative knots, $n=K-1$ and $h=t_{\max}/n$, the full trapezoid sum is
+
+$$T_{\rm full}[F]=h\left[F(0)+2\sum_{k=1}^{n-1}F(kh)+F(nh)\right]=2T_{\rm half}[F].$$
+
+> **Lean** · [`StableSSL.SIGReg.plugin_nonneg`, `StableSSL.SIGReg.plugin_even` and `StableSSL.SIGReg.fold_trapezoid`](../../lean/StableSSL/SIGReg.lean) justify folding $2K-1$ knots into $K$ evaluations, including 33 into 17. This equality compares two discrete sums. It gives no bound on integration error.
+
+**Precision.** All three Epps–Pulley losses rebuild the grid when the buffers have a different dtype. A round trip such as `.bfloat16().float()` on SIGReg restores the dtype but retains rounded weights. Keep the loss module in its native precision or construct a fresh one after such a round trip. Autocast on the inputs is safe.
+
+### Estimator bias and finite slices
+
+Fix a direction $w$ and frequency $t$. Write $X=\langle z,w\rangle$, $c=\mathbb E\cos(tX)$, $s=\mathbb E\sin(tX)$ and $d=((c-\phi)^2+s^2)\phi$. For $B\ge2$ pairwise independent projections across objects with these common trigonometric means, the expected **weighted integrands** are
+
+$$\mathbb E F_{\rm raw}=d,\qquad
+\mathbb E F_{\rm SIGReg}=B\,d+(1-c^2-s^2)\phi.$$
+
+The raw estimator removes self-pairs. The plug-in estimate used by SIGReg includes them and multiplies by $B$. Even at a standard normal target, its expected contribution is $(1-\phi^2)\phi$ at each knot. Batch-dependent preprocessing may violate independence.
+
+> **Lean** · [`StableSSL.SIGReg.ecf`, `StableSSL.SIGReg.expectations`](../../lean/StableSSL/Estimators.lean) relate the complex exponential to the real implementation and derive both expectations on a probability space.
+
+On the half grid each term gets step $h$ with half weight at both endpoints. The code includes $\phi$ in the weight exactly once. Averaging the resulting trapezoids over $M>0$ fixed slices commutes with expectation for integrable terms, even when slices share the same rows. This estimates a finite directional average. Resampling directions introduces another expectation.
+
+> **Lean** · [`StableSSL.SIGReg.weights`, `StableSSL.SIGReg.estimate_mean`](../../lean/StableSSL/Estimators.lean). Shared Gaussianization uses the doubled half grid with the raw integrand. Spherical log-SIGReg uses the half grid and clips after averaging.
+
+### Near-zero collapse basin
+
+Along any scaling ray $a \mapsto a Z$, both the plug-in and U-statistic Epps–Pulley integrands are **stationary at $a = 0$** (gradient $O(a) \to 0$). Even at a nonzero constant collapse $x_i \equiv c$, every centered dispersion perturbation ($\sum_i \delta_i = 0$) has zero first-order Epps–Pulley derivative, leaving only a mean-centering force that pulls $c \to 0$.
+
+At second order, for one slice $x = Z_v w_m$ with mean $\mu = \frac{1}{B}\sum_i x_i$ and variance $v = \frac{1}{B}\sum_i (x_i - \mu)^2$, the exact second derivatives at $a = 0$ are
+
+$$\left.\frac{d^2}{da^2}F_{\rm SIGReg}(a x, t)\right|_{a=0} = 2 B t^2 \phi(t)\Big(\phi(t)\mu^2 - (1 - \phi(t)) v\Big),$$
+
+$$\left.\frac{d^2}{da^2}F_{\rm raw}(a x, t)\right|_{a=0} = 2 t^2 \phi(t)\left(\phi(t)\mu^2 - \left(\frac{B}{B-1} - \phi(t)\right) v\right).$$
+
+Because $\mathcal{L}_{\text{inv}}^{\text{MSE}}(a Z) = a^2 \mathcal{L}_{\text{inv}}^{\text{MSE}}(Z)$ is also quadratic in $a$, invariance and Epps–Pulley compete at the **same order $O(a^2)$**. Writing $C_{\rm var} = T_{\rm full}[t \mapsto t^2(1-\phi(t))\phi(t)] \approx 1.546$ and $C_{\rm mean} = T_{\rm full}[t \mapsto t^2\phi(t)^2] \approx 0.886$ on the 17-knot `[-3, 3]` grid (and half those values on `[0, 3]`), the second derivative of $\mathcal{L}_{\text{LeJEPA}}(a Z)$ at $a = 0$ is strictly positive — making **$a = 0$ a strict local minimum** along the ray — whenever
+
+$$(1 - \lambda)\mathcal{L}_{\text{inv}}^{\text{MSE}}(Z) + \lambda B\, C_{\rm mean}\,\overline{\mu^2} \;>\; \lambda B\, C_{\rm var}\,\overline{v}.$$
+
+> **Lean** · [`StableSSL.SIGReg.zero_slope`, `StableSSL.SIGReg.const_dispersion_slope`, `StableSSL.SIGReg.plugin_second_deriv`, `StableSSL.SIGReg.raw_second_deriv`, `StableSSL.SIGReg.zero_local_min`](../../lean/StableSSL/Gradients.lean).
+
+**Practical consequences (and contrast with `SWD²` and `Wristband`):**
+- **Matches the observed `B = 32` / small-`λ` collapse:** For zero-mean unaligned views ($\overline{v} \approx \mathcal{L}_{\text{inv}}^{\text{MSE}}$) at $\lambda = 0.02$, the threshold is $B_{\rm crit} \approx 31.7$ on `[-3, 3]` and $\approx 63.4$ on `[0, 3]`. Subset anchoring (`n_global < V`, [`StableSSL.mse_anchor`](../../lean/StableSSL/Common.lean)), nonzero batch mean $\overline{\mu^2} > 0$, and weight decay all raise the left-hand side and widen the attracting basin around $Z = 0$.
+- **Same quadratic flatness on close pairs:** Expanding $\cos(t(x_i - x_j)) \approx 1 - \frac{1}{2}t^2(x_i - x_j)^2$ gives $O(|x_i - x_j|)$ repulsion, matching the minimal-pair dead zone below.
+- **Contrast:** Euclidean [`SWD²`](spherical-log-swd.md#near-zero-escape-vs-sigreg) has a strictly negative $O(1)$ right-hand slope at $a = 0^+$, so $Z = 0$ is **never** a local minimum against MSE for any $\lambda > 0$. By contrast, a pure radial [`Wristband`](angular-log-mmd.md#radial-wristband-jacobian-on-and-off-the-shell) CDF coordinate $t = F_{\chi^2_D}(\|z\|^2)$ has derivative $\propto r^{D-1} e^{-r^2/2}$, going flat far faster than `SIGReg` whenever $\|z\| \ll \sqrt{D}$. See the [near-zero comparison](../glossary.md#near-zero-and-collapse-behavior).
+
 ### Exact Configuration & Porting Matrix (Important for Comparing `λ`)
-Because small differences in quadrature range, slice count, and view anchoring shift the effective regularization scale, keep these four configurations distinct:
+Because small differences in quadrature range, slice count, and view anchoring shift the effective regularization scale, keep these configurations distinct:
 
 | Configuration | Quadrature Range | Slices `M` | Anchor `n_global` | Notes / Equivalent `λ` on `[-3, 3]` |
 | :--- | :---: | :---: | :---: | :--- |
 | **Upstream `lejepa/MINIMAL.md`** | `[-3, 3]` (`33`-knot equiv.) | `256` | All-view mean (`V`) | Official minimal reference (`λ = 0.02`). |
-| **This package (`SIGRegLoss`)** | `[-3, 3]` (`33`-knot equiv.) | `1024` | `2` (configurable) | Default `lamb=0.02`; matches `[-3, 3]` quadrature scale. |
-| **Our image benchmark** | `[-3, 3]` (`33`-knot equiv.) | `4096` | `2` | `ViT-S/8`, `λ = 0.02`, `B = 256, V = 4`. |
+| **This package (`SIGRegLoss`)** | `[-3, 3]` (`33`-knot equiv.) | `1024` | All views (`None`) | Default `lamb=0.02` on `[-3, 3]`. |
+| **Original vision training and new `global-anchors` preset** | `[-3, 3]` (`33`-knot equiv.) | `4096` | `4` | All four global crops, `ViT-S/8`, `λ = 0.02`, `B = 256`. |
+| **Published vision presets and `two-anchors` ablation** | `[-3, 3]` (`33`-knot equiv.) | `4096` | `2` | First two of four global crops. See [training provenance](../../benchmarks/README.md#crop-generation-and-loss-anchors). |
 | **Our historical text benchmark** | **`[0, 3]` half-range** | `1024` | `2` | **`0.5×` regularizer scale** vs. `[-3, 3]`: reported `λ = 0.50` / `0.25` correspond to `λ = 0.333` / `0.143` on `[-3, 3]`. |
 
 ### Three Critical Implementation & Scaling Pitfalls
-1. **The hidden factor-of-2 quadrature trap (`[-3, 3]` vs. `[0, 3]`):** Integrating symmetrically over `[-3, 3]` (`2*dt` interior weights, `dt` endpoints) is **exactly `2×`** integrating only `[0, 3]` (`dt` interior, `0.5*dt` endpoints). Always convert $\lambda_{\text{sym}} = \frac{\lambda_{\text{half}}}{2 - \lambda_{\text{half}}}$ when porting `λ` across codebases.
+1. **The hidden factor-of-2 quadrature trap (`[-3, 3]` vs. `[0, 3]`):** Integrating symmetrically over `[-3, 3]` (`2*dt` interior weights, `dt` endpoints) is **exactly `2×`** integrating only `[0, 3]` (`dt` interior, `0.5*dt` endpoints). For identical anchors and slices, set $\lambda_{\rm sym}=\lambda_{\rm half}/(2-\lambda_{\rm half})$ to preserve relative weights. The whole loss then scales by $2/(2-\lambda_{\rm half})$, which also scales gradients. See [`StableSSL.SIGReg.weight_conversion`](../../lean/StableSSL/SIGReg.lean) for $0\le\lambda_{\rm half}\le1$.
 2. **Batch-size `B`-scaling shifts optimal `λ` (`16×` batch shift):** Because `SIGReg` multiplies the biased V-statistic $|\hat{\varphi} - \phi|^2$ by `B`, changing `B = 32 → 128 → 512` sweeps effective regularization along a sharp non-monotonic curve:
-   - At `B = 32` on from-scratch text, `SIGReg` hits **zero-norm projector collapse** (`pNorm = 0.01`, leaving the backbone near `random_init`), and warm-start text drops `-18.43 pp` (`34.36% → 15.93%`).
+   - At `B = 32` on from-scratch text, `SIGReg` hits **zero-norm projector collapse** (`pNorm = 0.01`, leaving the backbone near `random_init`), and warm-start text drops `-18.43 pp` (`34.36% → 15.93%`) — matching the [near-zero local-minimum threshold](#near-zero-collapse-basin) above.
    - Removing `B`-scaling + debiasing (`Fixed-Scale SIGReg`, `B_ref = 128` + U-stat) stabilized `16×` batch swings (`2.5 pp` spread vs zero-norm collapse), **but** did not restore competitive accuracy and still required tuning `λ`.
 3. **Active radial pull (`reg_rad_frac`):** `SIGReg` puts `61%–74%` of regularizer gradient into radial length at epoch 1 (`15.3%–23.7%` at epoch 400). This helps from-scratch `BatchNorm` image encoders lock into a clean Gaussian shell, while coinciding with strong conflict under `LayerNorm` and pretrained warm-starts.
 
@@ -75,10 +128,10 @@ On warm-start `BERT-base` (`B=128`, historical `[0, 3]` `λ=0.5`, equivalent to 
 
 | Regime | Setup | Observed Result | Comparison |
 | :--- | :--- | :--- | :--- |
-| **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `λ=0.02`, `BN` | **`91.02%`** L2 · **`91.63%`** MLP · **`90.82%`** whitened k-NN | Highest observed balanced images (statistically ties `Shared Gaussianization` `-0.27 pp` & `VISReg 1:1:1` `-0.13 pp`); `0/4` crashes; `0/3,925` spikes. |
-| **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `λ=0.02`, `BN` | `80.33%` L2 · `78.56%` Macro-F1 · `72.80%` k-NN | Solid (`0/4` crashes, `PR_c = 7.8`), slightly behind `VISReg 4:1` L2 and `Spherical log-SWD` Macro-F1/k-NN. |
+| **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `λ=0.02`, `BN` | **`91.02%`** L2 · **`91.63%`** MLP · **`90.82%`** whitened k-NN | Highest observed balanced images (within 0.3 pp of `Shared Gaussianization` and `VISReg 1:1:1`); 1/2 runs had an [online drawdown above 10 pp](visreg.md#online-probe-history) and `0/3,925` images had spikes. |
+| **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `λ=0.02`, `BN` | `80.33%` L2 · `78.56%` Macro-F1 · `72.80%` k-NN | Both runs had [online drawdowns above 10 pp](visreg.md#online-probe-history) before recovering. Final `PR_c = 7.8`. |
 | **Warm-Start Text (`BN` vs `LN`)** | `B=128`, `[0, 3]` `λ=0.5` (`0.333` on `[-3, 3]`) | `28.89%` (`BN`) → **`13.28%` (`LN`)** | `-15.61 pp` `LN` drop, `100%` clipping. |
-| **Scratch Text (`10k`, `BN`)** | `B=128`, `[0, 3]` `λ=0.25` (`0.143` on `[-3, 3]`) | `12.43%` canonical R@10 | Trails untuned `CC-PR LN` (`13.64%`, `-1.20 pp`). |
+| **From-Scratch Text (`10k`, `BN`)** | `B=128`, `[0, 3]` `λ=0.25` (`0.143` on `[-3, 3]`) | `12.43%` canonical R@10 | Trails untuned `CC-PR LN` (`13.64%`, `-1.20 pp`). |
 
 ---
 

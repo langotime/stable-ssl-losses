@@ -22,8 +22,10 @@ from torch import nn
 from ._common import (
     autocast_device_type,
     compiler_disable,
-    get_standard_normal_quantiles,
+    ep_quadrature,
+    ep_u_statistic,
     mse_view_invariance,
+    sliced_wasserstein_2,
     validate_views,
 )
 
@@ -37,20 +39,22 @@ class SharedGaussianizationLoss(nn.Module):
 
     Adaptation notes & hyperparameters removed:
       - Extended Zhao et al. (2026) from 2 views to arbitrary ``V >= 2`` views:
-        ``u_bar_b = mean_v(z_{v,b} / ||z_{v,b}||)``, rescaled by an independent
+        ``u_bar_b = mean_v(z_{v,b} / max(||z_{v,b}||, 1e-8))``, rescaled by an independent
         chi-distributed radius ``r_b = ||eta_b||_2`` (``eta_b ~ N(0, I_D)``), and
         tested via deterministic symmetric trapezoidal Epps-Pulley quadrature on
         ``[-t_max, t_max]`` with an **unclamped** off-diagonal U-statistic, fixed
         ``batch_scale = 1.0``, and isolated RNG streams.
-      - Because view disagreement shrinks ``||u_bar_b||``, one Gaussianity test
-        enforces both alignment and spread with **zero ``lambda``**; fixed quadrature
-        knots + unclamped U-statistic remove frequency-sampling tuning and match
+      - Disagreement shrinks ``||u_bar_b||``, so one test targets alignment and
+        spread with **zero ``lambda``**. Finite slices and knots cannot certify
+        Gaussianity. Fixed knots and the unclamped U-statistic remove
+        frequency-sampling tuning and match
         tuned ``SIGReg`` (``lambda = 0.02``) on balanced from-scratch images untuned.
 
     Recommended for:
       - Balanced images from scratch (``BatchNorm``, large batch ``B >= 256``) where you
         want ``SIGReg``-grade performance without tuning ``lambda``.
-      - Do NOT use on text or small batches (collapses on small-batch scratch text).
+      - For text, start with MMSE-LW. Warm-start results depend on the readout
+        and projector normalization. The small-batch from-scratch text run was retracted.
     """
 
     def __init__(
@@ -74,14 +78,9 @@ class SharedGaussianizationLoss(nn.Module):
     def _build_quadrature(
         self, *, device: torch.device | None
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        # 17 nonnegative knots on [0, t_max], algebraically equivalent to a 33-knot symmetric grid on [-t_max, t_max]
-        t = torch.linspace(0.0, self.t_max, self.num_knots, device=device, dtype=torch.float64)
-        dt = self.t_max / max(self.num_knots - 1, 1)
-        trap = torch.full((self.num_knots,), 2.0 * dt, device=device, dtype=torch.float64)
-        trap[0] = dt
-        trap[-1] = dt
-        phi = torch.exp(-0.5 * t.square())
-        return t, phi, trap * phi
+        return ep_quadrature(
+            self.num_knots, self.t_max, symmetric=True, dtype=torch.float64, device=device
+        )
 
     def _get_quadrature(
         self, device: torch.device
@@ -118,7 +117,6 @@ class SharedGaussianizationLoss(nn.Module):
             y = r_chi * u_bar  # (B, D)
 
             t, phi_vec, weights = self._get_quadrature(z64.device)
-            phi_row = phi_vec.unsqueeze(0)
 
             dirs_all = F.normalize(
                 torch.randn(dim, self.num_slices, device=z64.device, dtype=torch.float64, generator=slice_generator),
@@ -132,11 +130,7 @@ class SharedGaussianizationLoss(nn.Module):
                 end = min(start + self.slice_chunk_size, self.num_slices)
                 proj = y @ dirs_all[:, start:end]  # (B, chunk)
                 angles = proj.unsqueeze(-1) * t.view(1, 1, -1)  # (B, chunk, K)
-                ecf_re = angles.cos().mean(dim=0)
-                ecf_im = angles.sin().mean(dim=0)
-                ecf_sq = ecf_re.square() + ecf_im.square()
-                u2 = (float(bsz) * ecf_sq - 1.0) / float(bsz - 1)
-                diff_sq = u2 - 2.0 * ecf_re * phi_row + phi_row.square()
+                diff_sq = ep_u_statistic(angles, phi_vec)
                 acc = acc + (diff_sq @ weights).sum()
 
             loss = (acc / float(self.num_slices)).to(dtype=torch.float32)
@@ -164,6 +158,7 @@ class SIGRegLoss(nn.Module):
       ``L = (1 - lamb) * L_inv_mse + lamb * (B * I_EP_sym)``
 
     Notes:
+      - The default anchor averages all views. Match n_global to the global crop count for new runs.
       - Literature default on balanced images (``B = 256, BatchNorm``): ``lamb = 0.02``.
       - Because ``I_EP`` is multiplied by ``B``, optimal ``lamb`` shifts across batch sizes.
       - Watch integration range across codebases: integrating ``[0, 3]`` instead of
@@ -195,13 +190,9 @@ class SIGRegLoss(nn.Module):
     def _build_quadrature(
         self, *, device: torch.device | None
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        t = torch.linspace(0.0, self.t_max, self.num_knots, device=device, dtype=torch.float32)
-        dt = self.t_max / max(self.num_knots - 1, 1)
-        trap = torch.full((self.num_knots,), 2.0 * dt, device=device, dtype=torch.float32)
-        trap[0] = dt
-        trap[-1] = dt
-        phi = torch.exp(-0.5 * t.square())
-        return t, phi, trap * phi
+        return ep_quadrature(
+            self.num_knots, self.t_max, symmetric=True, dtype=torch.float32, device=device
+        )
 
     def _get_quadrature(
         self, device: torch.device
@@ -271,7 +262,9 @@ class VISRegLoss(nn.Module):
     Notes:
       - Paper presets: ``lamb = 0.6`` with ``(scale, shape, center) = (1, 1, 1)`` (balanced)
         or ``(0.5, 2.0, 0.5)`` (shape-heavy for long-tail images).
-      - Watch-out: monitor online probe curves for occasional mid-training accuracy dips.
+      - Above the floor, freezing std retains the shape gradient along each centered batch column.
+        Differentiating through std removes this component without changing the forward loss.
+      - Monitor online probe accuracy every epoch. Brief dips can disappear between checkpoints.
     """
 
     def __init__(
@@ -300,7 +293,7 @@ class VISRegLoss(nn.Module):
         return_metrics: bool = False,
     ) -> torch.Tensor | tuple[torch.Tensor, dict[str, torch.Tensor]]:
         """Compute official VISReg loss on projected views ``(V, B, D)``."""
-        _, bsz, dim = validate_views(views)
+        _, bsz, _ = validate_views(views)
         dev_type = autocast_device_type(views)
 
         with torch.amp.autocast(device_type=dev_type, enabled=False):
@@ -314,17 +307,9 @@ class VISRegLoss(nn.Module):
             std = z_centered.norm(dim=1).div(math.sqrt(float(bsz))).clamp_min(1e-6)  # (V, D)
             scale_loss = (std - 1.0).square().mean()
 
-            # Mandatory stop-gradient on std inside SWD shape term (prevents vanishing scale grad)
+            # Freeze the denominator only for shape. The scale term is flat below the floor.
             z_norm = z_centered / std.detach().unsqueeze(1)
-            dirs = F.normalize(
-                torch.randn(dim, self.num_slices, device=zf.device, dtype=torch.float32, generator=generator),
-                p=2,
-                dim=0,
-                eps=1e-8,
-            )
-            proj_sorted = (z_norm @ dirs).sort(dim=1).values
-            target = get_standard_normal_quantiles(bsz, zf.device).view(1, bsz, 1)
-            shape_loss = (proj_sorted - target).square().mean()
+            shape_loss = sliced_wasserstein_2(z_norm, num_slices=self.num_slices, generator=generator)
 
             reg_loss = (
                 self.scale_weight * scale_loss

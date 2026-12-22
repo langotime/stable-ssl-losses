@@ -29,6 +29,7 @@ class TextModelConfig:
     vocab_size: int = 30522
     max_length: int = 128
     activation_checkpointing: bool = False
+    has_projector: bool = True
 
 
 class _MicroSmokeTextBackbone(nn.Module):
@@ -125,7 +126,9 @@ class TextJEPAEncoder(nn.Module):
         self.proj_dim = int(cfg.proj_out_dim)
         self.proj_hidden_dim = proj_hidden
 
-        if cfg.proj_layers == 3:
+        if not cfg.has_projector:
+            self.projector: nn.Module | None = None
+        elif cfg.proj_layers == 3:
             self.projector = nn.Sequential(
                 nn.Linear(d_model, proj_hidden, bias=False),
                 _build_norm(cfg.proj_norm, proj_hidden),
@@ -184,6 +187,10 @@ class TextJEPAEncoder(nn.Module):
         self, input_ids: torch.Tensor, attention_mask: torch.Tensor
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Return (backbone_pooled [N, D_bb], projected [N, D_p])."""
+        if self.projector is None:
+            raise RuntimeError(
+                "TextJEPAEncoder was built with has_projector=False; call encode_backbone() or extract_layers()."
+            )
         emb = self.encode_backbone(input_ids, attention_mask)
         return emb, self.projector(emb)
 
@@ -237,6 +244,7 @@ def load_text_encoder_safetensors(
         vocab_size=int(raw.get("vocab_size", 30522)),
         max_length=int(raw.get("max_length", 128)),
         activation_checkpointing=False,
+        has_projector=bool(raw.get("has_projector", True)),
     )
     encoder = TextJEPAEncoder(cfg, load_pretrained_weights=False)
     state = load_file(str(ckpt_dir / "model.safetensors"), device=str(device))

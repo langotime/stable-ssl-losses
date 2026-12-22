@@ -31,27 +31,39 @@ computes it separately over the tokens of each series and layer.
 
 ## 2. Exact Mathematics & Symmetry
 
-On $\sqrt{D}$-scaled unit vectors $x_{v,b} = \sqrt{D}\,u_{v,b}$ with $M$ random unit slices $W \in \mathbb{R}^{D \times M}$ and $K = 17$ half-range trapezoidal knots $t_k \in [0, 3]$ with Gaussian weight $\phi(t_k) = e^{-t_k^2/2}$ *(note: `[0, 3]` half-range integration is `0.5×` the symmetric `[-3, 3]` scale used by `SIGRegLoss` and `SharedGaussianizationLoss`)*:
+See [shared log coupling](../glossary.md#spherical-log-coupling) for the floors, effective weights and scale conditions.
+
+On $\sqrt{D}$-scaled normalized rows $x_{v,b} = \sqrt{D}\,u_{v,b}$ with $M$ random unit slices $W \in \mathbb{R}^{D \times M}$ and $K = 17$ half-range trapezoidal knots $t_k \in [0, 3]$ with Gaussian weight $\phi(t_k) = e^{-t_k^2/2}$ *(note: `[0, 3]` half-range integration is `0.5×` the symmetric `[-3, 3]` scale used by `SIGRegLoss` and `SharedGaussianizationLoss`)*:
 
 $$\hat{\varphi}_{v,m}(t) = \frac{1}{B}\sum_{b=1}^{B} e^{i t \langle x_{v,b}, w_m\rangle}, \qquad U_2 = \frac{B|\hat{\varphi}_{v,m}(t)|^2 - 1}{B - 1}$$
 
-$$\mathrm{EP}_{\text{unb}}(x_v) = \frac{1}{M}\sum_{m=1}^{M}\int_0^{3}\!\Big(U_2 - 2\operatorname{Re}\hat{\varphi}_{v,m}(t)\phi(t) + \phi(t)^2\Big)\phi(t)\,dt$$
+$$\mathrm{EP}_{\text{unb}}(x_v) = \frac{1}{M}\sum_{m=1}^{M}T_{\rm half}\!\left[t\mapsto \Big(U_2 - 2\,\mathrm{Re}\,\hat{\varphi}_{v,m}(t)\phi(t) + \phi(t)^2\Big)\phi(t)\right]$$
 
 $$\mathcal{L}_{\text{sph-log-SIGReg}} = -\log\max(I_{\text{inv}}, 10^{-6}) + \frac{p}{V}\sum_{v=1}^{V}\log\!\big(\max(\mathrm{EP}_{\text{unb}}(x_v),\, 0) + \varepsilon_{\log}\big), \qquad p = 0.5,\;\varepsilon_{\log} = 0.01.$$
 
+The [off-diagonal identity](shared-gaussianization.md#removing-self-pairs) applies separately to each view with $B\ge2$. Here the [implementation](../../losses/spherical.py) uses the [half trapezoid sum](sigreg.md#what-the-implementation-computes) $T_{\rm half}$ with $K\ge2$ and finite $t_{\max}>0$, averages across slices, then clamps once per view. Clamping individual knots would discard legitimate negative contributions and change the loss.
+
+> **Lean** · [`StableSSL.SIGReg.u2_pairs`, `StableSSL.SIGReg.raw_negative` and `StableSSL.SIGReg.fold_trapezoid`](../../lean/StableSSL/SIGReg.lean) cover the ordered pairs, a negative knot and the factor of two for the same even integrand.
+
 ### Positioning vs. `SIGReg`, `SPHERE-JEPA` (`SUSReg`) & `PolarReg`
-- **vs. Official `SIGReg` (`arXiv:2511.08544`):** Removes per-sample radial gradients via $\sqrt{D}\,u$, removes the batch-size multiplier $B$ and $O(1/B)$ diagonal bias via the off-diagonal U-statistic $U_2$, and replaces additive `λ` with log-ratio coupling.
+- **vs. Official `SIGReg` (`arXiv:2511.08544`):** Above the normalization floor, removes per-sample radial gradients via $\sqrt{D}\,u$, removes the batch-size multiplier $B$ and $O(1/B)$ diagonal bias via the off-diagonal U-statistic $U_2$, and replaces additive `λ` with log-ratio coupling.
 - **vs. `SPHERE-JEPA / SUSReg` (`arXiv:2605.26900`):** `SUSReg` also normalizes to $S^{D-1}$ and approximates the spherical marginal with $\mathcal{N}(0, 1/D)$ for $D > 256$ (equivalent to $\sqrt{D}\,u$), but retains an additive `λ` weight without U-statistic debiasing or log coupling.
 - **vs. `PolarReg` (`arXiv:2611.31216`):** Eliminates radial–angular conflict purely by spherical projection (`reg_rad_frac = 0`) without Hessian decoupling.
 
 ### Finite-Sample Null Expectation, Effectively Linear Regime & Zero-Clamping
-The raw off-diagonal statistic $\mathrm{EP}_{\text{unb}}(x_v)$ is unbiased for the `[0, 3]` discretized integral under independent samples, while per-view clamping $\max(\cdot, 0)$ and the outer `log` introduce bias. Two practical consequences follow near Gaussianity:
+For fixed directions and iid objects the [raw statistic](sigreg.md#estimator-bias-and-finite-slices) $T$ is unbiased for the half-grid target. Clipping raises the mean exactly when $T$ can be negative with positive probability.
+
+$$\mathbb E\max(T,0)=\mathbb E T+\mathbb E\max(-T,0).$$
+
+> **Lean** · [`StableSSL.SIGReg.clipping`](../../lean/StableSSL/Estimators.lean) assumes integrability. Unbiasedness also does not carry through a nonlinear log in general.
+
+The $\sqrt D$ scaling [sets the directional second moment](spherical-log-swd.md#why-sorting-works).
 - **Effectively linear regime near isotropy:** Across 16 draws of $\mathcal{N}(0, I_{256})$ (`B=256, D=256, M=4096`), clamped $\mathrm{EP}_{\text{unb}}$ has empirical expectation **`4.08e-5`** — **$245\times$ smaller** than `log_eps = 0.01`. Because $\log(x + 0.01) \approx \log(0.01) + 100 x$ for $x \ll 0.01$, log-coupling is **not scale-invariant** in this regime: `log_eps` pins the local implied weight at `implied_lamb ≈ 46.2–46.8` on images.
 - **Measured per-view zero-clamp rates:** Individual views with negative $\mathrm{EP}_{\text{unb}}$ clamp to `0.0` and emit **zero regularizer gradient** for that view: `33.7%` on `ImageNette` (ep 400), `58.3%` on `Galaxy10` (ep 400), `0.00%` on `B = 128` text, and `16.5–18.5%` on `B = 32` `BN` text.
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
 - Dropping the batch-size multiplier $B$ and debiasing the $O(1/B)$ diagonal **eliminated batch-size `λ` drift**.
-- Projecting onto $\sqrt{D}\,S^{D-1}$ + log-coupling **eliminated additive `λ` and radial collapse**, gaining **`+16.81 pp`** (`B=128`) and **`+18.21 pp`** (`B=32`) over Euclidean `log-SIGReg` on warm-start `BN` text as a pure 1-factor ablation.
+- **Projecting onto $\sqrt{D}\,S^{D-1}$ + log-coupling eliminated additive `λ` and radial collapse**, gaining **`+16.81 pp`** (`B=128`) and **`+18.21 pp`** (`B=32`) over Euclidean `log-SIGReg` on warm-start `BN` text as a pure 1-factor ablation. Above the $\delta = 10^{-6}$ normalization floor, fixing $\|x\| = \sqrt{D}$ keeps batches out of [Euclidean `SIGReg`'s quadratic zero-norm basin](sigreg.md#near-zero-collapse-basin); however, the underlying Epps–Pulley integrand still has vanishing first derivative at zero ([`StableSSL.SIGReg.zero_slope`](../../lean/StableSSL/Gradients.lean)) below $\delta$ and $O(|x_i - x_j|)$ repulsion on close pairs (compounded late in training by per-view zero-clamping).
 
 ---
 
@@ -79,7 +91,7 @@ On `20k`-step scratch `LN` runs, `Spherical log-SIGReg` compressed backbone rank
 | **Warm-Start Text (`1k`, `BN`, `B=32`)** | `p=0.5`, `log_eps=0.01` | **`35.58%`** canonical R@10 | **`+18.21 pp`** over Euclidean `log-SIGReg`; `16.5%` clamp rate. |
 | **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `p=0.5` | `89.67%` L2 · **`88.20%`** raw k-NN · `90.00%` SGD | `-1.35 pp` L2 vs `SIGReg`; `+1.63 pp` raw k-NN vs `Spherical log-SWD`; `0/4` crashes. |
 | **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `p=0.5` | **`80.55%`** L2 · `78.93%` Macro-F1 · `73.25%` k-NN | Matches `SIGReg` / `VISReg` within CI; highest observed online probe (`79.14%`); `0/4` crashes. |
-| **Scratch Text (`BN`, `B=128`)** | `p=0.5 → 0.25` | `8.61% → 14.26%` (`1k`) · `8.43% → 10.76%` (`10k`) | **`+5.65 pp`** rescue at `p=0.25` (matches `SIGReg` at 1k, drifts at 10k). |
+| **From-Scratch Text (`BN`, `B=128`)** | `p=0.5 → 0.25` | `8.61% → 14.26%` (`1k`) · `8.43% → 10.76%` (`10k`) | **`+5.65 pp`** rescue at `p=0.25` (matches `SIGReg` at 1k, drifts at 10k). |
 
 ---
 
@@ -113,8 +125,8 @@ loss.backward()
 - **Implementation invariants:**
   - Run in **`fp32`** with AMP disabled internally; regenerate exact `fp32` quadrature knots/weights if the module is cast to `bf16`/`fp16`.
   - Integrates over half-range `[0, 3.0]` (`K = 17` trapezoidal knots; `0.5×` `SIGRegLoss`'s symmetric `[-3, 3]` scale) on `sqrt(D) * z_hat`.
-  - Leave per-`(slice, knot)` U-statistic terms unclamped and clamp **only** the slice-averaged per-view integral at `0.0` before adding `log_eps = 0.01`.
-- **Minimal regression check:** Verify finite loss/grad on `(4, 64, 128)`, per-sample scale invariance, `ep_clamp_rate ∈ [0, 1]`, and that casting `.bfloat16()` preserves exact `fp32` quadrature.
+  - Leave per-`(slice, knot)` U-statistic terms unclamped and clamp **only** the slice-averaged per-view estimate at `0.0` before adding `log_eps = 0.01`.
+- **Minimal regression check:** Verify finite loss/grad on `(4, 64, 128)`, invariance to positive row rescaling above the norm floor with fixed directions, `ep_clamp_rate ∈ [0, 1]`, and that casting `.bfloat16()` preserves exact `fp32` quadrature.
 - **Returned metrics vs. external diagnostics:**
   - *Returned by `criterion(..., return_metrics=True)`:* `i_inv`, `ep_mean`, `ep_clamp_rate`.
   - *External diagnostics to compute in trainer:* `tan_r`, backbone `RankMe`, and Layer-12 invariance descent $S_{\text{inv}} = 1 + \rho c$ under `LayerNorm`.

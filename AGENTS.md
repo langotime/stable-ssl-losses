@@ -30,6 +30,31 @@ Read `SKILL.md` (and the relevant `docs/losses/` deep-dive page) before choosing
    - Credit classical ancestors and never claim universal winners or frontier-scale transfer without direct evidence.
 4. **Cross-file consistency:** Keep `README.md`, `SKILL.md`, `docs/glossary.md`, `docs/losses/`, `losses/` docstrings, and `scripts/` + `assets/` synchronized (always regenerate `.png` from `.svg` and visually inspect after diagram edits).
 5. **Portable, self-contained hygiene:** Keep all docs, code, scripts, and tests self-contained and understandable to outside researchers — no unexplained private IDs or machine-specific paths.
+6. **GitHub-compatible Markdown math:** Follow GitHub MathJax limitations in all `.md` files.
+
+## Required synchronization of Python, Lean and human-readable math
+
+- **Keep all three in sync in the same PR.** When a formula, assumption or mathematical finding changes, check the Python implementation and docstrings, Lean statements and proofs, and the relevant human-readable page. Update each affected representation. Add or adjust CPU regression tests for observable behavior.
+- **Lean → Python and docs.** Carry proof discoveries, missing assumptions and counterexamples back to the code or its documented contract. Show the corrected formula, conditions and a plain-language explanation of what changes for users.
+- **Python and experiments → Lean and docs.** Reproduce the finding in pytest. Prove the underlying mathematical claim or formalize its counterexample in Lean. Show the result in words and equations next to the implementation and proof links. Keep measured training outcomes labeled as empirical. Clearly mark conjectures and numerical effects outside the proof.
+- Keep reusable proofs in the optional `lean/` package and link by file and declaration name from existing pages. Avoid separate registries, coverage manifests and generated Python. Lean checks theorems over the reals, pytest checks numerical values and gradients, and benchmarks measure training outcomes.
+- Pin Lean and Mathlib together and commit `lake-manifest.json`. Import proof modules through `StableSSL.lean`. CI runs `lean-action` with `axiom-audit` enabled. No `sorry` or project axioms.
+
+### Benchmark anchors
+
+For new experiments with configurable anchors, explicitly set `loss_kwargs.n_global` to the number of global crops (`n_global_views` in text, `n_views` for all-global vision). Reserve `two-anchors` for ablations. Keep [crop counts and loss anchors](benchmarks/README.md#crop-generation-and-loss-anchors) separate. Preserve prior presets, archived configurations and public defaults.
+
+### Practicality and minimalism
+
+- Synchronization means semantic consistency. A new Lean proof alone does not require a Python change.
+- Change runtime code only to fix a defect in supported usage, deliver a demonstrated practical benefit, or simplify the implementation.
+- Keep proof-specific constructions and purely mathematical edge cases in Lean and the human-readable explanation. Add Python handling only when they affect observable behavior in supported usage.
+- Validate inputs once at the public API boundary. Avoid redundant checks, conversions and computations inside training loops.
+- When changing a hot path, compare values, gradients and execution time before and after on representative inputs. Prefer the simplest implementation that meets the documented numerical contract.
+
+## Branch cleanup
+
+After merging a temporary branch into `main`, delete it from the remote and remove any unused local copy. First verify that the branch tip was merged and that no open pull request still uses the branch. Keep protected and long-lived branches.
 
 ## Verification Before Committing
 
@@ -37,3 +62,5 @@ Read `SKILL.md` (and the relevant `docs/losses/` deep-dive page) before choosing
 pytest -q tests/
 ruff check losses tests scripts
 ```
+
+For changes to the math, run `cd lean && lake build` from the repository root. On a fresh checkout, `lake exe cache get` inside `lean/` can speed up the first build.

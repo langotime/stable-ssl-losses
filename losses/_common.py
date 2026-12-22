@@ -67,13 +67,15 @@ def spherical_positive_coherence(
     n_global: int | None = None,
     eps: float = 1e-6,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Self-excluded spherical positive coherence ``I_inv in (0, 1]`` on unit vectors ``z_hat: (V, B, D)``.
+    """Self-excluded spherical positive coherence on vectors of norm at most one ``z_hat: (V, B, D)``.
 
-    Computes the mean cosine similarity over all cross-view pairs ``(v, u)`` with
+    Requires V >= 2, B > 0 and 1 <= n_global <= V (default V).
+    Computes the mean dot product (cosine for unit vectors) over cross-view pairs ``(v, u)`` with
     ``u < n_global`` and ``v != u``, mapped linearly from ``[-1, 1]`` to ``[0, 1]``:
       ``I_inv = 0.5 * (1 + mean_{b, u < V_g, v != u} <z_hat_{v,b}, z_hat_{u,b}>)``.
 
-    Returns ``(i_inv_safe, i_inv_raw)``.
+    Returns ``(max(eps, i_inv_raw), i_inv_raw)``. In exact arithmetic the raw value
+    lies in ``[0, 1]`` and can be zero for opposite unit views.
     """
     n_views = z_hat.shape[0]
     ng = n_views if n_global is None else int(n_global)
@@ -88,6 +90,36 @@ def spherical_positive_coherence(
     mean_cos = (cross_dot / denom_pairs).mean()
     i_inv_raw = 0.5 * (1.0 + mean_cos)
     return i_inv_raw.clamp_min(eps), i_inv_raw
+
+
+def ep_quadrature(
+    num_knots: int, t_max: float, *, symmetric: bool, dtype: torch.dtype, device: torch.device | None
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Nonnegative knots, Gaussian target and weighted trapezoids for an even integrand."""
+    if num_knots < 2:
+        raise ValueError("Epps-Pulley quadrature requires num_knots >= 2")
+    if not math.isfinite(t_max) or t_max <= 0:
+        raise ValueError("Epps-Pulley quadrature requires finite t_max > 0")
+    t = torch.linspace(0.0, t_max, num_knots, device=device, dtype=dtype)
+    phi = torch.exp(-0.5 * t.square())
+    step = t_max / (num_knots - 1)
+    weights = torch.full_like(t, 2.0 * step if symmetric else step)
+    weights[0] *= 0.5
+    weights[-1] *= 0.5
+    return t, phi, weights * phi
+
+
+def ep_u_statistic(angles: torch.Tensor, phi: torch.Tensor) -> torch.Tensor:
+    """Raw Epps-Pulley terms per slice and knot, before weighting or clamping.
+
+    The diagonal correction averages cos(angle_i - angle_j) over ordered i != j
+    in linear time for B >= 2. The result can be negative even when the target is Gaussian.
+    """
+    bsz = angles.shape[0]
+    re = angles.cos().mean(dim=0)
+    im = angles.sin().mean(dim=0)
+    u2 = (float(bsz) * (re.square() + im.square()) - 1.0) / float(bsz - 1)
+    return u2 - 2.0 * re * phi + phi.square()
 
 
 def get_standard_normal_quantiles(bsz: int, device: torch.device) -> torch.Tensor:
@@ -108,28 +140,17 @@ def sliced_wasserstein_2(
     num_slices: int = 1024,
     generator: torch.Generator | None = None,
 ) -> torch.Tensor:
-    """1D Sliced 2-Wasserstein Distance ``SWD^2`` against ``N(0, I)`` in ``float32``.
+    """Mean optimal squared matching cost to a finite Gaussian quantile grid in ``float32``.
 
-    Supports ``z`` of shape ``(B, D)`` or ``(V, B, D)``.
+    Callers pass float32 (B, D) or (V, B, D) with B >= 2 and autocast disabled.
     Reference: Wu, Balestriero & Levine (2026), VISReg Algorithm 1, arXiv:2606.02572.
     """
-    dev_type = autocast_device_type(z)
-    with torch.amp.autocast(device_type=dev_type, enabled=False):
-        zf = z.float()
-        if zf.ndim == 2:
-            zf = zf.unsqueeze(0)
-        if zf.ndim != 3:
-            raise ValueError(f"Expected 2D (B, D) or 3D (V, B, D) tensor, got shape {tuple(zf.shape)}")
-        _, bsz, dim = zf.shape
-        if bsz < 2:
-            return torch.zeros((), device=zf.device, dtype=torch.float32)
-
-        dirs = F.normalize(
-            torch.randn(dim, int(num_slices), device=zf.device, dtype=torch.float32, generator=generator),
-            p=2,
-            dim=0,
-            eps=1e-8,
-        )
-        proj_sorted = (zf @ dirs).sort(dim=1).values  # (V, B, K)
-        target = get_standard_normal_quantiles(bsz, zf.device).view(1, bsz, 1)
-        return (proj_sorted - target).square().mean()
+    bsz, dim = z.shape[-2:]
+    dirs = F.normalize(
+        torch.randn(dim, num_slices, device=z.device, dtype=z.dtype, generator=generator),
+        dim=0,
+        eps=1e-8,
+    )
+    proj_sorted = (z @ dirs).sort(dim=-2).values
+    target = get_standard_normal_quantiles(bsz, z.device)[:, None]
+    return (proj_sorted - target).square().mean()

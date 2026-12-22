@@ -31,7 +31,12 @@ from ._common import autocast_device_type, compiler_disable, validate_views
 
 
 def _build_helmert_matrix(n: int, *, device: torch.device, dtype: torch.dtype) -> torch.Tensor:
-    """Return exact orthonormal ``(n, n-1)`` Helmert contrast matrix ``Q`` (``Q^T Q = I, Q^T 1 = 0``)."""
+    """Build the (n, n-1) Helmert basis Q for n >= 1.
+
+    Column k-1 contrasts the first k rows with row k (zero-based). Over the
+    reals, Q.T @ Q = I and Q @ Q.T projects away the mean. Thus Q.T @ Z
+    has the same feature Gram as Z - Z.mean(0), up to numerical roundoff.
+    """
     q = torch.zeros((n, n - 1), device=device, dtype=dtype)
     for j in range(n - 1):
         k = j + 1
@@ -41,7 +46,6 @@ def _build_helmert_matrix(n: int, *, device: torch.device, dtype: torch.dtype) -
     return q
 
 
-@compiler_disable
 def _cluster_lw_anova_cholesky(
     views: torch.Tensor,
     *,
@@ -49,91 +53,89 @@ def _cluster_lw_anova_cholesky(
     chol_floor_rel: float = 1e-12,
     chol_floor_abs: float = 1e-30,
     max_chol_retries: int = 8,
-) -> dict[str, torch.Tensor]:
-    """Compute within-view ``Sigma_W``, between-object ``S_B``, cluster LW shrinkage, and Cholesky factors."""
-    n_views, bsz, dim = validate_views(views)
-    dev_type = autocast_device_type(views)
+) -> tuple[torch.Tensor, torch.Tensor, dict[str, torch.Tensor]]:
+    """Factor regularized noise N and total T = N + S_B for both losses.
 
-    with torch.amp.autocast(device_type=dev_type, enabled=False):
-        z64 = views.to(dtype=torch.float64)
-        z_bar = z64.mean(dim=0)  # (B, D)
-        z_grand = z_bar.mean(dim=0, keepdim=True)  # (1, D)
+    With W_b the per-object scatter and W its mean, the Gram shortcut computes
+    sum_b ||W_b - W||_F² / (B (B - 1)). The denominator for shrinkage is
+    ||W - mu_w I||_F². Degenerate estimates use full shrinkage when enabled.
+    """
+    n_views, bsz, dim = views.shape
+    z64 = views.to(dtype=torch.float64)
+    z_bar = z64.mean(dim=0)  # (B, D)
+    z_grand = z_bar.mean(dim=0, keepdim=True)  # (1, D)
 
-        e_vbd = z64 - z_bar.unsqueeze(0)  # (V, B, D)
-        e_bvd = e_vbd.transpose(0, 1).contiguous()  # (B, V, D)
-        e_flat = e_bvd.reshape(bsz * n_views, dim)  # (B*V, D)
+    e_vbd = z64 - z_bar.unsqueeze(0)  # (V, B, D)
+    e_bvd = e_vbd.transpose(0, 1).contiguous()  # (B, V, D)
+    e_flat = e_bvd.reshape(bsz * n_views, dim)  # (B*V, D)
 
-        n_dof = float(bsz * (n_views - 1))
-        sigma_w = (e_flat.T @ e_flat) / n_dof
-        sigma_w = 0.5 * (sigma_w + sigma_w.T)
+    n_dof = float(bsz * (n_views - 1))
+    sigma_w = (e_flat.T @ e_flat) / n_dof
+    sigma_w = 0.5 * (sigma_w + sigma_w.T)
 
-        c_bd = z_bar - z_grand  # (B, D)
-        s_b = (c_bd.T @ c_bd) / float(bsz)
-        s_b = 0.5 * (s_b + s_b.T)
+    c_bd = z_bar - z_grand  # (B, D)
+    s_b = (c_bd.T @ c_bd) / float(bsz)
+    s_b = 0.5 * (s_b + s_b.T)
 
-        # Keep mu_w differentiable so shrinkage & floor remain globally scale-equivariant
-        mu_w = torch.diagonal(sigma_w).mean()
+    # Keep gradients through the shrinkage target and the relative jitter.
+    mu_w = torch.diagonal(sigma_w).mean()
 
-        with torch.no_grad():
-            mu_det = mu_w.detach()
-            w_frob_sq = (sigma_w.detach() * sigma_w.detach()).sum()
-            delta_sq = (w_frob_sq - float(dim) * mu_det.square()).clamp_min(0.0)
+    if shrink:
+        mu_det = mu_w.detach()
+        w_frob_sq = sigma_w.detach().square().sum()
+        delta_sq = (w_frob_sq - float(dim) * mu_det.square()).clamp_min(0.0)
 
-            # Exact O(B V^2 D) object-cluster dispersion via per-object Gram matrices
-            e_det = e_bvd.detach()
-            gram_b = torch.bmm(e_det, e_det.transpose(1, 2))  # (B, V, V)
-            mean_wb_frob_sq = (gram_b * gram_b).sum(dim=(1, 2)).mean() / float((n_views - 1) ** 2)
-            pi_cluster = (mean_wb_frob_sq - w_frob_sq).clamp_min(0.0) / float(bsz - 1)
+        # Exact O(B V^2 D) object-cluster dispersion via per-object Gram matrices
+        e_det = e_bvd.detach()
+        gram_b = torch.bmm(e_det, e_det.transpose(1, 2))  # (B, V, V)
+        mean_wb_frob_sq = (gram_b * gram_b).sum(dim=(1, 2)).mean() / float((n_views - 1) ** 2)
+        pi_cluster = (mean_wb_frob_sq - w_frob_sq).clamp_min(0.0) / float(bsz - 1)
 
-            delta_tol = (1e-24 * float(dim) * mu_det.square()).clamp_min(1e-60)
-            deg_mask = (delta_sq <= delta_tol) | (mu_det <= chol_floor_abs)
-            if shrink:
-                alpha_lw = torch.where(
-                    deg_mask,
-                    torch.ones((), device=z64.device, dtype=torch.float64),
-                    (pi_cluster / delta_sq.clamp_min(1e-60)).clamp(0.0, 1.0),
-                )
-            else:
-                alpha_lw = torch.zeros((), device=z64.device, dtype=torch.float64)
+        delta_tol = (1e-24 * float(dim) * mu_det.square()).clamp_min(1e-60)
+        deg_mask = (delta_sq <= delta_tol) | (mu_det <= chol_floor_abs)
+        alpha_lw = torch.where(
+            deg_mask,
+            torch.ones((), device=z64.device, dtype=torch.float64),
+            (pi_cluster / delta_sq.clamp_min(1e-60)).clamp(0.0, 1.0),
+        )
+    else:
+        alpha_lw = torch.zeros((), device=z64.device, dtype=torch.float64)
 
-        eye_d = torch.eye(dim, device=z64.device, dtype=torch.float64)
-        sigma_w_base = (1.0 - alpha_lw) * sigma_w + alpha_lw * mu_w * eye_d
-        eps_scale = torch.clamp(mu_w, min=float(chol_floor_abs))
+    eye_d = torch.eye(dim, device=z64.device, dtype=torch.float64)
+    sigma_w_base = (1.0 - alpha_lw) * sigma_w + alpha_lw * mu_w * eye_d
+    eps_scale = torch.clamp(mu_w, min=float(chol_floor_abs))
 
-        jitter_rel = float(chol_floor_rel)
-        retry_count = 0
-        l_w: torch.Tensor | None = None
-        l_t: torch.Tensor | None = None
+    jitter_rel = float(chol_floor_rel)
+    retry_count = 0
+    l_w: torch.Tensor | None = None
+    l_t: torch.Tensor | None = None
 
-        for attempt in range(int(max_chol_retries) + 1):
-            sigma_w_cand = sigma_w_base + (jitter_rel * eps_scale) * eye_d
-            sigma_t_cand = sigma_w_cand + s_b
-            lw_cand, info_w = torch.linalg.cholesky_ex(sigma_w_cand)
-            lt_cand, info_t = torch.linalg.cholesky_ex(sigma_t_cand)
-            if int(info_w.item()) == 0 and int(info_t.item()) == 0:
-                l_w = lw_cand
-                l_t = lt_cand
-                retry_count = attempt
-                break
-            jitter_rel *= 10.0
+    for attempt in range(int(max_chol_retries) + 1):
+        sigma_w_cand = sigma_w_base + (jitter_rel * eps_scale) * eye_d
+        sigma_t_cand = sigma_w_cand + s_b
+        lw_cand, info_w = torch.linalg.cholesky_ex(sigma_w_cand)
+        lt_cand, info_t = torch.linalg.cholesky_ex(sigma_t_cand)
+        if int(info_w.item()) == 0 and int(info_t.item()) == 0:
+            l_w = lw_cand
+            l_t = lt_cand
+            retry_count = attempt
+            break
+        jitter_rel *= 10.0
 
-        if l_w is None or l_t is None:
-            sigma_w_cand = sigma_w_base + (1e-4 * eps_scale + 1e-6) * eye_d
-            sigma_t_cand = sigma_w_cand + s_b
-            l_w = torch.linalg.cholesky(sigma_w_cand)
-            l_t = torch.linalg.cholesky(sigma_t_cand)
-            retry_count = int(max_chol_retries) + 1
+    if l_w is None or l_t is None:
+        sigma_w_cand = sigma_w_base + (1e-4 * eps_scale + 1e-6) * eye_d
+        sigma_t_cand = sigma_w_cand + s_b
+        l_w = torch.linalg.cholesky(sigma_w_cand)
+        l_t = torch.linalg.cholesky(sigma_t_cand)
+        retry_count = int(max_chol_retries) + 1
 
-        return {
-            "l_w": l_w,
-            "l_t": l_t,
-            "mu_w": mu_w.detach().to(dtype=torch.float32),
-            "alpha_lw": alpha_lw.detach().to(dtype=torch.float32),
-            "chol_retry_count": torch.tensor(float(retry_count), device=z64.device, dtype=torch.float32),
-        }
+    return l_w, l_t, {
+        "mu_w": mu_w.detach().to(dtype=torch.float32),
+        "alpha_lw": alpha_lw.detach().to(dtype=torch.float32),
+        "chol_retry_count": torch.tensor(float(retry_count), device=z64.device, dtype=torch.float32),
+    }
 
 
-@compiler_disable
 def _unshrunk_mmse_woodbury(
     views: torch.Tensor,
     *,
@@ -141,58 +143,61 @@ def _unshrunk_mmse_woodbury(
     chol_floor_abs: float = 1e-30,
     max_chol_retries: int = 8,
 ) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
-    """Exact Woodbury reduced-row Helmert identity for unshrunk MMSE when ``B * V - 1 <= D``."""
-    n_views, bsz, dim = validate_views(views)
-    dev_type = autocast_device_type(views)
+    """Unshrunk MMSE in the Helmert contrast basis when ``B * V - 1 <= D``.
 
-    with torch.amp.autocast(device_type=dev_type, enabled=False):
-        z64 = views.to(dtype=torch.float64)
-        q_v = _build_helmert_matrix(n_views, device=z64.device, dtype=torch.float64)
-        q_b = _build_helmert_matrix(bsz, device=z64.device, dtype=torch.float64)
+    For positive jitter eps and b = B - 1 between-object rows, the correction
+    to 1 - b/D is eps/D times the trailing b-by-b trace of (R R^T + eps I)^-1.
+    This is positive before rounding at any rank. Full row rank of R makes it
+    vanish as eps tends to zero. Dependent rows can leave a nonzero correction.
+    """
+    n_views, bsz, dim = views.shape
+    z64 = views.to(dtype=torch.float64)
+    q_v = _build_helmert_matrix(n_views, device=z64.device, dtype=torch.float64)
+    q_b = _build_helmert_matrix(bsz, device=z64.device, dtype=torch.float64)
 
-        n_w = bsz * (n_views - 1)
-        n_b = bsz - 1
-        u_w = torch.einsum("vk,vbd->bkd", q_v, z64).reshape(n_w, dim) / math.sqrt(float(n_w))
-        z_bar = z64.mean(dim=0)
-        u_b = (q_b.T @ z_bar) / math.sqrt(float(bsz))
+    n_w = bsz * (n_views - 1)
+    n_b = bsz - 1
+    u_w = torch.einsum("vk,vbd->bkd", q_v, z64).reshape(n_w, dim) / math.sqrt(float(n_w))
+    z_bar = z64.mean(dim=0)
+    u_b = (q_b.T @ z_bar) / math.sqrt(float(bsz))
 
-        mu_w = (u_w * u_w).sum() / float(dim)
-        eps_scale = torch.clamp(mu_w, min=float(chol_floor_abs))
-        eps = float(chol_floor_rel) * eps_scale
+    mu_w = (u_w * u_w).sum() / float(dim)
+    eps_scale = torch.clamp(mu_w, min=float(chol_floor_abs))
+    eps = float(chol_floor_rel) * eps_scale
 
-        r_mat = torch.cat([u_w, u_b], dim=0)  # (BV - 1, D)
-        n_rows = n_w + n_b
-        gram = r_mat @ r_mat.T
-        gram = 0.5 * (gram + gram.T)
-        eye_n = torch.eye(n_rows, device=z64.device, dtype=torch.float64)
+    r_mat = torch.cat([u_w, u_b], dim=0)  # (BV - 1, D)
+    n_rows = n_w + n_b
+    gram = r_mat @ r_mat.T
+    gram = 0.5 * (gram + gram.T)
+    eye_n = torch.eye(n_rows, device=z64.device, dtype=torch.float64)
 
-        l_g, info_g = torch.linalg.cholesky_ex(gram + eps * eye_n)
-        retry_count = 0
+    l_g, info_g = torch.linalg.cholesky_ex(gram + eps * eye_n)
+    retry_count = 0
+    if int(info_g.item()) != 0:
+        jitter = float(chol_floor_rel) * 10.0
+        for attempt in range(1, int(max_chol_retries) + 1):
+            l_g, info_g = torch.linalg.cholesky_ex(gram + (jitter * eps_scale) * eye_n)
+            if int(info_g.item()) == 0:
+                retry_count = attempt
+                eps = jitter * eps_scale
+                break
+            jitter *= 10.0
         if int(info_g.item()) != 0:
-            jitter = float(chol_floor_rel) * 10.0
-            for attempt in range(1, int(max_chol_retries) + 1):
-                l_g, info_g = torch.linalg.cholesky_ex(gram + (jitter * eps_scale) * eye_n)
-                if int(info_g.item()) == 0:
-                    retry_count = attempt
-                    eps = jitter * eps_scale
-                    break
-                jitter *= 10.0
-            if int(info_g.item()) != 0:
-                eps = 1e-4 * eps_scale + 1e-6
-                l_g = torch.linalg.cholesky(gram + eps * eye_n)
-                retry_count = int(max_chol_retries) + 1
+            eps = 1e-4 * eps_scale + 1e-6
+            l_g = torch.linalg.cholesky(gram + eps * eye_n)
+            retry_count = int(max_chol_retries) + 1
 
-        e_b_sel = eye_n[:, n_w:]
-        sol_b = torch.linalg.solve_triangular(l_g, e_b_sel, upper=False)
-        tr_bb = (sol_b * sol_b).sum()
-        loss64 = 1.0 - float(n_b) / float(dim) + (eps / float(dim)) * tr_bb
+    e_b_sel = eye_n[:, n_w:]
+    sol_b = torch.linalg.solve_triangular(l_g, e_b_sel, upper=False)
+    tr_bb = (sol_b * sol_b).sum()
+    loss64 = 1.0 - float(n_b) / float(dim) + (eps / float(dim)) * tr_bb
 
-        metrics = {
-            "mu_w": mu_w.detach().to(dtype=torch.float32),
-            "alpha_lw": torch.zeros((), device=z64.device, dtype=torch.float32),
-            "chol_retry_count": torch.tensor(float(retry_count), device=z64.device, dtype=torch.float32),
-        }
-        return loss64.to(dtype=torch.float32), metrics
+    metrics = {
+        "mu_w": mu_w.detach().to(dtype=torch.float32),
+        "alpha_lw": torch.zeros((), device=z64.device, dtype=torch.float32),
+        "chol_retry_count": torch.tensor(float(retry_count), device=z64.device, dtype=torch.float32),
+    }
+    return loss64.to(dtype=torch.float32), metrics
 
 
 class MMSELWLoss(nn.Module):
@@ -204,7 +209,12 @@ class MMSELWLoss(nn.Module):
 
     Minimizes the bounded noise-to-total-variance fraction across dimensions:
       ``L = (1 / D) * tr((Sigma_W_tilde + S_B)^{-1} Sigma_W_tilde) in (0, 1]``
-    with zero balance weight ``lambda`` and global scale invariance.
+    with no balance weight ``lambda``. Both covariance ratios are scale invariant
+    when noise and total scale together. Absolute floors can break this.
+    MMSE is at least 1 - rank(S_B) / D, with rank(S_B) <= B - 1 even with shrinkage.
+    Identical centroids give MMSE 1, Log-Det SNR 0 and zero first derivatives
+    on a smooth branch with inactive log clamps.
+    Positive alpha_lw * mu_w makes the noise positive definite even without jitter.
 
     What we changed & why (hyperparameters removed):
       - Replaced additive invariance + covariance penalties (which need a balance
@@ -212,8 +222,8 @@ class MMSELWLoss(nn.Module):
         easy high-SNR directions saturate naturally without tuning ``lambda``.
       - Added analytical object-clustered Ledoit-Wolf-style shrinkage on ``Sigma_W``
         only (detached ``alpha_lw``, differentiable ``mu_w``) to eliminate tuning a
-        statistical ridge penalty (while retaining numerical Cholesky safeguards)
-        and survive ``B * V <= D`` singularities.
+        statistical ridge penalty. Keep jitter since ``shrink=True`` still allows
+        zero alpha_lw (identical anisotropic scatters) or zero mu_w (duplicate views).
 
     Recommended default for:
       - Pretrained / warm-start encoders, tokenized text, ``LayerNorm`` projectors,
@@ -243,34 +253,28 @@ class MMSELWLoss(nn.Module):
     ) -> torch.Tensor | tuple[torch.Tensor, dict[str, torch.Tensor]]:
         """Compute MMSE-LW loss on projected views ``(V, B, D)``."""
         n_views, bsz, dim = validate_views(views)
-        if (not self.shrink) and (n_views * bsz - 1) <= dim:
-            loss, metrics = _unshrunk_mmse_woodbury(
-                views,
-                chol_floor_rel=self.chol_floor_rel,
-                chol_floor_abs=self.chol_floor_abs,
-                max_chol_retries=self.max_chol_retries,
-            )
-            return (loss, metrics) if return_metrics else loss
-
         dev_type = autocast_device_type(views)
         with torch.amp.autocast(device_type=dev_type, enabled=False):
-            cov = _cluster_lw_anova_cholesky(
+            if (not self.shrink) and (n_views * bsz - 1) <= dim:
+                loss, metrics = _unshrunk_mmse_woodbury(
+                    views,
+                    chol_floor_rel=self.chol_floor_rel,
+                    chol_floor_abs=self.chol_floor_abs,
+                    max_chol_retries=self.max_chol_retries,
+                )
+                return (loss, metrics) if return_metrics else loss
+
+            l_w, l_t, metrics = _cluster_lw_anova_cholesky(
                 views,
                 shrink=self.shrink,
                 chol_floor_rel=self.chol_floor_rel,
                 chol_floor_abs=self.chol_floor_abs,
                 max_chol_retries=self.max_chol_retries,
             )
-            solved = torch.linalg.solve_triangular(cov["l_t"], cov["l_w"], upper=False)
+            solved = torch.linalg.solve_triangular(l_t, l_w, upper=False)
             loss = ((solved * solved).sum() / float(dim)).to(dtype=torch.float32)
 
-        if return_metrics:
-            return loss, {
-                "mu_w": cov["mu_w"],
-                "alpha_lw": cov["alpha_lw"],
-                "chol_retry_count": cov["chol_retry_count"],
-            }
-        return loss
+        return (loss, metrics) if return_metrics else loss
 
 
 class LogDetSNRLoss(nn.Module):
@@ -281,8 +285,16 @@ class LogDetSNRLoss(nn.Module):
     object-clustered Ledoit-Wolf shrinkage on ``Sigma_W``.
 
     Minimizes:
-      ``L = -(1 / D) * sum_i log((L_T)_{ii} / (L_W)_{ii}) <= 0``
-    which continues rewarding high-SNR directions logarithmically (unlike bounded
+      ``L = mean_i(log(max(L_W[ii], c)) - log(max(L_T[ii], c)))``
+    with c = 1e-30. When the clamp is inactive this equals
+    ``-log(det(T) / det(N)) / (2 D)`` for regularized noise N and total T.
+    Without shrinkage, let k be the rank gained by adding S_B to Sigma_W.
+    As jitter eps tends to zero, the ideal log ratio has leading term
+    k * log(eps) / (2 D) plus a finite remainder, even at deficient rank.
+    With shrinkage and identical views per object, the same formula holds for
+    k = rank(S_B) since alpha_lw = 1 but mu_w = 0. Fixed jitter and the log
+    clamp limit what is observable in PyTorch.
+    It continues rewarding high-SNR directions logarithmically (unlike bounded
     ``MMSELWLoss``). Pairs especially well with train-fitted z-scoring or 2-crop
     augmentation-noise whitening for frozen k-NN readouts; watch gradient clipping
     on from-scratch image training.
@@ -290,7 +302,7 @@ class LogDetSNRLoss(nn.Module):
     What we changed & why (hyperparameters removed):
       - Replaced additive invariance + log-det weights and a tuned statistical
         ridge penalty (as in CorInfoMax; related to W-MSE whitening) with a single
-        scale-invariant log-ratio + analytical object-clustered Ledoit-Wolf-style
+        dimensionless log-ratio + analytical object-clustered Ledoit-Wolf-style
         shrinkage on ``Sigma_W`` (retaining numerical Cholesky safeguards).
     """
 
@@ -319,21 +331,15 @@ class LogDetSNRLoss(nn.Module):
         validate_views(views)
         dev_type = autocast_device_type(views)
         with torch.amp.autocast(device_type=dev_type, enabled=False):
-            cov = _cluster_lw_anova_cholesky(
+            l_w, l_t, metrics = _cluster_lw_anova_cholesky(
                 views,
                 shrink=self.shrink,
                 chol_floor_rel=self.chol_floor_rel,
                 chol_floor_abs=self.chol_floor_abs,
                 max_chol_retries=self.max_chol_retries,
             )
-            log_det_t = torch.log(torch.diagonal(cov["l_t"]).clamp_min(1e-30)).mean()
-            log_det_w = torch.log(torch.diagonal(cov["l_w"]).clamp_min(1e-30)).mean()
+            log_det_t = torch.log(torch.diagonal(l_t).clamp_min(1e-30)).mean()
+            log_det_w = torch.log(torch.diagonal(l_w).clamp_min(1e-30)).mean()
             loss = (log_det_w - log_det_t).to(dtype=torch.float32)
 
-        if return_metrics:
-            return loss, {
-                "mu_w": cov["mu_w"],
-                "alpha_lw": cov["alpha_lw"],
-                "chol_retry_count": cov["chol_retry_count"],
-            }
-        return loss
+        return (loss, metrics) if return_metrics else loss

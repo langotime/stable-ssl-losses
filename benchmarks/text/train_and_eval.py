@@ -182,9 +182,10 @@ def run_text_benchmark(
     gscale: tuple[float, float] = (0.5, 1.0),
     lscale: tuple[float, float] = (0.15, 0.5),
     mask_ratio: float = 0.15,
-    lr: float = 1e-3,
+    lr: float | None = None,
     backbone_lr: float | None = None,
-    weight_decay: float = 1e-2,
+    warmup_frac: float | None = None,
+    weight_decay: float | None = None,
     seed: int = 42,
     corpus_path: str | Path | None = None,
     anchor_npz_path: str | Path | None = None,
@@ -262,6 +263,7 @@ def run_text_benchmark(
     eval_a = [r["views"][0] for r in eval_rows]
     eval_b = [r["views"][1] for r in eval_rows]
 
+    n_global_views = min(n_global_views, n_views)
     out: dict[str, Any] = {
         "suite": "text",
         "loss_name": loss_name,
@@ -274,6 +276,7 @@ def run_text_benchmark(
         "pooling": pooling,
         "batch_size": int(batch_size),
         "n_views": int(n_views),
+        "n_global_views": n_global_views if tokenized_train is not None else None,
         "steps": int(steps),
         "seed": int(seed),
         "smoke": bool(smoke),
@@ -301,11 +304,27 @@ def run_text_benchmark(
     else:
         criterion = build_loss(loss_name, **(loss_kwargs or {})).to(device)
 
-    bb_lr = float(backbone_lr) if backbone_lr is not None else (5e-5 if cfg.mode == "warm_base" else lr)
+    if cfg.mode == "scratch_small":
+        eff_lr = float(lr) if lr is not None else 3e-4
+        bb_lr = float(backbone_lr) if backbone_lr is not None else eff_lr
+        eff_wd = float(weight_decay) if weight_decay is not None else 5e-2
+        eff_warmup_frac = float(warmup_frac) if warmup_frac is not None else 0.10
+    else:
+        eff_lr = float(lr) if lr is not None else 1e-3
+        bb_lr = float(backbone_lr) if backbone_lr is not None else (5e-5 if cfg.mode == "warm_base" else eff_lr)
+        eff_wd = float(weight_decay) if weight_decay is not None else 1e-2
+        eff_warmup_frac = float(warmup_frac) if warmup_frac is not None else 0.05
+
+    out["optimizer"] = {
+        "lr": eff_lr,
+        "backbone_lr": bb_lr,
+        "weight_decay": eff_wd,
+        "warmup_frac": eff_warmup_frac,
+    }
     optimizer = torch.optim.AdamW(
         [
-            {"params": encoder.backbone.parameters(), "lr": bb_lr, "weight_decay": weight_decay},
-            {"params": encoder.projector.parameters(), "lr": lr, "weight_decay": weight_decay},
+            {"params": encoder.backbone.parameters(), "lr": bb_lr, "weight_decay": eff_wd},
+            {"params": encoder.projector.parameters(), "lr": eff_lr, "weight_decay": eff_wd},
         ]
     )
 
@@ -316,14 +335,14 @@ def run_text_benchmark(
     encoder.train()
 
     for step in range(1, steps + 1):
-        warmup = max(1, int(0.05 * steps))
+        warmup = max(1, int(eff_warmup_frac * steps))
         scale = (
             step / warmup
             if step <= warmup
             else 0.05 + 0.95 * 0.5 * (1.0 + math.cos(math.pi * (step - warmup) / max(1, steps - warmup)))
         )
         optimizer.param_groups[0]["lr"] = bb_lr * scale
-        optimizer.param_groups[1]["lr"] = lr * scale
+        optimizer.param_groups[1]["lr"] = eff_lr * scale
 
         idx = rng.integers(0, n_train, size=batch_size)
         if tokenizer is None or tokenized_train is None:
@@ -340,7 +359,7 @@ def run_text_benchmark(
                 tokenized_train,
                 idx,
                 n_views=n_views,
-                n_global=min(n_global_views, n_views),
+                n_global=n_global_views,
                 gscale=gscale,
                 lscale=lscale,
                 mask_ratio=mask_ratio,
@@ -377,9 +396,7 @@ def run_text_benchmark(
             encoder,
             save_checkpoint_dir,
             metadata={
-                "loss_name": loss_name,
-                "loss_kwargs": dict(loss_kwargs or {}),
-                "seed": int(seed),
+                **{key: out[key] for key in ("loss_name", "loss_kwargs", "seed", "n_views", "n_global_views")},
                 "steps": int(steps),
                 "batch_size": int(batch_size),
                 "clip_rate": out["training"]["clip_rate"],
