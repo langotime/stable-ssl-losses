@@ -1,14 +1,14 @@
-"""Family 2 — Spherical log-coupled anti-collapse losses (zero radial gradient).
+"""Family 2 — Spherical log-coupled anti-collapse losses.
 
 Above the normalization floor, each embedding projects onto the unit hypersphere
 ``||u|| = 1`` and per-sample radial gradients vanish wherever differentiable. Alignment and
-spread are coupled in log space (``-log(I_inv) + p * mean_v log(R_v + floor)``),
+spread are coupled in log space (``-log(max(I_inv, 1e-6)) + p * mean_v log(R_v + floor)``),
 eliminating unit-dependent additive ``lambda`` tuning.
 
 Implements:
   - ``CCPRLoss``              [Adapted]: Coherence Capital / batch-PR (FroSSL lineage)
   - ``SphericalLogSWDLoss``   [Our formulation]: Log-coupled 1D Sliced-Wasserstein on S^{D-1}
-  - ``SphericalLogSIGRegLoss``[Our formulation]: Log-coupled unbiased Epps-Pulley on S^{D-1}
+  - ``SphericalLogSIGRegLoss``[Our formulation]: Log-coupled clipped Epps-Pulley on S^{D-1}
   - ``AngularLogMMDLoss``     [Our formulation]: Deterministic Wang-Isola (t=2/3) Gaussian
     kernel MMD^2 on S^{D-1} with exact closed-form ``_0F_1`` uniform baseline
 """
@@ -41,7 +41,7 @@ VALID_CC_FLOOR_MODES: tuple[str, ...] = (
 
 
 def resolve_cc_floor(floor: float | str, *, batch_size: int, dim: int) -> float:
-    """Resolve the additive floor ``f`` for ``CCPRLoss`` given batch size ``B`` and width ``D``.
+    """Resolve the ``CCPRLoss`` floor for ``batch_size >= 2`` and ``dim >= 1``.
 
     Modes:
       - ``"exact_b1"``:     ``1 / (B - 1)`` — exact uncentered batch-PR / FroSSL form for unit rows
@@ -79,14 +79,13 @@ def resolve_cc_floor(floor: float | str, *, batch_size: int, dim: int) -> float:
 
 
 def _unbiased_m2_per_view(z_hat: torch.Tensor) -> torch.Tensor:
-    """Exact unbiased nematic 2nd moment ``M_2 = mean_{i != j} <u_i, u_j>^2`` in ``O(V B D min(B, D))``."""
-    n_views, bsz, dim = z_hat.shape
+    """Off-diagonal moment (unbiased for iid rows) ``M_2 = mean_{i != j} <u_i, u_j>^2`` in ``O(V B D min(B, D))``."""
+    _, bsz, dim = z_hat.shape
+    mask_off = ~torch.eye(bsz, device=z_hat.device, dtype=torch.bool) if bsz <= dim else None
     terms = []
-    for v in range(n_views):
-        zv = z_hat[v]
-        if bsz <= dim:
+    for zv in z_hat:
+        if mask_off is not None:
             gram = zv @ zv.T
-            mask_off = ~torch.eye(bsz, device=zv.device, dtype=torch.bool)
             terms.append((gram[mask_off].square().sum() / float(bsz * (bsz - 1))).clamp_min(0.0))
         else:
             cov = zv.T @ zv
@@ -109,16 +108,14 @@ class CCPRLoss(nn.Module):
       - FroSSL paper: https://arxiv.org/abs/2310.02903
 
     Objective (``fp32``, deterministic, ``O(V B D min(B, D))``):
-      ``L = -log(I_inv) + p * mean_v log(M2_unb(u_v) + floor)``
+      ``L = -log(max(I_inv, 1e-6)) + p * mean_v log(M2_unb(u_v) + floor)``
 
     What we changed & why (hyperparameters removed):
       - Extended Sharpe (2026) to multi-view SSL using self-excluded spherical
         positive coherence ``I_inv`` and per-view log coupling, replacing additive
         ``lambda`` sweeps with a fixed exponent ``p = 0.5`` and analytical floor.
-      - Note: log coupling is scale-invariant only when ``M2_unb >> floor``; near
-        isotropy, ``floor`` sets the local effective weight ``p * I_inv / (M2 + floor)``.
-        Using ``exact_b1`` (or other batch-aware floors) stabilizes gradient scaling
-        for ``B < D`` without lowering ``p`` (which weakens the collapse barrier).
+      - Each view's spread weight is capped at p / (V * floor). A batch-aware
+        floor damps the weight near isotropy without lowering p.
 
     Recommended for:
       - Wide projectors (``D >= 1024``), unknown domains, cheapest deterministic baseline,
@@ -174,7 +171,7 @@ class SphericalLogSWDLoss(nn.Module):
       - VISReg paper: https://arxiv.org/abs/2606.02572
 
     Objective (``fp32``, ``O(V B D M + V M B log B)``, no additive ``lambda``):
-      ``L = -log(I_inv) + p * mean_v log(SWD^2(sqrt(D) * u_v) + log_eps)``
+      ``L = -log(max(I_inv, 1e-6)) + p * mean_v log(SWD^2(sqrt(D) * u_v) + log_eps)``
 
     What we changed & why (hyperparameters removed):
       - Compared to Euclidean VISReg (4 weights: ``lamb``, ``scale_weight``,
@@ -241,7 +238,7 @@ class SphericalLogSWDLoss(nn.Module):
 
 
 class SphericalLogSIGRegLoss(nn.Module):
-    """Spherical log-SIGReg: log-coupled unbiased Epps-Pulley test on ``sqrt(D) * S^{D-1}``.
+    """Spherical log-SIGReg: log-coupled clipped Epps-Pulley test on ``sqrt(D) * S^{D-1}``.
 
     Provenance: ``[Our formulation]`` combining self-excluded spherical positive coherence
     with an off-diagonal unbiased U-statistic Epps-Pulley characteristic-function test
@@ -252,7 +249,7 @@ class SphericalLogSIGRegLoss(nn.Module):
         PolarReg (arXiv:2611.31216).
 
     Objective (``fp32``, ``O(V B D M + V B M K)``, no additive ``lambda``):
-      ``L = -log(I_inv) + p * mean_v log(max(EP_unb(sqrt(D) * u_v), 0) + log_eps)``
+      ``L = -log(max(I_inv, 1e-6)) + p * mean_v log(max(EP_unb(sqrt(D) * u_v), 0) + log_eps)``
 
     What we changed & why (hyperparameters removed):
       - Compared to official SIGReg (Euclidean MSE + ``B``-scaled plug-in EP + ``lamb``),

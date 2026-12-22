@@ -40,7 +40,7 @@ Python replaces each diagonal entry $x$ by $\max(x,10^{-30})$ before taking logs
 - **Why it behaves differently from `MMSE-LW` (unbounded loss & slower derivative decay):**
   - `MMSE-LW` loss is bounded in $(0, 1]$ with derivative $-\frac{1}{D(1 + \gamma_i)^2}$ (decays as $O(1/\gamma_i^2)$).
   - `Log-Det SNR` **loss is unbounded below** as $\gamma_i \to \infty$, and its derivative $-\frac{1}{2D(1 + \gamma_i)} \to 0$ decays only as $O(1/\gamma_i)$ — retaining much stronger gradient weight on already-large generalized eigenvalues $\gamma_i$.
-  - Consistently, on images `Log-Det SNR` compressed raw within-view variance $\mu_W$ `2×` (`0.102 → 0.047–0.053`, vs `MMSE-LW` rising `0.102 → 0.136–0.145`), cut raw `inv_mse` `3×` *(note: both $\mu_W$ and `inv_mse` are scale-dependent norm quantities)*, and compressed projector `PR_c` nearly `2×` (`98.2` vs `183.5`), **at the cost of `3.8×` larger gradient norms, `11.17%` image gradient clipping, and `3.4×` larger per-sample radial gradients** (`per_sample_rad_frac = 0.19` vs `0.056` in `MMSE-LW`, while keeping `global_rad_frac ≈ 0`).
+  - Consistently, on images `Log-Det SNR` compressed raw within-view variance $\mu_W$ `2×` (`0.102 → 0.047–0.053`, vs `MMSE-LW` rising `0.102 → 0.136–0.145`), cut raw `inv_mse` `3×` *(note: both $\mu_W$ and `inv_mse` are scale-dependent norm quantities)*, and compressed projector `PR_c` nearly `2×` (`98.2` vs `183.5`), **at the cost of `3.8×` larger gradient norms, `11.17%` image gradient clipping, and a `3.4×` higher [squared radial fraction](../glossary.md#representation--gradient-diagnostics)** (`per_sample_rad_frac = 0.19` vs `0.056` in `MMSE-LW`, while keeping `global_rad_frac ≈ 0`).
 - **Symmetry.** The [same symmetry conditions](mmse-lw.md#saturation-and-symmetry) apply while the diagonal clamp is inactive.
 
 The [matrix derivatives and frozen shrinkage convention](mmse-lw.md#gradients-through-the-covariance-ratios) apply even at repeated eigenvalues. [`StableSSL.Covariance.mode_slopes`](../../lean/StableSSL/Gradients.lean) gives the two scalar slopes.
@@ -66,7 +66,7 @@ The ideal loss tends to $-\infty$ exactly when $k>0$. With full row rank of $R$,
 These values follow by taking the ratios of corresponding regularized diagonal entries. [`test_unshrunk_rank_gain`](../../tests/test_losses.py) checks both losses on the original views at two positive jitter levels.
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
-- Replaced CorInfoMax / W-MSE additive invariance + log-det weights and fixed covariance jitter `ε` with a **single dimensionless log-ratio + analytical cluster Ledoit–Wolf shrinkage on $\Sigma_W$** — **removing both `λ` and manual jitter `ε`**.
+- Replaced CorInfoMax / W-MSE additive invariance + log-det weights and a tuned statistical ridge with a **dimensionless log-ratio and cluster Ledoit–Wolf shrinkage on $\Sigma_W$**. Numerical Cholesky safeguards remain.
 
 ---
 
@@ -102,7 +102,7 @@ Because unbounded log-det SNR rewards strong directions logarithmically without 
 
 ## 5. Known Failure Modes & Limitations
 
-1. **Higher gradient volatility than `MMSE-LW`:** Unbounded log-det coincided with `11.17%` gradient clipping on images and `3.4×` larger per-sample radial gradients (`0.19`).
+1. **Higher gradient volatility than `MMSE-LW`:** Unbounded log-det coincided with `11.17%` gradient clipping on images and a `3.4×` higher [squared radial fraction](../glossary.md#representation--gradient-diagnostics) (`0.19`).
 2. **Severe raw k-NN anisotropy:** Requires train-fitted z-scoring or $C_w$ whitening on frozen image features (`+5.30` to `+5.50 pp`).
 3. **Heaviest pre-LN patch spikes:** Up to `206 / 3,925` images `>3×` and `19` `>5×` (max `6.45×`) on `ViT-S/8` `L12`.
 4. **`O(D³)` Cholesky scaling:** Fast at $D \le 512$ (`4.4–4.7 ms/step` on Text at $D=256$), prohibitive at $D \ge 1024$.

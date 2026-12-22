@@ -32,11 +32,11 @@ On $\sqrt{D}$-scaled normalized rows $x_{v,b} = \sqrt{D}\,u_{v,b}$ with $M$ rand
 
 $$\hat{\varphi}_{v,m}(t) = \frac{1}{B}\sum_{b=1}^{B} e^{i t \langle x_{v,b}, w_m\rangle}, \qquad U_2 = \frac{B|\hat{\varphi}_{v,m}(t)|^2 - 1}{B - 1}$$
 
-$$\mathrm{EP}_{\text{unb}}(x_v) = \frac{1}{M}\sum_{m=1}^{M}\int_0^{3}\!\Big(U_2 - 2\operatorname{Re}\hat{\varphi}_{v,m}(t)\phi(t) + \phi(t)^2\Big)\phi(t)\,dt$$
+$$\mathrm{EP}_{\text{unb}}(x_v) = \frac{1}{M}\sum_{m=1}^{M}T_{\rm half}\!\left[t\mapsto \Big(U_2 - 2\operatorname{Re}\hat{\varphi}_{v,m}(t)\phi(t) + \phi(t)^2\Big)\phi(t)\right]$$
 
 $$\mathcal{L}_{\text{sph-log-SIGReg}} = -\log\max(I_{\text{inv}}, 10^{-6}) + \frac{p}{V}\sum_{v=1}^{V}\log\!\big(\max(\mathrm{EP}_{\text{unb}}(x_v),\, 0) + \varepsilon_{\log}\big), \qquad p = 0.5,\;\varepsilon_{\log} = 0.01.$$
 
-The [off-diagonal identity](shared-gaussianization.md#removing-self-pairs) applies separately to each view with $B\ge2$. Here the [implementation](../../losses/spherical.py) uses the **half** trapezoid sum with $K\ge2$ and finite $t_{\max}>0$, averages across slices, then clamps once per view. Clamping individual knots would discard legitimate negative contributions and change the loss.
+The [off-diagonal identity](shared-gaussianization.md#removing-self-pairs) applies separately to each view with $B\ge2$. Here the [implementation](../../losses/spherical.py) uses the [half trapezoid sum](sigreg.md#what-the-implementation-computes) $T_{\rm half}$ with $K\ge2$ and finite $t_{\max}>0$, averages across slices, then clamps once per view. Clamping individual knots would discard legitimate negative contributions and change the loss.
 
 > **Lean** · [`StableSSL.SIGReg.u2_pairs`, `StableSSL.SIGReg.raw_negative` and `StableSSL.SIGReg.fold_trapezoid`](../../lean/StableSSL/SIGReg.lean) cover the ordered pairs, a negative knot and the factor of two for the same even integrand.
 
@@ -120,8 +120,8 @@ loss.backward()
 - **Implementation invariants:**
   - Run in **`fp32`** with AMP disabled internally; regenerate exact `fp32` quadrature knots/weights if the module is cast to `bf16`/`fp16`.
   - Integrates over half-range `[0, 3.0]` (`K = 17` trapezoidal knots; `0.5×` `SIGRegLoss`'s symmetric `[-3, 3]` scale) on `sqrt(D) * z_hat`.
-  - Leave per-`(slice, knot)` U-statistic terms unclamped and clamp **only** the slice-averaged per-view integral at `0.0` before adding `log_eps = 0.01`.
-- **Minimal regression check:** Verify finite loss/grad on `(4, 64, 128)`, per-sample scale invariance, `ep_clamp_rate ∈ [0, 1]`, and that casting `.bfloat16()` preserves exact `fp32` quadrature.
+  - Leave per-`(slice, knot)` U-statistic terms unclamped and clamp **only** the slice-averaged per-view estimate at `0.0` before adding `log_eps = 0.01`.
+- **Minimal regression check:** Verify finite loss/grad on `(4, 64, 128)`, invariance to positive row rescaling above the norm floor with fixed directions, `ep_clamp_rate ∈ [0, 1]`, and that casting `.bfloat16()` preserves exact `fp32` quadrature.
 - **Returned metrics vs. external diagnostics:**
   - *Returned by `criterion(..., return_metrics=True)`:* `i_inv`, `ep_mean`, `ep_clamp_rate`.
   - *External diagnostics to compute in trainer:* `tan_r`, backbone `RankMe`, and Layer-12 invariance descent $S_{\text{inv}} = 1 + \rho c$ under `LayerNorm`.

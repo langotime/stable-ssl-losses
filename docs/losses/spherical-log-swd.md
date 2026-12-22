@@ -47,12 +47,12 @@ $$\mathbb E_W\langle\sqrt D\,u,W\rangle^2=\|u\|^2.$$
 
 This gives one for a unit row, less for a short row. A finite set of sampled directions need not attain that average. Each empirical slice uses its own optimal assignment. VISReg shares directions across views, whereas log-SWD draws a new set per view.
 
-> **Lean** · [`StableSSL.Angular.scaled_projection`](../../lean/StableSSL/Angular.lean) uses equal projection moments for equal lengths. [`StableSSL.SWD.sliced_optimal`](../../lean/StableSSL/SWD.lean) proves the finite average is minimal over per-slice permutations.
+> **Lean** · [`StableSSL.Angular.scaled_projection`, `StableSSL.Angular.surface_spherical`](../../lean/StableSSL/Angular.lean) establish this for the uniform sphere. [`StableSSL.SWD.sliced_optimal`](../../lean/StableSSL/SWD.lean) proves the finite average is minimal over per-slice permutations.
 
 ### Why It Has No Zero-Clamping Step (Finite-Sample Null Expectation)
 - Because $\mathrm{SWD}^2$ is a squared $L_2$ distance between empirical order statistics and exact Gaussian quantiles, it is **nonnegative** (zero only if every sorted projection matches the Gaussian quantiles identically) and **has no zero-clamping step**.
 - Note a mathematical nuance: 1D marginals of $\sqrt{D}\,S^{D-1}$ are only *approximately* $\mathcal{N}(0, 1)$ (4th moment $3D/(D+2)$), making this ordinary 1D projected `SWD²` rather than intrinsic spherical Wasserstein distance.
-- Across 16 draws of $\mathcal{N}(0, I_{256})$ at **`B = 256`**, `D = 256, M = 4096`, the empirical finite-sample null expectation is **`0.01160`** — the same order as $\varepsilon_{\log} = 0.01$ (unlike unbiased Epps–Pulley at `4.08e-5`; note that this null expectation grows as batch size $B$ shrinks). Because `0.01160` is an expectation rather than a hard floor, epoch-400 geometric-mean training `SWD²` reaches `0.0107` (`ImageNette`) and `0.0098` (`Galaxy10`), and full-test offline `SWD²` drops to `0.0057` / `0.0047`.
+- Across 16 draws of $\mathcal{N}(0, I_{256})$ at **`B = 256`**, `D = 256, M = 4096`, the empirical finite-sample null expectation is **`0.01160`** — the same order as $\varepsilon_{\log} = 0.01$ (compared with clamped Epps–Pulley at `4.08e-5`; note that this null expectation grows as batch size $B$ shrinks). Because `0.01160` is an expectation rather than a hard floor, epoch-400 geometric-mean training `SWD²` reaches `0.0107` (`ImageNette`) and `0.0098` (`Galaxy10`), and full-test offline `SWD²` drops to `0.0057` / `0.0047`.
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
 - Official `VISReg` operates in Euclidean space with **4 weights** (`λ`, `scale_weight`, `shape_weight`, `center_weight`).
@@ -123,10 +123,10 @@ loss.backward()
 
 - **Implementation invariants:**
   - Run in **`fp32`** with AMP disabled internally (sorting in `bf16` introduces quantization ties and noisy quantile gradients).
-  - Multiply unit vectors by **`sqrt(D)`** before 1D projection (`z_hat * math.sqrt(D)`) so 1D projected variance matches $\mathcal{N}(0, 1)$.
+  - Multiply unit vectors by **`sqrt(D)`** before 1D projection (`z_hat * math.sqrt(D)`) so the second moment over uniform directions equals one.
   - Cache standard normal quantiles `Phi^{-1}(i / (B + 1))` per `(B, device)`.
   - Keep gradient clipping enabled (`max_norm = 1.0`), especially under `LayerNorm`, and use `num_slices >= 1024` (`4096` under `LayerNorm` if budget permits).
-- **Minimal regression check:** Verify finite loss/grad on `(4, 64, 128)`, per-sample scale invariance `loss(scale * views) == loss(views)`, and `swd2_mean >= 0`.
+- **Minimal regression check:** Verify finite loss/grad on `(4, 64, 128)`, invariance to positive row rescaling above the norm floor with fixed directions, and `swd2_mean >= 0`.
 - **Returned metrics vs. external diagnostics:**
   - *Returned by `criterion(..., return_metrics=True)`:* `i_inv`, `swd2_mean`.
   - *External diagnostics to compute in trainer:* `tan_r`, backbone/projector `RankMe` & `PR_c`, projector norm `‖z‖`, and online Macro-F1 on imbalanced datasets.

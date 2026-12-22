@@ -3,7 +3,7 @@
 Shared definitions for metrics, probes, notation, and evaluation setups referenced across [`README.md`](../README.md), [`SKILL.md`](../SKILL.md), and [`docs/losses/`](losses/).
 
 ## Notation
-- **`V, B, D`**: Number of augmented views per example (`V >= 2`), distinct objects per batch (`B >= 2`), and projector output width (`D`).
+- **`V, B, D`**: Number of augmented views per example (`V >= 2`), distinct objects per batch (`B >= 2`), and projector output width (`D >= 1`, or `D >= 2` for Angular Log-MMD). Use positive slice counts, finite positive temperatures and log floors, and finite nonnegative exponents. These are caller assumptions unless explicitly checked.
 - **`M` vs. `K`**: `M` = number of random 1D projection slices; `K` = number of quadrature knots (for symmetric Epps–Pulley on `[-3, 3]`, `17` nonnegative knots on `[0, 3]` are algebraically equivalent to a `33`-knot symmetric grid).
 - **`BN` / `LN`**: Normalization layer inside the **hidden layers** of the MLP projector (`BatchNorm1d` vs. `LayerNorm`). The final linear output of the projector has no normalization layer.
 

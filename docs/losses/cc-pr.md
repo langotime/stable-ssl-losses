@@ -44,6 +44,8 @@ $$M_{2,\text{unb}}(u_v) = \frac{1}{B(B-1)}\sum_{i \neq j}\langle u_{v,i}, u_{v,j
 
 > **Lean** · [`StableSSL.CCPR.offdiag_eq`](../../lean/StableSSL/Spherical.lean). For any real matrix $U$ of rows $u_i$, the numerator equals $\|U^\top U\|_F^2 - \sum_i \|u_i\|^4$. This explains why the Gram and feature-space implementations agree in exact arithmetic, even for zero rows. [`StableSSL.CCPR.m2_bounds`](../../lean/StableSSL/Spherical.lean) proves the bounds for $B \ge 2$ and row norms at most one.
 
+For measurable rows of norm at most one, [`StableSSL.CCPR.expected_m2`](../../lean/StableSSL/Estimators.lean) gives $\mathbb E M_2=m$ if every distinct pair has expected squared dot product $m$. For iid rows this targets two independent draws. A batch-dependent encoder can change that target.
+
 $$\mathcal{L}_{\text{CC-PR}} = -\log\max(I_{\text{inv}}, 10^{-6}) + \frac{p}{V}\sum_{v=1}^{V}\log\!\big(M_{2,\text{unb}}(u_v) + f\big), \qquad p = 0.5.$$
 
 Using the [pair differential](../glossary.md#normalization-and-pair-gradients) for $s_{ij}=u_i^\top u_j$ in one view,
@@ -54,22 +56,24 @@ $$dM_2=\frac{2}{B(B-1)}\sum_{i\ne j}s_{ij}\,ds_{ij}.$$
 
 ### Symmetry & Radial Gradients
 - **Per-sample scale invariance:** Positive rescaling preserves normalized rows when both original and rescaled norms are at least $10^{-6}$. Below this floor the normalized row can have length less than one. Strictly above the floor, where differentiable, per-sample radial regularizer gradients vanish in exact arithmetic (measured $7 \times 10^{-17}$ to $1.4 \times 10^{-14}$).
-- **2nd-order nematic invariance:** $M_2$ depends only on $\langle u_i, u_j\rangle^2$, so it is sign-flip invariant ($u_i \leftrightarrow -u_i$) and sees only second moments. Note a fundamental 2nd-order limit: an isotropic sphere $\mathrm{Unif}(S^{D-1})$ and the discrete coordinate-axis distribution $\{\pm e_k\}$ share identical $M_2 = 1/D$, yet differ by **$86\times$** in fourth moment along a coordinate axis at $D = 256$.
+- **2nd-order nematic invariance:** $M_2$ depends only on $\langle u_i, u_j\rangle^2$, so it is sign-flip invariant ($u_i \leftrightarrow -u_i$) and sees only second moments. Note a fundamental 2nd-order limit: an isotropic sphere $\mathrm{Unif}(S^{D-1})$ and the discrete coordinate-axis distribution $\{\pm e_k\}$ share the same population value $\mathbb E M_2 = 1/D$ under iid sampling, yet differ by **$86\times$** in fourth moment along a coordinate axis at $D = 256$.
 
 ### Why the `1/D` Heuristic Floor Breaks & How Batch-Aware Floors Fix It
-The implied alignment-vs-spread gradient weight is:
+When $I_{\text{inv}}>10^{-6}$, compare the spread weight with the magnitude of the alignment weight. For the mean over views (each individual view gets a factor $1/V$), the relative coefficient is
 
 $$\lambda_{\text{eff}} = \frac{p\,I_{\text{inv}}}{M_{2,\text{unb}} + f}.$$
 
-*(Note on log-coupling scale invariance: multiplying $M_2$ by a constant shifts the loss by a constant only in the $M_2 \gg f$ regime; near isotropy where $M_2 \lesssim f$, the floor $f$ fixes the local per-view implied weight $\lambda_{\text{eff}}$.)*
+*(Note on log-coupling scale invariance: multiplying $M_2$ by a constant shifts the loss by an approximately constant amount in the $M_2 \gg f$ regime; near isotropy where $M_2 \lesssim f$, the floor $f$ fixes the local per-view implied weight $\lambda_{\text{eff}}$.)*
 
-Using a dimension-only heuristic floor $f = 1/D$, near isotropy ($M_2 \approx 1/D$) $\lambda_{\text{eff}} \approx p\,I_{\text{inv}}\,D/2$ **grows linearly with projector width $D$**. On from-scratch text (`B = 128`), increasing $D = 64 \to 256 \to 1024$ drove $\lambda_{\text{eff}}$ from `11.8 → 39.5 → 126.8`, stalling view agreement (`0.749 → 0.506`) and collapsing retrieval (`17.8% → 15.8% → 3.5%`). While the scalar value of unbiased $M_2$ has small finite-batch standard deviation $O(1/(B D))$ under $\mathrm{Unif}(S^{D-1})$, the per-sample **gradient** noise-to-signal ratio grows as $\sim\sqrt{D/B}$ when $B < D$, pushing the tangential gradient ratio `tan_r` from `0.48` at `(D=64, B=512)` to **`4.89`** at `(D=1024, B=32)`.
+Using a dimension-only heuristic floor $f = 1/D$, near isotropy ($M_2 \approx 1/D$) $\lambda_{\text{eff}} \approx p\,I_{\text{inv}}\,D/2$ **grows linearly with projector width $D$**. On from-scratch text (`B = 128`), increasing $D = 64 \to 256 \to 1024$ drove $\lambda_{\text{eff}}$ from `11.8 → 39.5 → 126.8`, stalling view agreement (`0.749 → 0.506`) and collapsing retrieval (`17.8% → 15.8% → 3.5%`). In our runs the tangential gradient ratio `tan_r` rose from `0.48` at `(D=64, B=512)` to **`4.89`** at `(D=1024, B=32)`.
 
 For $B \ge 2$ and **unit rows**, let $\hat C = U^\top U/B$ be the uncentered second moment, distinct from the centered covariance in [`PR_c`](../glossary.md). Adding the diagonal of the Gram matrix yields
 
 $$M_{2,\text{unb}} + \frac{1}{B - 1} = \frac{B}{B - 1}\|\hat{C}\|_F^2 = \frac{B}{B - 1}\cdot\frac{1}{\widehat{\mathrm{PR}}_{\text{batch}}},$$
 
-> **Lean** · [`StableSSL.CCPR.exact_batch_pr`](../../lean/StableSSL/Spherical.lean) proves the first equality for unit rows. [`StableSSL.CCPR.zero_rows`](../../lean/StableSSL/Spherical.lean) gives a counterexample when normalization hits its floor.
+Here $\widehat{\mathrm{PR}}_{\text{batch}}=(\operatorname{tr}\hat C)^2/\|\hat C\|_F^2$. Unit rows give $\operatorname{tr}\hat C=1$.
+
+> **Lean** · [`StableSSL.CCPR.exact_batch_pr`, `StableSSL.CCPR.participation_ratio`](../../lean/StableSSL/Spherical.lean) prove both equalities and positivity of the ratio. [`StableSSL.CCPR.zero_rows`](../../lean/StableSSL/Spherical.lean) gives a counterexample when normalization hits its floor.
 
 **What happens near zero?** A row with norm below $10^{-6}$ stays shorter than one after normalization. The [Python implementation](../../losses/spherical.py) still adds the configured $1/(B-1)$. The actual diagonal contribution is
 
@@ -158,7 +162,7 @@ loss.backward()
   - Exclude self-pairs (`v == u`) from `I_inv` and diagonal terms (`i == j`) from `M_2` before adding `floor`.
   - Keep `p = 0.5` fixed; choose `floor` from `{"exact_b1", "inv_min_bd", "inv_sqrt_bd", "const_tan_bd"}` rather than `"inv_d"` when `B < D`.
   - Omit final normalization on the projector output layer.
-- **Minimal regression check:** Verify Gram (`B <= D`) and covariance (`B > D`) branches agree with explicit pairwise `M_2` to `< 1e-5`, and verify `M_2 + 1/(B-1) == (B/(B-1)) * ||C_hat||_F^2`.
+- **Minimal regression check:** Verify Gram (`B <= D`) and covariance (`B > D`) branches agree with explicit pairwise `M_2` to `< 1e-5`, and for unit rows verify `M_2 + 1/(B-1) == (B/(B-1)) * ||C_hat||_F^2`.
 - **Returned metrics vs. external diagnostics:**
   - *Returned by `criterion(..., return_metrics=True)`:* `i_inv`, `m2_mean`, `floor`.
   - *External diagnostics to compute in trainer:* backbone/projector `RankMe` & `PR_c`, `tan_r`, gradient clipping rate, and **both raw and train-fitted z-scored / $C_w$-whitened k-NN** on frozen image embeddings.

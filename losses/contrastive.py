@@ -31,7 +31,8 @@ class InfoNCELoss(nn.Module):
     same example as positives and all views of other examples ``b' != b`` as negatives
     (excluding self-similarity ``(v, b)`` from the denominator).
     Each row contributes log-sum-exp over non-self logits minus the mean
-    of its V - 1 positive logits. Equal logits give log(V * B - 1).
+    of its V - 1 positive logits. With finite positive temperature the row loss
+    is at least log(V - 1). Equal logits give log(V * B - 1).
     """
 
     def __init__(self, *, temperature: float = 0.1) -> None:
@@ -53,19 +54,18 @@ class InfoNCELoss(nn.Module):
         with torch.amp.autocast(device_type=dev_type, enabled=False):
             z_hat = F.normalize(views.float(), p=2, dim=-1, eps=1e-6)
             flat = z_hat.reshape(n_views * bsz, dim)  # (V*B, D)
-            logits = (flat @ flat.T) / self.temperature  # (V*B, V*B)
 
             n_total = n_views * bsz
             labels = torch.arange(bsz, device=flat.device).repeat(n_views)
             self_mask = torch.eye(n_total, device=flat.device, dtype=torch.bool)
             pos_mask = (labels.unsqueeze(0) == labels.unsqueeze(1)) & ~self_mask
 
+            logits = flat @ flat.T
+            if return_metrics:
+                pos_cos = logits.detach()[pos_mask].mean()
+            logits = logits / self.temperature
             logits = logits.masked_fill(self_mask, float("-inf"))
             log_probs = F.log_softmax(logits, dim=-1)
             loss = -log_probs[pos_mask].mean()
 
-            if return_metrics:
-                with torch.no_grad():
-                    pos_cos = (flat @ flat.T)[pos_mask].mean().to(dtype=torch.float32)
-                return loss, {"pos_cos_mean": pos_cos}
-        return loss
+        return (loss, {"pos_cos_mean": pos_cos}) if return_metrics else loss

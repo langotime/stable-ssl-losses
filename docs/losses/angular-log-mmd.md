@@ -50,7 +50,7 @@ $$c=E_{\rm unif}(D,\kappa)=\mathbb E[k_\kappa(x,Y)]=e^{-\kappa}{}_0F_1(D/2;\kapp
 
 Here $(D/2)_m$ is the rising factorial. Python starts from $a_0=1$ and multiplies by $(\kappa^2/4)/[(m+1)(D/2+m)]$ to obtain $a_{m+1}$. It stops when the new term is at most $10^{-18}$ times the partial sum. Overflow or failure to meet this criterion within 512 terms raises an error.
 
-> **Lean** · [`StableSSL.Angular.moment_step`, `StableSSL.Angular.term_step`, `StableSSL.Angular.uniform_expectation`](../../lean/StableSSL/Angular.lean). The proof assumes a continuous unit-vector map on a compact probability space with equal moments for equal-length projections. It derives the recurrence and exact infinite sum. Python evaluates the product directly. For very large $\kappa$, $e^{-\kappa}$ can round to zero. This can affect the loss and gradient for short rows with extremely small `log_eps`.
+> **Lean** · [`StableSSL.Angular.moment_step`, `StableSSL.Angular.term_step`, `StableSSL.Angular.uniform_expectation`](../../lean/StableSSL/Angular.lean). The recurrence and infinite sum use equal moments for equal-length projections. [`StableSSL.Angular.surface_spherical`](../../lean/StableSSL/Angular.lean) proves this symmetry for normalized surface measure. A reflection exchanges any two such directions and preserves the volume of the cone over each surface patch. Python evaluates the product directly. For very large $\kappa$, $e^{-\kappa}$ can round to zero. This can affect the loss and gradient for short rows with extremely small `log_eps`.
 
 ### Log coupling
 
@@ -60,7 +60,7 @@ $$\mathrm{MMD}^2_V(u_v) = \max\!\left(\frac{1}{B^2}\sum_{i,j=1}^{B} k_\kappa(u_{
 
 $$\mathcal{L}_{\text{ang-mmd}} = -\log\max(I_{\text{inv}}, 10^{-6}) + \frac{p}{V}\sum_{v=1}^{V}\log\!\big(\mathrm{MMD}^2_V(u_v) + \varepsilon_{\log}\big), \qquad p = 0.5,\;\varepsilon_{\log} = 0.01.$$
 
-> **Lean** · [`StableSSL.Angular.moment_gap`, `StableSSL.Angular.raw_nonneg`, `StableSSL.Angular.zero_rows`](../../lean/StableSSL/Angular.lean). Under the [spherical law assumption](#uniform-reference), the raw difference for unit rows is nonnegative because every degree contributes a squared difference of feature means. For an all-zero view the raw difference is $e^{-\kappa}-c<0$ when $\kappa>0$. The clamp then changes the result even in exact arithmetic.
+> **Lean** · [`StableSSL.Angular.moment_gap`, `StableSSL.Angular.raw_nonneg`, `StableSSL.Angular.zero_rows`](../../lean/StableSSL/Angular.lean). For $B,D>0$ and $\kappa\ge0$, the raw difference for unit rows is nonnegative because every degree contributes a squared difference of feature means. For an all-zero view the raw difference is $e^{-\kappa}-c<0$ when $\kappa>0$. The clamp then changes the result even in exact arithmetic.
 
 > **Lean** · [`StableSSL.Angular.loss_floor`](../../lean/StableSSL/Angular.lean) uses [positive coherence](cc-pr.md#2-exact-mathematics--symmetry) and proves $\mathcal L\ge p\log\varepsilon_{\log}$ for $p\ge0$, $\varepsilon_{\log}>0$, $B>0$, $V\ge2$, a nonempty global-view set and row norms at most one.
 

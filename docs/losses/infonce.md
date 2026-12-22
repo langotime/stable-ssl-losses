@@ -35,6 +35,8 @@ $$\ell_i=\log\sum_{j\ne i} e^{s_j}-\frac{1}{V-1}\sum_{p\in P(i)}s_p.$$
 
 > **Lean** · For $V\ge2$, [`StableSSL.InfoNCE.positive_count` and `StableSSL.InfoNCE.row_eq`](../../lean/StableSSL/InfoNCE.lean) give $V-1$ positives and the row identity. [`StableSSL.InfoNCE.uniform_row`](../../lean/StableSSL/InfoNCE.lean) gives $\ell_i=\log(VB-1)$ for equal logits, including all-zero inputs. The proofs use finite real logits and omit self directly.
 
+Averaging over multiple positives introduces a floor. If $m$ is their mean logit, convexity gives $\sum_{p\in P(i)}e^{s_p}\ge (V-1)e^m$. The denominator includes all these terms, so $\ell_i\ge\log(V-1)$ ([`StableSSL.InfoNCE.row_lower_bound`](../../lean/StableSSL/InfoNCE.lean)). Even very well separated batches need not have loss near zero when $V>2$.
+
 For $V = 2$, this is exact SimCLR NT-Xent; for $V > 2$, averaging the log-probability across all $V - 1$ positives matches the multi-positive **SupCon** outer-average form (`arXiv:2004.11362`).
 
 For $j\ne i$, set $w_j=e^{s_j}/\sum_{k\ne i}e^{s_k}$. The row gradient is softmax minus a uniform target over positives.
@@ -45,9 +47,11 @@ dw_j=w_j\left(ds_j-\sum_{k\ne i}w_k\,ds_k\right).$$
 > **Lean** · [`StableSSL.InfoNCE.row_slope`, `StableSSL.InfoNCE.softmax_slope`](../../lean/StableSSL/Gradients.lean). Each $ds_j$ includes the [normalized dot-product derivative](../glossary.md#normalization-and-pair-gradients) divided by the fixed temperature. The final loss averages over anchors.
 
 ### Alignment & Uniformity Limit (Wang & Isola, ICML 2020)
-As the number of negatives $M \to \infty$, Wang & Isola ([arXiv:2005.10242](https://arxiv.org/abs/2005.10242), Theorem 1) proved that InfoNCE decomposes asymptotically into two geometric forces on $S^{D-1}$:
+For the population objective with one positive, unit embeddings and iid negatives independent of the positive pair, as the number of negatives $M \to \infty$, Wang & Isola ([arXiv:2005.10242](https://arxiv.org/abs/2005.10242), Theorem 1) proved that InfoNCE decomposes asymptotically into two geometric forces on $S^{D-1}$:
 
 $$\lim_{M \to \infty}\big(\mathcal{L}_{\text{InfoNCE}} - \log M\big) = -\frac{1}{\tau}\mathbb{E}_{(u, u^+)}[\langle u, u^+\rangle] + \mathbb{E}_{u}\log\mathbb{E}_{u'}\!\big[e^{\langle u, u'\rangle / \tau}\big].$$
+
+This published limit concerns an expected loss. The finite-batch proofs above allow multiple correlated views of each object and do not use the limit.
 
 1. **Alignment:** pulling positive views $u, u^+$ together on the unit sphere (zero per-sample radial gradient above the normalization floor).
 2. **Uniformity:** spreading embeddings uniformly on $S^{D-1}$ under the Gaussian potential $e^{\langle u, u'\rangle / \tau} = e^{1/\tau} e^{-\|u - u'\|^2 / (2\tau)}$ with effective bandwidth $t = 1/(2\tau)$ *(Wang & Isola's standalone uniformity surrogate $\log\mathbb{E}[e^{-2\|u - u'\|^2}]$ sets $t = 2$, directly paralleling our deterministic [`Angular Log-MMD`](angular-log-mmd.md) loss at $t = 2/3$)*.

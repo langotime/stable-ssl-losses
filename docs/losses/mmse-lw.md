@@ -134,7 +134,7 @@ At $B = 32, V = 8, D = 256$ ($BV - 1 = 255 < D$), unshrunk MMSE is numerically c
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
 - Replaced additive invariance + covariance penalties (`VICReg` / `Barlow Twins` / `CorInfoMax`) with a **single bounded dimensionless SNR ratio** — **removing balance weight `λ`**.
-- Added **analytical object-clustered Ledoit–Wolf shrinkage** on $\Sigma_W$ — **removing manual ridge/jitter `ε` tuning** and automatically adapting across batch sizes and `BN`/`LN`.
+- Added **analytical object-clustered Ledoit–Wolf shrinkage** on $\Sigma_W$ — replacing a tuned statistical ridge while retaining numerical Cholesky safeguards.
 
 ---
 
