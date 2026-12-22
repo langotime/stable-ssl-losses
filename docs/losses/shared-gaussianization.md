@@ -2,6 +2,8 @@
 
 # `Shared Gaussianization`
 
+> [Text bank audit](../../benchmarks/text/results.md) **[Tested]** · BatchNorm outperforms LayerNorm for warm synthetic text in both cohorts. This is specific to the tested recipe.
+
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text; not validated on long-tail images, ImageNet-1K, or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
 | Property | Value |

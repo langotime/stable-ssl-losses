@@ -17,6 +17,8 @@ Do **not** guess per-loss math, floor formulas, or numerical edge cases from mem
 
 ### 1. Fast Routing Table
 
+**Text retrieval [Tested].** Use [semantic v2](benchmarks/text/README.md), paired-row v1, random features and word/character controls. Separate new combinations from new wording and report both macro and micro. See [replay limits](benchmarks/text/results.md) before inferring an objective ranking. Include Log-Det SNR for warm starts. Inspect the validation curve and include smaller Ridge penalties when the optimum hits the grid edge. The long scratch bank compares only the two spherical log losses. Short scratch retractions still apply.
+
 | Regime / Setup | Primary Default | Alternative / Tuned | Deep-Dive Page & Key Guardrail |
 | :--- | :--- | :--- | :--- |
 | **Warm-start text, `LN` or `BN`, or small batch (`B ≤ 32`, `D ≤ 512`)** | **`MMSE-LW`** `[Our formulation]` | **`Log-Det SNR`** `[Our formulation]` · **`CC-PR`** `[Adapted]` | [`docs/losses/mmse-lw.md`](docs/losses/mmse-lw.md) · [`logdet-snr.md`](docs/losses/logdet-snr.md) — `[Tested]`. `BN ≈ LN`. Keep `shrink=True` and [check centroid spread and noise](docs/losses/mmse-lw.md#what-shrinkage-cannot-fix). |

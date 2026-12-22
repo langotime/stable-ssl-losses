@@ -41,7 +41,7 @@
         "paraphrase_corpus.parquet",
         "eval_splits.parquet"
       ],
-      "provenance_note": "20,000 synthetic multi-view (6 paraphrase views per item, sampled/cropped into V=8 training views) descriptions of synthetic time-series patterns generated with Claude Haiku; see HF Dataset Card for generation details and terms.",
+      "provenance_note": "20,000 synthetic groups of six procedural domain descriptions. The public trainer samples eight crops. This corrects the prior Haiku attribution without changing any artifact. See benchmarks/text/README.md.",
       "file_sha256": {
         "paraphrase_corpus.parquet": "ec7ff11dd342fe0e7b55aa80a2e6492726a08407602fbac05cf4ef572e70a9d7",
         "eval_splits.parquet": "0d6bf3b8989c7571cac6d0f7bd90b3b5da14f04ff4c0168e7dcc64224cc6a7ef"

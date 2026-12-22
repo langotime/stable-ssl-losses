@@ -2,6 +2,8 @@
 
 # `CC-PR` (Coherence Capital with Batch-Aware Floor)
 
+> [Text bank audit](../../benchmarks/text/results.md) **[Tested]** · At warm batch 32 a batch-aware floor beats 1/D. Comparing 1/31 with 1/32 depends on the endpoint. This bank cannot rank CC-PR against the 20k scratch recipes.
+
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
 | Property | Value |

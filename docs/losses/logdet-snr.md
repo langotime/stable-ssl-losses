@@ -2,6 +2,8 @@
 
 # `Log-Det SNR` (Wilks' $\Lambda$ + Cluster Ledoit–Wolf Shrinkage)
 
+> [Text bank audit](../../benchmarks/text/results.md) **[Tested]** · Warm Log-Det and MMSE-LW are close on forward retrieval. Cross-register comparisons depend on normalization.
+
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
 | Property | Value |

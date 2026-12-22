@@ -64,9 +64,11 @@ See the [projector guide](docs/projectors.md) for loss-specific defaults, eviden
 > **Prerequisite:** Everything below assumes you have semantic-preserving augmentations/views. If augmentations distort your target signal *(common in video, world models, medical/raw time series, or fine-grained spatial tasks)*, skip multi-view invariance and start with masked/future latent prediction (**`I-JEPA`**, **`V-JEPA`**, **`LeWorldModel`**) or **`MAE`**. *(If you have clean known negatives for instance retrieval, start with **`InfoNCE`** / **`SimCLR`**.)*
 
 ### TL;DR: Zero-Sweep Defaults
-- **One safe default across norms, warm-starts, and small batches (`D ≤ 512`):** start with **`MMSE-LW`**.
+- **Warm-start text across norms and small batches (`D ≤ 512`):** start with **`MMSE-LW`**. Include **`Log-Det SNR`** on warm text.
 - **Wide projector (`D ≥ 1024`), unknown domain, or cheapest deterministic baseline:** start with **`CC-PR`**.
 - **Balanced images from scratch (`BatchNorm`, large batch) with zero `λ` tuning:** start with **`Shared Gaussianization`** *(or tune **`SIGReg`** for peak accuracy; switch to **`Spherical log-SWD`** / **`VISReg`** on long-tail images)*.
+
+> **[Tested] [Text retrieval audit](benchmarks/text/results.md).** For new comparisons report [semantic v2](benchmarks/text/README.md) alongside historical paired-row recall. Repeated templates hide alternative correct answers. On generated prose, word TF-IDF plus Ridge surpassed warm MMSE-LW with LayerNorm. For 20k scratch LayerNorm, spherical log-SWD leads spherical log-SIGReg on average with individual exceptions. The bank has no active short scratch shrinkage or floor comparison. Earlier small-budget retrieval and counterfactual numbers below have separate protocols.
 
 ### Decision Tree
 

@@ -6,6 +6,8 @@ The core library (`losses/`) stays strictly **PyTorch-only** (`pip install stabl
 
 ---
 
+**[Tested] [Text replay and corrections](text/results.md)** · [Semantic evaluation API and split contract](text/README.md) · [All 86 active records](text/replay.csv). Archive counts below include 16 retracted short scratch runs. Use the active subset for inference.
+
 ## 1. Installation (One `pyproject.toml`, Zero-PyTorch Laptop Analysis)
 
 ```bash
@@ -58,8 +60,8 @@ All checkpoints and canonical `fp32` embeddings are publicly hosted on Hugging F
 | [**`imagenette-400ep`**](experiments/imagenette-400ep/summary.md) | Vision (`ViT-S/8`, 400 ep) | 20 / 20 (`core+crops+patch500`) | Pre-release | Balanced images (`Shared Gaussianization` ties `SIGReg` zero-`λ`; 2-crop $C_w$ lifts `CC-PR` `+6.75 pp` & `Log-Det SNR` `+5.17 pp`; pre-LN spikes) |
 | [**`galaxy10-400ep`**](experiments/galaxy10-400ep/summary.md) | Vision (`ViT-S/8`, 400 ep) | 14 / 14 (`core+crops+patch500`) | Pre-release | Imbalanced long-tail images (`Spherical log-SWD` `79.11%` Macro-F1 & [online drawdowns above 10 pp](../docs/losses/visreg.md#online-probe-history) in 0/2 `Spherical log-SWD`, 4/4 `VISReg` and 2/2 `SIGReg` runs) |
 | [**`text-warm-bn-ln`**](experiments/text-warm-bn-ln/summary.md) | Text (`BERT-base` warm) | 28 / 28 (`text-eval-v1`) | Pre-release | `BN` vs. `LN` & `B = 128` vs. `32` across spherical & Gaussian losses (`CC-PR`, `Spherical log-SWD/SIGReg`, `VISReg`, `SIGReg`, `Euclidean log-SIGReg`) |
-| [**`text-scratch-20k-ln`**](experiments/text-scratch-20k-ln/summary.md) | Text (`BERT-small` 20k `LN`) | 36 / 36 (`text-eval-v1`) | Pre-release | 9 corpus/batching families × 2 seeds: `Spherical log-SWD` beats `Spherical log-SIGReg` consistently (`+3.7–9.5 pp` R@10, higher rank) |
-| [**`text-paramfree-sweep`**](experiments/text-paramfree-sweep/summary.md) | Text (`BERT-base` & `small`) | 16 / 16 (`text-eval-v1`) | Public `76f7781` | Zero-`λ` `MMSE-LW` (`94.7/94.0%`, `0%` clip) & `Log-Det SNR` vs. `Shared Gaussianization` (`58.4 → 13.6%`) & `SIGReg` (`82.3 → 33.5%`, `100%` clip); unshrunk MMSE rank-1 collapse at `B=32` |
+| [**`text-scratch-20k-ln`**](experiments/text-scratch-20k-ln/summary.md) | Text (`BERT-small` 20k `LN`) | 36 / 36 (`text-eval-v1`) | Pre-release | 9 corpus/batching families × 2 seeds: spherical log-SWD leads spherical log-SIGReg on average (16/18 positive semantic A differences, 18/18 on B) |
+| [**`text-paramfree-sweep`**](experiments/text-paramfree-sweep/summary.md) | Text (`BERT-base` & `small`) | 16 / 16 (`text-eval-v1`) | Public `76f7781` | Zero-`λ` `MMSE-LW` (`94.7/94.0%`, `0%` clip) & `Log-Det SNR` vs. `Shared Gaussianization` (`58.4 → 13.6%`) & `SIGReg` (`82.3 → 33.5%`, `100%` clip) · 6 scratch runs retracted |
 | [**`text-ccpr-floor`**](experiments/text-ccpr-floor/summary.md) | Text (`BERT-base` & `small`) | 12 / 12 (`text-eval-v1`) | Public `76f7781` | 6 `CC-PR` floors at `B=32 < D=256` (`exact_b1` `89.65%` vs. `inv_d` `32.71%`, `+56.9 pp`, clip `100% → 22%`) |
 | [**`text-angular-mmd-vs-wristband`**](experiments/text-angular-mmd-vs-wristband/summary.md) | Text (`BERT-base` & `small`) | 10 / 10 (`text-eval-v1`) | Public `76f7781` | Deterministic `Angular Log-MMD` (`94.73%` `BN` vs. `70.51%` `LN`) vs. 5-image radial+angular Wristband (`22.75%`, `99.6%` clip) |
 

@@ -2,6 +2,8 @@
 
 # `Angular Log-MMD`
 
+> [Text bank audit](../../benchmarks/text/results.md) **[Tested]** · At warm batch 128, BatchNorm helps forward retrieval and Angular beats our truncated Wristband control with BatchNorm. On forward B, adding smaller Ridge penalties shrinks the Angular lead from 33.36 to 10.30 pp. Pure-text preferences can reverse.
+
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`BERT-base`/`BERT-small` text; not yet benchmarked on images, `10k+` horizons, or ImageNet-1K/billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
 | Property | Value |

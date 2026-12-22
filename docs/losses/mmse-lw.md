@@ -2,6 +2,8 @@
 
 # `MMSE-LW` (Pillai-Trace SNR + Cluster Ledoit–Wolf Shrinkage)
 
+> [Text bank audit](../../benchmarks/text/results.md) **[Tested]** · A useful warm-start option across both norms. Include Log-Det SNR. The public bank has no active short scratch MMSE comparison.
+
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
 | Property | Value |
