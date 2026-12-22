@@ -1,0 +1,37 @@
+{
+  "train_code_commit": "f6256087bdbdabe9a511282d9854598ca2c005c0",
+  "seed": 42,
+  "resolved_config": {
+    "batch_size": 32,
+    "loss_kwargs": {
+      "floor": "const_tan_bd",
+      "p": 0.5
+    },
+    "loss_name": "cc_pr",
+    "lr": 0.0003,
+    "model_mode": "scratch_small",
+    "n_views": 8,
+    "optimizer": {
+      "backbone_lr": 0.0003,
+      "lr": 0.0003,
+      "warmup_frac": 0.1,
+      "weight_decay": 0.05
+    },
+    "pooling": "cls",
+    "proj_hidden_dim": 2048,
+    "proj_layers": 3,
+    "proj_norm": "layer",
+    "proj_out_dim": 256,
+    "seed": 42,
+    "steps": 2000,
+    "warmup_frac": 0.1,
+    "weight_decay": 0.05
+  },
+  "checkpoint": {
+    "repo_id": "langotime/stable-ssl-losses-text-checkpoints",
+    "hf_revision": "9e56e07c60bbc8039929ca83f2e9c86260223180",
+    "path": "text-scratch-b32-singularity-scratch-b32-ccpr-const-tan-bd-ln-s42/model.safetensors",
+    "checkpoint_sha256": "b0956ddc3e5bce48cbc2f373faf7f40450744a838bea5043903c07100b526419",
+    "size_bytes": 154926936
+  }
+}

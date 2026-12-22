@@ -1,0 +1,27 @@
+{
+  "train_code_commit": "private-pre-release",
+  "seed": 43,
+  "resolved_config": {
+    "batch_size": 128,
+    "init_from": "google-bert/bert-base-uncased",
+    "loss": "visreg",
+    "loss_kwargs": {
+      "lamb": 0.2,
+      "num_slices": 1024
+    },
+    "model_mode": "warm_base",
+    "n_views": 8,
+    "pooling": "cls",
+    "proj_hidden_dim": 2048,
+    "proj_layers": 3,
+    "proj_norm": "batch",
+    "proj_out_dim": 256
+  },
+  "checkpoint": {
+    "repo_id": "langotime/stable-ssl-losses-text-checkpoints",
+    "hf_revision": "6cf07360e242a41bc32578dac9c83bcf7492cda1",
+    "path": "text-warm-controls-and-sweeps-visreg-l0p2-bn-b128-s43/model.safetensors",
+    "checkpoint_sha256": "b0baeb5bbdfb58a927ab39f09b0b00d4f3ec166364d6678feb8dda78c1f0a6ed",
+    "size_bytes": 460824184
+  }
+}

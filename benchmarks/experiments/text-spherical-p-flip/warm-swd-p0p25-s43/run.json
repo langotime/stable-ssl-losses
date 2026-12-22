@@ -1,0 +1,35 @@
+{
+  "train_code_commit": "f6256087bdbdabe9a511282d9854598ca2c005c0",
+  "seed": 43,
+  "resolved_config": {
+    "batch_size": 128,
+    "loss_kwargs": {
+      "log_eps": 0.01,
+      "num_slices": 1024,
+      "p": 0.25
+    },
+    "loss_name": "spherical_log_swd",
+    "model_mode": "warm_base",
+    "n_views": 8,
+    "optimizer": {
+      "backbone_lr": 5e-05,
+      "lr": 0.001,
+      "warmup_frac": 0.05,
+      "weight_decay": 0.01
+    },
+    "pooling": "cls",
+    "proj_hidden_dim": 2048,
+    "proj_layers": 3,
+    "proj_norm": "batch",
+    "proj_out_dim": 256,
+    "seed": 43,
+    "steps": 1000
+  },
+  "checkpoint": {
+    "repo_id": "langotime/stable-ssl-losses-text-checkpoints",
+    "hf_revision": "f4d6a2352d90d4b68049cc453716619c471a22b8",
+    "path": "text-spherical-p-flip-warm-swd-p0p25-s43/model.safetensors",
+    "checkpoint_sha256": "ff0f0908d19c3e9c82fa3994cbb2209b3f18988d33ae882b50823d38fd54df2a",
+    "size_bytes": 460824184
+  }
+}

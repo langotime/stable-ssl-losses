@@ -1,0 +1,33 @@
+{
+  "train_code_commit": "f6256087bdbdabe9a511282d9854598ca2c005c0",
+  "seed": 42,
+  "resolved_config": {
+    "batch_size": 128,
+    "loss_name": "angular_log_mmd",
+    "lr": 0.0003,
+    "model_mode": "scratch_small",
+    "n_views": 8,
+    "optimizer": {
+      "backbone_lr": 0.0003,
+      "lr": 0.0003,
+      "warmup_frac": 0.1,
+      "weight_decay": 0.05
+    },
+    "pooling": "cls",
+    "proj_hidden_dim": 2048,
+    "proj_layers": 3,
+    "proj_norm": "batch",
+    "proj_out_dim": 256,
+    "seed": 42,
+    "steps": 1500,
+    "warmup_frac": 0.1,
+    "weight_decay": 0.05
+  },
+  "checkpoint": {
+    "repo_id": "langotime/stable-ssl-losses-text-checkpoints",
+    "hf_revision": "9e56e07c60bbc8039929ca83f2e9c86260223180",
+    "path": "text-scratch-b32-singularity-scratch-b128-ang-mmd-bn-s42/model.safetensors",
+    "checkpoint_sha256": "47a06a3cc2205bc1aa92b35c287f0f15f2a61fc2979aa5dfb5e21a88120b0325",
+    "size_bytes": 154960264
+  }
+}

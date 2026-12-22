@@ -51,12 +51,14 @@ def test_bank_imports_without_torch() -> None:
 def test_committed_experiment_manifests_valid() -> None:
     """Validate all committed run.json and extraction JSON files under benchmarks/experiments/."""
     runs = list_runs(include_retracted=True)
+    active_runs = list_runs(include_retracted=False)
     exts = list_extractions(include_retracted=True)
-    assert len(runs) >= 136, f"Expected >= 136 migrated runs across 7 experiments, found {len(runs)}"
-    assert len(exts) >= 136, f"Expected >= 136 published extractions across 7 experiments, found {len(exts)}"
+    assert len(runs) >= 225, f"Expected >= 225 migrated runs across 11 experiments, found {len(runs)}"
+    assert len(active_runs) >= 209, f"Expected >= 209 active runs across 11 experiments, found {len(active_runs)}"
+    assert len(exts) >= 225, f"Expected >= 225 published extractions across 11 experiments, found {len(exts)}"
 
     exp_dirs = sorted(p for p in EXPERIMENTS_ROOT.iterdir() if p.is_dir())
-    assert len(exp_dirs) >= 7, f"Expected >= 7 experiment directories, found {len(exp_dirs)}"
+    assert len(exp_dirs) >= 11, f"Expected >= 11 experiment directories, found {len(exp_dirs)}"
     for exp_dir in exp_dirs:
         assert (exp_dir / "summary.md").is_file(), f"Missing summary.md in {exp_dir}"
 
