@@ -1,5 +1,7 @@
 # Choosing a projection head for self-supervised learning
 
+See [projector theory](projector-theory.md) for transfer guarantees and counterexamples.
+
 A training projector maps encoder features `h` to the coordinates `z` used by the loss. Start with the features you plan to deploy. If you will deploy the encoder, evaluate **frozen encoder features** while choosing the projector.
 
 ```text
