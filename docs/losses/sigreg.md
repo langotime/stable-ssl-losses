@@ -85,13 +85,14 @@ $$(1 - \lambda)\mathcal{L}_{\text{inv}}^{\text{MSE}}(Z) + \lambda B\, C_{\rm mea
 - **Contrast:** Euclidean [`SWD²`](spherical-log-swd.md#near-zero-escape-vs-sigreg) has a strictly negative $O(1)$ right-hand slope at $a = 0^+$, so $Z = 0$ is **never** a local minimum against MSE for any $\lambda > 0$. By contrast, a pure radial [`Wristband`](angular-log-mmd.md#radial-wristband-jacobian-on-and-off-the-shell) CDF coordinate $t = F_{\chi^2_D}(\|z\|^2)$ has derivative $\propto r^{D-1} e^{-r^2/2}$, going flat far faster than `SIGReg` whenever $\|z\| \ll \sqrt{D}$. See the [near-zero comparison](../glossary.md#near-zero-and-collapse-behavior).
 
 ### Exact Configuration & Porting Matrix (Important for Comparing `λ`)
-Because small differences in quadrature range, slice count, and view anchoring shift the effective regularization scale, keep these four configurations distinct:
+Because small differences in quadrature range, slice count, and view anchoring shift the effective regularization scale, keep these configurations distinct:
 
 | Configuration | Quadrature Range | Slices `M` | Anchor `n_global` | Notes / Equivalent `λ` on `[-3, 3]` |
 | :--- | :---: | :---: | :---: | :--- |
 | **Upstream `lejepa/MINIMAL.md`** | `[-3, 3]` (`33`-knot equiv.) | `256` | All-view mean (`V`) | Official minimal reference (`λ = 0.02`). |
 | **This package (`SIGRegLoss`)** | `[-3, 3]` (`33`-knot equiv.) | `1024` | All views (`None`) | Default `lamb=0.02` on `[-3, 3]`. |
-| **Our image benchmark** | `[-3, 3]` (`33`-knot equiv.) | `4096` | `2` | `ViT-S/8`, `λ = 0.02`, `B = 256, V = 4`. |
+| **Original vision training** | `[-3, 3]` (`33`-knot equiv.) | `4096` | `4` | All four global crops, `ViT-S/8`, `λ = 0.02`, `B = 256`. |
+| **Public vision presets** | `[-3, 3]` (`33`-knot equiv.) | `4096` | `2` | First two of four global crops. See [training provenance](../../benchmarks/README.md#crop-generation-and-loss-anchors). |
 | **Our historical text benchmark** | **`[0, 3]` half-range** | `1024` | `2` | **`0.5×` regularizer scale** vs. `[-3, 3]`: reported `λ = 0.50` / `0.25` correspond to `λ = 0.333` / `0.143` on `[-3, 3]`. |
 
 ### Three Critical Implementation & Scaling Pitfalls

@@ -1,6 +1,22 @@
-# Neutral, self-contained benchmark presets mapping directly to published README claims.
+# Use two-anchors for new comparisons. Keep the original presets unchanged for replay.
 
 vision:
+  two-anchors:
+    description: "ImageNette, four global crops. Use the first two views for alignment."
+    runs:
+      - name: "vision-sigreg-g2-s42"
+        kwargs: &vision_g2 { dataset_name: "imagenette", n_views: 4, epochs: 400, batch_size: 256, seed: 42, loss_name: "sigreg", loss_kwargs: { n_global: 2, num_slices: 4096 } }
+      - name: "vision-visreg-g2-s42"
+        kwargs: { <<: *vision_g2, loss_name: "visreg", loss_kwargs: { n_global: 2, num_slices: 4096 } }
+      - name: "vision-cc-pr-g2-s42"
+        kwargs: { <<: *vision_g2, loss_name: "cc_pr", loss_kwargs: { n_global: 2 } }
+      - name: "vision-spherical-log-swd-g2-s42"
+        kwargs: { <<: *vision_g2, loss_name: "spherical_log_swd", loss_kwargs: { n_global: 2, num_slices: 4096 } }
+      - name: "vision-spherical-log-sigreg-g2-s42"
+        kwargs: { <<: *vision_g2, loss_name: "spherical_log_sigreg", loss_kwargs: { n_global: 2, num_slices: 4096 } }
+      - name: "vision-angular-log-mmd-g2-s42"
+        kwargs: { <<: *vision_g2, loss_name: "angular_log_mmd", loss_kwargs: { n_global: 2 } }
+
   imagenette-400ep:
     description: "400-epoch ViT-S/8 (128px, V=4, B=256) balanced ImageNette pretraining + readout forensics."
     estimated_compute: "~55 min per arm/seed on 1x H100 (~16.5 H100h for full 2-seed matrix)"
@@ -46,6 +62,22 @@ vision:
         kwargs: { dataset_name: "imagenette", loss_name: "random_init", epochs: 0, batch_size: 256, seed: 42 }
 
 text:
+  two-anchors:
+    description: "Warm-start BERT-base, two global and six local crops. Use the first two views for alignment."
+    runs:
+      - name: "text-sigreg-g2-s42"
+        kwargs: &text_g2 { model_mode: "warm_base", proj_norm: "batch", n_views: 8, n_global_views: 2, steps: 1000, batch_size: 128, seed: 42, loss_name: "sigreg", loss_kwargs: { n_global: 2 } }
+      - name: "text-visreg-g2-s42"
+        kwargs: { <<: *text_g2, loss_name: "visreg", loss_kwargs: { n_global: 2 } }
+      - name: "text-cc-pr-g2-s42"
+        kwargs: { <<: *text_g2, loss_name: "cc_pr", loss_kwargs: { n_global: 2 } }
+      - name: "text-spherical-log-swd-g2-s42"
+        kwargs: { <<: *text_g2, loss_name: "spherical_log_swd", loss_kwargs: { n_global: 2 } }
+      - name: "text-spherical-log-sigreg-g2-s42"
+        kwargs: { <<: *text_g2, loss_name: "spherical_log_sigreg", loss_kwargs: { n_global: 2 } }
+      - name: "text-angular-log-mmd-g2-s42"
+        kwargs: { <<: *text_g2, loss_name: "angular_log_mmd", loss_kwargs: { n_global: 2 } }
+
   warm-bn-ln:
     description: "Reproduce warm-start BERT-base BN vs LN normalization sensitivity (MMSE-LW invariant vs. historical SIGReg -15.6 pp)."
     estimated_compute: "~5-10 min per arm on 1x GPU"

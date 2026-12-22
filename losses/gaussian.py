@@ -157,7 +157,7 @@ class SIGRegLoss(nn.Module):
       ``L = (1 - lamb) * L_inv_mse + lamb * (B * I_EP_sym)``
 
     Notes:
-      - The default anchor averages all views. Set n_global=2 for the image benchmark.
+      - The default anchor averages all views. The public image presets set n_global=2.
       - Literature default on balanced images (``B = 256, BatchNorm``): ``lamb = 0.02``.
       - Because ``I_EP`` is multiplied by ``B``, optimal ``lamb`` shifts across batch sizes.
       - Watch integration range across codebases: integrating ``[0, 3]`` instead of

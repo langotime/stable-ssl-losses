@@ -263,6 +263,7 @@ def run_text_benchmark(
     eval_a = [r["views"][0] for r in eval_rows]
     eval_b = [r["views"][1] for r in eval_rows]
 
+    n_global_views = min(n_global_views, n_views)
     out: dict[str, Any] = {
         "suite": "text",
         "loss_name": loss_name,
@@ -275,6 +276,7 @@ def run_text_benchmark(
         "pooling": pooling,
         "batch_size": int(batch_size),
         "n_views": int(n_views),
+        "n_global_views": n_global_views if tokenized_train is not None else None,
         "steps": int(steps),
         "seed": int(seed),
         "smoke": bool(smoke),
@@ -357,7 +359,7 @@ def run_text_benchmark(
                 tokenized_train,
                 idx,
                 n_views=n_views,
-                n_global=min(n_global_views, n_views),
+                n_global=n_global_views,
                 gscale=gscale,
                 lscale=lscale,
                 mask_ratio=mask_ratio,
@@ -394,9 +396,7 @@ def run_text_benchmark(
             encoder,
             save_checkpoint_dir,
             metadata={
-                "loss_name": loss_name,
-                "loss_kwargs": dict(loss_kwargs or {}),
-                "seed": int(seed),
+                **{key: out[key] for key in ("loss_name", "loss_kwargs", "seed", "n_views", "n_global_views")},
                 "steps": int(steps),
                 "batch_size": int(batch_size),
                 "clip_rate": out["training"]["clip_rate"],

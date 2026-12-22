@@ -65,6 +65,30 @@ All checkpoints and canonical `fp32` embeddings are publicly hosted on Hugging F
 
 ---
 
+### Crop generation and loss anchors
+
+For new comparisons, use `python -m benchmarks.run text --preset two-anchors --dry-run` or replace `text` with `vision`. Both [presets](configs/presets.yaml) explicitly pass `loss_kwargs.n_global: 2` to the six supported losses. Existing presets retain their original choices. To reproduce a published run, use its recorded training revision and settings, including the learning rate and warmup. Check the run's status before interpreting a result.
+
+**Two different counts.** The [text sampler](text/train_and_eval.py) shuffles the paraphrase pool per object, emits views in view-major order and uses `n_global_views` for the first long crops (normally two of eight). The hash-tokenized smoke path skips cropping. [Vision](vision/train_and_eval.py) produces four global training crops by default. The [encoder](vision/model.py) transposes the projected batch to $(V,B,D)$ in crop order. The two-crop evaluation loader is independent of training. Both runners pass only `loss_kwargs` into the criterion. Choosing two loss anchors for vision leaves the other two crops global.
+
+| Loss | What the first $G$ views do |
+| --- | --- |
+| SIGReg, VISReg | Form the mean target for MSE over **all** views. Gradients also flow through the mean. |
+| CC-PR, Angular Log-MMD, spherical log-SIGReg, spherical log-SWD | Anchor ordered pairs against every other view of the object, excluding self. Regularization still covers all views. |
+| MMSE-LW, LogDet-SNR | Use all views for within-object and between-object scatter. No anchor option. |
+| Shared Gaussianization | Uses the all-view centroid of normalized directions. No anchor option. |
+| InfoNCE | Every row is an anchor with all other views of its object as positives. No anchor option. |
+
+For two global and six local crops the [coherence sum](../losses/_common.py) with $G=8$ gives global–global, mixed and local–local pairs weights $2/56$, $24/56$, $30/56$. With $G=2$ the weights become $2/14$, $12/14$, $0$. This removes direct local–local alignment. Whether it preserves useful differences in local meaning is an open question. See [`StableSSL.coherence_sum` and `StableSSL.mse_anchor`](../lean/StableSSL/Common.lean).
+
+**Recovering a run.** Keep `n_views`, `n_global_views` and `loss_kwargs` from training output or checkpoint metadata in `run.json` → `resolved_config`. The first two describe inputs. For the six configurable public losses, $G$ is `loss_kwargs.n_global`, falling back to `n_views` when omitted or null. The historical half-range SIGReg helper instead defaults to the first two, capped at $V$. The public full Wristband reference always uses all ordered pairs. A frozen replay cannot reconstruct missing training settings.
+
+**Historical exceptions.** The original training code and later public presets are distinct sources. A missing field on a pre-release run does not establish the public default.
+
+- The public [Angular comparison](experiments/text-angular-mmd-vs-wristband/summary.md), [CC-PR floor study](experiments/text-ccpr-floor/summary.md) and CC-PR arms of the [parameter-free sweep](experiments/text-paramfree-sweep/summary.md) at `76f7781` used $G=V=8$ by construction. The half-range reference used $G=2$.
+- The earlier warm-start and short from-scratch text studies used two global then six local views with $G=2$ for both mean targets and ordered coherence. That includes the original Angular and full Wristband diagnostics. The earlier Euclidean log-SIGReg variant used spherical coherence with a Euclidean regularizer. The [20k-step corpus study](experiments/text-scratch-20k-ln/summary.md) used two full-span global views and no locals, so $G=V=2$.
+- The original 400-epoch vision trainer used $G=V=4$ for SIGReg, VISReg and spherical objectives. The later public SIGReg presets and their published `resolved_config` entries specify $G=2$. Keep that distinction when comparing retraining with [ImageNette](experiments/imagenette-400ep/summary.md) or [Galaxy10](experiments/galaxy10-400ep/summary.md) checkpoint readouts. The other configurable image losses in those presets use all four.
+
 ## 4. Four Reproduction Tiers
 
 | Tier | Purpose | Compute Budget | Command |
