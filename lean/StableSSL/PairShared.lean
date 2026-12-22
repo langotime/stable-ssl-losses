@@ -135,6 +135,16 @@ theorem energy (hv : 2 ≤ V) (hu : ∀ i, ‖u i‖ = 1) :
     field_simp
     ring
 
+/-- Squared norm of a centroid gradient pulled back through a single row
+of the above-floor normalization Jacobian (`LogCoupling.normalize_slope`).
+Use scale = 1 / (number of pooled rows * raw row norm). -/
+theorem pullback_energy (x g : E) (hx : ‖x‖ = 1) (scale : ℝ) :
+    ‖scale • (g - inner ℝ g x • x)‖ ^ 2 =
+      scale ^ 2 * (‖g‖ ^ 2 - inner ℝ g x ^ 2) := by
+  rw [norm_smul, mul_pow, Real.norm_eq_abs, sq_abs, norm_sub_sq_real,
+    real_inner_smul_right, norm_smul, mul_pow, Real.norm_eq_abs, sq_abs, hx]
+  ring
+
 /-- Any finite collection of edge, slice and quadrature terms. -/
 theorem ep_flat {N B : ℕ} (x : Fin N → Fin B → ℝ) (t w : Fin N → ℝ) :
     HasDerivAt (fun a : ℝ => ∑ i, w i * SIGReg.raw (a • x i) (t i)) 0 0 := by

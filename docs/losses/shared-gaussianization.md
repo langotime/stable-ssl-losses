@@ -138,6 +138,12 @@ Even for independent Gaussian draws, the expected finite-grid risk along this ra
 
 > **Lean** · [`StableSSL.Shared`](../../lean/StableSSL/PairShared.lean) proves `edge_iff`, `graph_iff`, `radial_energy` conditional on the second moment, `half_energy`, `energy`, `ep_flat`, `swd_descent`, `finite_shrink` for a symmetric two-point grid inside the unit interval and `scale_bias` conditional on grid power below one, positive correlation and nonnegative risk. The Gaussian quantiles, floating-point ties and training outcomes are outside those proofs.
 
+**Where a gradient can disappear.** Consider one example and a loss depending on its rows only through a single mean of distinct indexed rows $c=\frac{1}{n}\sum_i u_i$. Let $g=\nabla_c L$ at the unscaled mean, after backpropagating through the radius multiplication. Above the clamping floor, the [normalization Jacobian](../../lean/StableSSL/Gradients.lean) (`LogCoupling.normalize_slope`) is symmetric. Its transpose projects onto the same tangent plane and divides by the raw norm. For each pooled row this gives
+
+$$\|\nabla_{z_i} L\|^2=\frac{\|g\|^2-\langle g,u_i\rangle^2}{n^2\|z_i\|^2}.$$
+
+[Lean](../../lean/StableSSL/PairShared.lean) proves the forward derivative and the squared projection identity (`Shared.pullback_energy`) separately. The chain rule connecting them is applied here by hand. Even when all rows point in the same unit direction, a nonzero gradient parallel to it transmits zero through normalization. Reducing $n$ lowers the denominator for fixed norms, but $g$ can also change. For several edges, sum their weighted gradient vectors before squaring. This identity stops at the projector outputs.
+
 One pair costs one distribution test plus sampling and indexing. SWD costs $O(BM(D+\log B))$ after pooling, with $O(BM)$ projected values and sort indices. Full edge enumeration repeats the test $|E|$ times. Sampling after the encoder retains the full forward cost.
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)

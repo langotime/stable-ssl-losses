@@ -75,6 +75,25 @@ def test_opposite_and_short_rows(name: str) -> None:
         assert views.grad.count_nonzero() == 0
 
 
+@pytest.mark.parametrize("v", [2, 8])
+def test_centroid_pullback(v: int) -> None:
+    from losses.gaussian import _shared_draw
+
+    z = torch.randn(v, 3, 7, dtype=torch.float64, generator=gen(8))
+    z[:, 0] = 0
+    z[:, 0, 0] = 1
+    u = F.normalize(z, dim=-1, eps=1e-8)
+    c, _ = _shared_draw(z.requires_grad_(), z.dtype, False, None, gen(10))
+    g = torch.randn(c.shape, dtype=c.dtype, generator=gen(9))
+    g[0] = z[0, 0].detach()
+    dz = torch.autograd.grad(c, z, g)[0]
+    assert dz[:, 0].count_nonzero() == 0
+    energy = g.square().sum(-1) - (u * g).sum(-1).square()
+    torch.testing.assert_close(
+        dz.square().sum(-1), energy / (v * z.norm(dim=-1)).square()
+    )
+
+
 def test_swd_finite_grid_prefers_shorter_scale() -> None:
     # B=2, a fixed unit-RMS slice. The quantiles are strictly inside [-1,1].
     from losses._common import sliced_wasserstein_2
