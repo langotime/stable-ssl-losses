@@ -148,10 +148,11 @@ theorem moment_gap (X : Fin B → Fin D → ℝ) (hb : 0 < B)
   exact (le_div_iff₀ (by positivity)).mpr (by linarith)
 
 omit [CompactSpace Ω] in
-private theorem integrated_series (hk : 0 ≤ κ) (hc : Continuous Y)
-    (hy : ∀ ω, Y ω ⬝ᵥ Y ω = 1) {x : Fin D → ℝ} (hx : x ⬝ᵥ x = 1) :
-    HasSum (fun r => coeff κ r * ∫ ω, (x ⬝ᵥ Y ω) ^ r ∂μ)
-      (∫ ω, kernel κ x (Y ω) ∂μ) := by
+private theorem weighted_series (hk : 0 ≤ κ) (hc : Continuous Y)
+    (hy : ∀ ω, Y ω ⬝ᵥ Y ω = 1) {x : Fin D → ℝ} (hx : x ⬝ᵥ x = 1)
+    (w : Ω → ℝ) (hw : Continuous w) (hb : ∀ ω, |w ω| ≤ 1) :
+    HasSum (fun r => coeff κ r * ∫ ω, w ω * (x ⬝ᵥ Y ω) ^ r ∂μ)
+      (∫ ω, w ω * kernel κ x (Y ω) ∂μ) := by
   simp_rw [← integral_const_mul]
   apply hasSum_integral_of_dominated_convergence (fun r _ => coeff κ r)
   · intro r
@@ -163,15 +164,22 @@ private theorem integrated_series (hk : 0 ≤ κ) (hc : Continuous Y)
     have hab : |x ⬝ᵥ Y ω| ≤ 1 := abs_le.mpr (by
       have h := dot_sq_le_one hx.le (hy ω).le
       constructor <;> nlinarith)
-    rw [Real.norm_eq_abs, abs_mul, abs_pow, abs_of_nonneg (show 0 ≤ coeff κ r by
+    rw [Real.norm_eq_abs, abs_mul, abs_mul, abs_pow, abs_of_nonneg (show 0 ≤ coeff κ r by
       unfold coeff; positivity)]
     exact mul_le_of_le_one_right (by unfold coeff; positivity)
-      (pow_le_one₀ (abs_nonneg _) hab)
+      ((mul_le_of_le_one_right (abs_nonneg _) (pow_le_one₀ (abs_nonneg _) hab)).trans (hb ω))
   · exact Filter.Eventually.of_forall fun _ => by
       simpa only [hx, one_pow, mul_one] using (kernel_series κ x x).summable
   · exact integrable_const _
-  · exact Filter.Eventually.of_forall fun ω => kernel_series κ x (Y ω)
+  · exact Filter.Eventually.of_forall fun ω => by
+      simpa only [mul_left_comm (w ω)] using (kernel_series κ x (Y ω)).mul_left (w ω)
 
+omit [CompactSpace Ω] in
+private theorem integrated_series (hk : 0 ≤ κ) (hc : Continuous Y)
+    (hy : ∀ ω, Y ω ⬝ᵥ Y ω = 1) {x : Fin D → ℝ} (hx : x ⬝ᵥ x = 1) :
+    HasSum (fun r => coeff κ r * ∫ ω, (x ⬝ᵥ Y ω) ^ r ∂μ)
+      (∫ ω, kernel κ x (Y ω) ∂μ) := by
+  simpa using weighted_series (μ := μ) hk hc hy hx (fun _ => 1) continuous_const (by simp)
 
 /-- Equal-length projections have equal moments, as for the uniform sphere. -/
 def IsSpherical (μ : Measure Ω) (Y : Ω → Fin D → ℝ) : Prop :=
@@ -290,28 +298,19 @@ private theorem term_summable (κ : ℝ) (hd : 0 < D) : Summable (term D κ) := 
         (mul_le_mul_of_nonneg_left h (by positivity))
     _ = _ := by rw [mul_comm (m.factorial : ℝ), ← div_div, ← div_pow]; ring_nf
 
-/-- Integrate the kernel series using the even-moment recursion and odd symmetry. -/
-theorem uniform_expectation (hk : 0 ≤ κ) (hd : 0 < D) (hc : Continuous Y)
-    (hy : ∀ ω, Y ω ⬝ᵥ Y ω = 1) (hs : IsSpherical μ Y)
-    {x : Fin D → ℝ} (hx : x ⬝ᵥ x = 1) :
-    (∫ ω, kernel κ x (Y ω) ∂μ) = baseline D κ := by
-  let i : Fin D := ⟨0, hd⟩
-  let a (r : ℕ) := κ ^ r / r.factorial * (∫ ω, Y ω i ^ r ∂μ)
-  have series : HasSum a (exp κ * ∫ ω, kernel κ x (Y ω) ∂μ) := by
-    refine ((integrated_series hk hc hy hx).mul_left (exp κ)).congr_fun fun r => ?_
-    rw [hs r x (Pi.single i 1) (by simp [hx])]
-    simp [a, coeff, ← mul_assoc, ← exp_add]
-  have odd (m : ℕ) : a (2 * m + 1) = 0 := by
-    have neg := hs (2 * m + 1) (Pi.single i 1) (-Pi.single i 1) (by simp)
-    simp only [neg_dotProduct, single_dotProduct, one_mul, Odd.neg_pow (show Odd (2 * m + 1)
-      from ⟨m, rfl⟩), integral_neg] at neg
-    exact mul_eq_zero_of_right _ (by linarith)
-  have even (m : ℕ) : a (2 * m) = term D κ m := by
+private theorem sum_moments (hd : 0 < D) (M : ℕ → ℝ) {L : ℝ}
+    (series : HasSum (fun r => coeff κ r * M r) L)
+    (odd : ∀ m, M (2 * m + 1) = 0)
+    (rec : ∀ m : ℕ, ((D : ℝ) + 2 * m) * M (2 * m + 2) =
+      (2 * (m : ℝ) + 1) * M (2 * m)) :
+    L = M 0 * baseline D κ := by
+  let a (r : ℕ) := κ ^ r / r.factorial * M r
+  have even (m : ℕ) : a (2 * m) = M 0 * term D κ m := by
     induction m with
     | zero => simp [term, a]
     | succ m ih =>
-      rw [term_step, ← ih, Nat.mul_succ]
-      have step := moment_step hy hc hs i m
+      rw [term_step, ← mul_assoc, ← ih, Nat.mul_succ]
+      have step := rec m
       unfold a
       rw [Nat.factorial_succ, Nat.factorial_succ, pow_add]
       push_cast
@@ -320,13 +319,70 @@ theorem uniform_expectation (hk : 0 ≤ κ) (hd : 0 < D) (hc : Continuous Y)
       rw [step]
       field_simp
       ring
-  have he : HasSum (fun m => a (2 * m)) (∑' m, term D κ m) := by
+  have he : HasSum (fun m => a (2 * m)) (M 0 * ∑' m, term D κ m) := by
     simp_rw [even]
-    exact (term_summable κ hd).hasSum
-  have ho : HasSum (fun m => a (2 * m + 1)) 0 := by simp_rw [odd]; exact hasSum_zero
-  have eq := series.unique (HasSum.even_add_odd he ho)
-  rw [add_zero] at eq
-  rw [baseline, ← eq, ← mul_assoc, ← exp_add, neg_add_cancel, exp_zero, one_mul]
+    exact (term_summable κ hd).hasSum.mul_left _
+  have ho : HasSum (fun m => a (2 * m + 1)) 0 := by
+    simp [a, odd]
+  have h := (HasSum.even_add_odd he ho).mul_left (exp (-κ))
+  rw [add_zero, mul_left_comm] at h
+  exact series.unique (by simpa only [a, coeff, baseline, mul_assoc] using h)
+
+omit [CompactSpace Ω] [BorelSpace Ω] [TopologicalSpace Ω] [IsProbabilityMeasure μ] in
+private theorem odd_moment (hs : IsSpherical μ Y) (i : Fin D) (m : ℕ) :
+    (∫ ω, Y ω i ^ (2 * m + 1) ∂μ) = 0 := by
+  have neg := hs (2 * m + 1) (Pi.single i 1) (-Pi.single i 1) (by simp)
+  simp only [neg_dotProduct, single_dotProduct, one_mul, Odd.neg_pow (show Odd (2 * m + 1)
+    from ⟨m, rfl⟩), integral_neg] at neg
+  linarith
+
+/-- Integrate the kernel series using the even-moment recursion and odd symmetry. -/
+theorem uniform_expectation (hk : 0 ≤ κ) (hd : 0 < D) (hc : Continuous Y)
+    (hy : ∀ ω, Y ω ⬝ᵥ Y ω = 1) (hs : IsSpherical μ Y)
+    {x : Fin D → ℝ} (hx : x ⬝ᵥ x = 1) :
+    (∫ ω, kernel κ x (Y ω) ∂μ) = baseline D κ := by
+  let i : Fin D := ⟨0, hd⟩
+  have h := sum_moments (κ := κ) hd (fun r => ∫ ω, Y ω i ^ r ∂μ)
+    ((integrated_series hk hc hy hx).congr_fun fun r => by
+      rw [hs r x (Pi.single i 1) (by simp [hx])]
+      simp) (odd_moment hs i) (moment_step hy hc hs i)
+  simpa using h
+
+/-- Weighting by the squared tangent length shifts the projection law by two dimensions. -/
+theorem tangent_expectation (hk : 0 ≤ κ) (hd : 0 < D) (hc : Continuous Y)
+    (hy : ∀ ω, Y ω ⬝ᵥ Y ω = 1) (hs : IsSpherical μ Y)
+    {x : Fin D → ℝ} (hx : x ⬝ᵥ x = 1) :
+    (∫ ω, (1 - (x ⬝ᵥ Y ω) ^ 2) * kernel κ x (Y ω) ∂μ) =
+      ((D : ℝ) - 1) / D * baseline (D + 2) κ := by
+  let i : Fin D := ⟨0, hd⟩
+  let M (r : ℕ) := ∫ ω, Y ω i ^ r ∂μ
+  have series := weighted_series (μ := μ) hk hc hy hx (fun ω => 1 - (x ⬝ᵥ Y ω) ^ 2)
+    (by unfold dotProduct; fun_prop) (fun ω => abs_le.mpr (by
+      have h := dot_sq_le_one hx.le (hy ω).le
+      constructor <;> nlinarith))
+  have h := sum_moments (κ := κ) (D := D + 2) (by omega) (fun r => M r - M (r+2))
+    (series.congr_fun fun r => by
+      have hi (n : ℕ) : Integrable (fun ω => (x ⬝ᵥ Y ω) ^ n) μ :=
+        Continuous.integrable_of_hasCompactSupport (by unfold dotProduct; fun_prop)
+          (HasCompactSupport.of_compactSpace _)
+      have he (n : ℕ) : (∫ ω, (x ⬝ᵥ Y ω) ^ n ∂μ) = M n := by
+        rw [hs n x (Pi.single i 1) (by simp [hx])]
+        simp [M]
+      simp_rw [sub_mul, one_mul, ← pow_add, Nat.add_comm 2 r, integral_sub (hi r) (hi (r+2)), he])
+    (fun m => by rw [show 2*m+1+2 = 2*(m+1)+1 by omega]; simp [M, odd_moment hs i])
+    (fun m => by
+      have e := moment_step hy hc hs i (m+1)
+      rw [Nat.mul_succ] at e
+      push_cast at e ⊢
+      unfold M
+      linarith [moment_step hy hc hs i m])
+  have e := moment_step hy hc hs i 0
+  norm_num at e
+  rw [h]
+  congr 1
+  simp [M]
+  field_simp
+  linarith
 
 end Sphere
 
@@ -339,7 +395,7 @@ local notation "E" => EuclideanSpace ℝ (Fin D)
 local notation "S" => sphere (0 : E) 1
 
 /-- Surface area is invariant because the cones over rotated patches have equal volume. -/
-private theorem sphere_map (f : E ≃ₗᵢ[ℝ] E) :
+theorem sphere_map (f : E ≃ₗᵢ[ℝ] E) :
     let g : S → S := fun z => ⟨f z, by simp⟩
     Measure.map g (volume : Measure E).toSphere = (volume : Measure E).toSphere := by
   intro g
