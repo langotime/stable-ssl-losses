@@ -4,10 +4,12 @@ public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Algebra.Order.BigOperators.Ring.Finset
 public import Mathlib.Data.Matrix.Mul
 public import Mathlib.Basic.Real.Basic
+import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Positivity
 
-/-! Ordered pairs in spherical_positive_coherence (losses/_common.py). -/
+/-! Shared view alignment in losses/_common.py. -/
 open Finset
 
 @[expose] public section
@@ -15,6 +17,20 @@ open Finset
 namespace StableSSL
 
 variable {V B D : ℕ}
+
+/-- One coordinate of mse_view_invariance. The anchor can be the mean of any
+nonempty group of views. A subset adds a squared offset to the all-view variance. -/
+theorem mse_anchor (x : Fin V → ℝ) (a : ℝ) (hV : 0 < V) :
+    let m := (∑ v, x v) / V
+    (∑ v, (x v - a) ^ 2) / V = (∑ v, (x v - m) ^ 2) / V + (m - a) ^ 2 := by
+  dsimp only
+  have expand (b : ℝ) : (∑ v, (x v - b) ^ 2) =
+      (∑ v, x v ^ 2) - 2 * (∑ v, x v) * b + V * b ^ 2 := by
+    simp only [sub_sq, sum_add_distrib, sum_sub_distrib, ← sum_mul, ← mul_sum,
+      sum_const, card_univ, Fintype.card_fin, nsmul_eq_mul]
+  rw [expand, expand]
+  field_simp
+  ring
 
 /-- Remove precisely the self-pairs of the selected anchors. -/
 theorem sum_excluding_self (G : Finset (Fin V)) (f : Fin V → Fin V → ℝ) :

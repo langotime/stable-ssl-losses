@@ -33,6 +33,8 @@ $$\tilde{z}_{v,b,j} = \frac{\hat{z}_{v,b,j}}{\operatorname{sg}(\sigma_{v,j})}, \
 
 $$\mathcal{L}_{\text{VISReg}} = (1 - \lambda)\mathcal{L}_{\text{inv}}^{\text{MSE}} + \lambda\Big(w_{\text{scale}}\mathcal{L}_{\text{scale}} + w_{\text{shape}}\mathcal{L}_{\text{shape}} + w_{\text{center}}\mathcal{L}_{\text{center}}\Big).$$
 
+The [same sorted matching proof](spherical-log-swd.md#why-sorting-works) applies to each standardized slice ([`StableSSL.SWD.sorted_optimal`](../../lean/StableSSL/SWD.lean)). It covers the forward cost. The [CPU tests](../../tests/test_losses.py) separately check how freezing the standard deviation affects gradients.
+
 ### Exact Configuration Matrix Across Upstream & Our Benchmarks
 
 | Configuration | Slices `M` | Variance Stabilization | Notes |

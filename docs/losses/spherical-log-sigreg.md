@@ -34,13 +34,17 @@ $$\mathrm{EP}_{\text{unb}}(x_v) = \frac{1}{M}\sum_{m=1}^{M}\int_0^{3}\!\Big(U_2 
 
 $$\mathcal{L}_{\text{sph-log-SIGReg}} = -\log\max(I_{\text{inv}}, 10^{-6}) + \frac{p}{V}\sum_{v=1}^{V}\log\!\big(\max(\mathrm{EP}_{\text{unb}}(x_v),\, 0) + \varepsilon_{\log}\big), \qquad p = 0.5,\;\varepsilon_{\log} = 0.01.$$
 
+The [off-diagonal identity](shared-gaussianization.md#removing-self-pairs) applies separately to each view with $B\ge2$. Here the [implementation](../../losses/spherical.py) uses the **half** trapezoid sum with $K\ge2$ and finite $t_{\max}>0$, averages across slices, then clamps once per view. Clamping individual knots would discard legitimate negative contributions and change the loss.
+
+> **Lean** · [`StableSSL.SIGReg.u2_pairs`, `StableSSL.SIGReg.raw_negative` and `StableSSL.SIGReg.fold_trapezoid`](../../lean/StableSSL/SIGReg.lean) cover the ordered pairs, a negative knot and the factor of two for the same even integrand.
+
 ### Positioning vs. `SIGReg`, `SPHERE-JEPA` (`SUSReg`) & `PolarReg`
 - **vs. Official `SIGReg` (`arXiv:2511.08544`):** Removes per-sample radial gradients via $\sqrt{D}\,u$, removes the batch-size multiplier $B$ and $O(1/B)$ diagonal bias via the off-diagonal U-statistic $U_2$, and replaces additive `λ` with log-ratio coupling.
 - **vs. `SPHERE-JEPA / SUSReg` (`arXiv:2605.26900`):** `SUSReg` also normalizes to $S^{D-1}$ and approximates the spherical marginal with $\mathcal{N}(0, 1/D)$ for $D > 256$ (equivalent to $\sqrt{D}\,u$), but retains an additive `λ` weight without U-statistic debiasing or log coupling.
 - **vs. `PolarReg` (`arXiv:2611.31216`):** Eliminates radial–angular conflict purely by spherical projection (`reg_rad_frac = 0`) without Hessian decoupling.
 
 ### Finite-Sample Null Expectation, Effectively Linear Regime & Zero-Clamping
-The raw off-diagonal statistic $\mathrm{EP}_{\text{unb}}(x_v)$ is unbiased for the `[0, 3]` discretized integral under independent samples, while per-view clamping $\max(\cdot, 0)$ and the outer `log` introduce bias. Two practical consequences follow near Gaussianity:
+The raw off-diagonal statistic $\mathrm{EP}_{\text{unb}}(x_v)$ is unbiased for the `[0, 3]` discretized integral under independent, identically distributed samples, while per-view clamping $\max(\cdot, 0)$ and the outer `log` introduce bias. Two practical consequences follow near Gaussianity:
 - **Effectively linear regime near isotropy:** Across 16 draws of $\mathcal{N}(0, I_{256})$ (`B=256, D=256, M=4096`), clamped $\mathrm{EP}_{\text{unb}}$ has empirical expectation **`4.08e-5`** — **$245\times$ smaller** than `log_eps = 0.01`. Because $\log(x + 0.01) \approx \log(0.01) + 100 x$ for $x \ll 0.01$, log-coupling is **not scale-invariant** in this regime: `log_eps` pins the local implied weight at `implied_lamb ≈ 46.2–46.8` on images.
 - **Measured per-view zero-clamp rates:** Individual views with negative $\mathrm{EP}_{\text{unb}}$ clamp to `0.0` and emit **zero regularizer gradient** for that view: `33.7%` on `ImageNette` (ep 400), `58.3%` on `Galaxy10` (ep 400), `0.00%` on `B = 128` text, and `16.5–18.5%` on `B = 32` `BN` text.
 

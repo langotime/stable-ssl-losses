@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import math
+from itertools import permutations, product
+from statistics import NormalDist
 
 import pytest
 import torch
@@ -22,7 +24,11 @@ from losses import (
     VISRegLoss,
     build_loss,
 )
-from losses._common import spherical_positive_coherence
+from losses._common import (
+    ep_u_statistic,
+    sliced_wasserstein_2,
+    spherical_positive_coherence,
+)
 from losses.covariance_snr import _cluster_lw_anova_cholesky
 from losses.spherical import (
     _spherical_gaussian_uniform_expectation,
@@ -282,23 +288,120 @@ def test_visreg_stop_grad_differs_from_unstopped_std() -> None:
     assert not torch.allclose(grad_detached, grad_unstopped, atol=1e-4)
 
 
-def test_sigreg_symmetric_quadrature_matches_explicit_33_knot_trapezoid() -> None:
-    views = _make_views(v=3, b=20, d=16, seed=13).detach()
-    crit = SIGRegLoss(num_slices=32, num_knots=17, t_max=3.0, lamb=0.02, n_global=2)
-    _, metrics = crit(views, generator=torch.Generator().manual_seed(55), return_metrics=True)
+def _check_value_and_grad(actual: torch.Tensor, expected: torch.Tensor, x: torch.Tensor) -> None:
+    torch.testing.assert_close(actual, expected)
+    torch.testing.assert_close(torch.autograd.grad(actual, x)[0], torch.autograd.grad(expected, x)[0])
 
-    # Explicit 33-knot trapezoid over [-3, 3]
-    t_full = torch.linspace(-3.0, 3.0, 33, dtype=torch.float32)
-    phi_full = torch.exp(-0.5 * t_full.square())
-    dirs = F.normalize(torch.randn(16, 32, generator=torch.Generator().manual_seed(55)), p=2, dim=0, eps=1e-8)
-    stats = []
-    for v_idx in range(3):
-        x_t = (views[v_idx].float() @ dirs).unsqueeze(-1) * t_full.view(1, 1, -1)
-        err = (x_t.cos().mean(dim=0) - phi_full).square() + x_t.sin().mean(dim=0).square()
-        integral = torch.trapezoid(err * phi_full, t_full, dim=-1) * 20.0
-        stats.append(integral.mean())
-    expected_sigreg = torch.stack(stats).mean()
-    assert torch.allclose(metrics["sigreg"], expected_sigreg, atol=1e-5, rtol=1e-5)
+
+@pytest.mark.parametrize(("knots", "n_global"), [(2, None), (6, 1), (17, 2)])
+def test_sigreg_full_grid_and_anchor(knots: int, n_global: int | None) -> None:
+    views = _make_views(v=3, b=20, d=16, seed=13)
+    crit = SIGRegLoss(num_slices=32, num_knots=knots, n_global=n_global)
+    loss, metrics = crit(views, generator=torch.Generator().manual_seed(55), return_metrics=True)
+    # Use complex exponentials and the full grid, without folding or hand-written weights.
+    t = torch.linspace(-3.0, 3.0, 2 * knots - 1)
+    phi = torch.exp(-0.5 * t.square())
+    dirs = F.normalize(torch.randn(16, 32, generator=torch.Generator().manual_seed(55)), dim=0)
+    ecf = torch.exp(1j * (views @ dirs).unsqueeze(-1) * t).mean(dim=1)
+    integrand = (ecf - phi).abs().square() * phi * views.shape[1]
+    full = torch.trapezoid(integrand, t).mean()
+    half = torch.trapezoid(integrand[..., knots - 1 :], t[knots - 1 :]).mean()
+    mean = views.mean(0)
+    mse = (views - mean).square().mean() + (views[:n_global].mean(0) - mean).square().mean()
+    torch.testing.assert_close(metrics["inv_mse"], mse)
+    torch.testing.assert_close(metrics["sigreg"], full)
+    torch.testing.assert_close(full, 2 * half)
+    # The half-grid loss has the same relative weighting but a different scale.
+    lam = 2 * crit.lamb / (1 + crit.lamb)
+    expected = (2 / (2 - lam)) * ((1 - lam) * mse + lam * half)
+    _check_value_and_grad(loss, expected, views)
+
+
+@pytest.mark.parametrize("factory", [SIGRegLoss, SharedGaussianizationLoss, SphericalLogSIGRegLoss])
+def test_ep_grid_requires_an_interval(factory) -> None:
+    with pytest.raises(ValueError, match="num_knots"):
+        factory(num_knots=1)
+    for limit in [0, -1, math.inf, math.nan]:
+        with pytest.raises(ValueError, match="t_max"):
+            factory(t_max=limit)
+
+
+def test_ep_u_statistic_matches_ordered_pairs() -> None:
+    x = _make_views(v=5, b=3, d=4)
+    phi = torch.linspace(1.0, 0.1, 4)
+    pairs = [(x[i] - x[j]).cos() for i, j in permutations(range(len(x)), 2)]
+    expected = torch.stack(pairs).mean(0) - 2 * x.cos().mean(0) * phi + phi.square()
+    with pytest.raises(ValueError, match="two samples"):
+        ep_u_statistic(x[:1], phi)
+    actual = ep_u_statistic(x, phi)
+    torch.testing.assert_close(actual, expected)
+    _check_value_and_grad(actual.sum(), expected.sum(), x)
+
+
+def test_ep_finite_law_and_negative_contribution() -> None:
+    # Two independent fair draws from {0, pi}. Both population moments vanish.
+    phases = torch.tensor(list(product([0.0, math.pi], repeat=2)), dtype=torch.float64).T
+    phi = torch.tensor(math.exp(-0.5), dtype=torch.float64)
+    raw = ep_u_statistic(phases, phi)
+    torch.testing.assert_close(raw.mean(), phi.square())
+    torch.testing.assert_close(raw[1], phi.square() - 1)
+    assert raw.clamp_min(0).mean() > raw.mean()
+
+
+def test_ep_full_and_half_range_clamping() -> None:
+    # In one dimension the random direction only flips the signs of both phases.
+    generator = torch.Generator().manual_seed(13)
+    x = torch.tensor([[0.0], [math.pi]])
+    spherical = SphericalLogSIGRegLoss(num_slices=1, num_knots=2, t_max=1.0)
+    y = (x / 2).requires_grad_()
+    value, clamped = spherical._ep_unbiased_single(y, generator=generator)
+    assert value == 0 and clamped == 1
+    assert torch.autograd.grad(value, y)[0].count_nonzero() == 0
+    raw = ep_u_statistic(y, torch.tensor(math.exp(-0.5)))
+    assert raw < 0 and torch.autograd.grad(raw.sum(), y)[0].count_nonzero() > 0
+
+    # Mixed signs distinguish clamping after quadrature from clamping each knot.
+    grid = SphericalLogSIGRegLoss(num_slices=1, num_knots=3, t_max=2.0)
+    val, _ = grid._ep_unbiased_single(x, generator=generator)
+    phi1, phi2 = math.exp(-0.5), math.exp(-2.0)
+    expected = (phi1**2 - 1) * phi1 + 0.5 * (1 - phi2)**2 * phi2
+    assert expected < 0 and val == 0
+    positive, _ = grid._ep_unbiased_single(torch.zeros_like(x), generator=generator)
+    assert positive.item() == pytest.approx((1 - phi1)**2 * phi1 + 0.5 * (1 - phi2)**2 * phi2)
+
+    # Force phases (0, 0) and (0, pi) on the two slices at t = 1.
+    dirs = F.normalize(torch.randn(2, 2, generator=torch.Generator().manual_seed(2)), dim=0)
+    points = torch.linalg.solve(dirs.T, torch.diag(torch.tensor([0.0, math.pi]))).T
+    two = SphericalLogSIGRegLoss(num_slices=2, num_knots=2, t_max=1.0)
+    avg, clipped = two._ep_unbiased_single(points, generator=torch.Generator().manual_seed(2))
+    assert avg == 0 and clipped == 1
+
+
+def test_shared_gaussianization_preserves_negative_estimate() -> None:
+    shared = SharedGaussianizationLoss(num_slices=1, num_knots=2, t_max=1.0)
+    views = torch.tensor([[[1.0], [-1.0]]]).repeat(2, 1, 1)
+    seed = 0
+    loss = shared(
+        views, radius_generator=torch.Generator().manual_seed(seed), slice_generator=torch.Generator().manual_seed(1)
+    )
+    r = torch.randn(2, dtype=torch.float64, generator=torch.Generator().manual_seed(seed)).abs()
+    phi = math.exp(-0.5)
+    expected = (r.sum().cos() - phi * r.cos().sum() + phi**2) * phi
+    assert expected < 0
+    torch.testing.assert_close(loss, expected.float())
+
+
+def test_swd_matches_best_quantile_assignment() -> None:
+    x = _make_views(v=2, b=4, d=3)
+    actual = sliced_wasserstein_2(x, num_slices=5, generator=torch.Generator().manual_seed(11))
+    dirs = F.normalize(torch.randn(3, 5, generator=torch.Generator().manual_seed(11)), dim=0)
+    q = [NormalDist().inv_cdf(i / 5) for i in range(1, 5)]
+    targets = torch.tensor(list(permutations(q))).view(24, 1, 4, 1)
+    costs = ((x @ dirs) - targets).square().mean(2)
+    _check_value_and_grad(actual, costs.amin(0).mean(), x)
+    # One-dimensional symmetric quantiles match exactly up to rounding, for either sign.
+    exact = sliced_wasserstein_2(torch.tensor(q).view(4, 1), num_slices=2, generator=torch.Generator().manual_seed(0))
+    assert exact < 1e-12
 
 
 def test_angular_log_mmd_expectation_and_convergence_guard() -> None:
@@ -315,22 +418,20 @@ def test_angular_log_mmd_expectation_and_convergence_guard() -> None:
         _spherical_gaussian_uniform_expectation(2, 1000.0)
 
 
-def test_infonce_matches_independent_reference() -> None:
-    views = _make_views(v=3, b=6, d=12, seed=41).detach()
-    tau = 0.2
-    loss = InfoNCELoss(temperature=tau)(views)
-
-    z = F.normalize(views.float(), p=2, dim=-1, eps=1e-6).reshape(18, 12)
-    sim = (z @ z.T) / tau
-    terms = []
-    for i in range(18):
-        obj_i = i % 6
-        denom = torch.logsumexp(torch.tensor([sim[i, j] for j in range(18) if j != i]), dim=0)
-        for j in range(18):
-            if j != i and (j % 6) == obj_i:
-                terms.append(-(sim[i, j] - denom))
-    expected = torch.stack(terms).mean()
-    assert torch.allclose(loss, expected, atol=1e-5)
+@pytest.mark.parametrize("v", [2, 3, 5])
+def test_infonce_matches_independent_reference(v: int) -> None:
+    b, tau = 4, 0.2
+    views = _make_views(v=v, b=b, d=8, seed=41)
+    criterion = InfoNCELoss(temperature=tau)
+    z = F.normalize(views, dim=-1, eps=1e-6)
+    rows = []
+    for i, j in product(range(v), range(b)):
+        logits = (z @ z[i, j]) / tau
+        candidates = torch.stack([logits[k, obj] for k, obj in product(range(v), range(b)) if (k, obj) != (i, j)])
+        positives = torch.stack([logits[k, j] for k in range(v) if k != i])
+        rows.append(candidates.logsumexp(0) - positives.mean())
+    _check_value_and_grad(criterion(views), torch.stack(rows).mean(), views)
+    assert criterion(torch.zeros_like(views)).item() == pytest.approx(math.log(v * b - 1))
 
 
 def test_shared_gaussianization_reproducible_with_generators() -> None:
