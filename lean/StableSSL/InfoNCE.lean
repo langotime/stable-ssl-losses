@@ -74,6 +74,18 @@ theorem excess_eq_mean_kl (scores : Fin V × Fin B → Fin V × Fin B → ℝ)
 
 def positiveMass := ∑ p ∈ positives a, weight a s p
 
+theorem mass_bounds (hV : 2 ≤ V) : 0 < positiveMass a s ∧ positiveMass a s ≤ 1 := by
+  have hw (p) : 0 < weight a s p := div_pos (exp_pos _) (partition_pos a s hV)
+  constructor
+  · exact sum_pos (fun p _ => hw p) (card_pos.mp (by rw [positive_count]; omega))
+  · calc
+      _ ≤ ∑ p ∈ univ.erase a, weight a s p :=
+        sum_le_sum_of_subset_of_nonneg (filter_subset _ _) (fun p _ _ => (hw p).le)
+      _ = 1 := by
+        unfold weight
+        simp only [div_eq_mul_inv, ← sum_mul]
+        exact mul_inv_cancel₀ (partition_pos a s hV).ne'
+
 def imbalance := uniformKL a (fun p => weight a s p / positiveMass a s)
 
 /-- Conditioning on the positives separates missing mass from within-positive imbalance. -/
@@ -81,8 +93,7 @@ theorem split_kl (hV : 2 ≤ V) :
     uniformKL a (weight a s) = -log (positiveMass a s) + imbalance a s := by
   have hv : 1 < (V : ℝ) := by exact_mod_cast (show 1 < V by omega)
   have hw (p) : 0 < weight a s p := div_pos (exp_pos _) (partition_pos a s hV)
-  have hm : 0 < positiveMass a s := sum_pos (fun p _ => hw p)
-    (card_pos.mp (by rw [positive_count]; omega))
+  have hm := (mass_bounds a s hV).1
   have h (p) : log (1 / (V - 1 : ℝ) / (weight a s p / positiveMass a s)) =
       log (1 / (V - 1 : ℝ) / weight a s p) + log (positiveMass a s) := by
     have hwp := hw p

@@ -69,6 +69,39 @@ $$\mathrm{excess\_loss}=
 
 Batch size, candidate pool and temperature still matter when comparing runs. With `return_metrics=True`, the loss reports detached values. For multiple positives it computes $\log S_i$ by log-sum-exp of their log probabilities and recovers imbalance by subtraction. Float32 rounding can give tiny negative values near zero.
 
+### Optional logit gradient diagnostics
+
+Use `criterion(views, return_metrics=True, logit_grad_metrics=True)` on selected batches. Treat each ordered, non-self logit **after temperature scaling** as an independent coordinate. Let $a$ and $b$ be the row gradients of the negative penalty and positive imbalance. For $K=V-1$, positive mass $S$ and conditional probabilities $r$, the total gradient is $g=a+b$.
+
+| Candidate | $a_j$ | $b_j$ | $g_j$ |
+| --- | --- | --- | --- |
+| Positive | $-(1-S)r_j$ | $r_j-1/K$ | $w_j-1/K$ |
+| Negative | $w_j$ | $0$ | $w_j$ |
+
+Because the positive entries of $b$ sum to zero, $\sum_{p\in P}r_p b_p=\|b\|^2$. Thus the components can oppose each other even when the total gradient helps both.
+
+$$a^\top b=-(1-S)\|b\|^2\le0,\quad
+g^\top b=S\|b\|^2,\quad
+g^\top a=\|a\|^2-(1-S)\|b\|^2.$$
+
+> **Lean** · [`StableSSL.InfoNCE.mass_bounds`](../../lean/StableSSL/InfoNCE.lean) and [`StableSSL.InfoNCE.split_slopes`, `StableSSL.InfoNCE.grad_split`, `StableSSL.InfoNCE.conflict`, `StableSSL.InfoNCE.descent`](../../lean/StableSSL/Gradients.lean) prove the derivatives, split and projections for finite logits and $V\ge2$.
+
+The diagnostics stack rows and divide each gradient by $N$ for the batch mean. Below, $a,b,g$ denote these **batch** gradients.
+
+| Metric | Interpretation |
+| --- | --- |
+| `logit_neg_norm`, `logit_imb_norm` | Euclidean norms $\|a\|,\|b\|$. |
+| `logit_grad_ratio` | $\rho=\|b\|/\|a\|$. Above one, imbalance has the larger gradient. |
+| `logit_grad_cos` | $c=a^\top b/(\|a\|\|b\|)$. Near $-1$ means strong opposition. |
+| `logit_neg_descent` | $g^\top a/\|a\|^2=1+\rho c$. A negative value means a small step along $-g$ **increases** the negative penalty to first order. |
+| `logit_imb_descent` | $g^\top b/\|b\|^2=1+c/\rho$. This equals $S$ for one row and $\sum_i S_i\|b_i\|^2/\sum_i\|b_i\|^2$ for a batch. |
+
+The cosine formulas assume both norms are positive. A zero denominator yields `NaN`. With two views $b=0$, so cosine and imbalance descent are undefined. For nonzero $a$ the ratio is zero and negative descent is one. In the [four-view test](../../tests/test_losses.py), each object has two identical pairs in orthogonal directions. The model already separates negatives, yet equalizing positives raises the negative penalty locally. Shared embeddings, normalization and optimizer updates can change these signs.
+
+> **Lean** · [`StableSSL.InfoNCE.norm_ratios`, `StableSSL.InfoNCE.batch_imbalance_descent`, `StableSSL.InfoNCE.two_view_grad`](../../lean/StableSSL/Gradients.lean). Use the quotient identities only for defined ratios.
+
+The optional calculation reuses detached log probabilities and the positive mask. It takes one extra $N\times N$ probability buffer and no extra backward pass. It sums negative mass directly to avoid subtracting nearly equal numbers. Values smaller than float32 can represent may still vanish.
+
 ### Alignment & Uniformity Limit (Wang & Isola, ICML 2020)
 For the population objective with one positive, unit embeddings and iid negatives independent of the positive pair, as the number of negatives $M \to \infty$, Wang & Isola ([arXiv:2005.10242](https://arxiv.org/abs/2005.10242), Theorem 1) proved that InfoNCE decomposes asymptotically into two geometric forces on $S^{D-1}$:
 
@@ -132,7 +165,7 @@ loss.backward()
   - Note `V = 2` is exact SimCLR NT-Xent; `V > 2` is the multi-positive average-log SupCon form (`arXiv:2004.11362`).
 - **Minimal regression check:** Verify `InfoNCELoss` matches an explicit loop log-sum-exp calculation for two and multiple views to `< 1e-5`, returns `fp32` metrics even under `bf16` autocast, and produces finite gradients.
 - **Returned metrics vs. external diagnostics:**
-  - *Returned by `criterion(..., return_metrics=True)`:* `pos_cos_mean`, `excess_loss`, `negative_penalty`, `positive_imbalance`.
+  - *Returned by `criterion(..., return_metrics=True)`:* `pos_cos_mean`, `excess_loss`, `negative_penalty`, `positive_imbalance`. The [six logit metrics](#optional-logit-gradient-diagnostics) also require `logit_grad_metrics=True`.
   - *External diagnostics to compute in trainer:* negative cosine mean/max, temperature `τ`, and downstream accuracy across both instance-level and coarse-class tasks.
 - **Conditional symptom → action triage:**
   - High false-negative collision rate (small class count relative to `B`) → switch to a non-contrastive loss (`MMSELWLoss`, `CCPRLoss`, `SIGRegLoss`, or `SharedGaussianizationLoss`).

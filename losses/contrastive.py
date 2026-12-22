@@ -26,6 +26,30 @@ from torch import nn
 from ._common import autocast_device_type, validate_views
 
 
+def _logit_grad_metrics(
+    log_probs: torch.Tensor, pos_mask: torch.Tensor, positive_logs: torch.Tensor, log_mass: torch.Tensor
+) -> dict[str, torch.Tensor]:
+    """Geometry of batch-mean gradients in independent, temperature-scaled logits."""
+    n, k = positive_logs.shape
+    # Sum negatives directly to retain small masses when S+ rounds to one.
+    neg = log_probs.exp().masked_fill_(pos_mask, 0)
+    missing = neg.sum(dim=1)
+    r = positive_logs.softmax(dim=1)
+    a2 = neg.square_().sum() + (missing[:, None] * r).square().sum()
+    b2_rows = (r - 1 / k).square().sum(dim=1)
+    b2 = b2_rows.sum()
+    ab = -missing.dot(b2_rows)
+    a, b = a2.sqrt(), b2.sqrt()
+    return {
+        "logit_neg_norm": a / n,
+        "logit_imb_norm": b / n,
+        "logit_grad_ratio": (b / a).masked_fill(a == 0, torch.nan),
+        "logit_grad_cos": ab / (a * b),
+        "logit_neg_descent": 1 + ab / a2,
+        "logit_imb_descent": log_mass.exp().dot(b2_rows) / b2,
+    }
+
+
 class InfoNCELoss(nn.Module):
     """Multi-view InfoNCE / NT-Xent contrastive loss on ``views: (V, B, D)``.
 
@@ -39,6 +63,8 @@ class InfoNCELoss(nn.Module):
     KL divergence in nats from the uniform positive target to the masked softmax.
     It splits into ``negative_penalty`` (mass lost to negatives) and
     ``positive_imbalance`` (uneven weights among positives).
+    With ``return_metrics=True``, opt into ``logit_grad_metrics=True`` to compare
+    their gradients in independent scaled logits. Undefined ratios are NaN.
     """
 
     def __init__(self, *, temperature: float = 0.1) -> None:
@@ -52,6 +78,7 @@ class InfoNCELoss(nn.Module):
         views: torch.Tensor,
         *,
         return_metrics: bool = False,
+        logit_grad_metrics: bool = False,
     ) -> torch.Tensor | tuple[torch.Tensor, dict[str, torch.Tensor]]:
         """Compute multi-view InfoNCE / NT-Xent loss on projected views ``(V, B, D)``."""
         n_views, bsz, dim = validate_views(views)
@@ -77,14 +104,20 @@ class InfoNCELoss(nn.Module):
 
             if return_metrics:
                 excess = loss.detach() - math.log(n_views - 1)
-                negative_penalty = excess  # A single positive has no imbalance.
-                if n_views > 2:
-                    by_anchor = positive_logs.detach().view(n_total, n_views - 1)
-                    negative_penalty = -by_anchor.logsumexp(dim=1).mean()
-                return loss, {
+                by_anchor = positive_logs.detach().view(n_total, n_views - 1)
+                if n_views == 2:
+                    log_mass = by_anchor.view(-1)
+                    negative_penalty = excess
+                else:
+                    log_mass = by_anchor.logsumexp(dim=1)
+                    negative_penalty = -log_mass.mean()
+                metrics = {
                     "pos_cos_mean": pos_cos,
                     "excess_loss": excess,
                     "negative_penalty": negative_penalty,
                     "positive_imbalance": excess - negative_penalty,
                 }
+                if logit_grad_metrics:
+                    metrics.update(_logit_grad_metrics(log_probs.detach(), pos_mask, by_anchor, log_mass))
+                return loss, metrics
         return loss

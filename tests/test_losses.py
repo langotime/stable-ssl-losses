@@ -581,6 +581,51 @@ def test_infonce_matches_independent_reference(v: int) -> None:
     assert criterion(torch.zeros_like(views)).item() == pytest.approx(math.log(v * b - 1))
 
 
+@pytest.mark.parametrize("v", [2, 3, 4])
+def test_infonce_logit_grad_metrics(v: int) -> None:
+    b, tau = 2, 0.2
+    views = _make_views(v=v, b=b, d=8, seed=51)
+    if v == 4:
+        # Two identical pairs per object. A strong positive crowds out the two others.
+        views = torch.eye(4).view(2, b, 4).repeat_interleave(2, 0).requires_grad_()
+    criterion = InfoNCELoss(temperature=tau)
+    loss, metrics = criterion(views, return_metrics=True, logit_grad_metrics=True)
+    reference, ordinary = criterion(views, return_metrics=True)
+    _check_value_and_grad(loss, reference, views)
+    assert not any(name.startswith("logit_") for name in ordinary)
+
+    # Independent coordinates, including both orders of each pair but excluding self.
+    z = F.normalize(views.detach().double(), dim=-1).flatten(0, 1)
+    other = ~torch.eye(v * b, dtype=torch.bool)
+    logits = ((z @ z.T)[other].view(v * b, -1) / tau).requires_grad_()
+    labels = torch.arange(b).repeat(v)
+    pos = (labels[:, None] == labels)[other].view_as(logits)
+    w = logits.softmax(1)[pos].view(v * b, v - 1)
+    mass = w.sum(1)
+    penalty = -mass.log().mean()
+    imbalance = -((v - 1) * w / mass[:, None]).log().mean()
+    a, b_grad, g = [
+        torch.autograd.grad(t, logits, retain_graph=True)[0].flatten()
+        for t in (penalty, imbalance, -w.log().mean())
+    ]
+    torch.testing.assert_close(a + b_grad, g)
+    if v == 2:
+        b_grad = torch.zeros_like(b_grad)  # The conditional distribution is a point mass.
+    expected = {
+        "logit_neg_norm": a.norm(),
+        "logit_imb_norm": b_grad.norm(),
+        "logit_grad_ratio": b_grad.norm() / a.norm(),
+        "logit_grad_cos": a.dot(b_grad) / (a.norm() * b_grad.norm()),
+        "logit_neg_descent": g.dot(a) / a.dot(a),
+        "logit_imb_descent": g.dot(b_grad) / b_grad.dot(b_grad),
+    }
+    for key, value in expected.items():
+        assert not metrics[key].requires_grad
+        torch.testing.assert_close(metrics[key], value.float(), equal_nan=True)
+    if v == 4:
+        assert metrics["logit_neg_descent"] < 0
+
+
 def test_shared_gaussianization_reproducible_with_generators() -> None:
     views = _make_views(v=4, b=16, d=24, seed=21).detach()
     crit = SharedGaussianizationLoss(num_slices=64)
