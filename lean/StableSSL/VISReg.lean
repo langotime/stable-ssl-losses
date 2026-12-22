@@ -2,7 +2,7 @@ module
 
 public import StableSSL.Helmert
 public import StableSSL.SWD
-public import StableSSL.LogCoupling
+public import StableSSL.Gradients
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
@@ -80,6 +80,58 @@ theorem ordinary_slope (W : Fin M → Fin D → ℝ) (q : Fin B → ℝ)
     ext i k
     exact rescale X k hp (h k).le (ha k).le i
   rw [e]
+
+/-- Pull back an arbitrary upstream gradient through one batch column. The first
+derivative freezes its standard deviation at t, the second differentiates it. -/
+theorem shape_pullback {Z : ℝ → Matrix (Fin B) (Fin D) ℝ} {t : ℝ} {u : Fin B → ℝ}
+    (g : Fin B → ℝ) (hz : ∀ i, HasDerivAt (fun a => Z a i j) (u i) t)
+    (hb : 0 < B) (hd : 0 < δ) (h : δ < √(variance (Z t) j)) :
+    let x := (center (Z t))ᵀ j
+    let s := √(variance (Z t) j)
+    let d := s⁻¹ • (fun i => g i - (∑ k, g k) / B)
+    let live := d - ((d ⬝ᵥ x) / (x ⬝ᵥ x)) • x
+    HasDerivAt (fun a => (g ⬝ᵥ (center (Z a))ᵀ j) / s) (d ⬝ᵥ u) t ∧
+    HasDerivAt (fun a => g ⬝ᵥ (standardize (Z a) δ)ᵀ j) (live ⬝ᵥ u) t ∧
+    live ⬝ᵥ x = 0 := by
+  intro x s d live
+  let v := fun i => u i - (∑ k, u k) / B
+  have hc (i) : HasDerivAt (fun a => (center (Z a))ᵀ j i) (v i) t :=
+    (hz i).sub ((HasDerivAt.fun_sum fun k _ => hz k).div_const (B : ℝ))
+  have hn := dot_slope (x := fun _ => g) (u := 0) (fun i => hasDerivAt_const t (g i)) hc
+  rw [zero_dotProduct, zero_add] at hn
+  have hs : 0 < s := hd.trans h
+  have hv : 0 < variance (Z t) j := sqrt_pos.mp hs
+  have hxx : x ⬝ᵥ x = s ^ 2 * B := by
+    rw [show s ^ 2 = variance (Z t) j from sq_sqrt hv.le, variance, div_mul_cancel₀ _ (by positivity)]
+    simp [dotProduct, x, sq]
+  have hx : x ⬝ᵥ x ≠ 0 := hxx ▸ by positivity
+  have du : d ⬝ᵥ u = (g ⬝ᵥ v) / s := by
+    rw [smul_dotProduct, smul_eq_mul]
+    simp only [v, dotProduct, sub_mul, mul_sub, sum_sub_distrib, ← mul_sum, ← sum_mul]
+    ring
+  have dx : d ⬝ᵥ x = (g ⬝ᵥ x) / s := by
+    rw [smul_dotProduct, smul_eq_mul]
+    simp [dotProduct, sub_mul, sum_sub_distrib, ← mul_sum, x, centered _ _ hb, div_eq_inv_mul]
+  have xv : x ⬝ᵥ v = x ⬝ᵥ u := by
+    simp [dotProduct, v, mul_sub, sum_sub_distrib, ← sum_mul, x, centered _ _ hb]
+  refine ⟨du.symm ▸ hn.div_const s, ?_, ?_⟩
+  · have hr := ((dot_slope hc hc).div_const (B : ℝ))
+    simp only [show ∀ a, (center (Z a))ᵀ j ⬝ᵥ (center (Z a))ᵀ j / B = variance (Z a) j
+      from fun a => by simp [variance, dotProduct, sq]] at hr
+    have hr' := hr.sqrt hv.ne'
+    have e := hn.fun_div hr' hs.ne'
+    change HasDerivAt _ (((g ⬝ᵥ v) * s - (g ⬝ᵥ x) *
+      (((v ⬝ᵥ x + x ⬝ᵥ v) / B) / (2 * s))) / s ^ 2) _ at e
+    rw [dotProduct_comm v x, xv] at e
+    unfold live
+    rw [sub_dotProduct, du, dx, hxx, smul_dotProduct, smul_eq_mul]
+    convert e.congr_of_eventuallyEq _ using 1
+    · field_simp
+      ring
+    · filter_upwards [hr'.continuousAt.eventually (lt_mem_nhds h)] with a ha
+      simp [standardize, std, max_eq_left ha.le, dotProduct, mul_div_assoc, sum_div]
+  · unfold live
+    rw [sub_dotProduct, smul_dotProduct _ x x, smul_eq_mul, div_mul_cancel₀ _ hx, sub_self]
 
 /-- The scale penalty itself is flat below the numerical floor. -/
 theorem scale_flat {s : ℝ} (hs : s < δ) :
