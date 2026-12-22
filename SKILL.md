@@ -37,14 +37,14 @@ All losses in [`losses/`](losses/) accept `(V, B, D)` (`V ≥ 2, B ≥ 2`), disa
 | :--- | :---: | :---: | :--- |
 | **`MMSE-LW`** (`mmse_lw`), **`Log-Det SNR`** (`logdet_snr`) | **`fp64`** | **Yes** | $O(BVD^2 + BV^2D + D^3)$ — keep $D \le 512$ |
 | **`Shared Gaussianization`** (`shared_gaussianization`) | **`fp64`** | **Yes** | $O(VBD + BDM + BMK)$ — linear in $D$; chunk slices |
-| **`Angular Log-MMD`** (`angular_log_mmd`) | **Mixed `fp64` / `fp32`** (`fp64` Gram, `exp`, `_0F_1`; `fp32` coherence/log) | **Yes** (kernel helper) | $O(VB^2D)$ — practical for $B \le 256$ |
+| **`Angular Log-MMD`** (`angular_log_mmd`) | **Mixed `fp64` / `fp32`** (`fp64` Gram, `exp`, `_0F_1`; `fp32` coherence/log) | **Yes** (forward) | $O(VB^2D)$ — practical for $B \le 256$ |
 | **`CC-PR`** (`cc_pr`) | **`fp32`** | No | $O(VBD\min(B, D))$ — fast at $D \ge 1024$ |
 | **`Spherical log-SWD`** (`spherical_log_swd`), **`VISReg`** (`visreg`) | **`fp32`** | No | $O(VBM(D + \log B))$ — linear in $D$ |
 | **`Spherical log-SIGReg`** (`spherical_log_sigreg`), **`SIGReg`** (`sigreg`) | **`fp32`** | No | $O(VBDM + VBMK)$ — linear in $D$ |
 | **`InfoNCE`** (`infonce`) | **`fp32`** (including `pos_cos_mean`) | No | $O(V^2B^2D)$ compute, $O(V^2B^2)$ logit memory |
 
 - **Projector output layer:** Keep the final linear output unnormalized (`BN`/`LN` belong in hidden projector layers; pre-affine `LayerNorm` outputs lie in a $(D-1)$-dim hyperplane).
-- **Quadrature buffers:** Modules storing quadrature grids (`SIGRegLoss`, `SharedGaussianizationLoss`, `SphericalLogSIGRegLoss`) must preserve exact `fp32`/`fp64` buffers even if `.bfloat16()` is called on the module.
+- **Quadrature buffers:** Keep the criterion in its native dtype and cast inputs as needed. The three EP losses rebuild [quadrature weights](docs/losses/sigreg.md#what-the-implementation-computes) when the buffers have the wrong dtype.
 
 ---
 

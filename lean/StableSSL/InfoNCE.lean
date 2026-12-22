@@ -43,6 +43,29 @@ theorem row_eq (hV : 2 ≤ V) :
     Nat.cast_sub (show 1 ≤ V by omega), Nat.cast_one]
   field_simp
 
+/-- Even perfect separation cannot drive the multi-positive loss below log(V-1). -/
+theorem row_lower_bound (hV : 2 ≤ V) : log (V - 1 : ℝ) ≤ row a s := by
+  have hv : 1 < (V : ℝ) := by exact_mod_cast (show 1 < V by omega)
+  let m := (∑ p ∈ positives a, s p) / (V - 1 : ℝ)
+  have h : (V - 1 : ℝ) * exp m ≤ partition a s := by
+    calc
+      _ = ∑ p ∈ positives a, (s p - m + 1) * exp m := by
+        rw [← sum_mul, sum_add_distrib, sum_sub_distrib, sum_const, sum_const,
+          positive_count, nsmul_eq_mul, nsmul_eq_mul, Nat.cast_sub (show 1 ≤ V by omega),
+          Nat.cast_one, mul_one]
+        unfold m
+        field_simp
+        ring
+      _ ≤ ∑ p ∈ positives a, exp (s p) := by
+        refine sum_le_sum fun p _ => ?_
+        exact (mul_le_mul_of_nonneg_right (add_one_le_exp (s p - m)) (exp_pos m).le).trans_eq
+          (by rw [← exp_add, sub_add_cancel])
+      _ ≤ partition a s := sum_le_sum_of_subset_of_nonneg (filter_subset _ _)
+        (fun _ _ _ => (exp_pos _).le)
+  rw [row_eq a s hV, le_sub_iff_add_le]
+  have hl := log_le_log (by positivity) h
+  rwa [log_mul (by positivity) (exp_pos m).ne', log_exp] at hl
+
 /-- Uniform logits give the log of the number of non-self candidates. -/
 theorem uniform_row (hV : 2 ≤ V) (c : ℝ) :
     row a (fun _ => c) = log ((V : ℝ) * B - 1) := by

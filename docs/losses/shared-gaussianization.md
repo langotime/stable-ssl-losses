@@ -33,7 +33,7 @@ For projected views $Z \in \mathbb{R}^{V \times B \times D}$ in `float64`:
 
 $$\hat{\varphi}_m(t) = \frac{1}{B}\sum_{b=1}^{B} e^{i t \langle y_b, w_m\rangle}, \qquad U_2 = \frac{B|\hat{\varphi}_m(t)|^2 - 1}{B - 1}, \qquad \phi(t) = e^{-t^2/2}$$
 
-$$\mathcal{L}_{\text{SG}} = \frac{1}{M}\sum_{m=1}^{M}\int_{-3}^{3}\!\Big(U_2 - 2\,\mathrm{Re}\,\hat{\varphi}_m(t)\phi(t) + \phi(t)^2\Big)\phi(t)\,dt.$$
+$$\mathcal{L}_{\text{SG}} = \frac{1}{M}\sum_{m=1}^{M}T_{\rm full}\!\left[t\mapsto \Big(U_2 - 2\,\mathrm{Re}\,\hat{\varphi}_m(t)\phi(t) + \phi(t)^2\Big)\phi(t)\right].$$
 
 ### Removing self-pairs
 
@@ -41,9 +41,9 @@ For a fixed slice write $x_i=\langle y_i,w_m\rangle$. The [shared implementation
 
 $$U_2(t)=\frac{\sum_{i\ne j}\cos(t x_i-t x_j)}{B(B-1)}.$$
 
-> **Lean** · [`StableSSL.SIGReg.u2_pairs`](../../lean/StableSSL/SIGReg.lean) proves this for $B\ge2$. [`StableSSL.SIGReg.u2_mean`](../../lean/StableSSL/SIGReg.lean) checks finite distributions under explicit moment assumptions. For distinct observations, assume the expected products of their cosines and of their sines equal $c^2$ and $s^2$, where $c=\mathbb E\cos(tX)$ and $s=\mathbb E\sin(tX)$. Then $\mathbb E U_2=c^2+s^2$. Independent, identically distributed observations suffice.
+> **Lean** · [`StableSSL.SIGReg.u2_pairs`](../../lean/StableSSL/SIGReg.lean) proves this for $B\ge2$. [`StableSSL.SIGReg.expectations`](../../lean/StableSSL/Estimators.lean) gives $\mathbb E U_2=c^2+s^2$ for pairwise independent projections with common means $c=\mathbb E\cos(tX)$ and $s=\mathbb E\sin(tX)$.
 
-At $t=1$ with $x=(0,\pi)$ the real and imaginary means vanish, so $U_2=-1$ and the weighted contribution $(\phi(1)^2-1)\phi(1)$ is negative. Shared Gaussianization retains the signed estimate. The code uses the [full trapezoid sum](sigreg.md#what-the-implementation-computes) with a finite positive upper limit and at least two nonnegative knots.
+At $t=1$ with $x=(0,\pi)$ the real and imaginary means vanish, so $U_2=-1$ and the weighted contribution $(\phi(1)^2-1)\phi(1)$ is negative. Shared Gaussianization retains the signed estimate. The code uses the [full trapezoid sum](sigreg.md#what-the-implementation-computes) $T_{\rm full}$ with a finite positive upper limit and at least two nonnegative knots.
 
 > **Lean** · [`StableSSL.SIGReg.raw_negative` and `StableSSL.SIGReg.raw_even`](../../lean/StableSSL/SIGReg.lean) cover the counterexample at one knot and evenness before any clipping.
 

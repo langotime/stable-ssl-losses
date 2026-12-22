@@ -3,6 +3,9 @@ module
 public import StableSSL.LogCoupling
 public import Mathlib.MeasureTheory.Integral.DominatedConvergence
 public import Mathlib.Analysis.SpecialFunctions.Exponential
+public import Mathlib.MeasureTheory.Constructions.HaarToSphere
+public import Mathlib.MeasureTheory.Measure.Haar.InnerProductSpace
+import Mathlib.Analysis.InnerProductSpace.Projection.Reflection
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
@@ -108,7 +111,7 @@ variable {Ω : Type} [MeasurableSpace Ω] [TopologicalSpace Ω] [CompactSpace Ω
   [BorelSpace Ω] {μ : Measure Ω} [IsProbabilityMeasure μ]
   {Y : Ω → Fin D → ℝ}
 
-/-- For any reference law with direction - independent projection moments, each
+/-- For any reference law with direction-independent projection moments, each
 power of the dot product contributes a squared feature-mean discrepancy. -/
 theorem moment_gap (X : Fin B → Fin D → ℝ) (hb : 0 < B)
     (hx : ∀ i, X i ⬝ᵥ X i = 1) (hy : ∀ ω, Y ω ⬝ᵥ Y ω = 1) (hc : Continuous Y)
@@ -270,11 +273,6 @@ theorem term_step (D : ℕ) (κ : ℝ) (m : ℕ) :
   simp only [div_eq_mul_inv, mul_inv_rev]
   ring
 
-/-- Multiply the finite sum before applying the second half of the scale. -/
-theorem split_scale (κ s : ℝ) :
-    exp (-κ / 2) * (exp (-κ / 2) * s) = exp (-κ) * s := by
-  rw [← mul_assoc, ← exp_add, show -κ / 2 + -κ / 2 = -κ by ring]
-
 def baseline (D : ℕ) (κ : ℝ) := exp (-κ) * ∑' m, term D κ m
 
 private theorem term_summable (κ : ℝ) (hd : 0 < D) : Summable (term D κ) := by
@@ -330,12 +328,81 @@ theorem uniform_expectation (hk : 0 ≤ κ) (hd : 0 < D) (hc : Continuous Y)
   rw [add_zero] at eq
   rw [baseline, ← eq, ← mul_assoc, ← exp_add, neg_add_cancel, exp_zero, one_mul]
 
-/-- Given a spherical reference law as in uniform_expectation, subtracting
-its exact kernel mean from a unit batch gives a nonnegative result. -/
+end Sphere
+
+section Surface
+
+open scoped InnerProductSpace Pointwise
+open Metric MeasureTheory.Measure
+
+local notation "E" => EuclideanSpace ℝ (Fin D)
+local notation "S" => sphere (0 : E) 1
+
+/-- Surface area is invariant because the cones over rotated patches have equal volume. -/
+private theorem sphere_map (f : E ≃ₗᵢ[ℝ] E) :
+    let g : S → S := fun z => ⟨f z, by simp⟩
+    Measure.map g (volume : Measure E).toSphere = (volume : Measure E).toSphere := by
+  intro g
+  have hg : Measurable g := by unfold g; fun_prop
+  ext s hs
+  rw [Measure.map_apply hg hs, Measure.toSphere_apply' _ (hg hs), Measure.toSphere_apply' _ hs]
+  congr 1
+  conv_rhs => rw [← f.measurePreserving.measure_preimage_emb f.toHomeomorph.measurableEmbedding]
+  congr 1
+  ext z
+  simp only [Set.mem_preimage, Set.mem_smul, Set.mem_image]
+  constructor
+  · rintro ⟨r, hr, _, ⟨v, hv, rfl⟩, rfl⟩
+    exact ⟨r, hr, f v, ⟨g v, hv, rfl⟩, (map_smul f r v.val).symm⟩
+  · rintro ⟨r, hr, _, ⟨v, hv, rfl⟩, he⟩
+    let u : S := ⟨f.symm v, by simp⟩
+    have e : g u = v := Subtype.ext (f.apply_symm_apply _)
+    refine ⟨r, hr, u.val, ⟨u, e.symm ▸ hv, rfl⟩, f.injective ?_⟩
+    rw [map_smul, show f u = v from congrArg Subtype.val e, he]
+
+/-- Reflection exchanges any two projections of equal length. -/
+theorem surface_spherical (hd : 0 < D) :
+    let σ := (volume : Measure E).toSphere
+    let μ := (σ Set.univ)⁻¹ • σ
+    IsProbabilityMeasure μ ∧ IsSpherical μ (fun z : S => z.val.ofLp) := by
+  intro σ μ
+  have : NeZero D := ⟨hd.ne'⟩
+  constructor
+  · exact ⟨by unfold μ; rw [smul_apply, smul_eq_mul,
+      ENNReal.inv_mul_cancel (measure_univ_ne_zero.mpr (Measure.toSphere_ne_zero _))
+        (measure_ne_top _ _)]⟩
+  intro r x y h
+  let a : E := WithLp.toLp 2 x
+  let b : E := WithLp.toLp 2 y
+  have hn : ‖a‖ = ‖b‖ := by
+    have he : ‖a‖ ^ 2 = ‖b‖ ^ 2 := by
+      rw [← real_inner_self_eq_norm_sq, ← real_inner_self_eq_norm_sq]
+      rw [EuclideanSpace.inner_eq_star_dotProduct, EuclideanSpace.inner_eq_star_dotProduct]
+      simpa [a, b] using h
+    nlinarith [norm_nonneg a, norm_nonneg b]
+  let f := (ℝ ∙ (a - b))ᗮ.reflection
+  have hf : f a = b := Submodule.reflection_sub hn
+  let g : S → S := fun z => ⟨f z, by simp⟩
+  have hg : Measurable g := by unfold g; fun_prop
+  have hm : Measure.map g μ = μ := by unfold μ; rw [Measure.map_smul _ hg.aemeasurable, sphere_map]
+  conv_rhs => rw [← hm, integral_map hg.aemeasurable (by unfold dotProduct; fun_prop)]
+  congr 1
+  funext z
+  have e := f.inner_map_map z.val a
+  rw [hf] at e
+  simpa [EuclideanSpace.inner_eq_star_dotProduct, a, b, g] using congrArg (· ^ r) e.symm
+
+/-- For unit rows, subtracting the exact surface mean needs no clamp. -/
 theorem raw_nonneg (X : Fin B → Fin D → ℝ) (hb : 0 < B) (hk : 0 ≤ κ)
-    (hx : ∀ i, X i ⬝ᵥ X i = 1) (hy : ∀ ω, Y ω ⬝ᵥ Y ω = 1) (hc : Continuous Y)
-    (hsph : IsSpherical μ Y) (hd : 0 < D) :
+    (hx : ∀ i, X i ⬝ᵥ X i = 1) (hd : 0 < D) :
     0 ≤ raw κ (baseline D κ) X := by
+  obtain ⟨hp, hsph⟩ := surface_spherical hd
+  let Y : S → Fin D → ℝ := fun z => z.val.ofLp
+  have hc : Continuous Y := by unfold Y; fun_prop
+  have hy (z : S) : Y z ⬝ᵥ Y z = 1 := by
+    have h := real_inner_self_eq_norm_sq z.val
+    rw [EuclideanSpace.inner_eq_star_dotProduct] at h
+    simpa [Y] using h
   let u := X ⟨0, hb⟩
   have hu : u ⬝ᵥ u = 1 := hx _
   rw [← uniform_expectation hk hd hc hy hsph hu]
@@ -348,7 +415,7 @@ theorem raw_nonneg (X : Fin B → Fin D → ℝ) (hb : 0 < B) (hk : 0 ≤ κ)
     (fun x h => hsph r x u (h.trans hu.symm)))
     (by unfold coeff; positivity)
 
-end Sphere
+end Surface
 
 /-! ### Normalization floor, CC-PR comparison and log coupling -/
 

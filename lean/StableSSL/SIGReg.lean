@@ -58,31 +58,6 @@ theorem u2_pairs (hB : 2 ≤ B) :
   unfold u2 re im
   field_simp
 
-/-- Finite-law unbiasedness under the two moment factorizations implied by iid
-sampling. Only these identities are needed, so the weights can be arbitrary. -/
-theorem u2_mean {Ω : Type} [Fintype Ω] (w : Ω → ℝ) (X : Ω → Fin B → ℝ)
-    (hB : 2 ≤ B) (c s : ℝ)
-    (hc : ∀ i j, i ≠ j →
-      ∑ ω, w ω * (cos (t * X ω i) * cos (t * X ω j)) = c ^ 2)
-    (hs : ∀ i j, i ≠ j →
-      ∑ ω, w ω * (sin (t * X ω i) * sin (t * X ω j)) = s ^ 2) :
-    ∑ ω, w ω * u2 (X ω) t = c ^ 2 + s ^ 2 := by
-  have hb : 1 < (B : ℝ) := by exact_mod_cast (show 1 < B by omega)
-  simp_rw [u2_pairs _ _ hB, ← mul_div_assoc, div_eq_mul_inv, ← sum_mul, mul_sum]
-  rw [sum_comm]
-  have pair (i : Fin B) :
-      (∑ ω, ∑ j ∈ univ.erase i, w ω * cos (t * X ω i - t * X ω j)) =
-        ((B : ℝ) - 1) * (c ^ 2 + s ^ 2) := by
-    rw [sum_comm]
-    calc
-      _ = ∑ _j ∈ univ.erase i, (c ^ 2 + s ^ 2) := by
-        refine sum_congr rfl fun j hj => ?_
-        have h := (mem_erase.mp hj).1.symm
-        simp_rw [cos_sub, mul_add, sum_add_distrib, hc i j h, hs i j h]
-      _ = _ := by simp [card_erase_of_mem, mul_add, Nat.cast_sub (show 1 ≤ B by omega)]
-  simp_rw [pair, sum_const, card_univ, Fintype.card_fin, nsmul_eq_mul]
-  field_simp
-
 /-- Two opposite phases give a negative raw contribution at frequency one. -/
 theorem raw_negative : raw ![0, π] 1 < 0 := by
   have hp : phi 1 < 1 := exp_lt_one_iff.mpr (by norm_num)

@@ -28,7 +28,7 @@
 
 Combining Euclidean view invariance (anchored to the mean $\bar{z}_b^{(g)} = \frac{1}{V_g}\sum_{v=1}^{V_g} z_{v,b}$ of the first $V_g$ global views) with the 1D-sliced Epps–Pulley characteristic-function test integrated symmetrically over $[-t_{\max}, t_{\max}]$ (`K = 17` nonnegative knots on `[0, 3]` representing the symmetric `33`-knot grid on `[-3, 3]` via even symmetry, with empirical CF $\hat{\varphi}_{v,m}(t) = \frac{1}{B}\sum_{b=1}^{B} e^{i t \langle z_{v,b}, w_m\rangle}$ and standard-normal CF $\phi(t) = e^{-t^2/2}$):
 
-$$\mathcal{L}_{\text{inv}}^{\text{MSE}} = \frac{1}{V B D}\sum_{v,b}\|z_{v,b} - \bar{z}^{(g)}_b\|_2^2, \qquad \mathrm{SIGReg}(z_v) = \frac{B}{M}\sum_{m=1}^{M}\int_{-3}^{3}\!\Big|\hat{\varphi}_{v,m}(t) - \phi(t)\Big|^2 \phi(t)\,dt$$
+$$\mathcal{L}_{\text{inv}}^{\text{MSE}} = \frac{1}{V B D}\sum_{v,b}\|z_{v,b} - \bar{z}^{(g)}_b\|_2^2, \qquad \mathrm{SIGReg}(z_v) = \frac{B}{M}\sum_{m=1}^{M}T_{\rm full}\!\left[t\mapsto \Big|\hat{\varphi}_{v,m}(t) - \phi(t)\Big|^2 \phi(t)\right]$$
 
 $$\mathcal{L}_{\text{LeJEPA}} = (1 - \lambda)\mathcal{L}_{\text{inv}}^{\text{MSE}} + \frac{\lambda}{V}\sum_{v=1}^{V}\mathrm{SIGReg}(z_v).$$
 
@@ -40,11 +40,13 @@ $$\frac1V\sum_v(x_v-a)^2=\frac1V\sum_v(x_v-\bar x)^2+(\bar x-a)^2.$$
 
 > **Lean** · [`StableSSL.mse_anchor`](../../lean/StableSSL/Common.lean) proves this for $V>0$ and any anchor. The same [helper](../../losses/_common.py) serves VISReg.
 
-For a fixed slice, let $F(t)=B[(\mathrm{Re}\,\hat\varphi(t)-\phi(t))^2+(\mathrm{Im}\,\hat\varphi(t))^2]\phi(t)$. Cosine is even and sine is odd, so $F(-t)=F(t)\ge0$. The [quadrature code](../../losses/_common.py) approximates the integral above. For finite $t_{\max}>0$ and $K\ge2$ nonnegative knots, $n=K-1$ and $h=t_{\max}/n$, the full trapezoid sum is
+For a fixed slice, let $F(t)=B[(\mathrm{Re}\,\hat\varphi(t)-\phi(t))^2+(\mathrm{Im}\,\hat\varphi(t))^2]\phi(t)$. Cosine is even and sine is odd, so $F(-t)=F(t)\ge0$. The [quadrature code](../../losses/_common.py) uses $T_{\rm full}[F]$ to approximate $\int_{-t_{\max}}^{t_{\max}} F(t)\,dt$. For finite $t_{\max}>0$ and $K\ge2$ nonnegative knots, $n=K-1$ and $h=t_{\max}/n$, the full trapezoid sum is
 
-$$T_{\rm full}=h\left[F(0)+2\sum_{k=1}^{n-1}F(kh)+F(nh)\right]=2T_{\rm half}.$$
+$$T_{\rm full}[F]=h\left[F(0)+2\sum_{k=1}^{n-1}F(kh)+F(nh)\right]=2T_{\rm half}[F].$$
 
 > **Lean** · [`StableSSL.SIGReg.plugin_nonneg`, `StableSSL.SIGReg.plugin_even` and `StableSSL.SIGReg.fold_trapezoid`](../../lean/StableSSL/SIGReg.lean) justify folding $2K-1$ knots into $K$ evaluations, including 33 into 17. This equality compares two discrete sums. It gives no bound on integration error.
+
+**Precision.** All three Epps–Pulley losses rebuild the grid when the buffers have a different dtype. A round trip such as `.bfloat16().float()` on SIGReg restores the dtype but retains rounded weights. Keep the loss module in its native precision or construct a fresh one after such a round trip. Autocast on the inputs is safe.
 
 ### Estimator bias and finite slices
 

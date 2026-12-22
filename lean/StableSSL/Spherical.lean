@@ -51,6 +51,30 @@ theorem exact_batch_pr (U : Matrix (Fin B) (Fin D) ℝ) (hB : 2 ≤ B)
   field_simp
   ring
 
+/-- The participation ratio uses the uncentered trace, which equals one here. -/
+theorem participation_ratio (U : Matrix (Fin B) (Fin D) ℝ) (hB : 2 ≤ B)
+    (unit : ∀ i, U i ⬝ᵥ U i = 1) :
+    let C := (B : ℝ)⁻¹ • (Uᵀ * U)
+    let pr := trace C ^ 2 / frobSq C
+    0 < pr ∧ m2 U + 1 / ((B : ℝ) - 1) = (B : ℝ) / (B - 1) / pr := by
+  intro C pr
+  have hb : 1 < (B : ℝ) := by exact_mod_cast (show 1 < B by omega)
+  have ht : trace C = 1 := by
+    unfold C
+    rw [trace_smul, trace_mul_comm, smul_eq_mul]
+    have hd (i) : (U * Uᵀ) i i = 1 := unit i
+    simp [trace, hd, show (B : ℝ) ≠ 0 by positivity]
+  have hm := (m2_bounds U hB fun i => (unit i).le).1
+  have he := exact_batch_pr U hB unit
+  have hf : 0 < frobSq C := by
+    apply pos_of_mul_pos_right (a := (B : ℝ) / (B - 1)) _ (by positivity)
+    unfold C
+    rw [← he]
+    positivity
+  unfold pr
+  rw [ht, one_pow, one_div, div_inv_eq_mul, he]
+  exact ⟨by positivity, rfl⟩
+
 /-- At zero the configured floor is positive but the full second moment vanishes. -/
 theorem zero_rows (B D : ℕ) (hB : 2 ≤ B) :
     let U : Matrix (Fin B) (Fin D) ℝ := 0
