@@ -77,7 +77,20 @@ All checkpoints and canonical `fp32` embeddings are publicly hosted on Hugging F
 
 Start with [the text study](configs/text-analytical-projectors.yaml) and the [verified Dataset v2 release](https://github.com/langotime/stable-ssl-losses/blob/8aa5b8c6b649f3b4f8f416f00490cebaac109f12/benchmarks/text/dataset-v2.md). Compare the [spectral predictions](../docs/projector-theory.md#8-can-we-compute-the-head-before-training) for reconstruction, one-step utility and subspace stability. Then compare frozen encoder retrieval after MMSE-LW training against a random orthogonal head of equal rank. Rank technical queries against the full plain-language gallery before reporting familiar and novel combinations separately.
 
-**Design only.** Implementation belongs in [benchmarks/text](text/) and requires the [Dataset v2 reader from PR 27](https://github.com/langotime/stable-ssl-losses/pull/27) plus a study-specific adapter. Use only the verified `training/ssl.jsonl` for neural training and selection of spectral directions. The historical corpus, the last-512 split and old checkpoints are ineligible. Review text results before considering an ImageNette replication. No image jobs are scheduled.
+Use the [dedicated runner](text/projectors.py) with the benchmark dependencies and a CUDA GPU. Point `DATASET` at the unpacked release and `OUT` at a fresh persistent directory for this study. Cache the pinned BERT model and tokenizer before running offline.
+
+```bash
+set -e
+for stage in verify diagnostics train val test; do
+  python -m benchmarks.text.projectors "$stage" --dataset-v2 "$DATASET" --output "$OUT"
+done
+```
+
+Repeat the loop with the same inputs, revision and output directory after an interruption. Keep resume files and evaluation caches private. For a CPU integration check, append `--smoke` to **every** invocation and use a separate directory. This uses the verified release and real tokenizer with a tiny random encoder and cannot test the scientific predictions.
+
+`diagnostics` saves the spectral design and one-step measurements. `train` runs short pilots followed by the full comparisons. Validation precedes test. `results.json` summarizes the paired reconstruction and retrieval differences, conditional on the trained models and gallery. Secondary geometric controls, pilot uncertainty and scientific interpretation require separate analysis.
+
+Use only the verified `training/ssl.jsonl` for neural training and selection of spectral directions. The historical corpus, the last-512 split and old checkpoints are ineligible. Review text results before considering an ImageNette replication. No image jobs are scheduled.
 
 ### Crop generation and loss anchors
 

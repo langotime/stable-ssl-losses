@@ -2,11 +2,11 @@ id: text-analytical-projectors
 name: analytical-projector-prediction
 seed: 74
 scope:
-  status: design_only
+  status: text_runner
   reference: Warm-start BERT-base with the official Dataset v2 splits and live baselines.
   integration: >
-    Implement selectors, pilots and the training adapter in benchmarks/text. This design
-    is separate from runnable presets in benchmarks/configs/presets.yaml. No runner yet.
+    Use python -m benchmarks.text.projectors for diagnostics, pilots, training and evaluation.
+    This study is separate from benchmarks/configs/presets.yaml.
     Use the same split manifest for every arm instead of the default last-512 evaluation.
   objective: Predict a useful training head for the final frozen text encoder.
   medical: No medical subjects. For any future medical extension group by patient and use one record per patient.
@@ -258,7 +258,7 @@ compute:
     precision policy. Check against float32 at smoke scale.
   checkpoints: [0, 1, 2, 4, 8, 16, 32, 64, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]
   checkpoint_subdir: checkpoints/text-analytical-projectors
-  execution: Design only. Review the runner and CPU smoke before scheduling GPU work.
+  execution: Run verify, diagnostics, train, val and test in order. Review secondary analyses separately.
 vision_follow_up:
   status: conditional_design_only
   prerequisite: >
