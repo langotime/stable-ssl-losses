@@ -22,3 +22,4 @@ public import StableSSL.Projectors.Necessity
 public import StableSSL.Projectors.Width
 public import StableSSL.Projectors.Dynamics
 public import StableSSL.Projectors.Curvature
+public import StableSSL.Projectors.Normalization

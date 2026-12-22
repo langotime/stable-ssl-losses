@@ -149,3 +149,32 @@ $$
 **Diagnostic.** Hold the residual fixed to compute the interaction as the Hessian of its dot product with the head. Compare with the full directional Hessian and the pullback. For train-mode BatchNorm take the entire batch as the variable.
 
 [Lean proof](../lean/StableSSL/Projectors/Curvature.lean) · `bottleneck`, `factor_linear`, `active_width`, `chain_gain`, `metric`, `metric_spectrum`, `hessian`, `curvature_sign`, `negative_with_slack`, `positive_ball`, `quadratic_head`. The coordinate activation formula uses the ordinary chain rule in prose. The probability mixture and interpretation of the paper are mathematical arguments above. [CPU checks](../tests/test_projector_curvature.py) exercise actual activations, second derivatives and counterexamples.
+
+## 6. What does normalization remove?
+
+For an unnormalized layer the normalization Jacobian is identity. All scale and shift directions reach the next layer, which can still ignore them. For each normalized **block**, let $C$ subtract the block mean or act as identity. Put $y=Cx$, $r=\sqrt{q y^\top y+\epsilon}$. For $r>0$, before the learned scale and offset, the output is $y/r$ and the Jacobian is
+
+$$
+J=\left(I/r-qyy^\top/r^3\right)C.
+$$
+
+| Operation | Block and centering | Divisor and consequence |
+| --- | --- | --- |
+| Training BatchNorm (BN) | One channel across $n$ observations, centered | $q=1/n$. Other objects or crops can affect this one. |
+| LayerNorm (LN) | All $n$ features in one row, centered | $q=1/n$. Adding a constant across features has no effect. |
+| RMSNorm | All $n$ features in one row, no centering | $q=1/n$. A constant offset can change direction. |
+| L2 unit scaling | One vector, no centering | $q=1$, $\epsilon=0$ above the norm floor. |
+
+**Proved.** In the range of $C$, tangential directions perpendicular to $y$ have gain $1/r$. A nonzero radial direction has gain $\epsilon/r^3$. Their ratio (radial over tangential) is $\epsilon/r^2$. A centered block annihilates the constant direction even for positive epsilon. At zero variance with positive epsilon the centered Jacobian is $C/\sqrt{\epsilon}$. At width one with positive epsilon LN leaves only the bias. Without epsilon a zero denominator is outside the formula's domain.
+
+For learned elementwise scale and bias, $a=\gamma\odot(y/r)+\beta$, backpropagate $J^\top(\gamma\odot\nabla_a L)$. The scale gradient sums upstream gradients times normalized activations over shared uses. The bias gradient sums the upstream gradients. Zeroing a BN channel scale or the entire LN scale vector can block input gradients while the scales still receive updates. A single zero LN scale need not freeze that input feature. Nonuniform scales can change angles. A common bias disappears on centering across rows but may matter before an activation or unit scaling.
+
+**Different epsilon conventions.** PyTorch's L2 normalization uses $\max(\|x\|,\delta)$ with positive floor $\delta$. Below it all gains equal $1/\delta$. Above it the radial gain is exactly zero. At equality the two radial derivatives disagree. An autodiff convention there is not a classical derivative. For empirical comparisons of normalization locations in BYOL and SimCLR see [Richemond et al., Table 1](https://arxiv.org/pdf/2010.10241#page=3).
+
+**Train versus evaluation.** For a constant training channel, the derivative from another observation is $-\gamma/(n\sqrt{\epsilon})$. A loss on one crop can update a different crop through this path. With fixed running statistics BN is a row-local affine transform of slope $\gamma/\sqrt{v_{\rm run}+\epsilon}$. With tracking disabled evaluation still uses batch statistics. For a 2-D input PyTorch training BN requires more than one observation per channel and uses divisor $n$ in the forward variance and $n-1$ for the running variance update. Count views and synchronized devices according to the actual reduction. Correlated crops are not independent objects.
+
+**Placement.** After final LN across $D$ features, rank after centering the output across objects is at most $D-1$, even with affine parameters and positive epsilon. Feature centering loses one dimension, row scaling and feature scaling cannot increase rank, and batch centering removes the bias. For $B$ objects and $D$ features apply also the $B-1$ ceiling. The same feature constraint need not hold after a hidden LN followed by GELU. Unit length alone imposes a curved constraint and permits full centered rank, for example on all signed coordinate vectors. Training BN standardizes each channel separately, so correlated or duplicate channels can survive. It does not whiten the full covariance.
+
+**Use it.** [Extrapolated] Compare hidden normalization before the activation with a linear final layer first. If amplitude is valuable, test an unnormalized path. If batch composition changes, measure the same example with different neighbors and again with frozen statistics. Log pre-normalization scales, the fraction under the L2 floor, affine scales and centered ranks at each layer. For the loss-specific choice see Section 7.
+
+[Lean proof](../lean/StableSSL/Projectors/Normalization.lean) · `removeMean_slope`, `block_slope`, `affine_slope`, `removeMean_add_const`, `blockJ_zero`, `singleton_ln`, `centered_slope`, `centered_radial`, `bn_cross_slope`, `tangent`, `radial_block`, `radial_nonzero`, `shift_killed`, `coupled_bn`, `row_local`, `final_ln_rank`. [L2 proof](../lean/StableSSL/Gradients.lean) · `normalize_slope`, `short_slope`, `radial`, `clamp_kink`. [CPU checks](../tests/test_projector_normalization.py) cover Jacobians, running statistics, floor boundaries and placement.
