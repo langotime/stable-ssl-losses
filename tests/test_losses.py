@@ -29,6 +29,7 @@ from losses._common import (
     sliced_wasserstein_2,
     spherical_positive_coherence,
 )
+from losses.covariance_snr import _build_helmert_matrix
 from losses.spherical import (
     _spherical_gaussian_uniform_expectation,
     _unbiased_m2_per_view,
@@ -146,6 +147,27 @@ def test_zero_per_sample_radial_gradient(criterion: torch.nn.Module) -> None:
     assert rad_frac < 1e-10, f"{criterion.__class__.__name__} leaked radial gradient: {rad_frac}"
 
 
+@pytest.mark.parametrize("n", [1, 2, 3, 8, 17])
+def test_helmert_centering(n: int) -> None:
+    z = torch.randn(n, 5, generator=torch.Generator().manual_seed(31), dtype=torch.float64, requires_grad=True)
+    q = _build_helmert_matrix(n, device=z.device, dtype=z.dtype)
+    assert q.shape == (n, n - 1)
+    torch.testing.assert_close(q.sum(0), z.new_zeros(n - 1))
+    torch.testing.assert_close(q.T @ q, torch.eye(n - 1, dtype=z.dtype))
+    torch.testing.assert_close(q @ q.T, torch.eye(n, dtype=z.dtype) - 1 / n)
+
+    # A different orthonormal basis would pass the projector test. Check signs and order too.
+    k = torch.arange(1, n, dtype=z.dtype)[:, None]
+    rows = q.T @ z
+    torch.testing.assert_close(rows, (z.cumsum(0)[:-1] - k * z[1:]) / (k * (k + 1)).sqrt())
+    centered = z - z.mean(0)
+    torch.testing.assert_close(q @ rows, centered)
+    gram = rows.T @ rows
+    direct = centered.T @ centered
+    torch.testing.assert_close(gram, direct)
+    _check_value_and_grad(gram.square().sum(), direct.square().sum(), z)
+
+
 def test_mmse_lw_rescues_small_batch_singularity_and_edge_cases() -> None:
     # 1. Strict inequality B*V - 1 = 31 < D = 64
     z_shrunk = _make_views(v=4, b=8, d=64, seed=3)
@@ -173,7 +195,7 @@ def test_mmse_lw_rescues_small_batch_singularity_and_edge_cases() -> None:
 @pytest.mark.parametrize("criterion", [MMSELWLoss, LogDetSNRLoss])
 @pytest.mark.parametrize(
     ("shrink", "b", "d", "rel"),
-    [(True, 16, 5, 1e-3), (True, 3, 8, 0.0), (False, 3, 8, 1e-3), (False, 3, 12, 1e-3)],
+    [(True, 16, 5, 1e-3), (True, 3, 8, 0.0), (False, 3, 8, 1e-3), (False, 4, 12, 1e-3)],
 )
 def test_covariance_ratios(criterion: type[torch.nn.Module], shrink: bool, b: int, d: int, rel: float) -> None:
     # Direct object scatters and deviations, independent of the flattened and Gram shortcuts.

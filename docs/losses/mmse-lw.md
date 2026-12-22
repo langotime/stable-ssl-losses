@@ -66,16 +66,38 @@ Equivalently, the loss is $1 - \operatorname{tr}(T^{-1} S_B)/D$ by **Pillai's tr
 - **Quadratic saturation:** $\frac{\partial \mathcal{L}}{\partial \gamma_i} = -\frac{1}{D(1 + \gamma_i)^2}$. High-SNR directions saturate gracefully instead of dominating gradients, shifting budget to weaker dimensions (consistent with both its zero-clipping stability and its flat, high-rank spectrum).
 - **Symmetry.** [`StableSSL.Covariance.congruence`](../../lean/StableSSL/Covariance.lean) proves invariance under $(N,T)\mapsto(PNP^\top,PTP^\top)$ for invertible $P$. Recomputing isotropic shrinkage after transforming the inputs need not produce that pair. The idealized unshrunk ($\alpha_{\text{LW}} = 0$), zero-jitter ($\varepsilon = 0$) loss is $\mathrm{GL}(D)$-invariant wherever defined. Adding isotropic shrinkage $\alpha_{\text{LW}}\mu_W I$ preserves exact **translation invariance, orthogonal invariance, and global scale invariance** when absolute floors are inactive and the relative jitter stays fixed, giving `global_rad_frac ≈ 0` (measured `0.0` to `1.8e-21`), while retaining small nonzero **per-sample radial gradients** (`per_sample_rad_frac ≈ 0.01–0.04` on text, `0.052–0.060` on images). Note also that `BatchNorm` introduces cross-object coupling, violating strict i.i.d. cluster assumptions.
 
+### Helmert contrasts and direct centering
+
+Given $N\ge1$ rows of features $Z$, the Helmert matrix $Q_N$ has $N$ rows and $N-1$ orthonormal columns. Column $k$ compares the first $k$ rows with the next row. Using **one-based** indices, for $1\le k<N$,
+
+$$Q_N[i,k]=\frac{1}{\sqrt{k(k+1)}}\begin{cases}1 & i\le k,\\-k & i=k+1,\\0 & i>k+1.\end{cases}$$
+
+The entries sum to zero. Every later column is constant on the support of this column, so their inner product is zero. The denominator makes the squared norm one. Together these $N-1$ columns span the space perpendicular to the constant vector.
+
+$$Q_N^\top\mathbf 1=0,\quad Q_N^\top Q_N=I_{N-1},\quad Q_NQ_N^\top=I_N-\frac{\mathbf 1\mathbf 1^\top}{N}.$$
+
+> **Lean** · [`StableSSL.Covariance.helmert_dot`, `StableSSL.Covariance.helmert_zero_sum`, `StableSSL.Covariance.helmert_orthonormal`, `StableSSL.Covariance.helmert_projector`](../../lean/StableSSL/Helmert.lean). Lean's `helmert n` takes the column count $n=N-1$. Python's `_build_helmert_matrix(N)` takes the row count. Both store column $k$ at index $k-1$.
+
+Write $H=Q_N^\top Z$ and let $C$ be $Z$ with the mean feature vector subtracted from each row. Multiplying by $Q_N$ reconstructs $C$. The shorter matrix $H$ preserves every feature cross-product, including off-diagonal entries.
+
+$$Q_N H=C,\qquad H^\top H=C^\top C.$$
+
+> **Lean** · [`StableSSL.Covariance.helmert_center`, `StableSSL.Covariance.helmert_gram`, `StableSSL.Covariance.contrast_scatter`](../../lean/StableSSL/Helmert.lean) hold for arbitrary real features, including repeated or constant rows. Dividing $H$ by $\sqrt d$ gives the directly centered scatter $C^\top C/d$ for $d>0$.
+
 ### Woodbury and rank boundaries
 
-For the unshrunk branch (`shrink=False`), apply orthonormal Helmert contrasts within each object and across the object centroids. Divide the resulting rows by $\sqrt{B(V-1)}$ and $\sqrt B$, respectively. Write $X$ for the $w=B(V-1)$ within-object rows, $Y$ for the $b=B-1$ between-object rows and $R$ for their vertical stack. Then
+MMSE uses the reduced Woodbury solve when `shrink=False` and $BV-1\le D$. All other MMSE calls and all Log-Det SNR calls center directly. The reduced solve uses the Helmert identity twice. For each object $i$, let $Z_i$ contain its $V$ views. Let $M$ contain the $B$ object centroids. Stack the contrast rows object by object with $w=B(V-1)$ and $b=B-1$.
+
+$$X=\frac{1}{\sqrt{w}}\begin{bmatrix}Q_V^\top Z_1\\\vdots\\Q_V^\top Z_B\end{bmatrix},\qquad Y=\frac{Q_B^\top M}{\sqrt B},\qquad R=\begin{bmatrix}X\\Y\end{bmatrix}.$$
 
 $$W=\Sigma_W=X^\top X,\quad S_B=Y^\top Y,\quad T_0=W+S_B=R^\top R.$$
 
-- If $w<D$, $W$ is singular. The signal has rank at most $b$, regardless of the number of views.
-- If $w+b=BV-1<D$, even $T_0$ is singular. At equality it can be invertible. The code uses the reduced solve in both cases.
+> **Lean** · [`StableSSL.Covariance.helmert_anova`](../../lean/StableSSL/Helmert.lean) proves both covariance equalities from the views. $X$ has $w$ rows and $Y$ has $b$ rows. The divisor for $S_B$ is still $B$, even though the transform removes one row.
 
-> **Lean** · [`StableSSL.Covariance.rank_bounds`, `StableSSL.Covariance.full_rank_gain`](../../lean/StableSSL/Woodbury.lean) start from the contrast matrices. They give $0\le k=\operatorname{rank}T_0-\operatorname{rank}W\le b$, with $k=b$ when $R$ has full row rank. Python tests check the Helmert construction against direct centering.
+- If $w<D$, $W$ is singular. The signal has rank at most $b$, regardless of the number of views.
+- If $w+b=BV-1<D$, even $T_0$ is singular. At equality it can be invertible.
+
+> **Lean** · [`StableSSL.Covariance.rank_bounds`, `StableSSL.Covariance.full_rank_gain`](../../lean/StableSSL/Woodbury.lean) give $0\le k=\operatorname{rank}T_0-\operatorname{rank}W\le b$, with $k=b$ when $R$ has full row rank.
 
 For any $\varepsilon>0$, put $G=RR^\top+\varepsilon I$. Woodbury gives
 

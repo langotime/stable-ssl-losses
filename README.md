@@ -311,7 +311,7 @@ pip install -e ".[dev]"
 pytest tests/
 ```
 
-**Optional Lean proofs.** The guides for [CC-PR and coherence](docs/losses/cc-pr.md#2-exact-mathematics--symmetry), [InfoNCE](docs/losses/infonce.md#2-exact-mathematics--asymptotic-geometry), [SIGReg and quadrature](docs/losses/sigreg.md#what-the-implementation-computes), [U-statistics](docs/losses/shared-gaussianization.md#removing-self-pairs), [SWD](docs/losses/spherical-log-swd.md#why-sorting-works), [MMSE-LW](docs/losses/mmse-lw.md#shared-spectrum) and [Log-Det SNR](docs/losses/logdet-snr.md#2-exact-mathematics--symmetry) link to proofs over the reals. With [Elan](https://lean-lang.org/install/) installed, run `cd lean && lake build` from the repository root. For a faster first build, run `lake exe cache get` inside `lean/` first. Python users can skip Lean entirely.
+**Optional Lean proofs.** The guides for [CC-PR and coherence](docs/losses/cc-pr.md#2-exact-mathematics--symmetry), [InfoNCE](docs/losses/infonce.md#2-exact-mathematics--asymptotic-geometry), [SIGReg and quadrature](docs/losses/sigreg.md#what-the-implementation-computes), [U-statistics](docs/losses/shared-gaussianization.md#removing-self-pairs), [SWD](docs/losses/spherical-log-swd.md#why-sorting-works), [MMSE-LW](docs/losses/mmse-lw.md#shared-spectrum), [Helmert contrasts](docs/losses/mmse-lw.md#helmert-contrasts-and-direct-centering) and [Log-Det SNR](docs/losses/logdet-snr.md#2-exact-mathematics--symmetry) link to proofs over the reals. With [Elan](https://lean-lang.org/install/) installed, run `cd lean && lake build` from the repository root. For a faster first build, run `lake exe cache get` inside `lean/` first. Python users can skip Lean entirely.
 
 ---
 
