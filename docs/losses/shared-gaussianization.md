@@ -33,7 +33,7 @@ For projected views $Z \in \mathbb{R}^{V \times B \times D}$ in `float64`:
 
 $$\hat{\varphi}_m(t) = \frac{1}{B}\sum_{b=1}^{B} e^{i t \langle y_b, w_m\rangle}, \qquad U_2 = \frac{B|\hat{\varphi}_m(t)|^2 - 1}{B - 1}, \qquad \phi(t) = e^{-t^2/2}$$
 
-$$\mathcal{L}_{\text{SG}} = \frac{1}{M}\sum_{m=1}^{M}\int_{-3}^{3}\!\Big(U_2 - 2\operatorname{Re}\hat{\varphi}_m(t)\phi(t) + \phi(t)^2\Big)\phi(t)\,dt.$$
+$$\mathcal{L}_{\text{SG}} = \frac{1}{M}\sum_{m=1}^{M}\int_{-3}^{3}\!\Big(U_2 - 2\,\mathrm{Re}\,\hat{\varphi}_m(t)\phi(t) + \phi(t)^2\Big)\phi(t)\,dt.$$
 
 ### Removing self-pairs
 

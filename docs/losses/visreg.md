@@ -29,7 +29,7 @@ Given projected views $Z \in \mathbb{R}^{V \times B \times D}$ in `float32`, let
 
 $$\mathcal{L}_{\text{center}} = \frac{1}{V D}\sum_{v,j}\mu_{v,j}^2, \qquad \mathcal{L}_{\text{scale}} = \frac{1}{V D}\sum_{v,j}(1 - \sigma_{v,j})^2$$
 
-$$\tilde{z}_{v,b,j} = \frac{\hat{z}_{v,b,j}}{\operatorname{sg}(\sigma_{v,j})}, \qquad \mathcal{L}_{\text{shape}} = \mathrm{SWD}^2(\tilde{z}) = \frac{1}{V B M}\sum_{v,i,m}\Big(\operatorname{sort}_i\big((\tilde{z}_v W)_{:,m}\big) - \Phi^{-1}\!\Big(\tfrac{i}{B+1}\Big)\Big)^2$$
+$$\tilde{z}_{v,b,j} = \frac{\hat{z}_{v,b,j}}{\mathrm{sg}(\sigma_{v,j})}, \qquad \mathcal{L}_{\text{shape}} = \mathrm{SWD}^2(\tilde{z}) = \frac{1}{V B M}\sum_{v,i,m}\Big(\mathrm{sort}_i\big((\tilde{z}_v W)_{:,m}\big) - \Phi^{-1}\!\Big(\tfrac{i}{B+1}\Big)\Big)^2$$
 
 $$\mathcal{L}_{\text{VISReg}} = (1 - \lambda)\mathcal{L}_{\text{inv}}^{\text{MSE}} + \lambda\Big(w_{\text{scale}}\mathcal{L}_{\text{scale}} + w_{\text{shape}}\mathcal{L}_{\text{shape}} + w_{\text{center}}\mathcal{L}_{\text{center}}\Big).$$
 

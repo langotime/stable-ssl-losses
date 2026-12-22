@@ -32,7 +32,7 @@ On $\sqrt{D}$-scaled normalized rows $x_{v,b} = \sqrt{D}\,u_{v,b}$ with $M$ rand
 
 $$\hat{\varphi}_{v,m}(t) = \frac{1}{B}\sum_{b=1}^{B} e^{i t \langle x_{v,b}, w_m\rangle}, \qquad U_2 = \frac{B|\hat{\varphi}_{v,m}(t)|^2 - 1}{B - 1}$$
 
-$$\mathrm{EP}_{\text{unb}}(x_v) = \frac{1}{M}\sum_{m=1}^{M}\int_0^{3}\!\Big(U_2 - 2\operatorname{Re}\hat{\varphi}_{v,m}(t)\phi(t) + \phi(t)^2\Big)\phi(t)\,dt$$
+$$\mathrm{EP}_{\text{unb}}(x_v) = \frac{1}{M}\sum_{m=1}^{M}\int_0^{3}\!\Big(U_2 - 2\,\mathrm{Re}\,\hat{\varphi}_{v,m}(t)\phi(t) + \phi(t)^2\Big)\phi(t)\,dt$$
 
 $$\mathcal{L}_{\text{sph-log-SIGReg}} = -\log\max(I_{\text{inv}}, 10^{-6}) + \frac{p}{V}\sum_{v=1}^{V}\log\!\big(\max(\mathrm{EP}_{\text{unb}}(x_v),\, 0) + \varepsilon_{\log}\big), \qquad p = 0.5,\;\varepsilon_{\log} = 0.01.$$
 

@@ -29,7 +29,7 @@ See [shared log coupling](../glossary.md#spherical-log-coupling) for the floors,
 
 Use $\sqrt{D}$-scaled normalized rows $x_{v,b} = \sqrt{D}\,z_{v,b}/\max(\|z_{v,b}\|_2, 10^{-6})$, draw $M$ unit random directions $W \in \mathbb{R}^{D \times M}$, sort projected coordinates along the batch dimension, and compare against standard normal quantiles $q_i = \Phi^{-1}\!\big(\frac{i}{B+1}\big)$ for $i = 1,\dots,B$:
 
-$$\mathrm{SWD}^2(x_v) = \frac{1}{B M}\sum_{m=1}^{M}\sum_{i=1}^{B}\Big(\operatorname{sort}_i\big((x_v W)_{:,m}\big) - q_i\Big)^2$$
+$$\mathrm{SWD}^2(x_v) = \frac{1}{B M}\sum_{m=1}^{M}\sum_{i=1}^{B}\Big(\mathrm{sort}_i\big((x_v W)_{:,m}\big) - q_i\Big)^2$$
 
 $$\mathcal{L}_{\text{sph-log-SWD}} = -\log\max(I_{\text{inv}}, 10^{-6}) + \frac{p}{V}\sum_{v=1}^{V}\log\!\big(\mathrm{SWD}^2(x_v) + \varepsilon_{\log}\big), \qquad p = 0.5,\;\varepsilon_{\log} = 0.01.$$
 

@@ -40,7 +40,7 @@ $$\frac1V\sum_v(x_v-a)^2=\frac1V\sum_v(x_v-\bar x)^2+(\bar x-a)^2.$$
 
 > **Lean** · [`StableSSL.mse_anchor`](../../lean/StableSSL/Common.lean) proves this for $V>0$ and any anchor. The same [helper](../../losses/_common.py) serves VISReg.
 
-For a fixed slice, let $F(t)=B[(\operatorname{Re}\hat\varphi(t)-\phi(t))^2+(\operatorname{Im}\hat\varphi(t))^2]\phi(t)$. Cosine is even and sine is odd, so $F(-t)=F(t)\ge0$. The [quadrature code](../../losses/_common.py) approximates the integral above. For finite $t_{\max}>0$ and $K\ge2$ nonnegative knots, $n=K-1$ and $h=t_{\max}/n$, the full trapezoid sum is
+For a fixed slice, let $F(t)=B[(\mathrm{Re}\,\hat\varphi(t)-\phi(t))^2+(\mathrm{Im}\,\hat\varphi(t))^2]\phi(t)$. Cosine is even and sine is odd, so $F(-t)=F(t)\ge0$. The [quadrature code](../../losses/_common.py) approximates the integral above. For finite $t_{\max}>0$ and $K\ge2$ nonnegative knots, $n=K-1$ and $h=t_{\max}/n$, the full trapezoid sum is
 
 $$T_{\rm full}=h\left[F(0)+2\sum_{k=1}^{n-1}F(kh)+F(nh)\right]=2T_{\rm half}.$$
 

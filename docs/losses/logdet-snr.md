@@ -47,7 +47,7 @@ The [matrix derivatives and frozen shrinkage convention](mmse-lw.md#gradients-th
 
 ### Rank gain and divergence
 
-For `shrink=False`, use the [raw covariances](mmse-lw.md#woodbury-and-rank-boundaries) $W$ and $T_0=W+S_B$. Let $k=\operatorname{rank}T_0-\operatorname{rank}W$ count the new directions supplied by the centroids. Write $\ell_+(A)$ for the sum of logs of the positive eigenvalues of $A$ (zero for an empty sum). Each zero eigenvalue contributes $\log\varepsilon$ to the regularized log determinant. Hence as $\varepsilon\downarrow0$,
+For `shrink=False`, use the [raw covariances](mmse-lw.md#woodbury-and-rank-boundaries) $W$ and $T_0=W+S_B$. Let $k=\mathrm{rank}\,T_0-\mathrm{rank}\,W$ count the new directions supplied by the centroids. Write $\ell_+(A)$ for the sum of logs of the positive eigenvalues of $A$ (zero for an empty sum). Each zero eigenvalue contributes $\log\varepsilon$ to the regularized log determinant. Hence as $\varepsilon\downarrow0$,
 
 $$\mathcal L_{\mathrm{LogDet}}(\varepsilon)=\frac{k}{2D}\log\varepsilon+\frac{\ell_+(W)-\ell_+(T_0)}{2D}+o(1).$$
 
@@ -55,7 +55,7 @@ The ideal loss tends to $-\infty$ exactly when $k>0$. With full row rank of $R$,
 
 > **Lean** · [`StableSSL.Covariance.logDet_asymptotic`, `StableSSL.Covariance.logDet_diverges`](../../lean/StableSSL/Woodbury.lean) cover positive semidefinite matrices with the same positive jitter and $D>0$.
 
-**Example.** Fix $V=2$, $B=3$, $D=5$ and $W=\operatorname{diag}(2/3,2/3,2/3,0,0)$. Place the two nonzero diagonal entries of $S_B$, $2/3$ and $2$, on the axes below (numbered from one). Only the signal directions change.
+**Example.** Fix $V=2$, $B=3$, $D=5$ and $W=\mathrm{diag}(2/3,2/3,2/3,0,0)$. Place the two nonzero diagonal entries of $S_B$, $2/3$ and $2$, on the axes below (numbered from one). Only the signal directions change.
 
 | Signal axes | Rank gain $k$ | MMSE limit | Coefficient of $\log\varepsilon$ in Log-Det |
 |---|---:|---:|---:|
