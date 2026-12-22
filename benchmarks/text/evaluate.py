@@ -16,14 +16,7 @@ def _l2_normalize(x: np.ndarray, eps: float = 1e-8) -> np.ndarray:
     return x64 / np.maximum(np.linalg.norm(x64, axis=1, keepdims=True), eps)
 
 
-def compute_csls_r10(
-    queries: np.ndarray,
-    gallery: np.ndarray,
-    *,
-    csls_k: int = 10,
-    top_k: int = 10,
-) -> dict[str, float]:
-    """Compute CSLS Recall@10 and exact chance rate (top_k / N_gallery)."""
+def _csls_scores(queries: np.ndarray, gallery: np.ndarray, *, csls_k: int) -> np.ndarray:
     q = _l2_normalize(queries)
     g = _l2_normalize(gallery)
     n_q, n_g = q.shape[0], g.shape[0]
@@ -34,8 +27,19 @@ def compute_csls_r10(
     k_csls = min(int(csls_k), n_g)
     r_q = np.partition(sims, kth=n_g - k_csls, axis=1)[:, -k_csls:].mean(axis=1, keepdims=True)
     r_g = np.partition(sims, kth=n_q - k_csls, axis=0)[-k_csls:, :].mean(axis=0, keepdims=True)
-    csls = 2.0 * sims - r_q - r_g
+    return 2.0 * sims - r_q - r_g
 
+
+def compute_csls_r10(
+    queries: np.ndarray,
+    gallery: np.ndarray,
+    *,
+    csls_k: int = 10,
+    top_k: int = 10,
+) -> dict[str, float]:
+    """Compute CSLS Recall@10 and exact chance rate (top_k / N_gallery)."""
+    csls = _csls_scores(queries, gallery, csls_k=csls_k)
+    n_q, n_g = csls.shape
     k_eff = min(int(top_k), n_g)
     topk = np.argpartition(-csls, kth=k_eff - 1, axis=1)[:, :k_eff]
     targets = np.arange(n_q)[:, None]
