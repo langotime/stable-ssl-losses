@@ -5,6 +5,7 @@ public import StableSSL.Covariance
 public import StableSSL.Helmert
 public import StableSSL.Woodbury
 public import StableSSL.Spherical
+public import StableSSL.Angular
 public import StableSSL.InfoNCE
 public import StableSSL.SWD
 public import StableSSL.SIGReg
