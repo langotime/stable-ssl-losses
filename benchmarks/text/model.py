@@ -30,6 +30,8 @@ class TextModelConfig:
     max_length: int = 128
     activation_checkpointing: bool = False
     has_projector: bool = True
+    init_revision: str | None = None
+    local_files_only: bool = False
 
 
 class _MicroSmokeTextBackbone(nn.Module):
@@ -91,7 +93,10 @@ class TextJEPAEncoder(nn.Module):
 
             if cfg.mode == "warm_base":
                 if load_pretrained_weights:
-                    self.backbone = AutoModel.from_pretrained(cfg.init_from, add_pooling_layer=False)
+                    self.backbone = AutoModel.from_pretrained(
+                        cfg.init_from, add_pooling_layer=False, revision=cfg.init_revision,
+                        local_files_only=cfg.local_files_only,
+                    )
                 else:
                     bert_cfg = BertConfig(
                         vocab_size=cfg.vocab_size,
@@ -245,6 +250,7 @@ def load_text_encoder_safetensors(
         max_length=int(raw.get("max_length", 128)),
         activation_checkpointing=False,
         has_projector=bool(raw.get("has_projector", True)),
+        init_revision=raw.get("init_revision"),
     )
     encoder = TextJEPAEncoder(cfg, load_pretrained_weights=False)
     state = load_file(str(ckpt_dir / "model.safetensors"), device=str(device))
