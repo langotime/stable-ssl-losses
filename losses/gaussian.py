@@ -303,7 +303,7 @@ class VISRegLoss(nn.Module):
             std = z_centered.norm(dim=1).div(math.sqrt(float(bsz))).clamp_min(1e-6)  # (V, D)
             scale_loss = (std - 1.0).square().mean()
 
-            # Mandatory stop-gradient on std inside SWD shape term (prevents vanishing scale grad)
+            # Freeze the denominator only for shape. The scale term is flat below the floor.
             z_norm = z_centered / std.detach().unsqueeze(1)
             shape_loss = sliced_wasserstein_2(z_norm, num_slices=self.num_slices, generator=generator)
 

@@ -355,30 +355,24 @@ def test_coherence_antipodal_views() -> None:
     torch.testing.assert_close(CCPRLoss()(views), -safe.log())
 
 
-def test_visreg_stop_grad_differs_from_unstopped_std() -> None:
-    views = _make_views(v=4, b=24, d=32, seed=9)
+def test_visreg_scale_and_frozen_shape_gradient() -> None:
+    # In 1D either direction sorts the standardized batch to [-1, 1].
+    views = torch.tensor([[[-1.0], [1.0]]]).repeat(2, 1, 1)
+    shape = VISRegLoss(num_slices=1, lamb=1.0, scale_weight=0.0, center_weight=0.0)
+    a = torch.tensor(1.0, requires_grad=True)
     gen = torch.Generator().manual_seed(123)
-    loss, metrics = VISRegLoss(num_slices=64, lamb=0.6)(views, generator=gen, return_metrics=True)
-    for key in ("inv_mse", "visreg_scale", "visreg_shape", "visreg_center"):
-        assert key in metrics and torch.isfinite(metrics[key])
-    grad_detached = torch.autograd.grad(loss, views)[0]
+    loss, metrics = shape(a * views, generator=gen, return_metrics=True)
+    assert {"inv_mse", "visreg_scale", "visreg_shape", "visreg_center"} <= metrics.keys()
+    q = NormalDist().inv_cdf(2 / 3)
+    assert loss.item() == pytest.approx((1 - q) ** 2)
+    assert shape(2 * views, generator=gen).item() == pytest.approx(loss.item())
+    # Recomputing std cancels the rescaling in forward. Backward holds std fixed.
+    assert torch.autograd.grad(loss, a)[0].item() == pytest.approx(2 * (1 - q))
 
-    # Compare against a version where std is NOT detached inside SWD
-    views2 = views.detach().clone().requires_grad_(True)
-    zf = views2.float()
-    inv_loss = (zf - zf.mean(dim=0, keepdim=True)).square().mean()
-    mu = zf.mean(dim=1, keepdim=True)
-    z_c = zf - mu
-    std = z_c.norm(dim=1).div(math.sqrt(24.0)).clamp_min(1e-6)
-    z_norm_unstopped = z_c / std.unsqueeze(1)
-    dirs = F.normalize(torch.randn(32, 64, generator=torch.Generator().manual_seed(123)), p=2, dim=0, eps=1e-8)
-    q = torch.linspace(1, 24, 24) / 25.0
-    target = (torch.erfinv(2.0 * q - 1.0) * math.sqrt(2.0)).view(1, 24, 1)
-    shape_unstopped = ((z_norm_unstopped @ dirs).sort(dim=1).values - target).square().mean()
-    loss_unstopped = 0.4 * inv_loss + 0.6 * ((std - 1.0).square().mean() + shape_unstopped + mu.square().mean())
-    grad_unstopped = torch.autograd.grad(loss_unstopped, views2)[0]
-
-    assert not torch.allclose(grad_detached, grad_unstopped, atol=1e-4)
+    # Below the std floor, the scale term alone cannot restore variance.
+    scale = VISRegLoss(num_slices=1, lamb=1.0, shape_weight=0.0, center_weight=0.0)
+    tiny = torch.tensor(1e-7, requires_grad=True)
+    assert torch.autograd.grad(scale(tiny * views, generator=gen), tiny)[0] == 0
 
 
 def _check_value_and_grad(actual: torch.Tensor, expected: torch.Tensor, x: torch.Tensor) -> None:
