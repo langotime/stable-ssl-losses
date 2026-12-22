@@ -71,6 +71,12 @@ All checkpoints and canonical `fp32` embeddings are publicly hosted on Hugging F
 
 ---
 
+### Analytical projector study
+
+Start with [the text study](configs/text-analytical-projectors.yaml) and the [verified Dataset v2 release](https://github.com/langotime/stable-ssl-losses/blob/8aa5b8c6b649f3b4f8f416f00490cebaac109f12/benchmarks/text/dataset-v2.md). Compare the [spectral predictions](../docs/projector-theory.md#8-can-we-compute-the-head-before-training) for reconstruction, one-step utility and subspace stability. Then compare frozen encoder retrieval after MMSE-LW training against a random orthogonal head of equal rank. Rank technical queries against the full plain-language gallery before reporting familiar and novel combinations separately.
+
+**Design only.** Implementation belongs in [benchmarks/text](text/) and requires the [Dataset v2 reader from PR 27](https://github.com/langotime/stable-ssl-losses/pull/27) plus a study-specific adapter. Use only the verified `training/ssl.jsonl` for neural training and selection of spectral directions. The historical corpus, the last-512 split and old checkpoints are ineligible. Review text results before considering an ImageNette replication. No image jobs are scheduled.
+
 ### Crop generation and loss anchors
 
 For new comparisons, use `python -m benchmarks.run text --preset global-anchors --dry-run` or replace `text` with `vision`. Both [presets](configs/presets.yaml) set `loss_kwargs.n_global` to the global crop count for all six supported losses (text 2, vision 4). Use `two-anchors` for the matched vision ablation. In text it aliases the baseline. Existing presets retain their original choices. To reproduce a published run, use its recorded training revision and settings, including the learning rate and warmup. Check the run's status before interpreting a result.

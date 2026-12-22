@@ -1,0 +1,278 @@
+id: text-analytical-projectors
+name: analytical-projector-prediction
+seed: 74
+scope:
+  status: design_only
+  reference: Warm-start BERT-base with the official Dataset v2 splits and live baselines.
+  integration: >
+    Implement selectors, pilots and the training adapter in benchmarks/text. This design
+    is separate from runnable presets in benchmarks/configs/presets.yaml. No runner yet.
+    Use the same split manifest for every arm instead of the default last-512 evaluation.
+  objective: Predict a useful training head for the final frozen text encoder.
+  medical: No medical subjects. For any future medical extension group by patient and use one record per patient.
+  exclusions: No paired neural adaptation, cross-modal head selection or test-driven redesign.
+  provenance: Log code/model revisions, data hashes, head weights, fitted transforms, RNG and group manifest.
+dataset:
+  version: track-b-dataset-v2.0
+  reader_revision: 8aa5b8c6b649f3b4f8f416f00490cebaac109f12
+  reader: benchmarks.text.dataset_v2.load_dataset
+  manifest_sha256: dedd873ca06b3005c91b58fed6f9fc8703d29179f92d0d04cd124045e63e748c
+  training_file: training/ssl.jsonl
+  training_sha256: a48c440aae3c962674955647e7b7ac7750fb13b534734cdff214a1cd27854bf5
+  counts: {ssl: 20000, fit: 2000, val: 1024, test: 1024}
+  integrity: >
+    Use the complete Dataset v2 release with the reader from PR 27. Verify the manifest,
+    every file, unique active keys, exposure and paired blocks offline before use. Fail
+    closed on missing data or mismatches. No v1 data, historical anchor files, text-eval-v2
+    rescoring of older runs, or reuse of v1 checkpoints. No dataset files in Git.
+  neural_inputs: >
+    Read only training/ssl.jsonl in the training and selector processes. Never feed
+    groups.jsonl, signals, tags, anchors, or paired splits to these processes.
+    The evaluation process alone loads the paired data. No access to test scores during selection.
+  views: {global: 2, local: 6}
+  sampling: >
+    Six paraphrases per SSL group. Draw the two global views from distinct rewrites
+    before cycling the shuffled list for local crops. For all diagnostics use distinct clean technical and plain rewrites.
+    Keep diagnostics uncropped. Use identical training crops and corruption draws across arms.
+    Report the mean style offset and its persistence in the shuffled control. Transfer from
+    two selector styles to all six training styles is an empirical question.
+  diagnostic_permutation: NumPy default_rng(74).permutation(20000) on the original training row order
+  diagnostic_allocation:
+    coordinate_fit: 2048
+    selector_fit: 4096
+    risk_fit: 2048
+    pilot_updates: 1024
+    pilot_risk: 1024
+    unused_in_diagnostics: 9760
+  protocol: >
+    Use a seeded permutation (74) of training IDs only and consecutive disjoint blocks
+    in the order above. Keep all rewrites together. Publish the ID allocation hash.
+    Independence here is by realization. Different SSL groups may share a semantic class.
+    Fix pilot conclusions before full training. Start again from the same pretrained model
+    and train every arm on all 20000 SSL groups, including the diagnostic groups. Do not
+    interpret pilots as held-out evaluation of those trained models. Log sampled ID coverage.
+    Rank competitors on validation text only. Never choose a head on paired alignment.
+models:
+  text_encoder: google-bert/bert-base-uncased
+  encoder_tokenizer_revision: 86b5e0934494bd15c9632b12f734a8a67f723594
+  ts_anchor: Frozen MantisV2 final CLS plus mean patches as supplied in Dataset v2.
+  ts_controls: >
+    Use the provided FFT features. For extra diagnostics use a random transformer
+    and catch22 plus FFT on the same standardized length-512 signals. If extracting
+    extra Mantis layers from signals, pin the release revision and match random layers.
+    Additional layers require separate extraction and are absent in the released anchors.
+coordinates:
+  layer: last_cls
+  fit: >
+    At step zero fit mean and symmetric inverse square root of pooled global-view covariance
+    in float64 on coordinate_fit only with population divisor (ddof=0). Restrict to observed support using machine precision
+    times dimension times largest eigenvalue. Record spectrum, rank and condition number.
+    Freeze transform through all steps. For statistics use eval mode without dropout.
+  comparisons: >
+    Same coordinates within each spectral comparison. Include raw identity and whitened identity.
+    Report held-out amplification and smallest retained eigenvalues by evaluation scope. A frozen reconstruction
+    sensitivity check repeats paired linear algebra with Ledoit-Wolf whitening fitted on pooled
+    coordinate_fit features, with one extra covariance solve and no encoder training. One-step and training comparisons
+    condition on unregularized support. They cannot establish robustness to a different whitener.
+  abstention: >
+    If support is empty, report data failure. If selected rank is zero, report abstention and use whitened identity for the policy result.
+    Use the effective fallback rank for matched controls. If all axes survive, the policy is whitened identity. Count ties, full and empty selections.
+    Identity in whitened coordinates differs from unprocessed input. Report conditional nontrivial contrasts alongside all-policy results, never silently discard ties.
+selection:
+  negative_controls: >
+    Shuffle second views across distinct selector processes before forming C. For shuffled G
+    derange positive partners within risk_fit independently of negatives, keeping A unchanged.
+    Fit PCA on coordinate_fit raw covariance and use its leading eigenaxes in the same whitened
+    basis as the selector, truncating at the matched rank. Report independent null draws.
+  random_baselines: Average 16 independent Haar draws per rank for reconstruction and one-step utility and report spread.
+  reconstruction: >
+    Use both orders of the two global views. C is the symmetrized cross moment, S = 2 C - I.
+    Keep the positive eigenvectors of S as rows. Evaluate full-coordinate reconstruction via W.T W.
+    On a separate exact in-sample check fit whitening on the same pooled draw to satisfy XX.T = I.
+    Weight columns by 1/sqrt(2m) for m pairs including both orders, use matching moment divisors.
+    Report ||Sigma-I||_F on selector_fit and include the exact hard empirical control
+    Y X.T + X Y.T - X X.T = 2 C - Sigma in the same coordinates. Soft C is a reference there.
+  gradient: >
+    A is the mean outer product of clean global-view differences in frozen coordinates on selector_fit.
+    R is mean softplus(cos(anchor,negative) - cos(anchor,positive)) on raw encoder CLS, using the
+    plain paraphrase as positive for a technical query. Use the plain paraphrase of a fixed
+    deranged group as negative on risk_fit. No semantic labels. Audit false negatives
+    in the evaluation process only, without feedback to the selector. Compute the symmetric directional derivative
+    G = DA[grad R] by JVP through the encoder with frozen preprocessing. Keep positive modes.
+    Detach W from training. Accumulate weighted microbatch sums before eigendecomposition.
+  stability: >
+    For each score S or G at fixed coordinates use four disjoint balanced blocks of 512 groups
+    from selector_fit and four from risk_fit. Repeat blocked partitions with seeds 74 to 83.
+    First pair gives proxy ||S1-S2||_F / min abs eig(S1), second pair gives independent response
+    ||P3-P4||_F and rank disagreement. Use G in place of S for gradient. Report zero gaps as
+    undefined, tiny gaps and vacuous bounds. Repeat with 128 and 256 groups per block, stratify
+    by size and score. For real G use 512 groups per block only for proxy analysis. Since rank G
+    is at most 2m, smaller blocks at 768 dimensions have a structural kernel. Report nullity and
+    classify forced zero gaps as undefined. Flag eigenvalues within machine epsilon times width
+    times spectral radius of zero and report rank sensitivity to numerical precision.
+    The primary association pools varying gaps within synthetic score and size.
+    Real text partitions at one checkpoint are exploratory repeatability checks only. Resampling must respect shared groups. Distinguish proxy from exact bound.
+experiments:
+  reconstruction:
+    question: Does cross-view selection reduce held-out reconstruction MSE versus Haar at matched rank?
+    endpoint: Mean squared full-coordinate residual per feature on test, both global view orders.
+    controls: [haar_same_rank, identity_white, zero, soft_C, empirical_2C_minus_Sigma, shuffled_pair_score, PCA_raw_top_same_rank]
+    width_check: >
+      Compare selected D with nested prefixes at half and twice D, clipped to support.
+      Run the width diagnostic on validation first. Report final MSE by exposure scope
+      and pooled. Do not change the analytical width using test data.
+  one_step:
+    question: Does the positive gradient subspace improve unseen risk more than matched Haar in one SGD step?
+    update: >
+      For each of eight disjoint 128-process pilot_updates batches reset theta. Use half mean squared
+      projected clean global difference, no width divisor, clipping, decay, dropout or auxiliary terms.
+      Set common eta per batch to give whitened identity a relative parameter step of 1e-5, log actual norms
+      and skip zero identity gradients with counts. Equal-norm follow-up is empirical, exclude
+      zero updates from it and report their count. Use float64 for small steps, JVP and risk,
+      microbatch with math attention. The theorem concerns a common step on the fitting folds.
+    endpoint: >
+      Paired risk decrease on pilot_risk with its own derangement. Also compare fit-batch autograd
+      slopes to trace(G M)/2 on the exact selector and risk folds via halved step finite differences.
+    controls: [haar_same_rank, identity_white, zero, static_head, shuffled_positive_G, direct_risk_update]
+    direct_control: >
+      For each update batch use a corresponding distinct 128-group risk_fit block with its
+      own derangement for direct risk descent. Use the same identity-based eta, also report
+      norm-matched effects, evaluate on pilot_risk. This auxiliary baseline uses different data.
+  stability:
+    question: Does the split perturbation proxy predict fresh subspace drift within score and sample size?
+    endpoint: >
+      Spearman association versus permutations within score and size across gaps. Compare
+      numerator alone and inverse gap alone on identical draws. Report rank
+      flips, scatter, ties and effective independent replicates. Separate exact numerical checks
+      of gap times distance <= score difference and equal ranks when error < gap on each pair.
+    synthetic: >
+      Independent CPU replications at d=32, 100 seeds per condition. Use Gaussian pairs with unit
+      marginal covariance, random common rotation, common signal fractions linearly spaced in
+      [0.1,0.9] shifted away from 0.5 by clipping absolute distance below at 0.01, 0.05 or 0.2.
+      Record realized gaps since a 0.01 floor leaves the original grid unchanged.
+      Include an exact half tie, full/empty spectra and a shared nuisance. Compare sample to truth.
+      For mock G use the same population spectrum 2 rho - 1 with independent Gaussian symmetric
+      perturbations (Z + Z.T)/sqrt(2 m) for size m and iid standard normal Z. These are matrix
+      stresses only. Real gradient estimation uses JVP. Simulate all four blocks per condition.
+  training_transfer:
+    question: Does a fixed gradient-selected head beat fixed matched Haar on frozen text retrieval after MMSE-LW training?
+    endpoint: Cross-style cosine Recall@10 on test from raw final CLS without the projector.
+    training:
+      loss_name: mmse_lw
+      views: all_eight_uniform
+      loss_kwargs: {shrink: true}
+      implementation: losses.build_loss
+      normalization: Use eight-view centroids, refit cluster shrinkage on each batch and divide trace by actual output width.
+      n_views: 8
+      n_global_views: 2
+      batch_size: 128
+      steps: 1000
+      warmup_steps: 100
+      schedule: cosine_after_linear_warmup
+      optimizer: AdamW
+      backbone_lr: 3.0e-5
+      head_lr: 3.0e-4
+      dropout: pretrained_config_during_training_only
+      weight_decay: 0.05
+      clip_grad: 1.0
+      seeds: [74, 75, 76]
+      arms: [fixed_G, haar_rank_G, fixed_static, haar_rank_static, identity_white, identity_raw,
+             learned_G, fixed_top_G_256, mlp_raw_768_2048_2048_256_LN_GELU]
+      conventions: >
+        All linear heads use identical frozen coordinates except identity_raw. Haar uses orthonormal
+        rows, one draw per training seed. Cap top-256 at support. Trainable G starts at fixed G.
+        Use all eight views as MMSE inputs. Two global views describe crop generation only.
+        Log effective rank, collapse, gradient norm and clipping. Report selector cost plus training.
+    diagnostics: >
+      Rank by pilot_risk decrease after equal 8-step AdamW pilots on pilot_updates and compare
+      with final quality for full-run arms only. Report the pilot-to-final objective mismatch.
+      Use fresh optimizer states, constant peak learning rates without warmup for these
+      eight steps only, and identical RNG streams per arm. Include pilot-only hidden
+      width 512, one hidden layer and BatchNorm variants of default MLP with one change each.
+      Do not infer their final ranking without full runs. Compare validation winner against
+      analytical policy on the final test groups, report paired differences, never pick on test.
+evaluation:
+  encoder_controls: [frozen_step_zero, random_init_bert]
+  layer_sweep: true
+  layers: [3, 6, 9, 12]
+  primary_layer: last_cls
+  retrieval: >
+    Follow benchmarks/text/paired_v2.py in PR 27. Query technical against plain language
+    within the full 1024-candidate gallery. Use cosine Recall@10 for the primary text
+    contrast and CSLS as a diagnostic. Give fractional credit to ties at the boundary.
+    Use validation to rank configurations and freeze comparisons before one final test
+    evaluation per arm. Report step-zero headroom and semantic near-duplicates. Style names describe requests, not verified writing styles.
+    For reconstruction average both directions of the same two uncropped views.
+  strata: >
+    In val and test separately, score pooled queries and 512 familiar and 512 novel
+    combinations after full-gallery ranking. Keep all 256 matched four-row blocks intact.
+    Novel combinations of known factors are absent from SSL and fit. Familiar combinations
+    occur in both pools. This contrast cannot isolate pretraining from alignment exposure.
+  additional: >
+    Report unwhitened mutual kNN, unbiased CKA and centered Gram discrepancy separately
+    from fitted retrieval. Pair technical with plain text, and each style separately with
+    Mantis and FFT on the same ordered release rows. Include TF-IDF fit on SSL only.
+    Record transformations.
+  secondary_ts_text:
+    purpose: Frozen transfer diagnostic after fixing text choices. No neural training on paired data.
+    required_signal_controls: [random_init_transformer, catch22_plus_fft]
+    source: Dataset v2 anchors.npz indexed by split-local rows. Reuse IDs across styles and anchors.
+    pairs: {neural: 0, head_or_view_selection: 0, ridge_fit: 2000, ridge_validation: 1024, calibration: 0, test: 1024}
+    metrics: [cosine_recall_at_10, csls_recall_at_10, hubness_skew]
+    alignment: >
+      Fit separate technical and plain text to Mantis and FFT maps on L2-normalized rows.
+      Ridge with intercept, first best validation CSLS@10 over [0.1, 1, 10, 100, 1000].
+      Report cosine for the same map. Include unwhitened Procrustes at common train-fitted
+      rank. Report scale and rank. Secondary extensions share the same paired rows.
+  uncertainty: >
+    Paired effects with 95% intervals, per-seed spreads and scope breakdowns. Resample SSL
+    groups for pilots and matched four-row blocks jointly across arms for paired evaluations. Show seed-level paired effects. Training intervals condition on trained models,
+    including a single Haar draw per seed. Seed and draw effects are confounded. For selector
+    variability reuse independent block estimates and block jackknife statistics, never rerun
+    full JVPs per bootstrap draw. Do not infer retraining uncertainty.
+    For retrieval hold gallery and CSLS neighborhoods fixed and resample query blocks. Report pilot batch and query
+    dependence. For pilot_risk rebuild the shared negative derangement at each bootstrap draw,
+    disallowing equal source IDs even after resampling. Repeated partitions are not independent trials. No universal transfer claim.
+  archive: >
+    Store run.json per run under benchmarks/experiments/text-analytical-projectors,
+    and a study summary after evaluation. Record resolved settings, checkpoint digests
+    and sanitized trajectory references. Keep optimizer state outside published artifacts.
+compute:
+  smoke_num_samples: 32
+  target_device: single_h100
+  max_full_training_steps: 27000
+  max_pilot_adamw_steps: 288
+  preparation: Verify the pinned release before profiling. No new data generation.
+  feasibility: >
+    Profile JVP, 8 SGD batches with all controls, three full selector builds and shuffles,
+    40 blocked JVPs at size 512 plus one structural-nullity check when width is 768,
+    skip redundant JVPs where 2m is below support (up to 120 total if support changes), eight extra direct risk steps, one shrinkage solve,
+    extraction, bootstrap, 36 pilot trajectories and up to 486 full snapshots separately. Budget
+    storage from measured checkpoint size and save resumable optimizer/RNG states separately.
+    Require JVP parity with directional finite differences on the smoke subset.
+  precision: >
+    For JVPs, small steps and finite differences use float64 throughout, including parameters,
+    activations, CLS extraction, updates and risk. Use float64 spectral solves and CPU oracles.
+    Use GPU microbatches for JVPs, CPU for synthetic checks. For full training and extraction
+    use bf16 encoder compute, float32 parameters and pooling without TF32, and the loss-specific
+    precision policy. Check against float32 at smoke scale.
+  checkpoints: [0, 1, 2, 4, 8, 16, 32, 64, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]
+  checkpoint_subdir: checkpoints/text-analytical-projectors
+  execution: Design only. Review the runner and CPU smoke before scheduling GPU work.
+vision_follow_up:
+  status: conditional_design_only
+  prerequisite: >
+    Start with Dataset v2 text. Consider replication only after reviewing the text effects,
+    uncertainty and controls. Do not start an image replication for a prediction without
+    supporting text evidence. Synthetic results alone do not qualify. No automatic submission.
+  target: ImageNette with ViT-S/8 and four global crops, using the public vision benchmark.
+  comparison: >
+    For supported claims repeat the corresponding matched-rank Haar, identity and spectral
+    comparisons with independent image augmentations. Group by source image, keep selection
+    and validation inside training images, and reserve the official validation set for
+    reporting. Use an independently held-out image development fold for selection.
+    Use a common initial checkpoint, risk on same-image views versus other images and
+    unlabelled selection. Measure final transfer via frozen kNN and linear probe when
+    testing the training claim. Keep label-based probes out of head construction.
+    Record any historical test reuse. Review image-specific splits, schedule, seeds and
+    compute separately. No image compute is included in the text budget.
