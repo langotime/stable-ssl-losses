@@ -63,13 +63,18 @@ theorem lw_dispersion (X : Fin B → Mat D) (hb : 0 < B) :
 def noise (W : Mat D) (α ε : ℝ) : Mat D :=
   (1 - α) • W + (α * (W.trace / D)) • 1 + ε • 1
 
+/-- Either shrinkage or jitter can supply the positive isotropic component. -/
+theorem noise_posDef {W : Mat D} (hw : W.PosSemidef)
+    {α ε : ℝ} (ha : α ≤ 1) (hp : 0 < α * (W.trace / D) + ε) :
+    (noise W α ε).PosDef := by
+  rw [noise, add_assoc, ← add_smul]
+  exact PosDef.posSemidef_add (hw.smul (sub_nonneg.mpr ha)) (PosDef.one.smul hp)
+
 theorem regularized_posDef {W S : Mat D} (hw : W.PosSemidef) (hs : S.PosSemidef)
     {α ε : ℝ} (ha : α ∈ Set.Icc (0 : ℝ) 1) (he : 0 < ε) :
     (noise W α ε).PosDef ∧ (noise W α ε + S).PosDef := by
   have hμ := div_nonneg hw.trace_nonneg (Nat.cast_nonneg (α := ℝ) D)
-  have hn : (noise W α ε).PosDef := PosDef.posSemidef_add
-    ((hw.smul (sub_nonneg.mpr ha.2)).add (PosSemidef.one.smul (mul_nonneg ha.1 hμ)))
-    (PosDef.one.smul he)
+  have hn := noise_posDef hw ha.2 (add_pos_of_nonneg_of_pos (mul_nonneg ha.1 hμ) he)
   exact ⟨hn, hn.add_posSemidef hs⟩
 
 def mmse (N T : Mat D) : ℝ := trace (T⁻¹ * N) / D

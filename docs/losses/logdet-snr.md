@@ -41,7 +41,27 @@ Python replaces each diagonal entry $x$ by $\max(x,10^{-30})$ before taking logs
   - `MMSE-LW` loss is bounded in $(0, 1]$ with derivative $-\frac{1}{D(1 + \gamma_i)^2}$ (decays as $O(1/\gamma_i^2)$).
   - `Log-Det SNR` **loss is unbounded below** as $\gamma_i \to \infty$, and its derivative $-\frac{1}{2D(1 + \gamma_i)} \to 0$ decays only as $O(1/\gamma_i)$ — retaining much stronger gradient weight on already-large generalized eigenvalues $\gamma_i$.
   - Consistently, on images `Log-Det SNR` compressed raw within-view variance $\mu_W$ `2×` (`0.102 → 0.047–0.053`, vs `MMSE-LW` rising `0.102 → 0.136–0.145`), cut raw `inv_mse` `3×` *(note: both $\mu_W$ and `inv_mse` are scale-dependent norm quantities)*, and compressed projector `PR_c` nearly `2×` (`98.2` vs `183.5`), **at the cost of `3.8×` larger gradient norms, `11.17%` image gradient clipping, and `3.4×` larger per-sample radial gradients** (`per_sample_rad_frac = 0.19` vs `0.056` in `MMSE-LW`, while keeping `global_rad_frac ≈ 0`).
-- **Symmetry and rank.** The [same symmetry conditions](mmse-lw.md#bounded-saturation-symmetry--two-distinct-rank-boundaries) apply while the diagonal clamp is inactive. For $BV-1\le D$ with **full row rank** of the stacked contrasts $R$, the ideal unshrunk log ratio tends to $-\infty$ logarithmically as $\varepsilon\to0^+$. The total gains $B-1$ independent directions over the noise. Dimensions alone do not imply divergence. With identical centroids, $T=N$ and the loss stays zero by [`StableSSL.Covariance.no_signal`](../../lean/StableSSL/Covariance.lean).
+- **Symmetry.** The [same symmetry conditions](mmse-lw.md#saturation-and-symmetry) apply while the diagonal clamp is inactive.
+
+### Rank gain and divergence
+
+For `shrink=False`, use the [raw covariances](mmse-lw.md#woodbury-and-rank-boundaries) $W$ and $T_0=W+S_B$. Let $k=\operatorname{rank}T_0-\operatorname{rank}W$ count the new directions supplied by the centroids. Write $\ell_+(A)$ for the sum of logs of the positive eigenvalues of $A$ (zero for an empty sum). Each zero eigenvalue contributes $\log\varepsilon$ to the regularized log determinant. Hence as $\varepsilon\downarrow0$,
+
+$$\mathcal L_{\mathrm{LogDet}}(\varepsilon)=\frac{k}{2D}\log\varepsilon+\frac{\ell_+(W)-\ell_+(T_0)}{2D}+o(1).$$
+
+The ideal loss tends to $-\infty$ exactly when $k>0$. With full row rank of $R$, $k=B-1$. Even singular $W$ gives a finite limit if the centroids add no new directions. Actual jitter, retries and log clamps can keep the implementation away from this limit.
+
+> **Lean** · [`StableSSL.Covariance.logDet_asymptotic`, `StableSSL.Covariance.logDet_diverges`](../../lean/StableSSL/Woodbury.lean) cover positive semidefinite matrices with the same positive jitter and $D>0$.
+
+**Example.** Fix $V=2$, $B=3$, $D=5$ and $W=\operatorname{diag}(2/3,2/3,2/3,0,0)$. Place the two nonzero diagonal entries of $S_B$, $2/3$ and $2$, on the axes below (numbered from one). Only the signal directions change.
+
+| Signal axes | Rank gain $k$ | MMSE limit | Coefficient of $\log\varepsilon$ in Log-Det |
+|---|---:|---:|---:|
+| 1, 2 | 0 | 0.75 | 0 |
+| 1, 4 | 1 | 0.70 | 0.1 |
+| 4, 5 | 2 | 0.60 | 0.2 |
+
+These values follow by taking the ratios of corresponding regularized diagonal entries. [`test_unshrunk_rank_gain`](../../tests/test_losses.py) checks both losses on the original views at two positive jitter levels.
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
 - Replaced CorInfoMax / W-MSE additive invariance + log-det weights and fixed covariance jitter `ε` with a **single dimensionless log-ratio + analytical cluster Ledoit–Wolf shrinkage on $\Sigma_W$** — **removing both `λ` and manual jitter `ε`**.
