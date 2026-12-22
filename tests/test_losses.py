@@ -260,12 +260,14 @@ def test_unshrunk_rank_gain(gain: int, eps: float) -> None:
 @pytest.mark.parametrize("amplitude", [0.0, 1.0])
 def test_covariance_no_signal(amplitude: float) -> None:
     # Identical centroids, possibly nonzero within-object noise, BV - 1 = D.
-    views = torch.tensor([-amplitude, amplitude])[:, None, None].expand(2, 2, 3)
+    views = torch.tensor([-amplitude, amplitude])[:, None, None].expand(2, 2, 3).requires_grad_()
     for criterion, expected in [(MMSELWLoss, 1.0), (LogDetSNRLoss, 0.0)]:
-        loss, metrics = criterion()(views, return_metrics=True)
+        loss, metrics = criterion(chol_floor_rel=1e-3)(views, return_metrics=True)
         # Zero noise triggers the fallback. Identical anisotropic scatters have zero dispersion.
         assert metrics["alpha_lw"] == (1 if amplitude == 0 else 0)
         assert loss == expected
+        grad = torch.autograd.grad(loss, views)[0]
+        torch.testing.assert_close(grad, torch.zeros_like(grad), atol=1e-6, rtol=0)
         assert criterion(shrink=False, chol_floor_rel=1e-3)(views) == expected
 
 

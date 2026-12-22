@@ -43,6 +43,8 @@ Python replaces each diagonal entry $x$ by $\max(x,10^{-30})$ before taking logs
   - Consistently, on images `Log-Det SNR` compressed raw within-view variance $\mu_W$ `2×` (`0.102 → 0.047–0.053`, vs `MMSE-LW` rising `0.102 → 0.136–0.145`), cut raw `inv_mse` `3×` *(note: both $\mu_W$ and `inv_mse` are scale-dependent norm quantities)*, and compressed projector `PR_c` nearly `2×` (`98.2` vs `183.5`), **at the cost of `3.8×` larger gradient norms, `11.17%` image gradient clipping, and `3.4×` larger per-sample radial gradients** (`per_sample_rad_frac = 0.19` vs `0.056` in `MMSE-LW`, while keeping `global_rad_frac ≈ 0`).
 - **Symmetry.** The [same symmetry conditions](mmse-lw.md#saturation-and-symmetry) apply while the diagonal clamp is inactive.
 
+The [matrix derivatives and frozen shrinkage convention](mmse-lw.md#gradients-through-the-covariance-ratios) apply even at repeated eigenvalues. [`StableSSL.Covariance.mode_slopes`](../../lean/StableSSL/Gradients.lean) gives the two scalar slopes.
+
 ### Rank gain and divergence
 
 For `shrink=False`, use the [raw covariances](mmse-lw.md#woodbury-and-rank-boundaries) $W$ and $T_0=W+S_B$. Let $k=\operatorname{rank}T_0-\operatorname{rank}W$ count the new directions supplied by the centroids. Write $\ell_+(A)$ for the sum of logs of the positive eigenvalues of $A$ (zero for an empty sum). Each zero eigenvalue contributes $\log\varepsilon$ to the regularized log determinant. Hence as $\varepsilon\downarrow0$,

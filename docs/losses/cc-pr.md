@@ -46,6 +46,12 @@ $$M_{2,\text{unb}}(u_v) = \frac{1}{B(B-1)}\sum_{i \neq j}\langle u_{v,i}, u_{v,j
 
 $$\mathcal{L}_{\text{CC-PR}} = -\log\max(I_{\text{inv}}, 10^{-6}) + \frac{p}{V}\sum_{v=1}^{V}\log\!\big(M_{2,\text{unb}}(u_v) + f\big), \qquad p = 0.5.$$
 
+Using the [pair differential](../glossary.md#normalization-and-pair-gradients) for $s_{ij}=u_i^\top u_j$ in one view,
+
+$$dM_2=\frac{2}{B(B-1)}\sum_{i\ne j}s_{ij}\,ds_{ij}.$$
+
+> **Lean** · [`StableSSL.CCPR.m2_slope`](../../lean/StableSSL/Gradients.lean) differentiates the ordered-pair expression. Its weight in the loss is $p/[V(M_2+f)]$.
+
 ### Symmetry & Radial Gradients
 - **Per-sample scale invariance:** Positive rescaling preserves normalized rows when both original and rescaled norms are at least $10^{-6}$. Below this floor the normalized row can have length less than one. Strictly above the floor, where differentiable, per-sample radial regularizer gradients vanish in exact arithmetic (measured $7 \times 10^{-17}$ to $1.4 \times 10^{-14}$).
 - **2nd-order nematic invariance:** $M_2$ depends only on $\langle u_i, u_j\rangle^2$, so it is sign-flip invariant ($u_i \leftrightarrow -u_i$) and sees only second moments. Note a fundamental 2nd-order limit: an isotropic sphere $\mathrm{Unif}(S^{D-1})$ and the discrete coordinate-axis distribution $\{\pm e_k\}$ share identical $M_2 = 1/D$, yet differ by **$86\times$** in fourth moment along a coordinate axis at $D = 256$.
