@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "events": {
+    "package": "aionoscope-fsm",
+    "repo": "https://github.com/langotime/aionoscope-fsm",
+    "revision": "841e9ecddf6f1dc48f2791a7cb2591b8b20ebea4",
+    "external_data_required": false,
+    "license": "MIT"
+  },
+  "vision_datasets": {
+    "imagenette": {
+      "source": "url",
+      "url": "https://s3.amazonaws.com/fast-ai-imageclas/imagenette2-160.tgz",
+      "expected_splits": { "train": 9469, "val": 3925 },
+      "license_note": "Fast.ai ImageNette v2 subset of ImageNet; subject to original ImageNet research terms."
+    },
+    "galaxy10": {
+      "source": "hf_dataset",
+      "repo_id": "matthieulel/galaxy10_decals",
+      "expected_splits": { "train": 15962, "test": 1774 },
+      "expected_class_counts_train": {
+        "0": 972, "1": 1668, "2": 2395, "3": 1829, "4": 306,
+        "5": 1826, "6": 1650, "7": 2355, "8": 1266, "9": 1695
+      },
+      "license_note": "Galaxy10 DECaLS astronomical imagery (DESI Legacy Imaging Surveys / Galaxy Zoo)."
+    }
+  },
+  "vision_checkpoints": {
+    "source": "hf_model",
+    "repo_id": "langotime/stable-ssl-losses-vision-checkpoints",
+    "revision": "PENDING_HF_UPLOAD",
+    "format": "safetensors",
+    "note": "Sanitized encoder-only ViT-S/8 400-epoch checkpoints (~109 MB each, optimizer states stripped)."
+  },
+  "text_datasets": {
+    "corpus": {
+      "source": "hf_dataset",
+      "repo_id": "langotime/stable-ssl-losses-text",
+      "revision": "PENDING_HF_UPLOAD",
+      "files": ["paraphrase_corpus.parquet", "eval_splits.parquet"],
+      "provenance_note": "20,000 synthetic multi-view (6 paraphrase views per item, sampled/cropped into V=8 training views) descriptions of synthetic time-series patterns generated with Claude Haiku; see HF Dataset Card for generation details and terms."
+    },
+    "frozen_anchors": {
+      "source": "hf_dataset",
+      "repo_id": "langotime/stable-ssl-losses-text-anchors",
+      "revision": "PENDING_HF_UPLOAD",
+      "files": ["ts_anchors_split_a.npz", "ts_anchors_split_b.npz"],
+      "note": "Optional precomputed frozen time-series embeddings (~5-15 MB) enabling exact cross-modal R@10 reproduction without installing time-series foundation models."
+    }
+  }
+}

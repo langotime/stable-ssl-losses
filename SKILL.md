@@ -7,7 +7,7 @@ description: Practical routing, implementation invariants, precision rules, and 
 
 > **Core principle:** *Before concluding that a research idea failed, check whether the SSL objective changed what the encoder was learning.* Collapse prevention, semantic preservation, and downstream readout accessibility are three separate problems. In fast research, optimize **relative ranking reliability** first — you can always reclaim the last 2–3 pp later by specializing the loss once the design is settled.
 >
-> **Experimental scope:** First-hand defaults come from small- and medium-scale benchmarks (`ViT-S/8` 128px `ImageNette`/`Galaxy10`, `BERT-base` warm-start & `BERT-small` scratch text, 6L discrete event transformer, `Qwen3-4B-Base` soft-prefix decoding) — **not** validated at `ImageNet-1K/22K` or billion-parameter scale. Treat `< 2 pp` gaps conservatively.
+> **Experimental scope:** First-hand defaults come from small- and medium-scale benchmarks (`ViT-S/8` 128px `ImageNette`/`Galaxy10`, `BERT-base` warm-start & `BERT-small` scratch text, 6L discrete event transformer) — **not** validated at `ImageNet-1K/22K` or billion-parameter scale. Treat `< 2 pp` gaps conservatively.
 
 ## Progressive Disclosure — Read Only the Deep-Dive Page You Need
 
@@ -54,7 +54,7 @@ All losses in [`losses/`](losses/) accept `(V, B, D)` (`V ≥ 2, B ≥ 2`), disa
 Treat metrics as **investigation prompts**, not universal cutoffs (`tan_r` is undefined for single-term losses `MMSE-LW`, `Log-Det SNR`, `Shared Gaussianization`):
 1. **Before blaming an encoder on frozen image k-NN:** Test train-fitted `z_std` and 2-crop augmentation-noise whitening $C_w$ (recovers `+5.30 pp` on `Log-Det SNR` and `+6.64 pp` on `CC-PR`).
 2. **Pre-LN residual-stream check:** Inspect ViT patch-norm `max/p50` **before** final `LayerNorm` (`norm=False`); post-LN masks and reverses outlier ratios.
-3. **Causal LLM pooling & adapters:** Check for pre-RMSNorm token-0 attention sinks (train-fitted `z_std` is safe both pre- and post-RMSNorm). For soft-prefix decoding, default to **`LoRA` (`r=16`)** over `OFTv2` unless matched-LR (`5e-5`) general-LM retention dominates.
+3. **Causal LLM pooling:** Check for pre-RMSNorm token-0 attention sinks (train-fitted `z_std` is safe both pre- and post-RMSNorm).
 4. **Always run `random_init` + cross-register + intermediate-layer dev checks:** Catches lexical traps on short scratch text and final-layer compositional erasure on event streams.
 5. **Known dead ends to avoid re-inventing:** Our 5-image truncated-kernel `Full Wristband` (`>99%` radial grad), `Euclidean log-SIGReg`, `Reduced-p CC-PR` (`p < 0.5`), `JEPA + MLM`, and same-batch counterfactual twin sampling (see [`README.md`](README.md#7-alternatives-we-tested-where-they-struggled-and-what-remains-unresolved) for details).
 

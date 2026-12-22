@@ -11,7 +11,8 @@ Practical anti-collapse self-supervised learning (SSL) losses — a human practi
 - `docs/glossary.md` — Shared metric, probe, and notation definitions.
 - `docs/losses/` — Per-loss deep-dive pages (full math, layer-by-layer dynamics, failure modes, and collapsible *Agent Implementation & Debugging Notes*).
 - `losses/` — Standalone PyTorch-only `nn.Module` implementations and `build_loss` / `LOSS_REGISTRY`.
-- `tests/` — Fast CPU verification suite.
+- `tests/` — Fast CPU verification suite for `losses/` (`torch` only).
+- `benchmarks/` — Isolated reproducible benchmark sub-project (`benchmarks/pyproject.toml`) for Events ([`aionoscope-fsm`](https://github.com/langotime/aionoscope-fsm)), Vision (`ImageNette`, `Galaxy10 DECaLS`, frozen readout forensics), and Multi-View Text.
 - `scripts/` → `assets/` — Programmatic SVG diagram generators and rendered assets. Always edit scripts, never hand-edit PNGs.
 
 ## Using This Repo in Another Project

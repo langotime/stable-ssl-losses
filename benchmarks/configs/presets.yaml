@@ -1,0 +1,102 @@
+# Neutral, self-contained benchmark presets mapping directly to published README claims.
+
+events:
+  quick-layerwise:
+    description: "Fast 1-GPU demo of final-layer rare-factor erasure vs. Layer-2 recovery on aionoscope-fsm."
+    estimated_compute: "~5-10 min per arm on 1x GPU (no dataset download)"
+    required_downloads: []
+    runs:
+      - name: "events-mmse-lw-s42"
+        kwargs: { loss_name: "mmse_lw", steps: 2000, batch_size: 128, proj_norm: "batch", use_anchor_proj: false, seed: 42 }
+      - name: "events-sigreg-l0p02-s42"
+        kwargs: { loss_name: "sigreg", loss_kwargs: { lamb: 0.02, num_slices: 512 }, steps: 2000, batch_size: 128, proj_norm: "batch", use_anchor_proj: false, seed: 42 }
+
+  full-5k-symmetric:
+    description: "Full 5,000-step symmetric V=6 Event-SSL comparison across all 5 core objectives + controls."
+    estimated_compute: "~10-15 min per arm on 1x GPU (no dataset download)"
+    required_downloads: []
+    runs:
+      - name: "events-mmse-lw-5k-s42"
+        kwargs: { loss_name: "mmse_lw", steps: 5000, batch_size: 128, proj_norm: "batch", use_anchor_proj: false, seed: 42 }
+      - name: "events-logdet-snr-5k-s42"
+        kwargs: { loss_name: "logdet_snr", steps: 5000, batch_size: 128, proj_norm: "batch", use_anchor_proj: false, seed: 42 }
+      - name: "events-ccpr-exact-b1-5k-s42"
+        kwargs: { loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "exact_b1" }, steps: 5000, batch_size: 128, proj_norm: "batch", use_anchor_proj: false, seed: 42 }
+      - name: "events-shared-gauss-5k-s42"
+        kwargs: { loss_name: "shared_gaussianization", loss_kwargs: { num_slices: 1024 }, steps: 5000, batch_size: 128, proj_norm: "batch", use_anchor_proj: false, seed: 42 }
+      - name: "events-sigreg-l0p02-5k-s42"
+        kwargs: { loss_name: "sigreg", loss_kwargs: { lamb: 0.02, num_slices: 512 }, steps: 5000, batch_size: 128, proj_norm: "batch", use_anchor_proj: false, seed: 42 }
+
+vision:
+  imagenette-400ep:
+    description: "400-epoch ViT-S/8 (128px, V=4, B=256) balanced ImageNette pretraining + readout forensics."
+    estimated_compute: "~55 min per arm/seed on 1x H100 (~16.5 H100h for full 2-seed matrix)"
+    required_downloads: ["imagenette2-160.tgz (~99 MB from Fast.ai)"]
+    runs:
+      - name: "vision-imagenette-sigreg-s42"
+        kwargs: { dataset_name: "imagenette", loss_name: "sigreg", loss_kwargs: { lamb: 0.02, num_slices: 4096, n_global: 2 }, epochs: 400, batch_size: 256, seed: 42 }
+      - name: "vision-imagenette-shared-gauss-s42"
+        kwargs: { dataset_name: "imagenette", loss_name: "shared_gaussianization", loss_kwargs: { num_slices: 1024 }, epochs: 400, batch_size: 256, seed: 42 }
+      - name: "vision-imagenette-mmse-lw-s42"
+        kwargs: { dataset_name: "imagenette", loss_name: "mmse_lw", epochs: 400, batch_size: 256, seed: 42 }
+      - name: "vision-imagenette-logdet-snr-s42"
+        kwargs: { dataset_name: "imagenette", loss_name: "logdet_snr", epochs: 400, batch_size: 256, seed: 42 }
+      - name: "vision-imagenette-ccpr-invd-s42"
+        kwargs: { dataset_name: "imagenette", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "inv_d" }, epochs: 400, batch_size: 256, seed: 42 }
+      - name: "vision-imagenette-visreg-111-s42"
+        kwargs: { dataset_name: "imagenette", loss_name: "visreg", loss_kwargs: { lamb: 0.6, scale_weight: 1.0, shape_weight: 1.0, center_weight: 1.0, num_slices: 4096 }, epochs: 400, batch_size: 256, seed: 42 }
+      - name: "vision-imagenette-sph-log-swd-s42"
+        kwargs: { dataset_name: "imagenette", loss_name: "spherical_log_swd", loss_kwargs: { p: 0.5, log_eps: 0.01, num_slices: 4096 }, epochs: 400, batch_size: 256, seed: 42 }
+      - name: "vision-imagenette-sph-log-sigreg-s42"
+        kwargs: { dataset_name: "imagenette", loss_name: "spherical_log_sigreg", loss_kwargs: { p: 0.5, log_eps: 0.01, num_slices: 4096 }, epochs: 400, batch_size: 256, seed: 42 }
+
+  galaxy10-400ep:
+    description: "400-epoch ViT-S/8 (128px, V=4, B=256) imbalanced long-tail Galaxy10 DECaLS benchmark."
+    estimated_compute: "~85 min per arm/seed on 1x H100"
+    required_downloads: ["matthieulel/galaxy10_decals (~15,962 train / 1,774 test from HF)"]
+    runs:
+      - name: "vision-galaxy10-sph-log-swd-s42"
+        kwargs: { dataset_name: "galaxy10", loss_name: "spherical_log_swd", loss_kwargs: { p: 0.5, log_eps: 0.01, num_slices: 4096 }, epochs: 400, batch_size: 256, seed: 42 }
+      - name: "vision-galaxy10-sph-log-sigreg-s42"
+        kwargs: { dataset_name: "galaxy10", loss_name: "spherical_log_sigreg", loss_kwargs: { p: 0.5, log_eps: 0.01, num_slices: 4096 }, epochs: 400, batch_size: 256, seed: 42 }
+      - name: "vision-galaxy10-visreg-41-s42"
+        kwargs: { dataset_name: "galaxy10", loss_name: "visreg", loss_kwargs: { lamb: 0.6, scale_weight: 0.5, shape_weight: 2.0, center_weight: 0.5, num_slices: 4096 }, epochs: 400, batch_size: 256, seed: 42 }
+      - name: "vision-galaxy10-sigreg-s42"
+        kwargs: { dataset_name: "galaxy10", loss_name: "sigreg", loss_kwargs: { lamb: 0.02, num_slices: 4096, n_global: 2 }, epochs: 400, batch_size: 256, seed: 42 }
+
+  replay-imagenette-forensics:
+    description: "Zero-retraining Tier-2 replay: L2 probe, z-std/C_w whitening (+5.3/+6.6 pp), and pre-LN patch spikes from safetensors checkpoint."
+    estimated_compute: "~2-5 min per checkpoint on 1x GPU"
+    required_downloads: ["imagenette2-160.tgz (~99 MB)", "safetensors checkpoint (~109 MB from HF)"]
+    runs:
+      - name: "vision-replay-forensics"
+        kwargs: { dataset_name: "imagenette", loss_name: "random_init", epochs: 0, batch_size: 256, seed: 42 }
+
+text:
+  warm-bn-ln:
+    description: "Reproduce warm-start BERT-base BN vs LN normalization sensitivity (MMSE-LW invariant vs. historical SIGReg -15.6 pp)."
+    estimated_compute: "~5-10 min per arm on 1x GPU"
+    required_downloads: ["google-bert/bert-base-uncased", "langotime/stable-ssl-losses-text (~10 MB)"]
+    runs:
+      - name: "text-warm-mmse-lw-bn-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "mmse_lw", proj_norm: "batch", batch_size: 128, steps: 1000, seed: 42 }
+      - name: "text-warm-mmse-lw-ln-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "mmse_lw", proj_norm: "layer", batch_size: 128, steps: 1000, seed: 42 }
+      - name: "text-warm-sigreg-hist-bn-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "historical_sigreg_half_range", loss_kwargs: { lamb: 0.5, num_slices: 1024, n_global: 2 }, proj_norm: "batch", batch_size: 128, steps: 1000, seed: 42 }
+      - name: "text-warm-sigreg-hist-ln-s42"
+        kwargs: { model_mode: "warm_base", loss_name: "historical_sigreg_half_range", loss_kwargs: { lamb: 0.5, num_slices: 1024, n_global: 2 }, proj_norm: "layer", batch_size: 128, steps: 1000, seed: 42 }
+
+  scratch-b32-singularity:
+    description: "Reproduce small-batch B*V - 1 <= D covariance singularity (B=32, V=8, D=256): MMSE-LW vs. Unshrunk MMSE vs. CC-PR."
+    estimated_compute: "~3-6 min per arm on 1x GPU"
+    required_downloads: ["langotime/stable-ssl-losses-text (~10 MB)"]
+    runs:
+      - name: "text-scratch-b32-mmse-lw-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "mmse_lw", loss_kwargs: { shrink: true }, proj_norm: "layer", batch_size: 32, steps: 1500, seed: 42 }
+      - name: "text-scratch-b32-unshrunk-mmse-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "mmse_lw", loss_kwargs: { shrink: false }, proj_norm: "layer", batch_size: 32, steps: 1500, seed: 42 }
+      - name: "text-scratch-b32-ccpr-exact-b1-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "exact_b1" }, proj_norm: "layer", batch_size: 32, steps: 1500, seed: 42 }
+      - name: "text-scratch-b32-shared-gauss-s42"
+        kwargs: { model_mode: "scratch_small", loss_name: "shared_gaussianization", proj_norm: "layer", batch_size: 32, steps: 1500, seed: 42 }

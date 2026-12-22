@@ -23,10 +23,9 @@ This guide is what I wish I had when I started: **untuned starting configuration
 > [!IMPORTANT]
 > **Experimental regime:** All first-hand numbers below come from small- and medium-scale research benchmarks designed for rapid iteration — not frontier-scale pretraining.
 >
-> - **Images:** `ViT-S/8` trained from scratch on `128×128` `ImageNette` (10 classes, ~9.5k train) and imbalanced `Galaxy10 DECaLS` (~14k train), `B = 256`, `V = 4` crops, 400 epochs.
+> - **Images:** `ViT-S/8` trained from scratch on `128×128` `ImageNette` (10 classes, 9,469 train / 3,925 val) and imbalanced `Galaxy10 DECaLS` (15,962 train / 1,774 test), `B = 256`, `V = 4` crops, 400 epochs.
 > - **Text:** Pretrained `BERT-base` (warm-start) and a 12-layer 384d `BERT-small` (from scratch) on ~20k domain-specific, synthetic paraphrased descriptions of time series, `B = 32–128`, `V = 8` views, up to `10k–20k` steps.
-> - **Events:** 6-layer transformer trained on discrete, procedurally generated multi-observer event sequences (`V = 6`, up to 5k steps).
-> - **Downstream decoding:** Text-only soft-prefix inversion on frozen `Qwen3-4B-Base` comparing `LoRA` vs. orthogonal `OFTv2` adapters.
+> - **Events:** 6-layer transformer trained on discrete, procedurally generated multi-observer event sequences ([`aionoscope-fsm`](https://github.com/langotime/aionoscope-fsm), `V = 6`, up to 5k steps).
 > - **Uncertainty:** Treat small gaps (under ~2 pp) as unresolved; focus on large structural effects (collapses, normalization drops, and ±10 pp swings).
 > - **Not tested here:** `ImageNet-1K/22K`, `ImageNet-LT` pretraining, billion-parameter LLM pretraining, multi-node DDP, or continuous raw-waveform loss tournaments.
 > - **Zero paired neural training:** All cross-modal text encoders and decoders trained with **zero** cross-modal pairs; downstream alignment fits a linear map (`Procrustes` or `Ridge`) on ~300–782 paired examples with separate validation/test splits.
@@ -211,11 +210,6 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 - **Augmentations distort target semantics** *(common in video, world models, medical/raw time series, or fine-grained spatial tasks)*: Use **masked/future latent prediction (`I-JEPA`, `V-JEPA`, `LeWorldModel` [`arXiv:2603.19312`])** or **masked reconstruction (`MAE`)** instead of multi-view invariance. `[Paper | Extrapolated]`
 - **Clean negatives available / instance-level retrieval:** Use **contrastive [`InfoNCE` / `SimCLR`](docs/losses/infonce.md)** (or pairwise sigmoid **`SigLIP`** when paired multimodal supervision is available). In our text benchmark, external pretrained `bge-large` (`56.2%`) exceeded `MMSE-LW` (`53.5%`) and roughly tied `CC-PR BN` (`56.4%`) on multi-style retrieval, while `MMSE-LW` edged `bge-large` on canonical cross-modal retrieval (`39.4%` vs. `38.4%`, noting warm-start BERT and a small linear alignment map).
 
-### Bonus Practical Note: Downstream Generative Decoding (`LoRA` vs. Orthogonal `OFTv2`) `[Tested]`
-If your downstream pipeline decodes text from frozen SSL embeddings via a soft-prefix LLM adapter, **keep additive `LoRA` (`r=16`) as your default** over parameter-matched orthogonal rotations (`OFTv2`, `b=64`, Qiu et al. 2025):
-- `OFTv2` gave **no task-quality gain** (`-0.6 pp` unseen-register, `-1.2 pp` cross-format leaning negative; adding output rescaling hurt `-2.9` to `-3.6 pp`), triggered Exact-Cayley fallbacks at higher LR (`1.55×` slower), and incurred worse general-language forgetting (`WikiText-103` PPL `55.7` vs. `18.9` at dev-selected `lr = 5e-4`).
-- **Exception:** At **matched low LR (`5e-5`)**, `OFTv2` consistently preserved general-English NLL better than `LoRA` (`ΔNLL +0.102` vs. `+0.138`, 3/3 seeds) and preserved final post-RMSNorm geometry cleanly (`CKA 0.979` vs. `0.963`). Note also that nearest-neighbor retrieval still slightly outperformed both generative decoders.
-
 ---
 
 ## 5. Six Silent Failures That Can Invalidate an Experiment (and How to Catch Them)
@@ -226,7 +220,7 @@ If your downstream pipeline decodes text from frozen SSL embeddings via a soft-p
 4. **Raw evaluation metrics can misrank healthy encoders:**
    - **Same-register lexical trap:** Untrained `BERT-small` scored **`27.4%`** on same-style text retrieval — beating healthy trained encoders (`18–20%`) and tricking naive dev selection into picking rank-1 collapsed checkpoints. Always validate cross-style/cross-register or gate dev selection by rank.
    - **k-NN & attention-sink traps:** Train-fitted z-scoring / 2-crop $C_w$ whitening lifted `CC-PR` image k-NN by **`+6.64 pp`** (`82.5% → 89.1%`) and `Log-Det SNR` by **`+5.30 pp`** (`83.1% → 88.4%`) without retraining. On two tested pre-RMSNorm causal `Qwen3` models, token-0 attention sinks took `94%–99.9%` of energy; dropping token 0 gained `+14.9–27.6 pp` over raw mean, and per-channel z-scoring of plain mean added another `+3.5–8.2 pp` while staying safe post-RMSNorm.
-5. **Post-LayerNorm hides residual-stream outlier spikes:** On frozen `ViT-S/8`, `MMSE-LW` and `Log-Det SNR` developed `>3×` patch-norm spikes at `L9–L12` (`4–206 / 3,925` images vs. `0` in `SIGReg`/`Shared Gaussianization`/`CC-PR`), yet reading post-LayerNorm (`norm=True`) compressed all ratios near `1.0` and reversed the sign. The exact same masking appeared in LLM adapter diagnostics (`OFTv2` vs. `LoRA` middle-layer vs. post-RMSNorm `L36`). *Check:* inspect pre-normalization residual streams when debugging token/patch anomalies.
+5. **Post-LayerNorm hides residual-stream outlier spikes:** On frozen `ViT-S/8`, `MMSE-LW` and `Log-Det SNR` developed `>3×` patch-norm spikes at `L9–L12` (`4–206 / 3,925` images vs. `0` in `SIGReg`/`Shared Gaussianization`/`CC-PR`), yet reading post-LayerNorm (`norm=True`) compressed all ratios near `1.0` and reversed the sign. *Check:* inspect pre-normalization residual streams (`norm=False`) when debugging token/patch anomalies.
 6. **Scale-invariant losses still drift in effective step size:** Even with zero radial gradient, angular step size scales as `~η/‖z‖²` under SGD (closer to `1/‖z‖` under AdamW). In our image runs, projector norms drifted **`5.5–5.75×`** across arms — a **`30–33×`** idealized SGD factor. And an open-loop replay of another seed's recorded weight trajectory captured `93–95%` of a closed-loop gradient-ratio controller's gain (`+0.18 pp` from live feedback), suggesting weight schedules matter more than live per-batch control.
 
 ---
@@ -319,5 +313,7 @@ pytest tests/
 ```
 
 ---
+
+*Reproducing our benchmarks? See **[`benchmarks/README.md`](benchmarks/README.md)** for the isolated benchmark suite across Events ([`aionoscope-fsm`](https://github.com/langotime/aionoscope-fsm)), Images (`ImageNette`, `Galaxy10 DECaLS`, and frozen readout forensics), and Multi-View Text.*
 
 *Using an AI research or coding agent? Load **[`SKILL.md`](SKILL.md)** as a thin routing skill — it points agents directly to each loss's deep-dive page in [`docs/losses/`](docs/losses/) (each with a collapsible **Agent Implementation & Debugging Notes** checklist) and enforces per-loss precision and scientific-honesty guardrails.*

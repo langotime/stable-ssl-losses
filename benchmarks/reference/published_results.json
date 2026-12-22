@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "note": "Published reference results (mean and per-seed ranges where available) for descriptive comparison via benchmarks.common.results.compare_with_reference.",
+  "vision_imagenette_400ep": {
+    "sigreg_l0p02": {
+      "metrics": {
+        "linear_l2_last4_acc": { "mean": 0.9102, "seeds": { "42": 0.9118, "43": 0.9085 } },
+        "knn_raw_last4": { "mean": 0.8887 },
+        "knn_cw_whitened_last4_val_sel": { "mean": 0.9082 },
+        "pre_ln_images_gt_3x": { "mean": 0 }
+      }
+    },
+    "shared_gaussianization": {
+      "metrics": {
+        "linear_l2_last4_acc": { "mean": 0.9075 },
+        "knn_raw_last4": { "mean": 0.8927 },
+        "pre_ln_images_gt_3x": { "mean": 0 }
+      }
+    },
+    "visreg_111_l0p6": {
+      "metrics": {
+        "linear_l2_last4_acc": { "mean": 0.9089 },
+        "knn_raw_last4": { "mean": 0.8922 },
+        "knn_raw_l12": { "mean": 0.9014 }
+      }
+    },
+    "ccpr_inv_d": {
+      "metrics": {
+        "linear_l2_last4_acc": { "mean": 0.8968 },
+        "knn_raw_last4": { "mean": 0.8247 },
+        "knn_cw_whitened_last4_val_sel": { "mean": 0.8911 },
+        "pre_ln_images_gt_3x": { "mean": 0 }
+      }
+    },
+    "mmse_lw": {
+      "metrics": {
+        "linear_l2_last4_acc": { "mean": 0.8902 },
+        "knn_raw_last4": { "mean": 0.8535 },
+        "knn_cw_whitened_last4_val_sel": { "mean": 0.8680 },
+        "pre_ln_images_gt_3x": { "min": 4, "max": 159 }
+      }
+    },
+    "logdet_snr": {
+      "metrics": {
+        "linear_l2_last4_acc": { "mean": 0.8912 },
+        "knn_raw_last4": { "mean": 0.8311 },
+        "knn_cw_whitened_last4_val_sel": { "mean": 0.8841 },
+        "pre_ln_images_gt_3x": { "min": 6, "max": 206 }
+      }
+    }
+  },
+  "vision_galaxy10_400ep": {
+    "spherical_log_swd": { "metrics": { "linear_l2_last4_acc": { "mean": 0.8036 }, "linear_l2_last4_macro_f1": { "mean": 0.7911 }, "knn_raw_last4": { "mean": 0.7351 } } },
+    "spherical_log_sigreg": { "metrics": { "linear_l2_last4_acc": { "mean": 0.8055 }, "linear_l2_last4_macro_f1": { "mean": 0.7893 }, "knn_raw_last4": { "mean": 0.7325 } } },
+    "visreg_41_l0p6": { "metrics": { "linear_l2_last4_acc": { "mean": 0.8092, "min": 0.7926, "max": 0.8258 }, "linear_l2_last4_macro_f1": { "mean": 0.7894 }, "knn_raw_last4": { "mean": 0.7238 } } },
+    "sigreg_l0p02": { "metrics": { "linear_l2_last4_acc": { "mean": 0.8033 }, "linear_l2_last4_macro_f1": { "mean": 0.7856 }, "knn_raw_last4": { "mean": 0.7280 } } }
+  },
+  "events_5k_symmetric": {
+    "mmse_lw": { "metrics": { "core_archetype_macro_f1_L6": { "mean": 0.9923 }, "comp_aggregate_macro_f1_L6": { "mean": 0.7980 }, "comp_aggregate_macro_f1_L2": { "mean": 0.9531 }, "comp_rare_factor_acc_L6": { "mean": 0.4230 } } },
+    "ccpr_exact_b1": { "metrics": { "core_archetype_macro_f1_L6": { "mean": 0.9927 }, "comp_aggregate_macro_f1_L6": { "mean": 0.8614 }, "comp_aggregate_macro_f1_L2": { "mean": 0.9548 }, "comp_rare_factor_acc_L6": { "mean": 0.6520 } } },
+    "shared_gaussianization": { "metrics": { "core_archetype_macro_f1_L6": { "mean": 0.9904 }, "comp_aggregate_macro_f1_L6": { "mean": 0.9018 }, "comp_aggregate_macro_f1_L2": { "mean": 0.9290 }, "comp_rare_factor_acc_L6": { "mean": 0.7890 } } },
+    "sigreg_l0p02": { "metrics": { "core_archetype_macro_f1_L6": { "mean": 0.9746 }, "comp_aggregate_macro_f1_L6": { "mean": 0.7171 }, "comp_aggregate_macro_f1_L2": { "mean": 0.8070 }, "comp_rare_factor_acc_L6": { "mean": 0.1720 } } }
+  },
+  "text_crossmodal_r10": {
+    "gallery_size": 1024,
+    "chance_r_at_10": 0.009765625,
+    "warm_mmse_lw_bn": { "metrics": { "canonical_r10": { "mean": 0.3927 } } },
+    "warm_mmse_lw_ln": { "metrics": { "canonical_r10": { "mean": 0.3936 } } },
+    "warm_logdet_snr_bn": { "metrics": { "canonical_r10": { "mean": 0.3999 } } },
+    "warm_sigreg_hist_bn": { "metrics": { "canonical_r10": { "mean": 0.2889 } } },
+    "warm_sigreg_hist_ln": { "metrics": { "canonical_r10": { "mean": 0.1328 } } },
+    "scratch_b32_mmse_lw_ln": { "metrics": { "canonical_r10": { "mean": 0.1637 } } },
+    "scratch_b32_unshrunk_mmse_ln": { "metrics": { "canonical_r10": { "mean": 0.0317 } } },
+    "scratch_b32_ccpr_exact_b1_ln": { "metrics": { "canonical_r10": { "mean": 0.1406 } } },
+    "scratch_b32_shared_gauss_ln": { "metrics": { "canonical_r10": { "mean": 0.0635 } } }
+  }
+}
