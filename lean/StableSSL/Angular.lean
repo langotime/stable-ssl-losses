@@ -1,9 +1,8 @@
 module
 
-public import StableSSL.Spherical
+public import StableSSL.LogCoupling
 public import Mathlib.MeasureTheory.Integral.DominatedConvergence
 public import Mathlib.Analysis.SpecialFunctions.Exponential
-public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
@@ -375,20 +374,14 @@ theorem quadratic (X : Matrix (Fin B) (Fin D) ℝ) (hb : 2 ≤ B)
 /-- The actual log coupling, including both clamps and the per-view reduction. -/
 def loss {V : ℕ} (G : Finset (Fin V)) (Z : Fin B → Fin V → Fin D → ℝ)
     (κ p ε : ℝ) : ℝ :=
-  -log (max (coherence G Z) 1e-6) +
-    p * ((∑ v, log (max (raw κ (baseline D κ) (fun i => Z i v)) 0 + ε)) / V)
+  LogCoupling.loss (max (coherence G Z) 1e-6) p ε
+    (fun v => max (raw κ (baseline D κ) (fun i => Z i v)) 0)
 
 theorem loss_floor {V : ℕ} (G : Finset (Fin V)) (Z : Fin B → Fin V → Fin D → ℝ)
     (hb : 0 < B) (hv : 2 ≤ V) (hg : G.Nonempty) (hz : ∀ i v, Z i v ⬝ᵥ Z i v ≤ 1)
     {p ε : ℝ} (hp : 0 ≤ p) (he : 0 < ε) :
-    p * log ε ≤ loss G Z κ p ε := by
-  have hi := (coherence_bounds G Z hb hv hg hz).2
-  have ha := Real.log_nonpos (le_max_of_le_right (by norm_num : (0 : ℝ) ≤ 1e-6))
-    (max_le hi (by norm_num))
-  unfold loss
-  refine le_add_of_nonneg_of_le (neg_nonneg.mpr ha) (mul_le_mul_of_nonneg_left ?_ hp)
-  apply (le_div_iff₀ (by exact_mod_cast (show 0 < V by omega) : 0 < (V : ℝ))).mpr
-  rw [show log ε * V = ∑ _ : Fin V, log ε by simp [mul_comm]]
-  exact sum_le_sum fun _ _ => log_le_log he (le_add_of_nonneg_left (le_max_right _ _))
+    p * log ε ≤ loss G Z κ p ε :=
+  LogCoupling.lower_bound (by omega) (coherence_bounds G Z hb hv hg hz).2
+    (by norm_num) (by norm_num) hp he fun _ => le_max_right _ _
 
 end StableSSL.Angular

@@ -26,6 +26,8 @@
 
 ## 2. Exact Mathematics & Symmetry
 
+See [shared log coupling](../glossary.md#spherical-log-coupling) for the floors, effective weights and scale conditions.
+
 Given projected views $Z \in \mathbb{R}^{V \times B \times D}$ ($V$ views, $B$ distinct objects, $D$ width) and L2-normalized vectors $u_{v,b} = z_{v,b} / \max(\|z_{v,b}\|_2, 10^{-6})$:
 
 $$I_{\text{inv}} = \frac{1}{2}\!\left(1 + \frac{1}{B V_g (V - 1)}\sum_{b=1}^{B}\sum_{u < V_g}\sum_{v \neq u}\langle u_{v,b}, u_{u,b}\rangle\right) \in [0, 1]$$

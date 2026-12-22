@@ -7,6 +7,28 @@ Shared definitions for metrics, probes, notation, and evaluation setups referenc
 - **`M` vs. `K`**: `M` = number of random 1D projection slices; `K` = number of quadrature knots (for symmetric Epps–Pulley on `[-3, 3]`, `17` nonnegative knots on `[0, 3]` are algebraically equivalent to a `33`-knot symmetric grid).
 - **`BN` / `LN`**: Normalization layer inside the **hidden layers** of the MLP projector (`BatchNorm1d` vs. `LayerNorm`). The final linear output of the projector has no normalization layer.
 
+## Spherical log coupling
+
+CC-PR, Angular Log-MMD, Spherical log-SIGReg and Spherical log-SWD normalize each row to $u=x/\max(\|x\|,\delta)$ with $\delta=10^{-6}$. This puts it in the closed unit ball. Positive per-row rescaling preserves the result when both norms are at least $\delta$, with the same random directions and fixed hyperparameters. Below the threshold, doubling a row of norm $\delta/4$ doubles its normalized length from $1/4$ to $1/2$.
+
+> **Lean** · [`StableSSL.LogCoupling.normalized`, `StableSSL.LogCoupling.rescale`](../lean/StableSSL/LogCoupling.lean).
+
+Let $A=\max(I,\epsilon)$ for [positive coherence](losses/cc-pr.md#2-exact-mathematics--symmetry) $I\in[0,1]$ and $0<\epsilon\le1$ (default $10^{-6}$). For $V\ge2$, $p\ge0$, additive floor $f>0$ and nonnegative per-view penalty $R_v$,
+
+$$L=-\log A+\frac pV\sum_v\log(R_v+f)\ \ge\ p\log f.$$
+
+CC-PR uses $M_2$ and its configured floor. Angular Log-MMD and log-SIGReg clamp the raw per-view estimate at zero. Log-SWD uses a squared cost directly. These three use $f=$ `log_eps` (default $0.01$). Increasing coherence can only reduce the loss or leave it unchanged. Increasing a penalty or its floor can only raise it or leave it unchanged.
+
+> **Lean** · [`StableSSL.LogCoupling.mono`, `StableSSL.LogCoupling.lower_bound`, `StableSSL.LogCoupling.ccpr_bound`](../lean/StableSSL/LogCoupling.lean) and [`StableSSL.Angular.loss_floor`](../lean/StableSSL/Angular.lean).
+
+Along a differentiable path with fixed $p,f$ the post-clamp inputs have effective weights
+
+$$dL=-\frac{dA}{A}+\frac{p}{V}\sum_v\frac{dR_v}{R_v+f}.$$
+
+Thus the floor caps each penalty weight at $p/(Vf)$. Clipping instead gives zero derivative strictly below the threshold. At equality the classical derivative may fail to exist.
+
+> **Lean** · [`StableSSL.LogCoupling.derivative`, `StableSSL.LogCoupling.clipped`](../lean/StableSSL/LogCoupling.lean).
+
 ## Representation & Gradient Diagnostics
 - **`RankMe`**: Effective rank $\exp(-\sum_i p_i \log p_i)$ of the singular-value spectrum of centered/uncentered embeddings (Garrido et al., ICML 2023). Note backbone widths: `384` for `ViT-S/8` (`1536` for `last4`), `256` for default projectors.
 - **`PR_c` (Centered Participation Ratio)**: $(\sum_i \lambda_i)^2 / \sum_i \lambda_i^2$ of eigenvalues $\lambda_i$ of the centered feature covariance matrix. Measures linear spectral spread (`1` = rank-1 collapse, `D` = isotropic).
