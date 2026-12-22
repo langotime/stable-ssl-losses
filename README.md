@@ -47,6 +47,8 @@ Across modalities, three engineering problems regularly decouple and move in opp
 2. **Did the encoder preserve the information your task needs?** *(High view-agreement can coexist with erasing minority or fine-grained factors.)*
 3. **Can your downstream readout actually extract that information?** *(Linear probes, raw cosine k-NN, whitened k-NN, cross-modal Procrustes, and generative decoders can rank the exact same encoders in opposite orders.)*
 
+**Where should you read out features?** `[Paper result]` [Bordes et al., *Guillotine Regularization* (TMLR 2023)](https://arxiv.org/abs/2206.13378) found that a linear classifier on ImageNet favored SimCLR backbone features with standard augmentations. When class labels defined positive pairs, the projector output won instead ([Fig. 6](https://arxiv.org/pdf/2206.13378#page=9)). Both models trained with a projector.
+
 ---
 
 ## 2. Quick-Start Decision Guide (General → Specialized)
@@ -229,7 +231,7 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 
 Before trusting a new SSL run, log:
 1. **`random_init` + simple classical baseline** on the *actual* downstream task and readout.
-2. **Intermediate layers** (`L3/L6/L9/L12` on ViT, `L4/L8/L12` on BERT) — not just the final layer.
+2. **Layer choice.** Probe intermediate and final backbone layers (`L3/L6/L9/L12` on ViT, `L4/L8/L12` on BERT). If you saved the training head, include its hidden layers and output in the [comparison](https://arxiv.org/abs/2206.13378). Use the same readout and validation split to select the layer.
 3. **Effective rank (`RankMe` / centered `PR`) + projector norm `‖z‖`** (treat sudden collapse OR near-`D` saturation as a prompt to inspect downstream metrics).
 4. **Train-fitted feature standardization (`z-score` / $C_w$ whitening)** alongside raw cosine k-NN.
 5. **Loss-specific health telemetry:** `alpha_lw` & Cholesky retries (for covariance losses), per-view EP zero-clamp rate (for `Spherical log-SIGReg`), radial gradient fraction (when testing Euclidean/hybrid losses), and pre-LN patch/token norm max-to-median ratios.
