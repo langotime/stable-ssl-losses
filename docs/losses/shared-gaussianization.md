@@ -47,6 +47,8 @@ At $t=1$ with $x=(0,\pi)$ the real and imaginary means vanish, so $U_2=-1$ and t
 
 > **Lean** · [`StableSSL.SIGReg.raw_negative` and `StableSSL.SIGReg.raw_even`](../../lean/StableSSL/SIGReg.lean) cover the counterexample at one knot and evenness before any clipping.
 
+The [general expectation formulas](sigreg.md#estimator-bias-and-finite-slices) also cover continuous projected distributions and averaging over the fixed slices.
+
 ### Population Theorem & Radial Gradient Behavior
 
 For one object, the missing squared length splits into short rows and view disagreement.

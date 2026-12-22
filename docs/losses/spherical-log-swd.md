@@ -41,6 +41,14 @@ $$0\le C(x,q)=\frac1B\sum_i(x_i-q_i)^2\le C(x,q\circ\sigma).$$
 
 > **Lean** · [`StableSSL.SWD.sorted_optimal`, `StableSSL.SWD.cost_nonneg` and `StableSSL.SWD.cost_zero_iff`](../../lean/StableSSL/SWD.lean) prove optimality for two nondecreasing sequences and zero cost exactly for identical sequences for the mathematical cost when $B>0$. Both losses require $B\ge2$. The [Python helper](../../losses/_common.py) uses a finite, equally weighted Gaussian quantile grid. This approximates matching to a continuous Gaussian.
 
+For a spherical unit direction $W$ and a fixed row $u$,
+
+$$\mathbb E_W\langle\sqrt D\,u,W\rangle^2=\|u\|^2.$$
+
+This gives one for a unit row, less for a short row. A finite set of sampled directions need not attain that average. Each empirical slice uses its own optimal assignment. VISReg shares directions across views, whereas log-SWD draws a new set per view.
+
+> **Lean** · [`StableSSL.Angular.scaled_projection`](../../lean/StableSSL/Angular.lean) uses equal projection moments for equal lengths. [`StableSSL.SWD.sliced_optimal`](../../lean/StableSSL/SWD.lean) proves the finite average is minimal over per-slice permutations.
+
 ### Why It Has No Zero-Clamping Step (Finite-Sample Null Expectation)
 - Because $\mathrm{SWD}^2$ is a squared $L_2$ distance between empirical order statistics and exact Gaussian quantiles, it is **nonnegative** (zero only if every sorted projection matches the Gaussian quantiles identically) and **has no zero-clamping step**.
 - Note a mathematical nuance: 1D marginals of $\sqrt{D}\,S^{D-1}$ are only *approximately* $\mathcal{N}(0, 1)$ (4th moment $3D/(D+2)$), making this ordinary 1D projected `SWD²` rather than intrinsic spherical Wasserstein distance.

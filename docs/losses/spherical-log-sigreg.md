@@ -46,7 +46,13 @@ The [off-diagonal identity](shared-gaussianization.md#removing-self-pairs) appli
 - **vs. `PolarReg` (`arXiv:2611.31216`):** Eliminates radial–angular conflict purely by spherical projection (`reg_rad_frac = 0`) without Hessian decoupling.
 
 ### Finite-Sample Null Expectation, Effectively Linear Regime & Zero-Clamping
-The raw off-diagonal statistic $\mathrm{EP}_{\text{unb}}(x_v)$ is unbiased for the `[0, 3]` discretized integral under independent, identically distributed samples, while per-view clamping $\max(\cdot, 0)$ and the outer `log` introduce bias. Two practical consequences follow near Gaussianity:
+For fixed directions and iid objects the [raw statistic](sigreg.md#estimator-bias-and-finite-slices) $T$ is unbiased for the half-grid target. Clipping raises the mean exactly when $T$ can be negative with positive probability.
+
+$$\mathbb E\max(T,0)=\mathbb E T+\mathbb E\max(-T,0).$$
+
+> **Lean** · [`StableSSL.SIGReg.clipping`](../../lean/StableSSL/Estimators.lean) assumes integrability. Unbiasedness also does not carry through a nonlinear log in general.
+
+The $\sqrt D$ scaling [sets the directional second moment](spherical-log-swd.md#why-sorting-works).
 - **Effectively linear regime near isotropy:** Across 16 draws of $\mathcal{N}(0, I_{256})$ (`B=256, D=256, M=4096`), clamped $\mathrm{EP}_{\text{unb}}$ has empirical expectation **`4.08e-5`** — **$245\times$ smaller** than `log_eps = 0.01`. Because $\log(x + 0.01) \approx \log(0.01) + 100 x$ for $x \ll 0.01$, log-coupling is **not scale-invariant** in this regime: `log_eps` pins the local implied weight at `implied_lamb ≈ 46.2–46.8` on images.
 - **Measured per-view zero-clamp rates:** Individual views with negative $\mathrm{EP}_{\text{unb}}$ clamp to `0.0` and emit **zero regularizer gradient** for that view: `33.7%` on `ImageNette` (ep 400), `58.3%` on `Galaxy10` (ep 400), `0.00%` on `B = 128` text, and `16.5–18.5%` on `B = 32` `BN` text.
 
