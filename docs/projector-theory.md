@@ -271,3 +271,53 @@ These are implications of the target geometry and suggestions for checks [Extrap
 **Candidate mechanisms [Extrapolated].** Changing normalization changes the directions suppressed by the Jacobian and whether other examples affect each gradient. SIGReg combines a scale target with an agreement term, so their alignment can change across the head. The [observed negative gradient alignment and clipping](losses/sigreg.md#layernorm-gradient-conflict-on-text--1561-pp) are consistent with this mechanism. Joint scale invariance removes one source of pressure for covariance ratios. It does not imply BN/LN equivalence. The one-seed Shared Gaussianization result is evidence against a universal explanation based solely on direct radial gradients. The replay does not report training-time floor activity. The historical comparison also mixes two global anchors for SIGReg with uniform pooling over eight views for MMSE-LW. No single mechanism is identified by these runs.
 
 **Open questions.** Do these effects persist with matched anchors, optimizers, compute and batch composition? Can subspaces estimated from training augmentations predict held-out semantic retention? Does local curvature predict escape in finite stochastic training? Which anti-collapse objectives induce matching output geometry on unseen corresponding states? The present guarantees answer none of these population or optimization questions.
+
+## 8. Can we compute the head before training?
+
+Two restricted problems give a linear map and its output width in one eigendecomposition. They optimize different quantities. Neither predicts hidden width, depth, normalization or final retrieval accuracy.
+
+### A common spectral rule
+
+For a real symmetric score $S=U\mathrm{diag}(a)U^\top$, take the rows of $U^\top$ with $a_i>0$ as $W$. The projector $P=W^\top W$ maximizes $\mathrm{tr}(SM)$ over **all** positive contractions $0\preceq M\preceq I$. In this basis each competitor puts a weight in $[0,1]$ on each eigenvalue. Zero eigenvalues do not change the objective. Discarding them gives the smallest rank among optimal orthogonal projectors. Identity attains the same value exactly when all eigenvalues are nonnegative. A zero-row solution means abstaining from a training recommendation.
+
+[Selection.lean](../lean/StableSSL/Projectors/Selection.lean) · `Frame.spectral`, `factor`, `width`, `optimal`, `min_rank`, `identity_iff`
+
+### Recover a second view
+
+Use columns of $X,Y$ for paired observations in the same coordinates, with square-root probability weights. For any orthogonal projector the full reconstruction error is
+
+$$
+\|PX-Y\|_F^2 = \|Y\|_F^2 - \mathrm{tr}((YX^\top+XY^\top-XX^\top)P).
+$$
+
+This formula also applies when a separate training fold supplied the whitening transform. With $XX^\top=I$ and symmetric $C=YX^\top$, use $S=2C-I$. Thus the minimum optimal rank counts eigenvalues of $C$ strictly above $1/2$. In original coordinates encode with $W T^{-1/2}(x-\mu)$ for full-rank input covariance $T$, then decode with $W^\top$ into whitened coordinates. Including both view orders with weights $1/\sqrt{2m}$ for $m$ pairs makes the cross moment symmetric. Shared style can be as reproducible as shared meaning. The proof uses finite moments and requires no probabilistic interpretation of signal or noise.
+
+For an unrestricted linear predictor $B$ when $XX^\top=I$, the excess error over $C$ is exactly $\|B-C\|_F^2$. Soft prediction can keep every direction. The hard cutoff follows from requiring a projector.
+
+[Reconstruction.lean](../lean/StableSSL/Projectors/Reconstruction.lean) · `empirical_risk`, `Frame.reconstruct`, `soft_excess`
+
+### Improve an encoder criterion locally
+
+Let $\Delta$ contain weighted view differences, $A=\Delta\Delta^\top$, $L=\mathrm{tr}(AM)/2$ with $M=W^\top W$ fixed, and $R$ be a differentiable risk on the encoder alone. A plain gradient step has improvement slope
+
+$$
+\left.\frac{d}{dt}\left[R(\theta)-R(\theta-t\nabla L)\right]\right|_{t=0}
+=\frac12\mathrm{tr}(GM),\qquad G=D A(\theta)[\nabla R].
+$$
+
+Choose $S=G$. A negative eigenvalue makes identity strictly suboptimal for this slope. This conclusion holds in the specified coordinates with a common step size and no width divisor. It does not say that a head must be learned. An auxiliary loss independent of the head adds the same slope to all choices. Refit shrinkage, adaptive updates, clipping and regularization on the projected features generally change the comparison. Examples used to construct $R$ are training data. Account for any labels used.
+
+[Utility.lean](../lean/StableSSL/Projectors/Utility.lean) · `head_agree`, `utility`, `Frame.best_step`
+
+### How sensitive is the choice?
+
+Let $P,Q$ be the selections for $S,\widehat S$ in common coordinates. Write $e=\|S-\widehat S\|_F$ and let $\delta>0$ lower-bound every $|a_i|$. Then
+
+$$
+|\mathrm{rank}P-\mathrm{rank}Q|\le\|P-Q\|_F^2,\qquad
+\delta\|P-Q\|_F\le e.
+$$
+
+Hence $e<\delta$ guarantees equal ranks even when eigenvectors rotate. For reconstruction the gap is measured on $2C-I$ under exact whitening. For the local slope use $G$. Without a positive gap, score regret still obeys $\mathrm{tr}(S(P-Q))\le e\|P-Q\|_F$. At the boundary, moving a single positive eigenvalue down to zero can already change rank. The bound is deterministic. Comparing independent estimates measures repeatability and supplies no confidence bound against an unknown population matrix.
+
+[Stability.lean](../lean/StableSSL/Projectors/Stability.lean) · `Frame.rank_distance`, `gap_bound`, `regret`, `stability`, `same_rank` · [CPU checks for all three results](../tests/test_projector_selection.py)
