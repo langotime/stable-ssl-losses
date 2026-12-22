@@ -170,10 +170,10 @@ def run_vision_benchmark(
         )
         train_ds = RamCachedImageFolderDataset(train_dir, transform=train_tf, preload_bytes=True)
         train_eval_ds = RamCachedImageFolderDataset(
-            train_dir, transform=build_eval_transform(img_size), preload_bytes=True
+            train_dir, transform=build_eval_transform(img_size), shared_bytes=train_ds._raw_bytes
         )
         two_crop_ds = RamCachedImageFolderDataset(
-            train_dir, transform=build_multicrop_transform(two_crop_cfg), preload_bytes=True
+            train_dir, transform=build_multicrop_transform(two_crop_cfg), shared_bytes=train_ds._raw_bytes
         )
         test_eval_ds = RamCachedImageFolderDataset(
             test_dir, transform=build_eval_transform(img_size), preload_bytes=True
@@ -245,6 +245,7 @@ def run_vision_benchmark(
                 drop_last=True,
                 num_workers=num_workers,
                 pin_memory=(device.type == "cuda"),
+                persistent_workers=(num_workers > 0),
             )
             total_steps = max(1, epochs * len(train_loader))
             warmup_steps = max(1, warmup_epochs * len(train_loader))
@@ -288,6 +289,13 @@ def run_vision_benchmark(
                     last_loss = loss_val
                     win_loss_sum += loss_val
                     win_steps += 1
+
+                if ep == 1 or (ep in ckpt_epochs_set and ep < epochs):
+                    print(
+                        f"[vision:{dataset_name}:{loss_name}:s{seed}] ep {ep:03d}/{epochs} "
+                        f"step={step} loss={last_loss:.4f} lr={lr_now:.2e}",
+                        flush=True,
+                    )
 
                 if save_checkpoint_dir is not None and ep in ckpt_epochs_set and ep < epochs:
                     inter_dir = Path(save_checkpoint_dir) / "trajectory" / f"ep{ep:04d}"
