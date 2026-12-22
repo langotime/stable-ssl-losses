@@ -547,14 +547,6 @@ def test_angular_mmd_second_moment_and_floor() -> None:
     assert torch.isfinite(torch.autograd.grad(actual, views)[0]).all()
 
 
-@pytest.mark.parametrize(("kappa", "expected"), [(745.0, 4.298719721215779e-226), (800.0, 3.744931792637005e-237)])
-def test_angular_mmd_tiny_baseline(kappa: float, expected: float) -> None:
-    # Reference computed with 70-digit decimal arithmetic and 800 terms.
-    # exp(-kappa) alone is subnormal at 745 and zero at 800.
-    actual = _spherical_gaussian_uniform_expectation(1024, kappa)
-    assert actual == pytest.approx(expected, rel=1e-12, abs=0)
-
-
 def test_angular_log_mmd_expectation_and_convergence_guard() -> None:
     # For D=2, E[exp(kappa * (cos theta - 1))] = exp(-kappa) * I_0(kappa)
     kappa = 4.0 / 3.0

@@ -16,7 +16,6 @@ Implements:
 from __future__ import annotations
 
 import math
-import sys
 
 import torch
 import torch.nn.functional as F
@@ -369,9 +368,7 @@ def _spherical_gaussian_uniform_expectation(dim: int, kappa: float) -> float:
     The even projection moments satisfy M[2m+2] / M[2m] = (2m+1) / (D+2m).
     This gives the term ratio below after including the exponential factorial.
 
-    Stop when the new term is at most 1e-18 of the partial sum. Split the
-    exponential if its prefactor would be subnormal or zero. Overflow in
-    the series or exhaustion of the 512-term budget still raises an error.
+    Stop at a relative term size of 1e-18. Raise on overflow or nonconvergence.
     """
     if dim < 2:
         raise ValueError(f"Angular Log-MMD requires dim >= 2, got dim={dim}")
@@ -396,12 +393,7 @@ def _spherical_gaussian_uniform_expectation(dim: int, kappa: float) -> float:
         raise RuntimeError(
             f"_0F_1 series did not converge within 512 terms for dim={dim}, kappa={kappa}."
         )
-    scale = math.exp(-kappa)
-    if scale < sys.float_info.min:
-        # The product can be representable even when exp(-kappa) rounds to zero.
-        half = math.exp(-0.5 * kappa)
-        return half * (half * total)
-    return scale * total
+    return math.exp(-kappa) * total
 
 
 class AngularLogMMDLoss(nn.Module):

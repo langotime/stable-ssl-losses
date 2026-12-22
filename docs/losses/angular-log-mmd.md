@@ -47,11 +47,7 @@ $$c=E_{\rm unif}(D,\kappa)=\mathbb E[k_\kappa(x,Y)]=e^{-\kappa}{}_0F_1(D/2;\kapp
 
 Here $(D/2)_m$ is the rising factorial. Python starts from $a_0=1$ and multiplies by $(\kappa^2/4)/[(m+1)(D/2+m)]$ to obtain $a_{m+1}$. It stops when the new term is at most $10^{-18}$ times the partial sum. Overflow or failure to meet this criterion within 512 terms raises an error.
 
-> **Lean** · [`StableSSL.Angular.moment_step`, `StableSSL.Angular.term_step`, `StableSSL.Angular.uniform_expectation`](../../lean/StableSSL/Angular.lean). The proof assumes a continuous unit-vector map on a compact probability space with equal moments for equal-length projections. It derives the recurrence and exact infinite sum. Python tests cover numerical values and error handling.
-
-For large custom $\kappa$, $e^{-\kappa}$ alone can round to zero before multiplication by the finite series sum $S$. If the prefactor is subnormal or zero, Python instead computes $e^{-\kappa/2}(e^{-\kappa/2}S)$. For $D=1024$ and $\kappa=800$, this recovers about $3.745\times10^{-237}$. The final result can still underflow if it is too small to represent.
-
-> **Lean** · [`StableSSL.Angular.split_scale`](../../lean/StableSSL/Angular.lean) proves the rearrangement for any real partial sum. The rounding examples are checked in pytest.
+> **Lean** · [`StableSSL.Angular.moment_step`, `StableSSL.Angular.term_step`, `StableSSL.Angular.uniform_expectation`](../../lean/StableSSL/Angular.lean). The proof assumes a continuous unit-vector map on a compact probability space with equal moments for equal-length projections. It derives the recurrence and exact infinite sum. Python evaluates the product directly. For very large $\kappa$, $e^{-\kappa}$ can round to zero. This can affect the loss and gradient for short rows with extremely small `log_eps`.
 
 ### Log coupling
 
