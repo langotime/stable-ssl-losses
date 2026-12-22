@@ -7,6 +7,7 @@ import math
 import statistics
 import sys
 import time
+from itertools import combinations
 from pathlib import Path
 from unittest.mock import patch
 
@@ -31,7 +32,9 @@ ARMS = {
     name: (name, 8, 2)
     for name in (SG, "pair_sg", "shared_swd", "pair_shared_swd", "mmse_lw", "cc_pr")
 }
-ARMS.update(two=(SG, 2, 2), eight=(SG, 8, 8))
+ARMS.update(
+    two=(SG, 2, 2), eight=(SG, 8, 8), all_ep=(SG, 8, 2), all_swd=("shared_swd", 8, 2)
+)
 
 
 def data() -> tuple:
@@ -122,8 +125,8 @@ def diagnostics(z, ng, c):
     )
     if c:
         res.update(
-            dc=float(c[0].grad.norm()),
-            used_q=float(c[0].detach().square().sum(-1).mean()),
+            dc=float(torch.stack([x.grad for x in c]).norm()),
+            used_q=float(torch.stack([x.detach() for x in c]).square().sum(-1).mean()),
         )
     i, j = torch.triu_indices(len(z), len(z), 1, device=z.device)
     for key, mask in (("gg", j < ng), ("gl", (i < ng) & (j >= ng)), ("ll", i >= ng)):
@@ -247,7 +250,20 @@ def run(arm: str, regime: str, seed: int, steps: int, device: str) -> dict:
                 return centroid, y
 
             with patch.object(gaussian, "_shared_draw", capture):
-                loss = criterion(z, **kw)
+                if arm in ("all_ep", "all_swd"):
+                    # Hold radius and slice draws fixed across edges. This removes
+                    # only the conditional edge-sampling noise of the pair arms.
+                    costs = []
+                    for i, j in combinations(range(v), 2):
+                        pair = torch.stack((z[i], z[j]))
+                        costs.append(
+                            criterion(
+                                pair, **{k: g.clone_state() for k, g in kw.items()}
+                            )
+                        )
+                    loss = torch.stack(costs).mean()
+                else:
+                    loss = criterion(z, **kw)
             loss.backward()
             norm = float(
                 torch.nn.utils.clip_grad_norm_(
