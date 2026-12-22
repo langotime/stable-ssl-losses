@@ -6,7 +6,11 @@
 
 I got tired of tuning self-supervised loss weights every time I changed the modality, batch size, normalization layer, or dataset while iterating fast on cross-modal Platonic reasoning.
 
-In fast research, the real danger isn't leaving 1 percentage point of SoTA on the table. It is that a misbehaving anti-collapse term silently flips which **idea** looks better. A loss that worked cleanly when tuning a pretrained text encoder collapsed when training an encoder from scratch; swapping `BatchNorm` for `LayerNorm` cost over 15 points of retrieval; an event-stream model retrieved augmented views 99.9% of the time while losing a compositional factor that an untrained transformer preserved.
+**Absolute vs. relative goals:**
+- **Large-scale SoTA pretraining** optimizes **absolute** downstream scores — every last 1–2 percentage points matters, and tuning a task-specific loss is worth the sweep budget.
+- **Fast research iteration** optimizes **relative ranking** — you need reliable comparisons across architectures, data mixtures, views, and hypotheses. Leaving 2–3 pp on the table is fine because you can always reclaim it later by specializing the loss once the design is settled. What actually breaks research is an anti-collapse term that silently flips which **idea** looks better.
+
+That happened to us repeatedly: a loss that worked cleanly when tuning a pretrained text encoder collapsed when training an encoder from scratch; swapping `BatchNorm` for `LayerNorm` cost over 15 points of retrieval; an event-stream model retrieved augmented views 99.9% of the time while losing a compositional factor that an untrained transformer preserved.
 
 This guide is what I wish I had when I started: **untuned starting configurations so the loss stops confounding fast experiments, concrete failure modes that can invalidate a conclusion, and cheap diagnostics to catch them early.**
 
