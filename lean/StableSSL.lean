@@ -14,6 +14,7 @@ public import StableSSL.SWD
 public import StableSSL.VISReg
 public import StableSSL.SIGReg
 public import StableSSL.Shared
+public import StableSSL.PairShared
 public import StableSSL.Estimators
 public import StableSSL.Gradients
 public import StableSSL.Shrinkage

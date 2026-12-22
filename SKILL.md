@@ -37,6 +37,8 @@ All losses in [`losses/`](losses/) accept `(V, B, D)` (`V ≥ 2, B ≥ 2`), disa
 | :--- | :---: | :---: | :--- |
 | **`MMSE-LW`** (`mmse_lw`), **`Log-Det SNR`** (`logdet_snr`) | **`fp64`** | **Yes** | $O(BVD^2 + BV^2D + D^3)$ — keep $D \le 512$ |
 | **`Shared Gaussianization`** (`shared_gaussianization`) | **`fp64`** | **Yes** | $O(VBD + BDM + BMK)$ — linear in $D$; chunk slices |
+| **PairSG** (`pair_sg`) | **`fp64`** | **Yes** | One signed EP test on a uniform edge. See [shared variants](docs/losses/shared-gaussianization.md#pairsg-shared-swd-and-pair-shared-swd). |
+| **Shared SWD** (`shared_swd`), **Pair Shared SWD** (`pair_shared_swd`) | **`fp32`** | No | One sorted test after pooling. Check finite-grid scale bias. |
 | **`Angular Log-MMD`** (`angular_log_mmd`) | **Mixed `fp64` / `fp32`** (`fp64` Gram, `exp`, `_0F_1`; `fp32` coherence/log) | **Yes** (forward) | $O(VB^2D)$ — practical for $B \le 256$ |
 | **`CC-PR`** (`cc_pr`) | **`fp32`** | No | $O(VBD\min(B, D))$ — fast at $D \ge 1024$ |
 | **`Spherical log-SWD`** (`spherical_log_swd`), **`VISReg`** (`visreg`) | **`fp32`** | No | $O(VBM(D + \log B))$ — linear in $D$ |
@@ -44,7 +46,7 @@ All losses in [`losses/`](losses/) accept `(V, B, D)` (`V ≥ 2, B ≥ 2`), disa
 | **`InfoNCE`** (`infonce`) | **`fp32`** (including [all metrics](docs/losses/infonce.md#interpreting-excess-loss)) | No | $O(V^2B^2D)$ compute, $O(V^2B^2)$ logit memory |
 
 - **[Training projector](docs/projectors.md):** Treat hidden width, output width and depth as separate choices. Keep BN/LN in the hidden layers and pass the raw final linear output to the loss. Check encoder and projector features separately on validation data. A checkpoint loaded without its head still reflects the head used during training.
-- **Quadrature buffers:** Keep the criterion in its native dtype and cast inputs as needed. The three EP losses rebuild [quadrature weights](docs/losses/sigreg.md#what-the-implementation-computes) when the buffers have the wrong dtype.
+- **Quadrature buffers:** Keep the criterion in its native dtype and cast inputs as needed. The EP losses rebuild [quadrature weights](docs/losses/sigreg.md#what-the-implementation-computes) when the buffers have the wrong dtype.
 
 ---
 

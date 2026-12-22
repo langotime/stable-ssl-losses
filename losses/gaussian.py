@@ -3,6 +3,7 @@
 Implements:
   - ``SharedGaussianizationLoss`` [Adapted]: Single-term zero-lambda Gaussianization
     of L2-normalized view centroids (Zhao et al., Oct 2026, arXiv:2610.10299).
+  - PairSG, Shared SWD and Pair Shared SWD [Our formulation] vary pooling and matching.
   - ``SIGRegLoss``                [Paper]:   Official LeJEPA Sketched Isotropic Gaussian
     Regularizer (Balestriero & LeCun, 2025, arXiv:2511.08544).
     Official repo: https://github.com/galilai-group/lejepa
@@ -28,6 +29,24 @@ from ._common import (
     sliced_wasserstein_2,
     validate_views,
 )
+
+
+def _shared_draw(
+    views: torch.Tensor,
+    dtype: torch.dtype,
+    pair: bool,
+    edge_generator: torch.Generator | None,
+    radius_generator: torch.Generator | None,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    v, b, d = validate_views(views)
+    if pair and v > 2:
+        # One uniform edge for the entire batch. Do not mix endpoints across objects.
+        edge = torch.randperm(v, device=views.device, generator=edge_generator)[:2]
+        views = views.index_select(0, edge)
+    z = views.to(dtype)
+    centroid = (z / z.norm(dim=-1, keepdim=True).clamp_min(1e-8)).mean(0)
+    eta = torch.randn((b, d), device=z.device, dtype=dtype, generator=radius_generator)
+    return centroid, centroid * eta.norm(dim=-1, keepdim=True)
 
 
 class SharedGaussianizationLoss(nn.Module):
@@ -56,6 +75,8 @@ class SharedGaussianizationLoss(nn.Module):
       - For text, start with MMSE-LW. Warm-start results depend on the readout
         and projector normalization. The small-batch from-scratch text run was retracted.
     """
+
+    _pair = False
 
     def __init__(
         self,
@@ -99,33 +120,25 @@ class SharedGaussianizationLoss(nn.Module):
         self,
         views: torch.Tensor,
         *,
+        edge_generator: torch.Generator | None = None,
         radius_generator: torch.Generator | None = None,
         slice_generator: torch.Generator | None = None,
         return_metrics: bool = False,
     ) -> torch.Tensor | tuple[torch.Tensor, dict[str, torch.Tensor]]:
         """Compute unclamped Shared Gaussianization loss on projected views ``(V, B, D)``."""
-        _, bsz, dim = validate_views(views)
-        dev_type = autocast_device_type(views)
-
-        with torch.amp.autocast(device_type=dev_type, enabled=False):
-            z64 = views.to(dtype=torch.float64)
-            u_hat = z64 / z64.norm(dim=-1, keepdim=True).clamp_min(1e-8)
-            u_bar = u_hat.mean(dim=0)  # (B, D)
-
-            eta = torch.randn((bsz, dim), device=z64.device, dtype=torch.float64, generator=radius_generator)
-            r_chi = eta.norm(dim=-1, keepdim=True)  # (B, 1)
-            y = r_chi * u_bar  # (B, D)
-
-            t, phi_vec, weights = self._get_quadrature(z64.device)
+        with torch.amp.autocast(device_type=autocast_device_type(views), enabled=False):
+            u_bar, y = _shared_draw(views, torch.float64, self._pair, edge_generator, radius_generator)
+            dim = y.shape[-1]
+            t, phi_vec, weights = self._get_quadrature(y.device)
 
             dirs_all = F.normalize(
-                torch.randn(dim, self.num_slices, device=z64.device, dtype=torch.float64, generator=slice_generator),
+                torch.randn(dim, self.num_slices, device=y.device, dtype=torch.float64, generator=slice_generator),
                 p=2,
                 dim=0,
                 eps=1e-12,
             )
 
-            acc = torch.zeros((), device=z64.device, dtype=torch.float64)
+            acc = torch.zeros((), device=y.device, dtype=torch.float64)
             for start in range(0, self.num_slices, self.slice_chunk_size):
                 end = min(start + self.slice_chunk_size, self.num_slices)
                 proj = y @ dirs_all[:, start:end]  # (B, chunk)
@@ -141,6 +154,63 @@ class SharedGaussianizationLoss(nn.Module):
                 "neg_batch_flag": (loss.detach() < 0.0).to(dtype=torch.float32),
             }
         return loss
+
+
+class PairSGLoss(SharedGaussianizationLoss):
+    """[Our formulation] Sample one complete-graph edge per batch for Shared Gaussianization.
+
+    Keep the signed EP test of Zhao et al. (https://arxiv.org/abs/2610.10299)
+    on an unrenormalized two-view mean to limit dilution at large V. Unbiased
+    for the edge average with one test, no lambda or anchor weights. Pass an
+    independent edge_generator for replay. Metrics refer to the sampled pair.
+    """
+
+    _pair = True
+
+
+class SharedSWDLoss(nn.Module):
+    """[Our formulation] Replace the EP test of Zhao et al. (https://arxiv.org/abs/2610.10299)
+    by VISReg-style squared sorted matching (https://github.com/altoslabs/visreg)
+    on the chi-scaled centroid. This removes frequency quadrature and retains
+    zero lambda. Nonconstant slices have a negative right slope at scale zero,
+    but the finite quantile grid can favor shrinkage. Uses float32 throughout.
+    """
+
+    _pair = False
+
+    def __init__(self, *, num_slices: int = 1024) -> None:
+        super().__init__()
+        self.num_slices = int(num_slices)
+        if self.num_slices < 1:
+            raise ValueError("num_slices must be positive")
+
+    def forward(
+        self,
+        views: torch.Tensor,
+        *,
+        edge_generator: torch.Generator | None = None,
+        radius_generator: torch.Generator | None = None,
+        slice_generator: torch.Generator | None = None,
+        return_metrics: bool = False,
+    ) -> torch.Tensor | tuple[torch.Tensor, dict[str, torch.Tensor]]:
+        """Test a shared centroid. Only the pair variant consumes edge_generator."""
+        with torch.amp.autocast(device_type=autocast_device_type(views), enabled=False):
+            centroid, y = _shared_draw(views, torch.float32, self._pair, edge_generator, radius_generator)
+            loss = sliced_wasserstein_2(y, num_slices=self.num_slices, generator=slice_generator)
+        if return_metrics:
+            return loss, {"centroid_norm_mean": centroid.detach().norm(dim=-1).mean()}
+        return loss
+
+
+class PairSharedSWDLoss(SharedSWDLoss):
+    """[Our formulation] Shared SWD on one uniform complete-graph edge per batch.
+
+    Limit dilution with the PairSG centroid and replace EP by sorted matching
+    to remove quadrature. No lambda or edge weights. The loss estimates the
+    mean of edge costs, and centroid_norm_mean describes the sampled pair.
+    """
+
+    _pair = True
 
 
 class SIGRegLoss(nn.Module):

@@ -89,6 +89,57 @@ Compute $Q=\frac1B\sum_b\|\bar u_b\|^2$ before drawing radii. The returned `cent
 
 **Keep the U-statistic unclamped.** For fixed projection directions and independent, identically distributed observations, the raw estimator is unbiased for the discretized target. Clamping negative batches would bias it upward.
 
+### PairSG, Shared SWD and Pair Shared SWD
+
+**[Our formulation]** Use the same normalized views and independent $R_b$ as above. The two choices are which views enter each centroid and how to compare its rescaled distribution with a Gaussian. None uses a balance weight or a second alignment penalty.
+
+| Centroid | Signed EP, fp64 | Squared SWD, fp32 |
+| --- | --- | --- |
+| All views | `shared_gaussianization` | `shared_swd` |
+| One uniform pair per batch | `pair_sg` | `pair_shared_swd` |
+
+For edges $E$ and test $T$, the pair objective is
+
+$$L=\frac1{|E|}\sum_{(i,j)\in E} T\left(\left(R_{ij,b}\frac{u_{i,b}+u_{j,b}}{2}\right)_{b=1}^B\right).$$
+
+Test each centroid **before** averaging costs. Do not renormalize. On the complete graph, averaging the centroids first would simply recover the original centroid. Two opposite pairs can cancel globally while each pair has unit length.
+
+One random permutation's first two indices give either orientation of each edge with equal probability. Use one edge across the batch. This estimates the complete-graph mean without bias conditional on the views, including when BatchNorm couples them. The separate EP unbiasedness argument for a population discrepancy requires independent observations. With two globals and six locals, the complete graph has 1 global–global, 12 mixed and 15 local–local edges. Keeping only edges incident to globals gives a connected 13-edge graph with a different weighting. We use all 28 in expectation to preserve permutation symmetry. A finite sequence of draws can miss edges.
+
+```python
+import torch
+from losses import build_loss
+
+criterion = build_loss("pair_shared_swd")
+rng = {k + "_generator": torch.Generator().manual_seed(i)
+       for i, k in enumerate(("edge", "radius", "slice"))}
+views = torch.randn(8, 32, 256, requires_grad=True)
+loss, metrics = criterion(views, return_metrics=True, **rng)
+loss.backward()
+```
+
+Keep generators on the views' device and save their states for resumption. For $V=2$ no edge draw is needed. Pair metrics describe the selected centroid. Unselected projector outputs get zero direct gradient. Earlier features can receive indirect gradients through BatchNorm. For an explicit edge list, call the corresponding all-view criterion on each `views[[i, j]]` and average the **scalars**. Reuse advancing random streams.
+
+**Exact law.** Let all views live on the same probability space, with norms at most one. For every edge use a radius independent of its endpoints. With the normalizing constant and Euclidean volume of the [population theorem](#population-theorem--radial-gradient-behavior), exact Gaussianity on each edge of a connected graph with at least one edge is equivalent to almost sure agreement of every view with a common uniform unit direction. Each edge forces its endpoints equal by the unit-mean equality case. Equality propagates along paths and a finite or countable intersection preserves probability one. The converse follows by polar factorization. Disjoint components could instead use different uniform directions. This characterization gives no convergence guarantee.
+
+**Energy.** Conditional on any centroid $x$ and $\mathbb E R^2=D>0$, the radial energy fraction is $\|x\|^2$. For short rows the pair fraction is $(\|u_i\|^2+2\langle u_i,u_j\rangle+\|u_j\|^2)/4$. For unit rows, with mean distinct-pair cosine $\rho$,
+
+$$Q_{\rm pair}=\frac{1+\rho}{2},\qquad Q_{\rm all}=\frac{1+(V-1)\rho}{V},\qquad Q_{\rm pair}-Q_{\rm all}=\frac{(V-2)(1-\rho)}{2V}.$$
+
+These are per-object quantities averaged over all edges where applicable. Independent centered directions give $1/2$ versus $1/V$ in expectation. With two equal globals and six independent centered locals independent of the globals, $\mathbb E\rho=1/28$, giving $29/56$ versus $10/64$. Higher pair energy follows algebraically even without better representations.
+
+**Gradients and finite batches.** PairSG keeps the original quadrature and signed estimate. Both SWD variants use [sorted matching](spherical-log-swd.md#why-sorting-works) on $Y_b=R_b x_b$ with $q_i=\Phi^{-1}(i/(B+1))$. For sorted projections $y_{mi}$ and a common scale $a\ge0$, write averages over slices and ranks with an overbar.
+
+$$L(a)=\overline{q^2}-2a\,\overline{q y}+a^2\overline{y^2}.$$
+
+At zero the EP derivative vanishes for any weighted finite sum. The SWD right derivative is strictly negative if one projection varies and the grid is centered and strictly increasing. At a tie the sort backward uses one assignment. A single gradient cannot encode all one-sided descent directions. Even identical nonzero centroids can give varying projections through the radii. Positive rescaling of raw above-floor rows leaves every variant unchanged.
+
+Even for independent Gaussian draws, the expected finite-grid risk along this ray is minimized at $t=\mathbb E\overline{q y}$ since $\mathbb E\overline{y^2}=1$. The loss prefers contraction for this grid. To see why, let $U_{(i)}$ be the order statistics of independent uniforms. They have means $i/(B+1)$. With $z=\Phi^{-1}(u)$ and standard normal density $\phi$, the second derivative of $z^2$ is $2(1+z^2)/\phi(z)^2>0$. Strict Jensen on each order statistic gives $p=\overline{q^2}<\mathbb E\overline{y^2}=1$. Sorted correlation gives $t>0$ and nonnegative risk at one gives $2t\le p+1<2$. Thus the minimizing scale is strictly between zero and one. For example, the sorted slice $(-1,1)$ has unit mean square but strictly improves at scale $\Phi^{-1}(2/3)$. This example concerns the projected cost. It does not imply that every scale path is feasible for normalized views or that training shrinks a representation.
+
+> **Lean** · [`StableSSL.Shared`](../../lean/StableSSL/PairShared.lean) proves `edge_iff`, `graph_iff`, `radial_energy` conditional on the second moment, `half_energy`, `energy`, `ep_flat`, `swd_descent`, `finite_shrink` for a symmetric two-point grid inside the unit interval and `scale_bias` conditional on grid power below one, positive correlation and nonnegative risk. The Gaussian quantiles, floating-point ties and training outcomes are outside those proofs.
+
+One pair costs one distribution test plus sampling and indexing. SWD costs $O(BM(D+\log B))$ after pooling, with $O(BM)$ projected values and sort indices. Full edge enumeration repeats the test $|E|$ times. Sampling after the encoder retains the full forward cost.
+
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
 - Extended Zhao et al. (`arXiv:2610.10299`) from `V = 2` to **arbitrary `V ≥ 2` views**.
 - Used **deterministic symmetric trapezoidal quadrature** on `[-3, 3]` (`17` nonnegative knots = `33`-knot symmetric grid, `fp64`), **unclamped** off-diagonal U-statistic, fixed `batch_scale = 1.0`, and isolated RNG streams for radii and slices — eliminating frequency-sampling and `λ` tuning while matching `SIGReg` (`λ = 0.02`, official minimal-example default) on `ImageNette` untuned.

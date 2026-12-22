@@ -56,6 +56,7 @@ Losses in this repository behave very differently as embeddings shrink toward $Z
 > **Lean** · [`StableSSL.SIGReg.zero_slope`, `StableSSL.SIGReg.const_dispersion_slope`, `StableSSL.SIGReg.plugin_second_deriv`, `StableSSL.SIGReg.zero_local_min`](../lean/StableSSL/Gradients.lean), [`StableSSL.SWD.sliced_quad`, `StableSSL.SWD.right_slope_zero`, `StableSSL.SWD.no_zero_local_min`](../lean/StableSSL/SWD.lean), [`StableSSL.VISReg.scale_flat`](../lean/StableSSL/VISReg.lean), [`StableSSL.Angular.zero_rows`](../lean/StableSSL/Angular.lean).
 
 ## Representation & Gradient Diagnostics
+- **[Shared variants](losses/shared-gaussianization.md#pairsg-shared-swd-and-pair-shared-swd)** use a single test. Compare all-view mean squared centroid length $Q$ separately from mean length and sampled-pair energy. The slope at zero refers to scaling the projected batch.
 - **`RankMe`**: Effective rank $\exp(-\sum_i p_i \log p_i)$ of the singular-value spectrum of centered/uncentered embeddings (Garrido et al., ICML 2023). Note backbone widths: `384` for `ViT-S/8` (`1536` for `last4`), `256` for default projectors.
 - **`PR_c` (Centered Participation Ratio)**: $(\sum_i \lambda_i)^2 / \sum_i \lambda_i^2$ of eigenvalues $\lambda_i$ of the centered feature covariance matrix. Measures linear spectral spread (`1` = rank-1 collapse, `D` = isotropic).
 - **`BB` / `proj`**: Backbone encoder features vs. MLP projector output features.

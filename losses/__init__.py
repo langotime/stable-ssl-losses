@@ -12,7 +12,14 @@ from torch import nn
 
 from .contrastive import InfoNCELoss
 from .covariance_snr import LogDetSNRLoss, MMSELWLoss
-from .gaussian import SharedGaussianizationLoss, SIGRegLoss, VISRegLoss
+from .gaussian import (
+    PairSGLoss,
+    PairSharedSWDLoss,
+    SharedGaussianizationLoss,
+    SharedSWDLoss,
+    SIGRegLoss,
+    VISRegLoss,
+)
 from .spherical import (
     AngularLogMMDLoss,
     CCPRLoss,
@@ -29,6 +36,9 @@ LOSS_REGISTRY: dict[str, type[nn.Module]] = {
     "spherical_log_sigreg": SphericalLogSIGRegLoss,
     "angular_log_mmd": AngularLogMMDLoss,
     "shared_gaussianization": SharedGaussianizationLoss,
+    "pair_sg": PairSGLoss,
+    "shared_swd": SharedSWDLoss,
+    "pair_shared_swd": PairSharedSWDLoss,
     "sigreg": SIGRegLoss,
     "visreg": VISRegLoss,
     "infonce": InfoNCELoss,
@@ -51,6 +61,9 @@ __all__ = [
     "InfoNCELoss",
     "LogDetSNRLoss",
     "MMSELWLoss",
+    "PairSGLoss",
+    "SharedSWDLoss",
+    "PairSharedSWDLoss",
     "SIGRegLoss",
     "SharedGaussianizationLoss",
     "SphericalLogSIGRegLoss",

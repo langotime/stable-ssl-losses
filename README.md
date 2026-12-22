@@ -174,6 +174,8 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 - **Watch-outs:** [Check view agreement and rank separately](docs/losses/shared-gaussianization.md#diagnosing-view-disagreement-and-collapse). Crops can cancel within one example, and perfectly aligned crops can still point in the same direction across all examples. Keep the U-statistic unclamped.
 - **Evidence:** `[Tested]` on ImageNette and [warm-start text](benchmarks/experiments/text-paramfree-sweep/summary.md). Results depend on the readout and projector normalization. The small-batch from-scratch text run was retracted.
 
+**Experimental [shared variants](docs/losses/shared-gaussianization.md#pairsg-shared-swd-and-pair-shared-swd)** `[Our formulation]` · `pair_sg` samples one uniform edge to limit cancellation across many views. `shared_swd` replaces EP quadrature by [VISReg-style](https://github.com/altoslabs/visreg) sorted matching to change the near-zero slope. `pair_shared_swd` combines both. All three preserve zero λ. Sampling needs no anchor weights, and SWD removes the knot count and frequency range. Check finite-batch shrinkage and edge noise before changing defaults.
+
 <details>
 <summary>Math & Literature Provenance (Zhao et al., arXiv:2610.10299)</summary>
 
@@ -297,6 +299,7 @@ loss.backward()
 | **`Spherical log-SIGReg`** | [Full analysis →](docs/losses/spherical-log-sigreg.md) | [`losses/spherical.py`](losses/spherical.py) · `SphericalLogSIGRegLoss` | `[Our formulation]` | `fp32` | Uses Epps–Pulley CF test from [galilai-group/lejepa](https://github.com/galilai-group/lejepa) |
 | **`Angular Log-MMD`** | [Full analysis →](docs/losses/angular-log-mmd.md) | [`losses/spherical.py`](losses/spherical.py) · `AngularLogMMDLoss` | `[Our formulation]` | `fp64` / `fp32` | Wang & Isola kernel (`t=2/3`): [SsnL/align_uniform](https://github.com/SsnL/align_uniform) |
 | **`Shared Gaussianization`** | [Full analysis →](docs/losses/shared-gaussianization.md) | [`losses/gaussian.py`](losses/gaussian.py) · `SharedGaussianizationLoss` | `[Adapted]` | `fp64` | Paper: [arXiv:2610.10299](https://arxiv.org/abs/2610.10299) *(no official repo published yet)* |
+| **PairSG · Shared SWD · Pair Shared SWD** | [shared variants](docs/losses/shared-gaussianization.md#pairsg-shared-swd-and-pair-shared-swd) | [`PairSGLoss`, `SharedSWDLoss`, `PairSharedSWDLoss`](losses/gaussian.py) | `[Our formulation]` | EP `fp64`, SWD `fp32` | [Zhao et al.](https://arxiv.org/abs/2610.10299) · [VISReg](https://github.com/altoslabs/visreg) |
 | **`SIGReg`** | [Full analysis →](docs/losses/sigreg.md) | [`losses/gaussian.py`](losses/gaussian.py) · `SIGRegLoss` | `[Paper]` | `fp32` | Official: [galilai-group/lejepa](https://github.com/galilai-group/lejepa) · [stable-pretraining](https://github.com/galilai-group/stable-pretraining) |
 | **`VISReg`** | [Full analysis →](docs/losses/visreg.md) | [`losses/gaussian.py`](losses/gaussian.py) · `VISRegLoss` | `[Paper]` | `fp32` | Official: [altoslabs/visreg](https://github.com/altoslabs/visreg) |
 | **`InfoNCE` / `SimCLR`** | [Full analysis](docs/losses/infonce.md) · [`excess_loss`](docs/losses/infonce.md#interpreting-excess-loss) | [`losses/contrastive.py`](losses/contrastive.py) · `InfoNCELoss` | `[Paper]` (`V=2`) / `[Adapted]` (`V>2`) | `fp32` | Official: [google-research/simclr](https://github.com/google-research/simclr) |
