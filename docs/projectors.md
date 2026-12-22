@@ -23,7 +23,7 @@ Count linear layers when reporting depth. In `d → H → H → D`, the encoder 
 | Balanced images, [SIGReg](losses/sigreg.md) or [Shared Gaussianization](losses/shared-gaussianization.md) | `384 → 2048 → 2048 → 256`, BatchNorm1d + ReLU | `[Tested]` Matches the ViT-S/8 reference at 256 images and four crops per image. |
 | Time series with next-latent prediction | [LeNEPA](https://arxiv.org/pdf/2607.00958#page=4) uses BatchNorm, ReLU and a 64-dimensional output | `[Paper result]` This is a temporal prediction recipe. Check whether the views preserve timing and amplitude before borrowing an image recipe. |
 
-The [text model](../benchmarks/text/model.py) supports two or three linear layers and either hidden norm. Its `has_projector=False` option supports feature extraction through `encode_backbone()` and `extract_layers()`. The training forward pass requires a head. The [vision model](../benchmarks/vision/model.py) flattens views and objects together before BatchNorm. Record whether normalization pools views together when comparing implementations.
+The [text model](../benchmarks/text/model.py) supports two or three linear layers and either hidden norm. Its `has_projector=False` option supports feature extraction through `encode_backbone()` and `extract_layers()`. The training forward pass requires a head. The [vision model](../benchmarks/vision/model.py) supports `proj_norm="batch"` and `proj_norm="layer"`. BatchNorm pools views and objects together in training. LayerNorm operates across hidden features of one view. Record the reduction axes and train/eval mode.
 
 ## Which change is worth testing?
 
@@ -47,6 +47,15 @@ These comparisons are diagnostic suggestions `[Extrapolated]`. Choose on validat
 4. **Add a hidden activation** if no single linear map can meet the [contrast constraints](projector-theory.md#2-when-is-a-separate-training-head-necessary). Check inactive ReLU channels or small GELU slopes. Compare a second hidden layer at fixed output size.
 5. **Check both sides** of the head. Record rank, the [gradient direction](projector-theory.md#which-gradients-reach-the-encoder) and held-out task performance at the layer to be deployed. When testing platonic convergence, compare [centered Grams and signed distortions](projector-theory.md#1-does-agreement-survive-removing-the-heads) on corresponding states before fitting any alignment.
 
+### Check what survives removing the head
+
+For two frozen models in evaluation mode, compare the same held-out states in the same order, before fitting any alignment map. Use one row per state. When pooling views, apply the head to each view first, then average each layer separately. Center the encoder rows $H$ and projected rows $Z$ independently across states. Record their scales. Compute the signed distortion $R=HH^\top-ZZ^\top$ for each model.
+
+- When output Grams agree, encoder Grams agree exactly if the two distortions match, and only then. For a reference model without a head, set $Z=H$ on that side. For a missing checkpoint head, the distortion is unknown.
+- When output Grams differ, their Frobenius gap bounds the absolute difference between the encoder Gram gap $\|H_AH_A^\top-H_BH_B^\top\|_F$ and $\|R_A-R_B\|_F$. Compare all three quantities on the same rows. This measures geometry on those states. A task probe still has to check whether a specific attribute survives.
+
+See [`transfer_iff` and `transfer`](../lean/StableSSL/Projectors/Transfer.lean) and the [numerical examples](../tests/test_projector_transfer.py).
+
 ### First separate training from extraction
 
 - `[Paper result]` [DirectCLR, Table 1](https://arxiv.org/pdf/2110.09348#page=8) reports ImageNet linear accuracy of 51.5% for SimCLR on the full encoder output, 62.7% for a fixed subset of coordinates and 66.5% for a nonlinear head. A fixed subset changes which features receive the loss, even with zero learned head parameters.
@@ -60,6 +69,10 @@ These comparisons are diagnostic suggestions `[Extrapolated]`. Choose on validat
 `[Paper result]` [LeJEPA, Tables 1d and 4](https://arxiv.org/pdf/2511.08544#page=13) illustrates why these choices can move independently. The 64-dimensional projection led all four columns of the ViT-L/14 output sweep. In a [separate ImageNet-100 comparison](https://arxiv.org/pdf/2511.08544#page=42) without a predictor or weight averaging, three layers beat one on all three backbones. [LeNEPA, Table 5](https://arxiv.org/pdf/2607.00958#page=7) reports improvements in 22 of 24 probe comparisons from adding a head, with no further gain from larger or deeper heads.
 
 **If the covariance loss barely moves**, count distinct objects before widening the output. At `B = 32, D = 256`, the [MMSE rank bound](losses/mmse-lw.md#what-shrinkage-cannot-fix) leaves only the interval [0.879, 1] to three decimals. More views can improve noise estimates while the number of independent centroid directions stays bounded by 31. Try a smaller output or more objects. Compare validation scores across widths, since each width has a different loss floor. For very wide outputs the dense solver also gets expensive. See [CC-PR](losses/cc-pr.md) for a cheaper alternative.
+
+**When widening a directional head**, also check the loss floor. [Tested] In the [CC-PR width sweep](../benchmarks/experiments/text-ccpr-width-batch-scaling/summary.md) on BERT-small trained from scratch for 1,500 steps at $D=1024$, $B=32$ with hidden LayerNorm, the batch-aware floor $1/(B-1)$ gave 93.85% Recall@10 using frozen final encoder `[CLS]` features on `split_a` versus 33.98% for $1/D$. On `split_b` the corresponding numbers were 32.91% and 30.08%. A fixed floor of 0.01 reached 88.57% and 30.47%, so it recovered much of the first-split gap. Gradient clipping rates were 43.3% for $1/(B-1)$, 91.9% for 0.01 and 100% for $1/D$. The comparison does not isolate the role of clipping.
+
+In this single-seed [replay](../benchmarks/examples/cpu_analysis.py), each split used 2,000 pairs for ridge fitting, 1,024 for regularization selection, no separate calibration pairs and 1,024 test pairs. Neural training used zero cross-modal pairs. Varying the floor at fixed width cannot establish an optimal width or a universal effect size.
 
 ### Put normalization in the right place
 
