@@ -1,8 +1,9 @@
-"""ViT-S/8 + 3-layer BatchNorm1d MLP projector matching VISReg small-dataset recipe."""
+"""ViT-S/8 + 3-layer BatchNorm1d/LayerNorm MLP projector matching VISReg small-dataset recipe."""
 
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +12,7 @@ from torch import nn
 
 
 class VisionJEPAEncoder(nn.Module):
-    """Vision Transformer backbone + 3-layer BN MLP projector (unnormalized output)."""
+    """Vision Transformer backbone + 3-layer BN/LN MLP projector (unnormalized output)."""
 
     def __init__(
         self,
@@ -19,6 +20,7 @@ class VisionJEPAEncoder(nn.Module):
         arch: str = "vit_small_patch8_224",
         proj_dim: int = 256,
         proj_hidden_dim: int = 2048,
+        proj_norm: str = "batch",
         img_size: int = 128,
         drop_path_rate: float = 0.1,
         activation_checkpointing: bool = False,
@@ -27,8 +29,17 @@ class VisionJEPAEncoder(nn.Module):
         import timm
         from torchvision.ops import MLP
 
+        norm_key = str(proj_norm).strip().lower()
+        if norm_key == "batch":
+            norm_layer: type[nn.Module] = nn.BatchNorm1d
+        elif norm_key == "layer":
+            norm_layer = nn.LayerNorm
+        else:
+            raise ValueError(f"Unsupported proj_norm={proj_norm!r}; expected 'batch' or 'layer'")
+
         self.arch = arch
         self.img_size = int(img_size)
+        self.proj_norm = norm_key
         if arch == "vit_micro_smoke":
             from timm.models.vision_transformer import VisionTransformer
 
@@ -63,7 +74,7 @@ class VisionJEPAEncoder(nn.Module):
         self.proj = MLP(
             self.embed_dim,
             [hidden, hidden, self.proj_dim],
-            norm_layer=nn.BatchNorm1d,
+            norm_layer=norm_layer,
         )
 
     def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
@@ -119,8 +130,10 @@ def save_encoder_safetensors(
     out_dir = Path(output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     weights_path = out_dir / "model.safetensors"
+    weights_tmp = out_dir / "model.safetensors.tmp"
     state = {k: v.detach().cpu().contiguous() for k, v in encoder.state_dict().items()}
-    save_file(state, str(weights_path))
+    save_file(state, str(weights_tmp))
+    os.replace(weights_tmp, weights_path)
 
     cfg = {
         "arch": encoder.arch,
@@ -128,10 +141,14 @@ def save_encoder_safetensors(
         "embed_dim": encoder.embed_dim,
         "proj_dim": encoder.proj_dim,
         "proj_hidden_dim": encoder.proj_hidden_dim,
+        "proj_norm": encoder.proj_norm,
         "depth": encoder.depth,
         "metadata": dict(metadata or {}),
     }
-    (out_dir / "config.json").write_text(json.dumps(cfg, indent=2, sort_keys=True) + "\n")
+    cfg_path = out_dir / "config.json"
+    cfg_tmp = out_dir / "config.json.tmp"
+    cfg_tmp.write_text(json.dumps(cfg, indent=2, sort_keys=True) + "\n")
+    os.replace(cfg_tmp, cfg_path)
     return weights_path
 
 
@@ -149,6 +166,7 @@ def load_encoder_safetensors(
         arch=cfg["arch"],
         proj_dim=cfg["proj_dim"],
         proj_hidden_dim=cfg["proj_hidden_dim"],
+        proj_norm=cfg.get("proj_norm", "batch"),
         img_size=cfg["img_size"],
         drop_path_rate=0.0,
     )

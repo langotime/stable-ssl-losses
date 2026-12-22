@@ -105,11 +105,15 @@ def test_vision_smoke_and_safetensors_replay(tmp_path: Path) -> None:
     pytest.importorskip("timm")
     pytest.importorskip("torchvision")
     pytest.importorskip("safetensors")
+    import json
+
+    from benchmarks.vision.model import load_encoder_safetensors
     from benchmarks.vision.train_and_eval import run_vision_benchmark
 
     ckpt_dir = tmp_path / "ckpt"
     res = run_vision_benchmark(loss_name="shared_gaussianization", smoke=True, save_checkpoint_dir=ckpt_dir)
     assert res["n_global_views"] == res["n_views"] == 4
+    assert res["proj_norm"] == "batch"
     assert (ckpt_dir / "model.safetensors").is_file()
     assert "knn_cw_whitened_l12" in res["forensics"]
     assert "pre_ln_outliers_test" in res["forensics"]
@@ -118,3 +122,61 @@ def test_vision_smoke_and_safetensors_replay(tmp_path: Path) -> None:
     assert replay["forensics"]["linear_l2_last4_acc"] == pytest.approx(
         res["forensics"]["linear_l2_last4_acc"], abs=1e-6
     )
+
+    # Verify legacy config.json without proj_norm still defaults to BatchNorm1d with strict=True
+    cfg_path = ckpt_dir / "config.json"
+    cfg = json.loads(cfg_path.read_text())
+    cfg.pop("proj_norm", None)
+    cfg_path.write_text(json.dumps(cfg) + "\n")
+    legacy_enc = load_encoder_safetensors(ckpt_dir, device="cpu")
+    assert legacy_enc.proj_norm == "batch"
+
+
+def test_vision_layernorm_trajectory_checkpoints_telemetry_and_random_init(tmp_path: Path) -> None:
+    pytest.importorskip("timm")
+    pytest.importorskip("torchvision")
+    pytest.importorskip("safetensors")
+    from benchmarks.vision.model import load_encoder_safetensors
+    from benchmarks.vision.train_and_eval import run_vision_benchmark
+
+    # 1) LayerNorm projector + intermediate trajectory checkpoints + online telemetry
+    ln_dir = tmp_path / "ln_ckpt"
+    res_ln = run_vision_benchmark(
+        loss_name="mmse_lw",
+        proj_norm="layer",
+        epochs=2,
+        smoke=True,
+        save_checkpoint_dir=ln_dir,
+        save_checkpoint_epochs=(1, 2),
+        telemetry_interval_epochs=1,
+    )
+    assert res_ln["proj_norm"] == "layer"
+    assert len(res_ln["training"]["online_telemetry"]) == 2
+    assert res_ln["training"]["online_telemetry"][0]["epoch"] == 1
+    assert "l12_rankme" in res_ln["training"]["online_telemetry"][0]
+    assert "linear_l12_acc" in res_ln["training"]["online_telemetry"][0]
+    assert len(res_ln["training"]["saved_checkpoints"]) == 1
+    assert res_ln["training"]["saved_checkpoints"][0]["epoch"] == 1
+    ep1_dir = ln_dir / "trajectory" / "ep0001"
+    assert (ep1_dir / "model.safetensors").is_file()
+    assert (ep1_dir / "config.json").is_file()
+    enc_ep1 = load_encoder_safetensors(ep1_dir, device="cpu")
+    assert enc_ep1.proj_norm == "layer"
+    enc_final = load_encoder_safetensors(ln_dir, device="cpu")
+    assert enc_final.proj_norm == "layer"
+
+    # 2) random_init with epochs=0 skips training loop cleanly and saves valid weights
+    rnd_dir = tmp_path / "rnd_ckpt"
+    res_rnd = run_vision_benchmark(
+        loss_name="random_init",
+        epochs=0,
+        proj_norm="batch",
+        smoke=True,
+        save_checkpoint_dir=rnd_dir,
+    )
+    assert res_rnd["training"]["total_steps"] == 0
+    assert res_rnd["training"]["final_loss"] is None
+    assert (rnd_dir / "model.safetensors").is_file()
+    assert "linear_l2_last4_acc" in res_rnd["forensics"]
+    enc_rnd = load_encoder_safetensors(rnd_dir, device="cpu")
+    assert enc_rnd.proj_norm == "batch"

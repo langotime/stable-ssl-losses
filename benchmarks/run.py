@@ -201,7 +201,11 @@ def main(argv: list[str] | None = None) -> int:
                     args.hf_checkpoint, cache_dir=args.cache_dir, offline=bool(args.offline)
                 )
             if args.save_checkpoint_dir is not None:
-                kwargs["save_checkpoint_dir"] = args.save_checkpoint_dir
+                kwargs["save_checkpoint_dir"] = (
+                    args.save_checkpoint_dir
+                    if len(runs) == 1
+                    else args.save_checkpoint_dir / run_spec["name"]
+                )
             res = run_vision_benchmark(**kwargs)
         elif suite == "text":
             from benchmarks.text.train_and_eval import run_text_benchmark

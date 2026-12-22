@@ -77,6 +77,88 @@ vision:
       - name: "vision-replay-forensics"
         kwargs: { dataset_name: "imagenette", loss_name: "random_init", epochs: 0, batch_size: 256, seed: 42 }
 
+  random-init:
+    description: "Step-0 random_init ViT-S/8 controls (epochs=0, seeds 42 and 43) on ImageNette and Galaxy10 DECaLS."
+    estimated_compute: "~5 min total on 1x H100"
+    required_downloads: ["imagenette2-160.tgz (~99 MB)", "matthieulel/galaxy10_decals (~15,962 train / 1,774 test)"]
+    runs:
+      - name: "imagenette-random-init-s42"
+        kwargs: { dataset_name: "imagenette", loss_name: "random_init", epochs: 0, batch_size: 256, proj_norm: "batch", seed: 42 }
+      - name: "imagenette-random-init-s43"
+        kwargs: { dataset_name: "imagenette", loss_name: "random_init", epochs: 0, batch_size: 256, proj_norm: "batch", seed: 43 }
+      - name: "galaxy10-random-init-s42"
+        kwargs: { dataset_name: "galaxy10", loss_name: "random_init", epochs: 0, batch_size: 256, proj_norm: "batch", seed: 42 }
+      - name: "galaxy10-random-init-s43"
+        kwargs: { dataset_name: "galaxy10", loss_name: "random_init", epochs: 0, batch_size: 256, proj_norm: "batch", seed: 43 }
+
+  galaxy10-400ep-extended:
+    description: "Complete Galaxy10 DECaLS 400-epoch matrix (B=256, V=4, BN) with MMSE-LW, Log-Det SNR, and Shared Gaussianization plus trajectory checkpoints."
+    estimated_compute: "~85 min per arm/seed on 1x H100 (6 parallel jobs)"
+    required_downloads: ["matthieulel/galaxy10_decals (~15,962 train / 1,774 test from HF)"]
+    runs:
+      - name: "mmse-lw-s42"
+        kwargs: &g10_ext { dataset_name: "galaxy10", loss_name: "mmse_lw", loss_kwargs: { shrink: true }, epochs: 400, batch_size: 256, n_views: 4, proj_dim: 256, proj_norm: "batch", save_checkpoint_epochs: [10, 25, 50, 100, 200, 300, 400], seed: 42 }
+      - name: "mmse-lw-s43"
+        kwargs: { <<: *g10_ext, seed: 43 }
+      - name: "logdet-snr-s42"
+        kwargs: { <<: *g10_ext, loss_name: "logdet_snr", loss_kwargs: { shrink: true }, seed: 42 }
+      - name: "logdet-snr-s43"
+        kwargs: { <<: *g10_ext, loss_name: "logdet_snr", loss_kwargs: { shrink: true }, seed: 43 }
+      - name: "shared-gauss-s42"
+        kwargs: { <<: *g10_ext, loss_name: "shared_gaussianization", loss_kwargs: { num_slices: 1024 }, seed: 42 }
+      - name: "shared-gauss-s43"
+        kwargs: { <<: *g10_ext, loss_name: "shared_gaussianization", loss_kwargs: { num_slices: 1024 }, seed: 43 }
+
+  imagenette-400ep-extended:
+    description: "Complete ImageNette 400-epoch BN matrix (10/10 losses) with InfoNCE (tau=0.1) and Angular Log-MMD (n_global=4) plus trajectory checkpoints."
+    estimated_compute: "~55 min per arm/seed on 1x H100"
+    required_downloads: ["imagenette2-160.tgz (~99 MB from Fast.ai)"]
+    runs:
+      - name: "infonce-t0p1-s42"
+        kwargs: &imn_ext { dataset_name: "imagenette", loss_name: "infonce", loss_kwargs: { temperature: 0.1 }, epochs: 400, batch_size: 256, n_views: 4, proj_dim: 256, proj_norm: "batch", save_checkpoint_epochs: [10, 25, 50, 100, 200, 300, 400], seed: 42 }
+      - name: "infonce-t0p1-s43"
+        kwargs: { <<: *imn_ext, seed: 43 }
+      - name: "ang-mmd-s42"
+        kwargs: { <<: *imn_ext, loss_name: "angular_log_mmd", loss_kwargs: { n_global: 4 }, seed: 42 }
+      - name: "ang-mmd-s43"
+        kwargs: { <<: *imn_ext, loss_name: "angular_log_mmd", loss_kwargs: { n_global: 4 }, seed: 43 }
+
+  imagenette-ln-and-small-batch:
+    description: "ImageNette LayerNorm stress test at B=256 (400 ep, 2 seeds) and small-batch singularity B=32 (V=4 => B*V-1=127 < D=256, 200 ep, lr=3.5e-4, s42) with trajectory checkpoints."
+    estimated_compute: "~55-90 min per arm on 1x H100"
+    required_downloads: ["imagenette2-160.tgz (~99 MB from Fast.ai)"]
+    runs:
+      # LayerNorm at B=256 (400 ep, 2 seeds)
+      - name: "ln-b256-mmse-lw-s42"
+        kwargs: &imn_ln_b256 { dataset_name: "imagenette", loss_name: "mmse_lw", loss_kwargs: { shrink: true }, epochs: 400, batch_size: 256, lr: 0.001, weight_decay: 0.05, warmup_epochs: 5, n_views: 4, proj_dim: 256, proj_norm: "layer", save_checkpoint_epochs: [10, 25, 50, 100, 200, 300, 400], seed: 42 }
+      - name: "ln-b256-mmse-lw-s43"
+        kwargs: { <<: *imn_ln_b256, seed: 43 }
+      - name: "ln-b256-ccpr-exact-b1-s42"
+        kwargs: { <<: *imn_ln_b256, loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "exact_b1", n_global: 4 }, seed: 42 }
+      - name: "ln-b256-ccpr-exact-b1-s43"
+        kwargs: { <<: *imn_ln_b256, loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "exact_b1", n_global: 4 }, seed: 43 }
+      - name: "ln-b256-sigreg-l0p02-s42"
+        kwargs: { <<: *imn_ln_b256, loss_name: "sigreg", loss_kwargs: { lamb: 0.02, num_slices: 4096, n_global: 4 }, seed: 42 }
+      - name: "ln-b256-sigreg-l0p02-s43"
+        kwargs: { <<: *imn_ln_b256, loss_name: "sigreg", loss_kwargs: { lamb: 0.02, num_slices: 4096, n_global: 4 }, seed: 43 }
+      - name: "ln-b256-shared-gauss-s42"
+        kwargs: { <<: *imn_ln_b256, loss_name: "shared_gaussianization", loss_kwargs: { num_slices: 1024 }, seed: 42 }
+      - name: "ln-b256-shared-gauss-s43"
+        kwargs: { <<: *imn_ln_b256, loss_name: "shared_gaussianization", loss_kwargs: { num_slices: 1024 }, seed: 43 }
+      # LayerNorm at B=32 (200 ep, sqrt-scaled lr=3.5e-4, V=4 => B*V-1 = 127 < D=256, s42)
+      - name: "ln-b32-mmse-lw-s42"
+        kwargs: &imn_ln_b32 { dataset_name: "imagenette", loss_name: "mmse_lw", loss_kwargs: { shrink: true }, epochs: 200, batch_size: 32, lr: 0.00035, weight_decay: 0.05, warmup_epochs: 5, n_views: 4, proj_dim: 256, proj_norm: "layer", save_checkpoint_epochs: [5, 15, 25, 50, 100, 150, 200], seed: 42 }
+      - name: "ln-b32-unshrunk-mmse-s42"
+        kwargs: { <<: *imn_ln_b32, loss_name: "mmse_lw", loss_kwargs: { shrink: false }, seed: 42 }
+      - name: "ln-b32-ccpr-exact-b1-s42"
+        kwargs: { <<: *imn_ln_b32, loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "exact_b1", n_global: 4 }, seed: 42 }
+      - name: "ln-b32-ccpr-invd-s42"
+        kwargs: { <<: *imn_ln_b32, loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "inv_d", n_global: 4 }, seed: 42 }
+      - name: "ln-b32-sigreg-l0p02-s42"
+        kwargs: { <<: *imn_ln_b32, loss_name: "sigreg", loss_kwargs: { lamb: 0.02, num_slices: 4096, n_global: 4 }, seed: 42 }
+      - name: "ln-b32-shared-gauss-s42"
+        kwargs: { <<: *imn_ln_b32, loss_name: "shared_gaussianization", loss_kwargs: { num_slices: 1024 }, seed: 42 }
+
 text:
   global-anchors: &text_global_anchors
     description: "Warm-start BERT-base, two global and six local crops. Use the first two views for alignment."
