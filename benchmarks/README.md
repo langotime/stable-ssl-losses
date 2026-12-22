@@ -29,7 +29,7 @@ pip install -e "benchmarks[all,dev]"  # Everything + pytest/ruff
 | :--- | :--- | :--- | :--- |
 | **Tier 0 — Smoke (`verify`)** | End-to-end install, numerical & pipeline check | `< 2 min` (CPU) | `python -m benchmarks.run smoke` |
 | **Tier 1 — Quick (`demo`)** | Reproduce headline failure mechanisms live | `~5–15 min/suite` (1 GPU) | `python -m benchmarks.run events --preset quick-layerwise` |
-| **Tier 2 — Replay (`replay`)** | Recompute frozen readouts & forensics without retraining | `~2–35 min` (1 GPU) | `python -m benchmarks.run vision --preset replay-imagenette-forensics --replay-checkpoint-dir <dir>` |
+| **Tier 2 — Replay (`replay`)** | Recompute frozen readouts & forensics without retraining | `~2–35 min` (1 GPU) | `python -m benchmarks.run vision --preset replay-imagenette-forensics --hf-checkpoint imagenette-logdet-snr-s42` |
 | **Tier 3 — Full (`retrain`)** | Full 400-epoch / 5k-step / 10k-step matrix | Hours (`~16.5 H100h` for full Vision matrix) | `python -m benchmarks.run vision --preset imagenette-400ep` |
 
 Pass `--dry-run` to any command to inspect required downloads, estimated compute, and planned arms before starting.

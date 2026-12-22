@@ -11,16 +11,30 @@
     "imagenette": {
       "source": "url",
       "url": "https://s3.amazonaws.com/fast-ai-imageclas/imagenette2-160.tgz",
-      "expected_splits": { "train": 9469, "val": 3925 },
+      "expected_splits": {
+        "train": 9469,
+        "val": 3925
+      },
       "license_note": "Fast.ai ImageNette v2 subset of ImageNet; subject to original ImageNet research terms."
     },
     "galaxy10": {
       "source": "hf_dataset",
       "repo_id": "matthieulel/galaxy10_decals",
-      "expected_splits": { "train": 15962, "test": 1774 },
+      "expected_splits": {
+        "train": 15962,
+        "test": 1774
+      },
       "expected_class_counts_train": {
-        "0": 972, "1": 1668, "2": 2395, "3": 1829, "4": 306,
-        "5": 1826, "6": 1650, "7": 2355, "8": 1266, "9": 1695
+        "0": 972,
+        "1": 1668,
+        "2": 2395,
+        "3": 1829,
+        "4": 306,
+        "5": 1826,
+        "6": 1650,
+        "7": 2355,
+        "8": 1266,
+        "9": 1695
       },
       "license_note": "Galaxy10 DECaLS astronomical imagery (DESI Legacy Imaging Surveys / Galaxy Zoo)."
     }
@@ -28,24 +42,148 @@
   "vision_checkpoints": {
     "source": "hf_model",
     "repo_id": "langotime/stable-ssl-losses-vision-checkpoints",
-    "revision": "PENDING_HF_UPLOAD",
+    "revision": "e00aef2b1fc15250b4401fde04217cd3e6e963de",
     "format": "safetensors",
-    "note": "Sanitized encoder-only ViT-S/8 400-epoch checkpoints (~109 MB each, optimizer states stripped)."
+    "note": "Sanitized encoder-only ViT-S/8 400-epoch checkpoints (~109 MB each, optimizer states stripped).",
+    "checkpoints": {
+      "imagenette-ccpr-0p01-s42": {
+        "n_tensors": 166,
+        "sha256": "c2977181c6395159b9c085fc6bbf1c7c55982b50ab82bffd6800c4b65a230fd5",
+        "size_bytes": 107989504
+      },
+      "imagenette-ccpr-0p01-s43": {
+        "n_tensors": 166,
+        "sha256": "e9c8d36fb949ea15ff9dede968ceba25eefe1b25da1b95ce4d54fbb6cf80b998",
+        "size_bytes": 107989504
+      },
+      "imagenette-ccpr-invd-s42": {
+        "n_tensors": 166,
+        "sha256": "91a535be9ae59b1b235539a9f902a79844a005278fd5f4b19bb2967e710f82bf",
+        "size_bytes": 107989504
+      },
+      "imagenette-ccpr-invd-s43": {
+        "n_tensors": 166,
+        "sha256": "836227798bcbc82ce2905e1697ed1f9b1f4f7006efc45b3f9bcac772c17f9d31",
+        "size_bytes": 107989504
+      },
+      "imagenette-logdet-snr-s42": {
+        "n_tensors": 166,
+        "sha256": "8d33dad8473bd6d93b78d4c314fb5a481f6e85b0803ee5285b835f44c42c6aa2",
+        "size_bytes": 107989504
+      },
+      "imagenette-logdet-snr-s43": {
+        "n_tensors": 166,
+        "sha256": "bf05315b76ad031d173c357ce6f087262a6529563b0cde98347e9033a2c81994",
+        "size_bytes": 107989504
+      },
+      "imagenette-mmse-lw-s42": {
+        "n_tensors": 166,
+        "sha256": "330eb00ef824d7b6fc9eb25f9d4a4f4175f1ba10dc08aa823d594e59df4d2add",
+        "size_bytes": 107989504
+      },
+      "imagenette-mmse-lw-s43": {
+        "n_tensors": 166,
+        "sha256": "c22fa5afe441a0890e50bf6276c4cabef12cb1e3996e2f3e25e2958aed75f61b",
+        "size_bytes": 107989504
+      },
+      "imagenette-shared-gauss-s42": {
+        "n_tensors": 166,
+        "sha256": "249e45d2fcd16d2764280cf900dc6041c920588a1ab646e8c9d899b6977a6156",
+        "size_bytes": 107989504
+      },
+      "imagenette-shared-gauss-s43": {
+        "n_tensors": 166,
+        "sha256": "e8c32990a8d4229ee8a50a652b541ffaf4b8918a1ca50c8666177f219dc4b4e4",
+        "size_bytes": 107989504
+      },
+      "imagenette-sigreg-l0p02-s42": {
+        "n_tensors": 166,
+        "sha256": "e5dbc6f89e178623363810958de00b54f434bbae19bd3b8e3ffb6f52fd64c04d",
+        "size_bytes": 107989504
+      },
+      "imagenette-sigreg-l0p02-s43": {
+        "n_tensors": 166,
+        "sha256": "8edfc595e18ea04cfbee67ebeced2b3acbded994117bb209e2c16f0f5ff2f948",
+        "size_bytes": 107989504
+      },
+      "imagenette-sph-log-sigreg-s42": {
+        "n_tensors": 166,
+        "sha256": "de865d977d796d88f29e99d4ee1e70aaabf28e28b6466d25de651d5d43d86bd7",
+        "size_bytes": 107989504
+      },
+      "imagenette-sph-log-sigreg-s43": {
+        "n_tensors": 166,
+        "sha256": "c7c9401036a41d877514ab7bc1755ed292c2d83275720faa0879c37b7aee204f",
+        "size_bytes": 107989504
+      },
+      "imagenette-sph-log-swd-s42": {
+        "n_tensors": 166,
+        "sha256": "ff184cdc17e66d932fc50e2f21094d6df5dbbd5f9a5666ed1f38064fbd02de5a",
+        "size_bytes": 107989504
+      },
+      "imagenette-sph-log-swd-s43": {
+        "n_tensors": 166,
+        "sha256": "0eb4f5114805d3727a1401c1aaac0abc8788119e3ddf3df4e6fb7d98120e2173",
+        "size_bytes": 107989504
+      },
+      "imagenette-visreg-111-l0p6-s42": {
+        "n_tensors": 166,
+        "sha256": "afb8fe19146fff7b8b62d83cebd70d9672192cac13638af363511ccac143e751",
+        "size_bytes": 107989504
+      },
+      "imagenette-visreg-111-l0p6-s43": {
+        "n_tensors": 166,
+        "sha256": "d9100245c6f8c82a2d2ab8ac530a5d584ab8069333ae573ecfce864b8b188eed",
+        "size_bytes": 107989504
+      },
+      "imagenette-visreg-41-l0p6-s42": {
+        "n_tensors": 166,
+        "sha256": "40e8fe19ca0c4ec91c8e5220f2f0764317a58e8ba08e5f5b8537218809478c95",
+        "size_bytes": 107989504
+      },
+      "imagenette-visreg-41-l0p6-s43": {
+        "n_tensors": 166,
+        "sha256": "c963600065f4ae365d1b9ed9feaf47f4ec85ac91a52a8b7b4492342acf88419a",
+        "size_bytes": 107989504
+      }
+    }
   },
   "text_datasets": {
     "corpus": {
       "source": "hf_dataset",
       "repo_id": "langotime/stable-ssl-losses-text",
-      "revision": "PENDING_HF_UPLOAD",
-      "files": ["paraphrase_corpus.parquet", "eval_splits.parquet"],
-      "provenance_note": "20,000 synthetic multi-view (6 paraphrase views per item, sampled/cropped into V=8 training views) descriptions of synthetic time-series patterns generated with Claude Haiku; see HF Dataset Card for generation details and terms."
+      "revision": "eb86097d527d07aadc1c5286a470acf535f2f5c4",
+      "files": [
+        "paraphrase_corpus.parquet",
+        "eval_splits.parquet"
+      ],
+      "provenance_note": "20,000 synthetic multi-view (6 paraphrase views per item, sampled/cropped into V=8 training views) descriptions of synthetic time-series patterns generated with Claude Haiku; see HF Dataset Card for generation details and terms.",
+      "file_sha256": {
+        "paraphrase_corpus.parquet": "ec7ff11dd342fe0e7b55aa80a2e6492726a08407602fbac05cf4ef572e70a9d7",
+        "eval_splits.parquet": "0d6bf3b8989c7571cac6d0f7bd90b3b5da14f04ff4c0168e7dcc64224cc6a7ef"
+      },
+      "file_bytes": {
+        "paraphrase_corpus.parquet": 1557129,
+        "eval_splits.parquet": 144555
+      }
     },
     "frozen_anchors": {
       "source": "hf_dataset",
       "repo_id": "langotime/stable-ssl-losses-text-anchors",
-      "revision": "PENDING_HF_UPLOAD",
-      "files": ["ts_anchors_split_a.npz", "ts_anchors_split_b.npz"],
-      "note": "Optional precomputed frozen time-series embeddings (~5-15 MB) enabling exact cross-modal R@10 reproduction without installing time-series foundation models."
+      "revision": "7ff80dcb338283ecdeb9cf1e3f261bc80881a5a9",
+      "files": [
+        "ts_anchors_split_a.npz",
+        "ts_anchors_split_b.npz"
+      ],
+      "note": "Optional precomputed frozen time-series embeddings (~5-15 MB) enabling exact cross-modal R@10 reproduction without installing time-series foundation models.",
+      "file_sha256": {
+        "ts_anchors_split_a.npz": "95bad12a89d6d7714bc5fa149d72bc914999cd81296056e15a26e5f7b072cb09",
+        "ts_anchors_split_b.npz": "815806ca6952c3fdff53b215e5e6741c921d2eba7d2e45f2e6aba1e36f95b2b6"
+      },
+      "file_bytes": {
+        "ts_anchors_split_a.npz": 4469208,
+        "ts_anchors_split_b.npz": 4970918
+      }
     }
   }
 }

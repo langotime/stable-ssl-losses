@@ -9,9 +9,68 @@ from typing import Any
 
 import yaml
 
+from benchmarks.common.artifacts import ensure_hf_file, load_manifest
 from benchmarks.common.results import save_run_result
 
 CONFIGS_PATH = Path(__file__).parent / "configs" / "presets.yaml"
+MANIFEST_PATH = Path(__file__).parent / "manifests" / "artifacts.json"
+
+
+def _resolve_hf_vision_checkpoint(
+    checkpoint_name: str, *, cache_dir: Path | None, offline: bool
+) -> Path:
+    manifest = load_manifest(MANIFEST_PATH)["vision_checkpoints"]
+    repo_id = manifest["repo_id"]
+    revision = manifest["revision"]
+    expected_sha = manifest.get("checkpoints", {}).get(checkpoint_name, {}).get("sha256")
+    st_path = ensure_hf_file(
+        repo_id,
+        f"{checkpoint_name}/model.safetensors",
+        repo_type="model",
+        revision=revision,
+        expected_sha256=expected_sha,
+        cache_dir=cache_dir,
+        offline=offline,
+    )
+    ensure_hf_file(
+        repo_id,
+        f"{checkpoint_name}/config.json",
+        repo_type="model",
+        revision=revision,
+        cache_dir=cache_dir,
+        offline=offline,
+    )
+    return st_path.parent
+
+
+def _resolve_hf_text_corpus(*, cache_dir: Path | None, offline: bool) -> Path:
+    manifest = load_manifest(MANIFEST_PATH)["text_datasets"]["corpus"]
+    filename = "paraphrase_corpus.parquet"
+    expected_sha = manifest.get("file_sha256", {}).get(filename)
+    return ensure_hf_file(
+        manifest["repo_id"],
+        filename,
+        repo_type="dataset",
+        revision=manifest["revision"],
+        expected_sha256=expected_sha,
+        cache_dir=cache_dir,
+        offline=offline,
+    )
+
+
+def _resolve_hf_text_anchors(split: str, *, cache_dir: Path | None, offline: bool) -> Path:
+    manifest = load_manifest(MANIFEST_PATH)["text_datasets"]["frozen_anchors"]
+    filename = f"ts_anchors_{split}.npz"
+    expected_sha = manifest.get("file_sha256", {}).get(filename)
+    return ensure_hf_file(
+        manifest["repo_id"],
+        filename,
+        repo_type="dataset",
+        revision=manifest["revision"],
+        expected_sha256=expected_sha,
+        cache_dir=cache_dir,
+        offline=offline,
+    )
 
 
 def _load_presets() -> dict[str, Any]:
@@ -56,10 +115,23 @@ def main(argv: list[str] | None = None) -> int:
         ps.add_argument("--output", type=Path, default=None)
         if suite_name == "vision":
             ps.add_argument("--replay-checkpoint-dir", type=Path, default=None)
+            ps.add_argument(
+                "--hf-checkpoint",
+                type=str,
+                default=None,
+                help="Auto-download a pinned safetensors checkpoint by name (e.g. imagenette-logdet-snr-s42)",
+            )
             ps.add_argument("--save-checkpoint-dir", type=Path, default=None)
         if suite_name == "text":
             ps.add_argument("--corpus-path", type=Path, default=None)
             ps.add_argument("--anchor-npz-path", type=Path, default=None)
+            ps.add_argument(
+                "--hf-anchors",
+                type=str,
+                choices=("split_a", "split_b"),
+                default=None,
+                help="Auto-download pinned frozen TS anchors from HF for cross-modal R@10 evaluation",
+            )
 
     args = parser.parse_args(argv)
     presets = _load_presets()
@@ -117,6 +189,10 @@ def main(argv: list[str] | None = None) -> int:
             kwargs["offline"] = bool(args.offline)
             if args.replay_checkpoint_dir is not None:
                 kwargs["replay_checkpoint_dir"] = args.replay_checkpoint_dir
+            elif args.hf_checkpoint is not None:
+                kwargs["replay_checkpoint_dir"] = _resolve_hf_vision_checkpoint(
+                    args.hf_checkpoint, cache_dir=args.cache_dir, offline=bool(args.offline)
+                )
             if args.save_checkpoint_dir is not None:
                 kwargs["save_checkpoint_dir"] = args.save_checkpoint_dir
             res = run_vision_benchmark(**kwargs)
@@ -125,8 +201,16 @@ def main(argv: list[str] | None = None) -> int:
 
             if args.corpus_path is not None:
                 kwargs["corpus_path"] = args.corpus_path
+            elif not args.smoke:
+                kwargs["corpus_path"] = _resolve_hf_text_corpus(
+                    cache_dir=args.cache_dir, offline=bool(args.offline)
+                )
             if args.anchor_npz_path is not None:
                 kwargs["anchor_npz_path"] = args.anchor_npz_path
+            elif args.hf_anchors is not None:
+                kwargs["anchor_npz_path"] = _resolve_hf_text_anchors(
+                    args.hf_anchors, cache_dir=args.cache_dir, offline=bool(args.offline)
+                )
             res = run_text_benchmark(**kwargs)
         else:
             raise AssertionError(f"Unhandled suite: {suite}")
