@@ -65,6 +65,60 @@ All checkpoints and canonical `fp32` embeddings are publicly hosted on Hugging F
 
 ---
 
+### Crop generation and loss anchors
+
+For new comparisons, use `python -m benchmarks.run text --preset global-anchors --dry-run` or replace `text` with `vision`. Both [presets](configs/presets.yaml) set `loss_kwargs.n_global` to the global crop count for all six supported losses (text 2, vision 4). Use `two-anchors` for the matched vision ablation. In text it aliases the baseline. Existing presets retain their original choices. To reproduce a published run, use its recorded training revision and settings, including the learning rate and warmup. Check the run's status before interpreting a result.
+
+**Two different counts.** The [text sampler](text/train_and_eval.py) shuffles the paraphrase pool per object, emits views in view-major order and uses `n_global_views` for the first long crops (normally two of eight). The hash-tokenized smoke path skips cropping. [Vision](vision/train_and_eval.py) produces four global training crops by default. The [encoder](vision/model.py) transposes the projected batch to $(V,B,D)$ in crop order. The two-crop evaluation loader is independent of training. Both runners pass only `loss_kwargs` into the criterion. Choosing two loss anchors for vision leaves the other two crops global.
+
+| Loss | What the first $G$ views do |
+| --- | --- |
+| SIGReg, VISReg | Form the mean target for MSE over **all** views. Gradients also flow through the mean. |
+| CC-PR, Angular Log-MMD, spherical log-SIGReg, spherical log-SWD | Anchor ordered pairs against every other view of the object, excluding self. Regularization still covers all views. |
+| MMSE-LW, LogDet-SNR | Use all views for within-object and between-object scatter. No anchor option. |
+| Shared Gaussianization | Uses the all-view centroid of normalized directions. No anchor option. |
+| InfoNCE | Every row is an anchor with all other views of its object as positives. No anchor option. |
+
+For two global and six local crops the [coherence sum](../losses/_common.py) with $G=8$ gives global–global, mixed and local–local pairs weights $2/56$, $24/56$, $30/56$. With $G=2$ the weights become $2/14$, $12/14$, $0$. This removes direct local–local alignment. Whether it preserves useful differences in local meaning is an open question. See [`StableSSL.coherence_sum` and `StableSSL.mse_anchor`](../lean/StableSSL/Common.lean).
+
+**Recovering a run.** Keep `n_views`, `n_global_views` and `loss_kwargs` from training output or checkpoint metadata in `run.json` → `resolved_config`. The first two describe inputs. For the six configurable public losses, $G$ is `loss_kwargs.n_global`, falling back to `n_views` when omitted or null. The historical half-range SIGReg helper instead defaults to the first two, capped at $V$. The public full Wristband reference always uses all ordered pairs. A frozen replay cannot reconstruct missing training settings.
+
+**Historical exceptions.** The original training code and later public presets are distinct sources. A missing field on a pre-release run does not establish the public default.
+
+- The public [Angular comparison](experiments/text-angular-mmd-vs-wristband/summary.md), [CC-PR floor study](experiments/text-ccpr-floor/summary.md) and CC-PR arms of the [parameter-free sweep](experiments/text-paramfree-sweep/summary.md) at `76f7781` used $G=V=8$ by construction. The half-range reference used $G=2$.
+- The earlier warm-start and short from-scratch text studies used two global then six local views with $G=2$ for both mean targets and ordered coherence. That includes the original Angular and full Wristband diagnostics. The earlier Euclidean log-SIGReg variant used spherical coherence with a Euclidean regularizer. The [20k-step corpus study](experiments/text-scratch-20k-ln/summary.md) used two full-span global views and no locals, so $G=V=2$.
+- The original 400-epoch vision trainer used $G=V=4$ for SIGReg, VISReg and spherical objectives. The later public SIGReg presets and their published `resolved_config` entries specify $G=2$. Keep that distinction when comparing retraining with [ImageNette](experiments/imagenette-400ep/summary.md) or [Galaxy10](experiments/galaxy10-400ep/summary.md) checkpoint readouts. The other configurable image losses in those presets use all four.
+
+### What changes with fewer anchors?
+
+For a fixed subset $A$ of $G$ views, raw coherence is $I_A=G^{-1}\sum_{i\in A}X_i$, where $X_i$ uses only view $i$ as anchor against all other views. Exchangeability means that permuting views together across the batch preserves their joint law. It allows dependence. Then $\mathbb E I_A=\mathbb E I_V$ (all views). Different global and local crop distributions can break this symmetry. Equal means also need not survive a log or clamp.
+
+With common variance $a$ and distinct-pair covariance $b$,
+
+$$
+\mathrm{Var}(I_A)=b+\frac{a-b}{G},\qquad
+\mathrm{Var}(I_A)-\mathrm{Var}(I_V)=
+\left(\frac1G-\frac1V\right)(a-b)\ge 0.
+$$
+
+Indeed $a-b=\mathbb E[(X_i-X_j)^2]/2$ for $i\ne j$. The same equations give $\mathbb E\|\nabla I_A\|^2$ and its excess if $a=\mathbb E\|H_i\|^2$, $b=\mathbb E\langle H_i,H_j\rangle$ for $H_i=\nabla X_i$ in the same full input coordinates. This requires differentiability and finite, permutation-invariant moments. The RMS scale is the square root of the mean squared norm.
+
+> **Lean** · [`StableSSL.Anchors.coherence_avg`, `coherence_mean`, `symmetric_pairs`, `exchangeable_variance`, `avg_slope`, `gradient_energy`, `cross_le_self`, `gap`](../lean/StableSSL/Anchors.lean) assume the relevant moment symmetries.
+
+For MSE, let $\mu_A$ be the selected mean and $L_A=\sum_i\|z_i-\mu_A\|_F^2/(VBD)$. Differentiating through the target gives, **on each batch**,
+
+$$
+\Delta=L_A-L_V=\frac{\|\mu_A-\mu_V\|_F^2}{BD},\qquad
+\|\nabla_z L_A\|^2-\|\nabla_z L_V\|^2
+=\frac{4\Delta}{BD}\left(\frac1G+\frac1V\right).
+$$
+
+> **Lean** · [`StableSSL.mse_anchor`](../lean/StableSSL/Common.lean) and [`StableSSL.Anchors.mse_slope`, `mse_gradient_energy`](../lean/StableSSL/Anchors.lean) per coordinate, before averaging over $B,D$.
+
+Uniformly sampling subsets on a fixed batch also gives exchangeability via random permutation. For single-anchor scores centered on their all-view mean, $b=-a/(V-1)$ since they sum to zero. Thus subset variance is $f=(V-G)/(G(V-1))$ times the single-anchor variance. Applying this to each centroid coordinate gives $\mathbb E_A\Delta=f L_V$. Since $\|\nabla_z L_V\|^2=4L_V/(VBD)$, the MSE gradient RMS ratio to all views is $\sqrt{1+(V/G+1)f}$ when $L_V>0$. These averages need not describe a fixed prefix of heterogeneous crops.
+
+**[Tested]** Run `python -m benchmarks.examples.anchor_selection` (CPU, float64, seed 42). On one Gaussian batch per setting, [the script](examples/anchor_selection.py) enumerates every subset of each tested size, comparing autograd on raw inputs to all views. At $V=8,G=2,B=128,D=256$, raw coherence gradient RMS grew by a factor of 1.508 for independent views and 1.310 with correlation 0.5 before normalization. MSE grew by 1.429 and its gradient RMS by 1.773 in both cases. For four views and two anchors the corresponding MSE factors were 1.333 and 1.414. These are component gradients before weighting or combining losses.
+
 ## 4. Four Reproduction Tiers
 
 | Tier | Purpose | Compute Budget | Command |

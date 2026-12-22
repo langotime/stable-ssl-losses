@@ -40,6 +40,10 @@ Read `SKILL.md` (and the relevant `docs/losses/` deep-dive page) before choosing
 - Keep reusable proofs in the optional `lean/` package and link by file and declaration name from existing pages. Avoid separate registries, coverage manifests and generated Python. Lean checks theorems over the reals, pytest checks numerical values and gradients, and benchmarks measure training outcomes.
 - Pin Lean and Mathlib together and commit `lake-manifest.json`. Import proof modules through `StableSSL.lean`. CI runs `lean-action` with `axiom-audit` enabled. No `sorry` or project axioms.
 
+### Benchmark anchors
+
+For new experiments with configurable anchors, explicitly set `loss_kwargs.n_global` to the number of global crops (`n_global_views` in text, `n_views` for all-global vision). Reserve `two-anchors` for ablations. Keep [crop counts and loss anchors](benchmarks/README.md#crop-generation-and-loss-anchors) separate. Preserve prior presets, archived configurations and public defaults.
+
 ### Practicality and minimalism
 
 - Synchronization means semantic consistency. A new Lean proof alone does not require a Python change.

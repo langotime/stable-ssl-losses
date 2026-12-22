@@ -11,10 +11,27 @@ import torch
 
 from benchmarks.common.artifacts import ensure_hf_file
 from benchmarks.common.runtime import assert_no_grad_accum_trap
+from benchmarks.run import _load_presets
 from benchmarks.text.evaluate import compute_csls_r10, evaluate_crossmodal_r10
 from benchmarks.text.model import HistoricalHalfRangeSIGRegLoss
 from benchmarks.text.train_and_eval import run_text_benchmark
-from losses import SIGRegLoss
+from losses import LOSS_REGISTRY, SIGRegLoss, build_loss
+
+
+def test_anchor_presets_preserve_replay() -> None:
+    presets = _load_presets()
+    supported = {name for name, cls in LOSS_REGISTRY.items() if hasattr(cls(), "n_global")}
+    for suite in ("text", "vision"):
+        matched = presets[suite]["global-anchors"]["runs"]
+        ablation = presets[suite]["two-anchors"]["runs"]
+        assert {run["kwargs"]["loss_name"] for run in matched} == supported
+        for full, pair in zip(matched, ablation, strict=True):
+            cfg = full["kwargs"]
+            loss = build_loss(cfg["loss_name"], **cfg["loss_kwargs"])
+            assert loss.n_global == cfg.get("n_global_views", cfg["n_views"])
+            assert pair["kwargs"] == {**cfg, "loss_kwargs": {**cfg["loss_kwargs"], "n_global": 2}}
+    old = presets["text"]["angular-mmd-vs-wristband"]["runs"][0]["kwargs"]
+    assert build_loss(old["loss_name"], **old.get("loss_kwargs", {})).n_global is None
 
 
 def test_core_losses_import_purity() -> None:
@@ -62,6 +79,7 @@ def test_historical_half_range_sigreg_exact_scale_relation() -> None:
 
 def test_text_smoke_and_crossmodal_eval() -> None:
     res = run_text_benchmark(loss_name="mmse_lw", smoke=True)
+    assert res["n_global_views"] is None  # Hash-tokenized smoke data skips cropping.
     assert "baseline_step0" in res
     assert "control_bow_tfidf" in res["baseline_step0"]
     assert "pure_text_eval" in res
@@ -91,6 +109,7 @@ def test_vision_smoke_and_safetensors_replay(tmp_path: Path) -> None:
 
     ckpt_dir = tmp_path / "ckpt"
     res = run_vision_benchmark(loss_name="shared_gaussianization", smoke=True, save_checkpoint_dir=ckpt_dir)
+    assert res["n_global_views"] == res["n_views"] == 4
     assert (ckpt_dir / "model.safetensors").is_file()
     assert "knn_cw_whitened_l12" in res["forensics"]
     assert "pre_ln_outliers_test" in res["forensics"]
