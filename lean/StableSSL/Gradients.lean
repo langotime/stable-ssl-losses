@@ -148,6 +148,121 @@ theorem softmax_slope (hv : 2 ≤ V) (hs : ∀ j, HasDerivAt (fun r => s r j) (h
   simp only [w, div_mul_eq_mul_div, ← sum_div]
   field_simp
 
+/-- Independent, temperature-scaled logits. Self is excluded in every dot product. -/
+def conditional (z : Fin V × Fin B → ℝ) (j : Fin V × Fin B) :=
+  weight a z j / positiveMass a z
+
+def negGrad (z : Fin V × Fin B → ℝ) (j : Fin V × Fin B) :=
+  weight a z j - if j ∈ positives a then conditional a z j else 0
+
+def imbGrad (z : Fin V × Fin B → ℝ) (j : Fin V × Fin B) :=
+  if j ∈ positives a then conditional a z j - 1 / (V - 1 : ℝ) else 0
+
+theorem split_slopes (hv : 2 ≤ V) (hs : ∀ j, HasDerivAt (fun r => s r j) (h j) t) :
+    HasDerivAt (fun r => -log (positiveMass a (s r)))
+      (∑ j ∈ univ.erase a, negGrad a (s t) j * h j) t ∧
+    HasDerivAt (fun r => imbalance a (s r))
+      (∑ j ∈ univ.erase a, imbGrad a (s t) j * h j) t := by
+  have hm := (mass_bounds a (s t) hv).1
+  have restrict (f : Fin V × Fin B → ℝ) :
+      (∑ j ∈ univ.erase a, (if j ∈ positives a then f j else 0) * h j) =
+        ∑ j ∈ positives a, f j * h j := by
+    simp only [ite_mul, zero_mul, ← sum_filter]
+    rw [show (univ.erase a).filter (fun j => j ∈ positives a) = positives a by
+      ext; simp [positives]]
+  have hn : HasDerivAt (fun r => -log (positiveMass a (s r)))
+      (∑ j ∈ univ.erase a, negGrad a (s t) j * h j) t := by
+    have dm : HasDerivAt (fun r => positiveMass a (s r))
+        (∑ j ∈ positives a, weight a (s t) j *
+          (h j - ∑ k ∈ univ.erase a, weight a (s t) k * h k)) t :=
+      HasDerivAt.fun_sum fun j _ => softmax_slope a hv hs j
+    convert (dm.log hm.ne').neg using 1
+    simp only [negGrad, sub_mul, sum_sub_distrib, restrict, conditional, div_mul_eq_mul_div,
+      ← sum_div, mul_sub, ← sum_mul]
+    unfold positiveMass at hm ⊢
+    field_simp
+    ring
+  refine ⟨hn, ?_⟩
+  have eq (r) : imbalance a (s r) = row a (s r) - log (V - 1 : ℝ) - -log (positiveMass a (s r)) := by
+    rw [row_excess_eq_kl a (s r) hv, split_kl a (s r) hv]; ring
+  simp_rw [eq]
+  convert ((row_slope a hv hs).sub_const (log (V - 1 : ℝ))).sub hn using 1
+  simp only [imbGrad, negGrad, sub_mul, sum_sub_distrib, restrict, weight, one_div, ← mul_sum]
+  ring
+
+variable (z : Fin V × Fin B → ℝ)
+
+theorem grad_split (j : Fin V × Fin B) :
+    negGrad a z j + imbGrad a z j = weight a z j -
+      if j ∈ positives a then 1 / (V - 1 : ℝ) else 0 := by
+  unfold negGrad imbGrad
+  split <;> ring
+
+theorem conflict (hv : 2 ≤ V) :
+    (∑ j ∈ univ.erase a, negGrad a z j * imbGrad a z j) =
+      -(1 - positiveMass a z) * (∑ j ∈ univ.erase a, imbGrad a z j ^ 2) := by
+  have hm := (mass_bounds a z hv).1
+  have hc : ∑ j ∈ univ.erase a, imbGrad a z j = 0 := by
+    have hv' : 1 < (V : ℝ) := by exact_mod_cast (show 1 < V by omega)
+    unfold imbGrad
+    rw [← sum_filter, show (univ.erase a).filter (fun j => j ∈ positives a) = positives a by
+      ext; simp [positives]]
+    simp only [sum_sub_distrib, conditional, ← sum_div, sum_const, positive_count,
+      nsmul_eq_mul, Nat.cast_sub (show 1 ≤ V by omega), Nat.cast_one]
+    unfold positiveMass at hm ⊢
+    field_simp
+    ring
+  have e (j) : negGrad a z j * imbGrad a z j =
+      -(1 - positiveMass a z) * (imbGrad a z j ^ 2 + 1 / (V - 1 : ℝ) * imbGrad a z j) := by
+    unfold negGrad imbGrad conditional
+    split
+    · field_simp
+      ring
+    · ring
+  simp only [e, ← mul_sum, sum_add_distrib, hc, mul_zero, add_zero]
+
+/-- Negate the two projections to obtain changes along the total descent direction. -/
+theorem descent (hv : 2 ≤ V) :
+    let A := negGrad a z
+    let C := imbGrad a z
+    let m := positiveMass a z
+    let bSq := ∑ j ∈ univ.erase a, C j ^ 2
+    (∑ j ∈ univ.erase a, A j * C j) ≤ 0 ∧
+    (∑ j ∈ univ.erase a, (A j + C j) * A j) =
+      (∑ j ∈ univ.erase a, A j ^ 2) - (1-m) * bSq ∧
+    (∑ j ∈ univ.erase a, (A j + C j) * C j) = m * bSq := by
+  dsimp only
+  simp only [add_mul, sum_add_distrib, mul_comm (imbGrad a z _) (negGrad a z _),
+    ← sq, conflict a z hv]
+  refine ⟨mul_nonpos_of_nonpos_of_nonneg (by linarith [(mass_bounds a z hv).2])
+    (sum_nonneg fun _ _ => sq_nonneg _), ?_, ?_⟩ <;> ring
+
+theorem batch_imbalance_descent (hv : 2 ≤ V)
+    (scores : Fin V × Fin B → Fin V × Fin B → ℝ) :
+    let A i := negGrad i (scores i)
+    let C i := imbGrad i (scores i)
+    let energy i := ∑ j ∈ univ.erase i, C i j ^ 2
+    (∑ i, ∑ j ∈ univ.erase i, (A i j + C i j) * C i j) / (∑ i, energy i) =
+      (∑ i, positiveMass i (scores i) * energy i) / (∑ i, energy i) := by
+  dsimp only
+  simp_rw [fun i => (descent i (scores i) hv).2.2]
+
+theorem norm_ratios {x y : ℝ} (hx : 0 < x) (hy : 0 < y) (d : ℝ) :
+    let ρ := y / x
+    let c := d / (x * y)
+    (x^2 + d) / x^2 = 1 + ρ*c ∧ (y^2 + d) / y^2 = 1 + c/ρ := by
+  dsimp only
+  constructor <;> field_simp
+
+theorem two_view_grad (i j : Fin 2 × Fin B) (scores : Fin 2 × Fin B → ℝ) :
+    imbGrad i scores j = 0 := by
+  obtain ⟨p, hp⟩ := card_eq_one.mp (positive_count i)
+  have hw : 0 < weight i scores p := div_pos (exp_pos _) (partition_pos i scores (by decide))
+  by_cases hj : j = p
+  · subst j
+    norm_num [imbGrad, conditional, positiveMass, hp, hw.ne']
+  · simp [imbGrad, hp, hj]
+
 end InfoNCE
 
 namespace Covariance

@@ -596,14 +596,83 @@ def test_infonce_matches_independent_reference(v: int) -> None:
     views = _make_views(v=v, b=b, d=8, seed=41)
     criterion = InfoNCELoss(temperature=tau)
     z = F.normalize(views, dim=-1, eps=1e-6)
-    rows = []
+    rows, divergences, penalties, imbalances = [], [], [], []
     for i, j in product(range(v), range(b)):
         logits = (z @ z[i, j]) / tau
-        candidates = torch.stack([logits[k, obj] for k, obj in product(range(v), range(b)) if (k, obj) != (i, j)])
+        indices = [(k, obj) for k, obj in product(range(v), range(b)) if (k, obj) != (i, j)]
+        candidates = torch.stack([logits[k, obj] for k, obj in indices])
         positives = torch.stack([logits[k, j] for k in range(v) if k != i])
         rows.append(candidates.logsumexp(0) - positives.mean())
-    _check_value_and_grad(criterion(views), torch.stack(rows).mean(), views)
+        target = torch.tensor([obj == j for _, obj in indices], dtype=torch.float64) / (v - 1)
+        log_probs = candidates.detach().double().log_softmax(0)
+        divergences.append(F.kl_div(log_probs, target, reduction="sum"))
+        weights = log_probs[target > 0].exp()
+        mass = weights.sum()
+        penalties.append(-mass.log())
+        imbalances.append(F.kl_div((weights / mass).log(), target[target > 0], reduction="sum"))
+    loss, metrics = criterion(views, return_metrics=True)
+    _check_value_and_grad(loss, torch.stack(rows).mean(), views)
+    for name, values in (
+        ("excess_loss", divergences),
+        ("negative_penalty", penalties),
+        ("positive_imbalance", imbalances),
+    ):
+        assert not metrics[name].requires_grad
+        torch.testing.assert_close(metrics[name], torch.stack(values).mean().float())
+    if v == 2:
+        assert metrics["positive_imbalance"] == 0
     assert criterion(torch.zeros_like(views)).item() == pytest.approx(math.log(v * b - 1))
+
+
+@pytest.mark.parametrize("v", [2, 3, 4])
+def test_infonce_logit_grad_metrics(v: int) -> None:
+    b, tau = 2, 0.2
+    views = _make_views(v=v, b=b, d=8, seed=51)
+    if v == 4:
+        # Two identical pairs per object. A strong positive crowds out the two others.
+        views = torch.eye(4).view(2, b, 4).repeat_interleave(2, 0).requires_grad_()
+    criterion = InfoNCELoss(temperature=tau)
+    loss, metrics = criterion(views, return_metrics=True, logit_grad_metrics=True)
+    reference, ordinary = criterion(views, return_metrics=True)
+    _check_value_and_grad(loss, reference, views)
+    assert not any(name.startswith("logit_") for name in ordinary)
+
+    # Independent coordinates, including both orders of each pair but excluding self.
+    z = F.normalize(views.detach().double(), dim=-1).flatten(0, 1)
+    other = ~torch.eye(v * b, dtype=torch.bool)
+    logits = ((z @ z.T)[other].view(v * b, -1) / tau).requires_grad_()
+    labels = torch.arange(b).repeat(v)
+    pos = (labels[:, None] == labels)[other].view_as(logits)
+    w = logits.softmax(1)[pos].view(v * b, v - 1)
+    mass = w.sum(1)
+    penalty = -mass.log().mean()
+    imbalance = -((v - 1) * w / mass[:, None]).log().mean()
+    a, b_grad, g = [
+        torch.autograd.grad(t, logits, retain_graph=True)[0].flatten()
+        for t in (penalty, imbalance, -w.log().mean())
+    ]
+    torch.testing.assert_close(a + b_grad, g)
+    if v == 2:
+        b_grad = torch.zeros_like(b_grad)  # The conditional distribution is a point mass.
+    expected = {
+        "logit_neg_norm": a.norm(),
+        "logit_imb_norm": b_grad.norm(),
+        "logit_grad_ratio": b_grad.norm() / a.norm(),
+        "logit_grad_cos": a.dot(b_grad) / (a.norm() * b_grad.norm()),
+        "logit_neg_descent": g.dot(a) / a.dot(a),
+        "logit_imb_descent": g.dot(b_grad) / b_grad.dot(b_grad),
+    }
+    for key, value in expected.items():
+        assert not metrics[key].requires_grad
+        torch.testing.assert_close(metrics[key], value.float(), equal_nan=True)
+    if v == 4:
+        assert metrics["logit_neg_descent"] < 0
+
+        # Four equal negatives per row. Their probabilities survive float32, their squares do not.
+        _, cold = InfoNCELoss(temperature=0.015)(views, return_metrics=True, logit_grad_metrics=True)
+        assert cold["logit_neg_norm"] > 0
+        assert cold["logit_grad_cos"].item() == pytest.approx(-math.sqrt(8 / 15))
+        assert torch.isfinite(cold["logit_neg_descent"])
 
 
 def test_shared_gaussianization_reproducible_with_generators() -> None:
