@@ -3,7 +3,10 @@ module
 public import StableSSL.InfoNCE
 public import StableSSL.LogCoupling
 public import StableSSL.Covariance
+public import StableSSL.SIGReg
 public import Mathlib.Analysis.SpecialFunctions.ExpDeriv
+public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
+import Mathlib.Analysis.Calculus.MeanValue
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
@@ -278,4 +281,352 @@ theorem no_signal_slope (hn : ∀ i j, HasDerivAt (fun a => N a i j) (P i j) t)
   · simpa [he] using snr_slope hn ht hN hT
 
 end Covariance
+
+namespace SIGReg
+
+private theorem cos_scale_deriv (x : ℝ) (t a : ℝ) :
+    HasDerivAt (fun s : ℝ => cos (t * (s * x))) (-(t * x * sin (t * (a * x)))) a := by
+  have hlin : HasDerivAt (fun s : ℝ => t * (s * x)) (t * x) a := by
+    simpa [mul_assoc] using ((hasDerivAt_id' a).mul_const x).const_mul t
+  convert hlin.cos using 1
+  ring
+
+private theorem sin_scale_deriv (x : ℝ) (t a : ℝ) :
+    HasDerivAt (fun s : ℝ => sin (t * (s * x))) (t * x * cos (t * (a * x))) a := by
+  have hlin : HasDerivAt (fun s : ℝ => t * (s * x)) (t * x) a := by
+    simpa [mul_assoc] using ((hasDerivAt_id' a).mul_const x).const_mul t
+  convert hlin.sin using 1
+  ring
+
+theorem re_slope (x : Fin B → ℝ) (t a : ℝ) :
+    HasDerivAt (fun s : ℝ => re (s • x) t)
+      (-(t * ∑ i, x i * sin (t * (a * x i))) / B) a := by
+  have hsum := HasDerivAt.fun_sum fun i (_ : i ∈ univ) => cos_scale_deriv (x i) t a
+  unfold re
+  convert hsum.div_const (B : ℝ) using 1
+  simp only [sum_neg_distrib, mul_assoc, ← mul_sum]
+
+theorem im_slope (x : Fin B → ℝ) (t a : ℝ) :
+    HasDerivAt (fun s : ℝ => im (s • x) t)
+      ((t * ∑ i, x i * cos (t * (a * x i))) / B) a := by
+  have hsum := HasDerivAt.fun_sum fun i (_ : i ∈ univ) => sin_scale_deriv (x i) t a
+  unfold im
+  convert hsum.div_const (B : ℝ) using 1
+  simp only [mul_assoc, ← mul_sum]
+
+def pluginDeriv (x : Fin B → ℝ) (t a : ℝ) : ℝ :=
+  B * (2 * (re (a • x) t - phi t) * (-(t * ∑ i, x i * sin (t * (a * x i))) / B) +
+    2 * im (a • x) t * ((t * ∑ i, x i * cos (t * (a * x i))) / B)) * phi t
+
+def rawDeriv (x : Fin B → ℝ) (t a : ℝ) : ℝ :=
+  ((B * (2 * re (a • x) t * (-(t * ∑ i, x i * sin (t * (a * x i))) / B) +
+      2 * im (a • x) t * ((t * ∑ i, x i * cos (t * (a * x i))) / B)) / (B - 1 : ℝ)) -
+    2 * (-(t * ∑ i, x i * sin (t * (a * x i))) / B) * phi t) * phi t
+
+theorem plugin_hasDerivAt (x : Fin B → ℝ) (t a : ℝ) :
+    HasDerivAt (fun s : ℝ => plugin (s • x) t) (pluginDeriv x t a) a := by
+  have hre := re_slope x t a
+  have him := im_slope x t a
+  have h1 := ((hre.sub_const (phi t)).fun_pow 2)
+  have h2 := him.fun_pow 2
+  unfold plugin
+  convert ((h1.fun_add h2).const_mul (B : ℝ)).mul_const (phi t) using 1
+  unfold pluginDeriv
+  norm_num
+
+theorem raw_hasDerivAt (x : Fin B → ℝ) (t a : ℝ) :
+    HasDerivAt (fun s : ℝ => raw (s • x) t) (rawDeriv x t a) a := by
+  have hre := re_slope x t a
+  have him := im_slope x t a
+  have hu2 : HasDerivAt (fun s : ℝ => u2 (s • x) t)
+      (B * (2 * re (a • x) t * (-(t * ∑ i, x i * sin (t * (a * x i))) / B) +
+        2 * im (a • x) t * ((t * ∑ i, x i * cos (t * (a * x i))) / B)) / (B - 1 : ℝ)) a := by
+    have hsq := (hre.fun_pow 2).fun_add (him.fun_pow 2)
+    unfold u2
+    convert ((hsq.const_mul (B : ℝ)).sub_const 1).div_const (B - 1 : ℝ) using 1
+    norm_num
+  have hlin := (hre.const_mul 2).mul_const (phi t)
+  unfold raw rawDeriv
+  exact ((hu2.fun_sub hlin).add_const (phi t ^ 2)).mul_const (phi t)
+
+/-- Both Epps–Pulley integrands are stationary at the origin along every scaling ray. -/
+theorem zero_slope (x : Fin B → ℝ) (t : ℝ) :
+    HasDerivAt (fun a : ℝ => plugin (a • x) t) 0 0 ∧
+    HasDerivAt (fun a : ℝ => raw (a • x) t) 0 0 := by
+  constructor
+  · convert plugin_hasDerivAt x t 0 using 1
+    simp [pluginDeriv, im]
+  · convert raw_hasDerivAt x t 0 using 1
+    simp [rawDeriv, im]
+
+/-- Even at a nonzero constant collapse c, every centered dispersion perturbation
+has zero first-order Epps–Pulley derivative. -/
+theorem const_dispersion_slope (c : ℝ) {δ : Fin B → ℝ} (hδ : ∑ i, δ i = 0) (t : ℝ) :
+    HasDerivAt (fun a : ℝ => plugin (fun i => c + a * δ i) t) 0 0 ∧
+    HasDerivAt (fun a : ℝ => raw (fun i => c + a * δ i) t) 0 0 := by
+  have hlin (i : Fin B) : HasDerivAt (fun a : ℝ => t * (c + a * δ i)) (t * δ i) 0 := by
+    simpa [mul_assoc] using (((hasDerivAt_id' (0 : ℝ)).mul_const (δ i)).const_add c).const_mul t
+  have hre : HasDerivAt (fun a : ℝ => re (fun i => c + a * δ i) t) 0 0 := by
+    have hs := HasDerivAt.fun_sum fun i (_ : i ∈ univ) => (hlin i).cos
+    unfold re
+    convert hs.div_const (B : ℝ) using 1
+    have hfactor : (∑ i, -sin (t * (c + 0 * δ i)) * (t * δ i)) =
+        -(sin (t * c) * t) * ∑ i, δ i := by
+      simp only [zero_mul, add_zero, mul_sum]
+      refine sum_congr rfl fun i _ => ?_
+      ring
+    rw [hfactor, hδ, mul_zero, zero_div]
+  have him : HasDerivAt (fun a : ℝ => im (fun i => c + a * δ i) t) 0 0 := by
+    have hs := HasDerivAt.fun_sum fun i (_ : i ∈ univ) => (hlin i).sin
+    unfold im
+    convert hs.div_const (B : ℝ) using 1
+    have hfactor : (∑ i, cos (t * (c + 0 * δ i)) * (t * δ i)) =
+        (cos (t * c) * t) * ∑ i, δ i := by
+      simp only [zero_mul, add_zero, mul_sum]
+      refine sum_congr rfl fun i _ => ?_
+      ring
+    rw [hfactor, hδ, mul_zero, zero_div]
+  constructor
+  · have hp := ((((hre.sub_const (phi t)).fun_pow 2).fun_add (him.fun_pow 2)).const_mul (B : ℝ)).mul_const (phi t)
+    unfold plugin
+    simpa using hp
+  · have hu2 := ((((hre.fun_pow 2).fun_add (him.fun_pow 2)).const_mul (B : ℝ)).sub_const 1).div_const (B - 1 : ℝ)
+    have hr := (((hu2.fun_sub ((hre.const_mul 2).mul_const (phi t))).add_const (phi t ^ 2)).mul_const (phi t))
+    unfold raw u2
+    simpa using hr
+
+/-- Exact second derivative of the plug-in Epps–Pulley integrand at zero:
+mean offset curves upward, while dispersion curves downward. -/
+theorem plugin_second_deriv (hb : 0 < B) (x : Fin B → ℝ) (t : ℝ) :
+    let μ := (∑ i, x i) / B
+    let v := (∑ i, (x i - μ) ^ 2) / B
+    HasDerivAt (pluginDeriv x t)
+      (2 * B * t ^ 2 * phi t * (phi t * μ ^ 2 - (1 - phi t) * v)) 0 := by
+  intro μ v
+  have hB : (B : ℝ) ≠ 0 := by positivity
+  have hre0 : re ((0 : ℝ) • x) t = 1 := by
+    simp [re, sum_const, card_univ, Fintype.card_fin, hB]
+  have him0 : im ((0 : ℝ) • x) t = 0 := by simp [im]
+  have hre_d0 : HasDerivAt (fun s : ℝ => re (s • x) t) 0 0 := by
+    simpa using re_slope x t 0
+  have him_d0 : HasDerivAt (fun s : ℝ => im (s • x) t) (t * μ) 0 := by
+    convert im_slope x t 0 using 1
+    simp [μ, mul_div_assoc]
+  have hre_dd0 :
+      HasDerivAt (fun a : ℝ => -(t * ∑ i, x i * sin (t * (a * x i))) / B)
+        (-(t ^ 2 * ((∑ i, x i ^ 2) / B))) 0 := by
+    have hsum := HasDerivAt.fun_sum fun i (_ : i ∈ univ) =>
+      (sin_scale_deriv (x i) t 0).const_mul (x i)
+    convert ((hsum.const_mul t).neg).div_const (B : ℝ) using 1
+    simp only [zero_mul, mul_zero, cos_zero, mul_one]
+    have hsq : (∑ i, x i * (t * x i)) = t * ∑ i, x i ^ 2 := by
+      rw [mul_sum]
+      refine sum_congr rfl fun i _ => ?_
+      ring
+    rw [hsq]
+    ring
+  have him_dd0 :
+      HasDerivAt (fun a : ℝ => (t * ∑ i, x i * cos (t * (a * x i))) / B) 0 0 := by
+    have hsum := HasDerivAt.fun_sum fun i (_ : i ∈ univ) =>
+      (cos_scale_deriv (x i) t 0).const_mul (x i)
+    convert (hsum.const_mul t).div_const (B : ℝ) using 1
+    simp
+  have hterm1 := ((hre_d0.sub_const (phi t)).const_mul 2).fun_mul hre_dd0
+  have hterm2 := (him_d0.const_mul 2).fun_mul him_dd0
+  have hcomb := ((hterm1.fun_add hterm2).const_mul (B : ℝ)).mul_const (phi t)
+  have henergy : (∑ i, x i ^ 2) / B = v + μ ^ 2 := by
+    simpa [v, μ] using mse_anchor x 0 hb
+  have hre_val : -(t * ∑ i, x i * sin (t * ((0 : ℝ) * x i))) / B = 0 := by simp
+  have him_val : (t * ∑ i, x i * cos (t * ((0 : ℝ) * x i))) / B = t * μ := by
+    simp [μ, mul_div_assoc]
+  unfold pluginDeriv
+  convert hcomb using 1
+  rw [hre0, him0, hre_val, him_val, henergy]
+  ring
+
+/-- Exact second derivative of the off-diagonal U-statistic integrand at zero. -/
+theorem raw_second_deriv (hb : 2 ≤ B) (x : Fin B → ℝ) (t : ℝ) :
+    let μ := (∑ i, x i) / B
+    let v := (∑ i, (x i - μ) ^ 2) / B
+    HasDerivAt (rawDeriv x t)
+      (2 * t ^ 2 * phi t * (phi t * μ ^ 2 - ((B : ℝ) / (B - 1 : ℝ) - phi t) * v)) 0 := by
+  intro μ v
+  have hb0 : 0 < B := by omega
+  have hB : (B : ℝ) ≠ 0 := by positivity
+  have hB1 : (B - 1 : ℝ) ≠ 0 := by
+    have : (1 : ℝ) < B := by exact_mod_cast (show 1 < B by omega)
+    linarith
+  have hre0 : re ((0 : ℝ) • x) t = 1 := by
+    simp [re, sum_const, card_univ, Fintype.card_fin, hB]
+  have him0 : im ((0 : ℝ) • x) t = 0 := by simp [im]
+  have hre_d0 : HasDerivAt (fun s : ℝ => re (s • x) t) 0 0 := by
+    simpa using re_slope x t 0
+  have him_d0 : HasDerivAt (fun s : ℝ => im (s • x) t) (t * μ) 0 := by
+    convert im_slope x t 0 using 1
+    simp [μ, mul_div_assoc]
+  have hre_dd0 :
+      HasDerivAt (fun a : ℝ => -(t * ∑ i, x i * sin (t * (a * x i))) / B)
+        (-(t ^ 2 * ((∑ i, x i ^ 2) / B))) 0 := by
+    have hsum := HasDerivAt.fun_sum fun i (_ : i ∈ univ) =>
+      (sin_scale_deriv (x i) t 0).const_mul (x i)
+    convert ((hsum.const_mul t).neg).div_const (B : ℝ) using 1
+    simp only [zero_mul, mul_zero, cos_zero, mul_one]
+    have hsq : (∑ i, x i * (t * x i)) = t * ∑ i, x i ^ 2 := by
+      rw [mul_sum]
+      refine sum_congr rfl fun i _ => ?_
+      ring
+    rw [hsq]
+    ring
+  have him_dd0 :
+      HasDerivAt (fun a : ℝ => (t * ∑ i, x i * cos (t * (a * x i))) / B) 0 0 := by
+    have hsum := HasDerivAt.fun_sum fun i (_ : i ∈ univ) =>
+      (cos_scale_deriv (x i) t 0).const_mul (x i)
+    convert (hsum.const_mul t).div_const (B : ℝ) using 1
+    simp
+  have hterm1 := (hre_d0.const_mul 2).fun_mul hre_dd0
+  have hterm2 := (him_d0.const_mul 2).fun_mul him_dd0
+  have hu2 := ((hterm1.fun_add hterm2).const_mul (B : ℝ)).div_const (B - 1 : ℝ)
+  have hlin := (hre_dd0.const_mul 2).mul_const (phi t)
+  have hcomb := (hu2.fun_sub hlin).mul_const (phi t)
+  have henergy : (∑ i, x i ^ 2) / B = v + μ ^ 2 := by
+    simpa [v, μ] using mse_anchor x 0 hb0
+  have hre_val : -(t * ∑ i, x i * sin (t * ((0 : ℝ) * x i))) / B = 0 := by simp
+  have him_val : (t * ∑ i, x i * cos (t * ((0 : ℝ) * x i))) / B = t * μ := by
+    simp [μ, mul_div_assoc]
+  unfold rawDeriv
+  convert hcomb using 1
+  rw [hre0, him0, hre_val, him_val, henergy]
+  field_simp [hB1]
+  ring
+
+private theorem strict_local_min_zero {f f' : ℝ → ℝ} {d2 : ℝ}
+    (hf : ∀ a, HasDerivAt f (f' a) a) (h0 : f' 0 = 0)
+    (hd2 : HasDerivAt f' d2 0) (hpos : 0 < d2) :
+    ∃ ε > 0, ∀ a, a ≠ 0 → |a| < ε → f 0 < f a := by
+  have hslope := hd2.tendsto_slope_zero
+  rw [h0] at hslope
+  have hev : ∀ᶠ a in nhdsWithin (0 : ℝ) {(0 : ℝ)}ᶜ, 0 < a⁻¹ * f' a := by
+    filter_upwards [hslope.eventually (lt_mem_nhds hpos)] with a ha
+    simpa [smul_eq_mul, sub_zero] using ha
+  rcases Metric.mem_nhdsWithin_iff.mp hev with ⟨ε, hε, hmem⟩
+  refine ⟨ε, hε, fun a hne habs => ?_⟩
+  have hsign (c : ℝ) (hcne : c ≠ 0) (hcabs : |c| < ε) : 0 < c⁻¹ * f' c := by
+    apply hmem
+    refine ⟨?_, hcne⟩
+    simpa [Metric.mem_ball, Real.dist_eq] using hcabs
+  rcases lt_or_gt_of_ne hne with hneg | hgt
+  · have hcont : ContinuousOn f (Set.Icc a 0) :=
+      fun x _ => (hf x).continuousAt.continuousWithinAt
+    have hdiff : ∀ x ∈ Set.Ioo a 0, HasDerivAt f (f' x) x := fun x _ => hf x
+    rcases exists_hasDerivAt_eq_slope f f' hneg hcont hdiff with ⟨c, ⟨hac, hc0⟩, hslope_c⟩
+    have hcabs : |c| < ε := by
+      rw [abs_of_neg hc0]
+      rw [abs_of_neg hneg] at habs
+      linarith
+    have hcs := hsign c hc0.ne hcabs
+    have hfc : f' c < 0 := by
+      have hcinv : c⁻¹ < 0 := inv_lt_zero.mpr hc0
+      nlinarith
+    have hden : 0 < 0 - a := by linarith
+    have hdiff_eq : f 0 - f a = f' c * (0 - a) := by
+      rw [hslope_c, div_mul_cancel₀ _ hden.ne']
+    nlinarith
+  · have hcont : ContinuousOn f (Set.Icc 0 a) :=
+      fun x _ => (hf x).continuousAt.continuousWithinAt
+    have hdiff : ∀ x ∈ Set.Ioo 0 a, HasDerivAt f (f' x) x := fun x _ => hf x
+    rcases exists_hasDerivAt_eq_slope f f' hgt hcont hdiff with ⟨c, ⟨h0c, hca⟩, hslope_c⟩
+    have hcabs : |c| < ε := by
+      rw [abs_of_pos h0c]
+      rw [abs_of_pos hgt] at habs
+      linarith
+    have hcs := hsign c h0c.ne' hcabs
+    have hfc : 0 < f' c := pos_of_mul_pos_right hcs (inv_nonneg.mpr h0c.le)
+    have hden : 0 < a - 0 := by linarith
+    have hdiff_eq : f a - f 0 = f' c * (a - 0) := by
+      rw [hslope_c, div_mul_cancel₀ _ hden.ne']
+    nlinarith
+
+private theorem full_hasDerivAt {F F' : ℝ → ℝ → ℝ} {h : ℝ} {n : ℕ} {a : ℝ}
+    (hd : ∀ t, HasDerivAt (fun s => F s t) (F' a t) a) :
+    HasDerivAt (fun s => full (F s) h n) (full (F' a) h n) a := by
+  unfold full
+  have hsum :
+      HasDerivAt (fun s => ∑ k ∈ Ico 1 n, (F s (-((k : ℝ) * h)) + F s ((k : ℝ) * h)))
+        (∑ k ∈ Ico 1 n, (F' a (-((k : ℝ) * h)) + F' a ((k : ℝ) * h))) a :=
+    HasDerivAt.fun_sum (u := Ico 1 n) fun k _ => (hd (-((k : ℝ) * h))).fun_add (hd ((k : ℝ) * h))
+  exact ((((hd (-(n * h))).fun_add (hd (n * h))).div_const 2).fun_add (hd 0) |>.fun_add hsum).const_mul h
+
+/-- Full SIGReg objective along the scaling ray a ↦ a • Z, with base invariance
+cost c_inv = L_inv(Z) and symmetric trapezoid quadrature over [-n*h, n*h]. -/
+def rayLoss {M : ℕ} (Z : Fin V → Matrix (Fin B) (Fin D) ℝ) (W : Fin M → Fin D → ℝ)
+    (h : ℝ) (n : ℕ) (c_inv l a : ℝ) : ℝ :=
+  (1 - l) * c_inv * a ^ 2 +
+    l * ((∑ v, (∑ m, full (plugin (a • (Z v *ᵥ W m))) h n) / M) / V)
+
+/-- Exact second derivative of rayLoss at a = 0. When positive, zero is a strict
+local minimum along the scaling ray a ↦ a • Z. -/
+def rayCurvature {M : ℕ} (Z : Fin V → Matrix (Fin B) (Fin D) ℝ) (W : Fin M → Fin D → ℝ)
+    (h : ℝ) (n : ℕ) (c_inv l : ℝ) : ℝ :=
+  2 * (1 - l) * c_inv +
+    l * ((∑ v, (∑ m, full (fun t =>
+      let x := Z v *ᵥ W m
+      let μ := (∑ i, x i) / B
+      let vx := (∑ i, (x i - μ) ^ 2) / B
+      2 * B * t ^ 2 * phi t * (phi t * μ ^ 2 - (1 - phi t) * vx)) h n) / M) / V)
+
+/-- Whenever the quadratic invariance curvature exceeds SIGReg's negative dispersion
+curvature at zero, the origin is a strict local minimum along the scaling ray. -/
+theorem zero_local_min {M : ℕ} (hb : 0 < B)
+    (Z : Fin V → Matrix (Fin B) (Fin D) ℝ) (W : Fin M → Fin D → ℝ)
+    (h : ℝ) (n : ℕ) (c_inv l : ℝ)
+    (hcurv : 0 < rayCurvature Z W h n c_inv l) :
+    ∃ ε > 0, ∀ a, a ≠ 0 → |a| < ε →
+      rayLoss Z W h n c_inv l 0 < rayLoss Z W h n c_inv l a := by
+  let f' (a : ℝ) :=
+    2 * (1 - l) * c_inv * a +
+      l * ((∑ v, (∑ m, full (fun t => pluginDeriv (Z v *ᵥ W m) t a) h n) / M) / V)
+  have hf (a : ℝ) : HasDerivAt (rayLoss Z W h n c_inv l) (f' a) a := by
+    have hinv : HasDerivAt (fun s : ℝ => (1 - l) * c_inv * s ^ 2)
+        (2 * (1 - l) * c_inv * a) a := by
+      convert ((hasDerivAt_id' a).fun_pow 2).const_mul ((1 - l) * c_inv) using 1
+      norm_num
+      ring
+    have hreg : HasDerivAt
+        (fun s : ℝ => l * ((∑ v, (∑ m, full (plugin (s • (Z v *ᵥ W m))) h n) / M) / V))
+        (l * ((∑ v, (∑ m, full (fun t => pluginDeriv (Z v *ᵥ W m) t a) h n) / M) / V)) a := by
+      refine ((((HasDerivAt.fun_sum fun v _ =>
+        (HasDerivAt.fun_sum fun m _ =>
+          full_hasDerivAt (F := fun s t => plugin (s • (Z v *ᵥ W m)) t)
+            (F' := fun s t => pluginDeriv (Z v *ᵥ W m) t s)
+            (fun t => plugin_hasDerivAt (Z v *ᵥ W m) t a)).div_const (M : ℝ)).div_const (V : ℝ))).const_mul l)
+    exact hinv.fun_add hreg
+  have h0 : f' 0 = 0 := by
+    have hpd (x : Fin B → ℝ) (t : ℝ) : pluginDeriv x t 0 = 0 := by
+      simp [pluginDeriv, im]
+    simp [f', full, hpd]
+  have hd2 : HasDerivAt f' (rayCurvature Z W h n c_inv l) 0 := by
+    have hinv : HasDerivAt (fun a : ℝ => 2 * (1 - l) * c_inv * a)
+        (2 * (1 - l) * c_inv) 0 := by
+      simpa using (hasDerivAt_id' (0 : ℝ)).const_mul (2 * (1 - l) * c_inv)
+    have hreg : HasDerivAt
+        (fun a : ℝ => l * ((∑ v, (∑ m, full (fun t => pluginDeriv (Z v *ᵥ W m) t a) h n) / M) / V))
+        (l * ((∑ v, (∑ m, full (fun t =>
+          let x := Z v *ᵥ W m
+          let μ := (∑ i, x i) / B
+          let vx := (∑ i, (x i - μ) ^ 2) / B
+          2 * B * t ^ 2 * phi t * (phi t * μ ^ 2 - (1 - phi t) * vx)) h n) / M) / V)) 0 := by
+      refine ((((HasDerivAt.fun_sum (u := univ) fun v _ =>
+        (HasDerivAt.fun_sum (u := univ) fun m _ =>
+          full_hasDerivAt (h := h) (n := n)
+            (F := fun s t => pluginDeriv (Z v *ᵥ W m) t s)
+            (F' := fun _ t =>
+              let x := Z v *ᵥ W m
+              let μ := (∑ i, x i) / B
+              let vx := (∑ i, (x i - μ) ^ 2) / B
+              2 * B * t ^ 2 * phi t * (phi t * μ ^ 2 - (1 - phi t) * vx))
+            (fun t => plugin_second_deriv hb (Z v *ᵥ W m) t)).div_const (M : ℝ)).div_const (V : ℝ))).const_mul l)
+    exact hinv.fun_add hreg
+  exact strict_local_min_zero hf h0 hd2 hcurv
+
+end SIGReg
 end StableSSL

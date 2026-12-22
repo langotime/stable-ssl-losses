@@ -58,7 +58,7 @@ The $\sqrt D$ scaling [sets the directional second moment](spherical-log-swd.md#
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
 - Dropping the batch-size multiplier $B$ and debiasing the $O(1/B)$ diagonal **eliminated batch-size `λ` drift**.
-- Projecting onto $\sqrt{D}\,S^{D-1}$ + log-coupling **eliminated additive `λ` and radial collapse**, gaining **`+16.81 pp`** (`B=128`) and **`+18.21 pp`** (`B=32`) over Euclidean `log-SIGReg` on warm-start `BN` text as a pure 1-factor ablation.
+- **Projecting onto $\sqrt{D}\,S^{D-1}$ + log-coupling eliminated additive `λ` and radial collapse**, gaining **`+16.81 pp`** (`B=128`) and **`+18.21 pp`** (`B=32`) over Euclidean `log-SIGReg` on warm-start `BN` text as a pure 1-factor ablation. Above the $\delta = 10^{-6}$ normalization floor, fixing $\|x\| = \sqrt{D}$ keeps batches out of [Euclidean `SIGReg`'s quadratic zero-norm basin](sigreg.md#near-zero-collapse-basin); however, the underlying Epps–Pulley integrand still has vanishing first derivative at zero ([`StableSSL.SIGReg.zero_slope`](../../lean/StableSSL/Gradients.lean)) below $\delta$ and $O(|x_i - x_j|)$ repulsion on close pairs (compounded late in training by per-view zero-clamping).
 
 ---
 

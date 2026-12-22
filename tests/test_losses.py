@@ -577,3 +577,98 @@ def test_shared_gaussianization_reproducible_with_generators() -> None:
         slice_generator=torch.Generator().manual_seed(202),
     )
     assert torch.allclose(l1, l2, atol=1e-7)
+
+
+def test_sigreg_zero_stationarity_and_local_minimum() -> None:
+    # 1. Exact stationarity at Z = 0 and along centered dispersion at any constant c != 0.
+    zeros = torch.zeros(2, 16, 8, requires_grad=True)
+    crit = SIGRegLoss(lamb=0.02, num_slices=32)
+    loss0 = crit(zeros, generator=torch.Generator().manual_seed(7))
+    grad0 = torch.autograd.grad(loss0, zeros)[0]
+    torch.testing.assert_close(grad0, torch.zeros_like(grad0), atol=0.0, rtol=0.0)
+
+    c = torch.full((2, 16, 8), 0.5)
+    delta = torch.randn(2, 16, 8, generator=torch.Generator().manual_seed(8))
+    delta = delta - delta.mean(dim=1, keepdim=True)
+    a_disp = torch.tensor(0.0, requires_grad=True)
+    loss_c = crit(c + a_disp * delta, generator=torch.Generator().manual_seed(7))
+    assert abs(torch.autograd.grad(loss_c, a_disp)[0].item()) < 1e-6
+
+    # 2. Exact second-order curvature at a = 0: small B & unaligned views turn 0 into a local min,
+    #    whereas larger lamb*B turns 0 into a saddle that pushes norms outward.
+    g = torch.Generator().manual_seed(12)
+    z_unaligned = torch.randn(4, 16, 16, generator=g)
+    z_unaligned = z_unaligned - z_unaligned.mean(dim=1, keepdim=True)
+
+    crit_trap = SIGRegLoss(lamb=0.02, num_slices=64, n_global=2)
+    a_small = torch.tensor(1e-2, requires_grad=True)
+    l_at_0 = crit_trap(torch.zeros_like(z_unaligned), generator=torch.Generator().manual_seed(5))
+    l_at_a = crit_trap(a_small * z_unaligned, generator=torch.Generator().manual_seed(5))
+    slope_trap = torch.autograd.grad(l_at_a, a_small)[0].item()
+    assert l_at_a.item() > l_at_0.item()
+    assert slope_trap > 0.0  # Gradient pushes a -> 0 (attracting zero-norm basin).
+
+    # Exact analytical curvature formula matches (L(a) - L(0)) / a^2 for small a.
+    dirs = F.normalize(torch.randn(16, 64, generator=torch.Generator().manual_seed(5)), dim=0)
+    t = torch.linspace(0.0, 3.0, 17)
+    phi = torch.exp(-0.5 * t.square())
+    step = 3.0 / 16.0
+    w_full = torch.full_like(t, 2.0 * step)
+    w_full[0] *= 0.5
+    w_full[-1] *= 0.5
+    proj = z_unaligned @ dirs  # (V, B, M)
+    mu = proj.mean(dim=1)
+    vx = (proj - mu.unsqueeze(1)).square().mean(dim=1)
+    c_mean = (t.square() * phi.square() * w_full).sum()
+    c_var = (t.square() * (1.0 - phi) * phi * w_full).sum()
+    c_inv = (z_unaligned - z_unaligned[:2].mean(dim=0, keepdim=True)).square().mean()
+    expected_quad = (1.0 - 0.02) * c_inv + 0.02 * 16.0 * (c_mean * mu.square().mean() - c_var * vx.mean())
+    assert expected_quad.item() > 0.0
+    assert (l_at_a.item() - l_at_0.item()) / (1e-2**2) == pytest.approx(expected_quad.item(), rel=1e-2)
+
+    # Stronger lamb*B flips curvature negative so a = 0 repels along the ray.
+    crit_escape = SIGRegLoss(lamb=0.25, num_slices=64, n_global=2)
+    a_esc = torch.tensor(1e-2, requires_grad=True)
+    l0_esc = crit_escape(torch.zeros_like(z_unaligned), generator=torch.Generator().manual_seed(5))
+    la_esc = crit_escape(a_esc * z_unaligned, generator=torch.Generator().manual_seed(5))
+    assert la_esc.item() < l0_esc.item()
+    assert torch.autograd.grad(la_esc, a_esc)[0].item() < 0.0
+
+
+def test_swd_linear_escape_from_zero_vs_mse() -> None:
+    # SWD^2(a * X) = c0 - 2*a*c1 + a^2*c2 for a >= 0 with strictly positive c1.
+    g = torch.Generator().manual_seed(19)
+    views = torch.randn(4, 16, 12, generator=g)
+    dirs = F.normalize(torch.randn(12, 32, generator=torch.Generator().manual_seed(23)), dim=0)
+    q = torch.tensor([NormalDist().inv_cdf(i / 17) for i in range(1, 17)], dtype=torch.float32)
+    y = (views @ dirs).sort(dim=1).values
+    c0 = q.square().mean().item()
+    c1 = (q[None, :, None] * y).mean().item()
+    c2 = y.square().mean().item()
+    assert c1 > 0.0
+
+    for scale in (0.0, 1e-4, 0.05, 0.5):
+        val = sliced_wasserstein_2(scale * views, num_slices=32, generator=torch.Generator().manual_seed(23)).item()
+        assert val == pytest.approx(c0 - 2.0 * scale * c1 + (scale**2) * c2, abs=1e-5)
+
+    # Even with tiny lamb = 1e-3 and unaligned views (where SIGReg collapses), SWD^2 pulls away from 0.
+    lamb = 1e-3
+    a = torch.tensor(1e-4, requires_grad=True)
+    anchor = views[:2].mean(dim=0, keepdim=True)
+    inv_a = (a * (views - anchor)).square().mean()
+    swd_a = sliced_wasserstein_2(a * views, num_slices=32, generator=torch.Generator().manual_seed(23))
+    loss_a = (1.0 - lamb) * inv_a + lamb * swd_a
+    loss_0 = lamb * c0
+    assert loss_a.item() < loss_0
+    slope = torch.autograd.grad(loss_a, a)[0].item()
+    expected_slope = 2.0 * (1.0 - lamb) * (views - anchor).square().mean().item() * 1e-4 + lamb * (
+        -2.0 * c1 + 2.0 * 1e-4 * c2
+    )
+    assert slope < 0.0
+    assert slope == pytest.approx(expected_slope, rel=1e-3)
+
+    # Even strictly inside the 1e-6 normalization floor, SphericalLogSWDLoss retains a negative radial slope.
+    a_floor = torch.tensor(1e-8, requires_grad=True)
+    sph_swd = SphericalLogSWDLoss(num_slices=32)
+    l_floor = sph_swd(a_floor * views, generator=torch.Generator().manual_seed(23))
+    assert torch.autograd.grad(l_floor, a_floor)[0].item() < 0.0
