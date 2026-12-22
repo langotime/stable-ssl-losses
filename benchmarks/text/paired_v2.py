@@ -62,7 +62,7 @@ def controls(
     return {
         "geometry": compute_rankme_and_pr(a),
         "text_to_text_retrieval": recall(a, b, scopes),
-        "control_bow_tfidf": recall(*bow, scopes),
+        "control_bow_tfidf": recall(*bow, scopes, details=True),
     }
 
 
@@ -86,7 +86,9 @@ def evaluate(
         "split": split,
         "geometry": compute_rankme_and_pr(raw[split][0]),
         "technical_to_plain": recall(*x[split], scopes, details=True),
-        "technical_to_plain_cosine": recall(*x[split], scopes, cosine=True),
+        "technical_to_plain_cosine": recall(
+            *x[split], scopes, cosine=True, details=True
+        ),
         "paired_rows": {k: len(rows[k]) for k in x},
         "neural_pairs": 0,
         "calibration_pairs": 0,
@@ -106,7 +108,7 @@ def evaluate(
             result[style + "_to_" + anchor] = {
                 "alpha": model.alpha,
                 "val_r_at_10": best,
-                "cosine": recall(pred, y[split], scopes, cosine=True),
+                "cosine": recall(pred, y[split], scopes, cosine=True, details=True),
                 **recall(pred, y[split], scopes, details=True),
             }
     return result
