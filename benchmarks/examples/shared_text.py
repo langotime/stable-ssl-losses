@@ -4,7 +4,9 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import statistics
+import subprocess
 import sys
 import time
 from itertools import combinations
@@ -17,7 +19,9 @@ import transformers
 from huggingface_hub import hf_hub_download
 from transformers import AutoTokenizer
 
+from benchmarks.common.artifacts import get_cache_dir
 from benchmarks.common.runtime import compute_rankme_and_pr
+from benchmarks.examples.shared_archive import checkpoint, diagnostic, export, probe
 from benchmarks.text.evaluate import compute_csls_r10, evaluate_crossmodal_r10
 from benchmarks.text.model import TextModelConfig, build_text_encoder
 from benchmarks.text.train_and_eval import (
@@ -61,10 +65,14 @@ def pattern(text: str) -> tuple[str, ...]:
     )
 
 
-def data() -> tuple:
+def data(order: dict | None = None) -> tuple:
     rows = _load_multiview_jsonl_or_parquet(
         fetch("corpus", "paraphrase_corpus.parquet")
     )
+    if order is None:
+        order = {}
+    order["corpus_rows"] = len(rows)
+    order["pure"] = []
     rng = np.random.default_rng(701)
     held = set()
     anchors = {}
@@ -85,14 +93,16 @@ def data() -> tuple:
                 if len(idx) == n:
                     break
             assert len(idx) == n
+            order[f"{split}_{k}"] = list(map(int, idx))
             texts[k] = [pool[i] for i in idx]
             vectors["anchor_" + k] = y[idx]
         anchors[split] = (texts, vectors)
         held.update(seen)
+        anc.close()
 
     pure = []
     patterns = {pattern(t) for t in held}
-    for row in rows[-512:]:
+    for source_index, row in enumerate(rows[-512:], len(rows) - 512):
         a, b = row["views"][:2]
         keys = {v.casefold().strip() for v in row["views"]}
         if (
@@ -103,6 +113,7 @@ def data() -> tuple:
             patterns.add(pattern(row["views"][0]))
             held.update(keys)
             pure.append((a, b))
+            order["pure"].append(source_index)
         if len(pure) == 256:
             break
     assert len(pure) == 256
@@ -137,7 +148,21 @@ def diagnostics(z, ng, c):
     return res
 
 
-def run(arm: str, regime: str, seed: int, steps: int, device: str) -> dict:
+def run(
+    arm: str,
+    regime: str,
+    seed: int,
+    steps: int,
+    device: str,
+    archive: Path | None = None,
+) -> dict:
+    root = archive or get_cache_dir() / "shared-text" / f"{seed}-{regime}-{arm}"
+    if root.exists():
+        raise FileExistsError(f"Use a fresh archive path instead of {root}")
+    commit = (
+        os.environ.get("SHARED_TEXT_COMMIT")
+        or subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    )
     cuda = device == "cuda"
     if cuda:
         torch.cuda.reset_peak_memory_stats()
@@ -154,11 +179,21 @@ def run(arm: str, regime: str, seed: int, steps: int, device: str) -> dict:
         proj_norm="batch" if regime == "bn" else "layer",
     )
     tokenizer = AutoTokenizer.from_pretrained(cfg.init_from)
-    train, pure, anchors = data()
+    order = {}
+    train, pure, anchors = data(order)
     assert all(len(row) == 6 for row in train)
     if arm != "zero" and steps < 2:
         raise ValueError("timing requires at least two training steps")
     model = build_text_encoder(cfg).to(device)
+    raw = tokenizer(
+        [row[0] for row in train[:128]],
+        padding=True,
+        truncation=True,
+        max_length=128,
+        return_tensors="pt",
+    )
+    tokens_probe = {k: raw[k].to(device) for k in ("input_ids", "attention_mask")}
+    rank_trace = [probe(model, tokens_probe, 0)]
     out = dict(
         arm=arm,
         regime=regime,
@@ -295,6 +330,8 @@ def run(arm: str, regime: str, seed: int, steps: int, device: str) -> dict:
                     **diagnostics(z, ng, c),
                 )
             )
+            if step % 100 == 0:
+                rank_trace.append(probe(model, tokens_probe, step))
         out.update(
             history=history,
             edges=edges,
@@ -308,6 +345,30 @@ def run(arm: str, regime: str, seed: int, steps: int, device: str) -> dict:
         del opt, features, proj, z, loss
         model.zero_grad(set_to_none=True)
 
+    out["train_rank"] = rank_trace
+    meta = {k: v for k, v in out.items() if k not in ("edges", "history", "train_rank")}
+    meta.update(
+        commit=commit,
+        backbone_lr=lr,
+        projector_lr=head_lr,
+        weight_decay=wd,
+        warmup=warm,
+        optimizer="AdamW",
+        clip_norm=1.0,
+        decay="cosine to 5%",
+        global_scale=[0.5, 1.0],
+        local_scale=[0.15, 0.5],
+        mask_probability=0.15,
+        train_order_sha256=hashlib.sha256(
+            json.dumps(train, ensure_ascii=False).encode()
+        ).hexdigest(),
+        sources=json.loads(Path("benchmarks/manifests/artifacts.json").read_text())[
+            "text_datasets"
+        ],
+    )
+    checkpoint(root, model, tokenizer, meta)
+    (root / "diagnostic_order.json").write_text(json.dumps(order) + "\n")
+
     def encode(texts):
         return _encode_texts(
             model,
@@ -320,18 +381,25 @@ def run(arm: str, regime: str, seed: int, steps: int, device: str) -> dict:
 
     model.eval()
     a, b = map(encode, pure)
+    for key, texts, x in zip(("pure_a", "pure_b"), pure, (a, b), strict=True):
+        diagnostic(root, key, texts, x)
     with torch.no_grad():
         p = model.projector(torch.from_numpy(a).to(device)).cpu().numpy()
     out["ranks"] = [compute_rankme_and_pr(t)["rankme"] for t in (a, p)]
     hits = {k: [] for k in ("text", "a", "b")}
     out["text"] = compute_csls_r10(a, b, hits=hits["text"])
     for split, (texts, vectors) in anchors.items():
+        encoded = {k: encode(t) for k, t in texts.items()}
+        for k, x in encoded.items():
+            diagnostic(root, f"{split}_{k}", texts[k], x)
         out[split] = evaluate_crossmodal_r10(
-            **{"text_" + k: encode(t) for k, t in texts.items()},
+            **{"text_" + k: x for k, x in encoded.items()},
             **vectors,
             hits=hits[split],
         )
     out["hits"] = hits
+    (root / "diagnostics.json").write_text(json.dumps(out, allow_nan=False) + "\n")
+    export(root, device, commit)
     return out
 
 
@@ -342,4 +410,5 @@ if __name__ == "__main__":
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--steps", type=int, default=20)
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cuda")
+    parser.add_argument("--archive", type=Path)
     print(json.dumps(run(**vars(parser.parse_args())), allow_nan=False))
