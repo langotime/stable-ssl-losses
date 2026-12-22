@@ -384,12 +384,13 @@ def test_visreg_shape_pullback() -> None:
     frozen = shape(z, generator=gen.manual_seed(123))
     x = z - z.mean(1, keepdim=True)
     std = x.norm(dim=1, keepdim=True) / math.sqrt(z.size(1))
+    assert (std > 1e-6).all()
     live = sliced_wasserstein_2(x / std, num_slices=32, generator=gen.manual_seed(123))
     torch.testing.assert_close(frozen, live)
     d = torch.autograd.grad(frozen, z)[0]
-    radial = x * ((x * d).sum(1, keepdim=True) / x.square().sum(1, keepdim=True))
-    assert radial.norm() > 0
-    torch.testing.assert_close(torch.autograd.grad(live, z)[0], d - radial, atol=1e-7, rtol=1e-5)
+    col_proj = x * ((x * d).sum(1, keepdim=True) / x.square().sum(1, keepdim=True))
+    assert col_proj.norm() > 0
+    torch.testing.assert_close(torch.autograd.grad(live, z)[0], d - col_proj, atol=1e-7, rtol=1e-5)
 
 
 def _check_value_and_grad(actual: torch.Tensor, expected: torch.Tensor, x: torch.Tensor) -> None:

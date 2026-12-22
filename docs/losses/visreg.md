@@ -82,9 +82,9 @@ Here $d$ freezes the denominator as in VISReg and $\ell$ differentiates through 
 
 ### Online probe history
 
-**[Tested]** We recovered all 400 epochs from the original final checkpoints. The [correct prediction counts](../../benchmarks/reference/online_correct.csv) cover 3,925 ImageNette and 1,774 Galaxy10 evaluation images per epoch. We checked all 21 printed epochs per run against the training logs. The probe learned from detached features. Its accuracy measures how well that classifier tracked the encoder.
+**[Tested]** We recovered all 400 epochs from the original training states. The public weights exclude training histories. The CSV includes the seven settings run on both datasets (two VISReg presets, SIGReg, two CC-PR floors, spherical log-SIGReg and spherical log-SWD). The ImageNette-only MMSE-LW, LogDet-SNR and Shared Gaussianization runs are outside this comparison. The [correct prediction counts](../../benchmarks/reference/online_correct.csv) cover 3,925 ImageNette and 1,774 Galaxy10 evaluation images per epoch. We checked all 21 printed epochs per run against the training logs. The probe learned from detached features. Its accuracy measures how well that classifier tracked the encoder.
 
-For each run we took the largest drop from a running accuracy peak to a later trough, then found the first subsequent epoch reaching that peak again. Values are online top-1 percentages with epochs in parentheses. Drops use unrounded values. `4:1` means weights `0.5:2:0.5`.
+For each run we took the largest drop from a running accuracy peak to a later trough, then found the first epoch after the trough at or above the peak. The first eight rows are VISReg. Values are online top-1 percentages with epochs in parentheses. Drops use unrounded values. `4:1` means scale, shape and center weights `0.5:2:0.5`.
 
 | Dataset | Preset | Seed | Peak → trough | Drop (pp) | Recovered at | Epoch 400 |
 |---|---|---:|---|---:|---:|---:|
@@ -96,10 +96,50 @@ For each run we took the largest drop from a running accuracy peak to a later tr
 | Galaxy10 | 1:1:1 | 43 | 41.94 (7) → 23.22 (8) | 18.71 | 9 | 77.96 |
 | Galaxy10 | 4:1 | 42 | 59.98 (28) → 45.72 (32) | 14.26 | 33 | 80.50 |
 | Galaxy10 | 4:1 | 43 | 41.21 (9) → 14.15 (11) | 27.06 | 35 | 76.78 |
+| ImageNette | SIGReg | 42 | 54.34 (19) → 43.69 (21) | 10.65 | 23 | 91.03 |
+| ImageNette | SIGReg | 43 | 81.55 (97) → 71.67 (99) | 9.89 | 104 | 90.96 |
+| Galaxy10 | SIGReg | 42 | 69.05 (87) → 36.41 (92) | 32.64 | 97 | 78.24 |
+| Galaxy10 | SIGReg | 43 | 70.52 (109) → 16.12 (112) | 54.40 | 130 | 78.13 |
 
-The three runs flagged in the earlier sparse report had the longest recoveries (26, 41 and 156 epochs from peak to recovery). The other five took 2–11 epochs. Using the same descriptive cutoff of **more than 10 pp** at every epoch gives **8/8 VISReg**, **3/4 SIGReg** and **0/16 spherical runs** (two CC-PR floors, log-SIGReg and log-SWD, maximum 7.69 pp). The count is sensitive to short fluctuations. As a post hoc check, we repeated the calculation on the median accuracy of every complete five-epoch sliding window. The counts fell to **3/8 VISReg** (the same three runs identified earlier), **1/4 SIGReg** and **0/16 spherical runs**. The window was chosen after inspecting the curves. With two seeds per setting these counts describe this benchmark only.
+At a descriptive cutoff of **more than 10 pp**, the counts depend on the time scale. We applied the same peak-to-trough calculation to every complete sliding window, choosing the smoothing methods after seeing the curves.
 
-The two ImageNette `4:1` runs illustrate why a probe dip alone cannot establish representation collapse. For seed 42 the epoch-mean regularizer rose from 0.121 to 0.278 between peak and trough. For seed 43 it barely changed (0.086 to 0.085), despite the larger drop in accuracy.
+| Series | VISReg | SIGReg | Spherical |
+|---|---:|---:|---:|
+| Every epoch | 8/8 | 3/4 | 0/16 |
+| Five-epoch median | 3/8 | 1/4 | 0/16 |
+| Five-epoch mean | 4/8 | 1/4 | 0/16 |
+
+The median retained the three VISReg runs with the longest recoveries (26, 41 and 156 epochs **from peak**). The other five took 2–11 epochs. Even the 70.06 pp ImageNette drop shrinks to 7.64 pp with the median. Short, deep dips can disappear. The largest unsmoothed spherical drop was 7.69 pp. Two seeds per setting describe these runs only. A probe dip on its own cannot establish representation collapse.
+
+<details>
+<summary>Recompute the table from the public counts (Python standard library)</summary>
+
+```python
+import csv
+from statistics import mean, median
+
+with open("benchmarks/reference/online_correct.csv") as f:
+    rows = list(csv.DictReader(f))
+
+def drawdown(a):
+    peak = p = t = 0
+    for i, value in enumerate(a):
+        if value > a[peak]:
+            peak = i
+        if a[peak] - value > a[p] - a[t]:
+            p, t = peak, i
+    recovered = next((i + 1 for i in range(t + 1, len(a)) if a[i] >= a[p]), None)
+    return a[p] - a[t], p + 1, t + 1, recovered
+
+for name in list(rows[0])[1:]:
+    n = 3925 if name.startswith("imagenette") else 1774
+    a = [int(row[name]) for row in rows]
+    gap, p, t, recovered = drawdown(a)
+    windows = [a[i:i+5] for i in range(len(a)-4)]
+    print(name, p, t, 100*gap/n, recovered, 100*a[-1]/n,
+          *(100*drawdown(list(map(f, windows)))[0]/n for f in (median, mean)))
+```
+</details>
 
 ### Frozen checkpoint gradients
 
@@ -107,7 +147,9 @@ The two ImageNette `4:1` runs illustrate why a probe dip alone cannot establish 
 
 Run `python -m benchmarks.examples.visreg_gradients` with the `vision` dependency group. The [CPU analysis](../../benchmarks/examples/visreg_gradients.py) uses the eight pinned checkpoints and their `fp32-v1` training features. Each run uses 16 disjoint batches of 256 images, two stored crops per image (four in training) and projector batch statistics without buffer updates. Within each dataset, the sample order and the 4,096 slice directions per batch are shared across comparisons. No weights change. These batches probe the same eight models repeatedly.
 
-The table reports medians over 16 batches per run. $C$ is the cosine of frozen shape and scale gradients at the projector output. $R=\|d-\ell\|/\|d\|$ uses all columns together. $T$ is the norm of the change in the **full** projector parameter gradient divided by its original norm when differentiating through the denominator. It includes the preset weights and $\lambda=0.6$. It measures a change of the gradient vector, before the optimizer step. A ratio above one is possible when the original terms partially cancel.
+The [cached features](../../benchmarks/extract.py) use an evaluation-mode backbone without stochastic depth. Replay uses both views as anchors. Training used all four global views. This halves the projector BatchNorm population from 1,024 to 512 and changes the MSE target. The ratios below describe this two-crop replay only.
+
+The table reports medians over 16 batches per run. The script also counts columns below unit standard deviation (`below_one`), where the scale term pushes outward above the floor. $C$ is the cosine of frozen shape and scale gradients at the projector output. $R=\|d-\ell\|/\|d\|$ uses all columns together. $T$ is the norm of the change in the **full** projector parameter gradient divided by its original norm when differentiating through the denominator. It equals $\lambda w_{\mathrm{shape}}\|J^\top(d-\ell)\| / \|\nabla_\theta L\|$ for the projector Jacobian $J=\partial z/\partial\theta$, with all preset weights and $\lambda=0.6$. It measures a change of the gradient vector, before the optimizer step. A ratio above one is possible when the original terms partially cancel.
 
 | Dataset | Preset | Seed | $C$ | $R$ | $T$ |
 |---|---|---:|---:|---:|---:|
@@ -120,7 +162,7 @@ The table reports medians over 16 batches per run. $C$ is the cosine of frozen s
 | Galaxy10 | 4:1 | 42 | −0.629 | 0.640 | 1.552 |
 | Galaxy10 | 4:1 | 43 | −0.621 | 0.631 | 1.800 |
 
-The shape and scale gradients had negative cosine on all 128 batches at both the output and the projector parameters. No sampled column hit the floor (minimum $s\approx 0.608$ across 65,536 columns). Replacing the clamp with $\sqrt{s^2+10^{-12}}$ changed the output shape gradient by less than $3.1\times10^{-8}$ in relative norm, with or without `detach`. **Keep `detach` to reproduce VISReg.** The gradient changes substantially when it is removed. This comparison cannot tell us which variant trains better. These final snapshots cannot establish what caused earlier dips or rule out near-zero variance then.
+The shape and scale gradients had negative cosine on all 128 batches at both the output and the projector parameters. No sampled column hit the floor (minimum $s\approx 0.608$ across 65,536 columns). A negative cosine occurred for both short and long recoveries. It describes opposing components at the final weights and is insufficient to diagnose instability. **Keep `detach` to reproduce VISReg.** Removing it substantially changes the projector gradient in this replay. This comparison cannot tell us which variant trains better. These final snapshots cannot establish what caused earlier dips or rule out near-zero variance then.
 
 ### Text Regimes
 - **Warm-start Text (`10k`, `BN`, `λ=0.85`):** Starts slowly (`34.07%` at 1k, `36.78%` at 5k), climbs to `38.30%` at 10k, **but with `6.35 pp` seed spread (`35.12%`–`41.47%`)** vs `0.13 pp` for `Spherical log-SIGReg`, and carries `49–58%` radial regularizer gradient.
@@ -173,7 +215,7 @@ loss.backward()
 - **Minimal regression check:** Check the [column projection](#column-gradients) with identical slices and the flat scale penalty below the floor.
 - **Returned metrics vs. external diagnostics:**
   - *Returned by `criterion(..., return_metrics=True)`:* `inv_mse`, `visreg_scale`, `visreg_shape`, `visreg_center`.
-  - *External diagnostics to compute in trainer:* online probe accuracy every epoch, minimum per-column std, and shape/scale gradient cosine, and `PR` / top-eigenvalue anisotropy on small batches (`B <= 32`).
+  - *External diagnostics to compute in trainer:* online probe accuracy every epoch, minimum per-column std, and `PR` / top-eigenvalue anisotropy on small batches (`B <= 32`).
 - **Conditional symptom → action triage:**
   - A dip alone cannot identify the cause. Check the [history and frozen replay](#online-probe-history) before changing `std.detach()` or the floor.
   - Rank-1 collapse or `tan_r` blow-up at `B <= 32` → switch to `MMSELWLoss` or `CCPRLoss`.

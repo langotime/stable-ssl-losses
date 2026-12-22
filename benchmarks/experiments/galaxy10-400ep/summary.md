@@ -27,4 +27,4 @@ python benchmarks/examples/cpu_analysis.py --experiments galaxy10-400ep
 ```
 
 ## Limits
-- Moderate-scale imbalanced benchmark (`15,962` train / `1,774` test, 10 classes), 2 seeds per arm — `< 2 pp` differences between `Spherical log-SWD`, `Spherical log-SIGReg`, `VISReg 4:1`, and `SIGReg` are within noise; the primary operational distinction is stability (no spherical drawdowns over 10 pp, all six `VISReg` and `SIGReg` runs above 10 pp) and zero `λ` retuning.
+- With two seeds per arm the observed linear accuracy gaps under 2 pp do not establish a reliable ranking. Online drawdowns above 10 pp occurred in 4/4 VISReg, 2/2 SIGReg and 0/8 spherical runs here. A post hoc five-epoch sliding median gives 2/4, 1/2 and 0/8. These probe histories alone cannot establish representation collapse.
