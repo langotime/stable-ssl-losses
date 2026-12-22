@@ -178,3 +178,35 @@ For learned elementwise scale and bias, $a=\gamma\odot(y/r)+\beta$, backpropagat
 **Use it.** [Extrapolated] Compare hidden normalization before the activation with a linear final layer first. If amplitude is valuable, test an unnormalized path. If batch composition changes, measure the same example with different neighbors and again with frozen statistics. Log pre-normalization scales, the fraction under the L2 floor, affine scales and centered ranks at each layer. For the loss-specific choice see Section 7.
 
 [Lean proof](../lean/StableSSL/Projectors/Normalization.lean) · `removeMean_slope`, `block_slope`, `affine_slope`, `removeMean_add_const`, `blockJ_zero`, `singleton_ln`, `centered_slope`, `centered_radial`, `bn_cross_slope`, `tangent`, `radial_block`, `radial_nonzero`, `shift_killed`, `coupled_bn`, `row_local`, `final_ln_rank`. [L2 proof](../lean/StableSSL/Gradients.lean) · `normalize_slope`, `short_slope`, `radial`, `clamp_kink`. [CPU checks](../tests/test_projector_normalization.py) cover Jacobians, running statistics, floor boundaries and placement.
+
+## 7. What does each loss ask of the projector?
+
+### MMSE with fixed covariances
+
+Take a **fixed** positive definite noise covariance $N=LL^\top$ with invertible $L$, a fixed positive semidefinite signal covariance $S$, and $T=N+S$ in $d$ dimensions. Use row features and a $d\times D$ matrix $P$ of full column rank, $1\le D\le d$. The compressed total is invertible exactly under this rank condition since its quadratic form at $v$ is $(Pv)^\top T(Pv)$. This is the **Ratio Trace** objective of [Wang et al.](https://mmlab.ie.cuhk.edu.hk/archive/2007/CVPR07_reduction.pdf) up to conventions and scaling. Taking the two traces separately and dividing would change the problem.
+
+**Proved.** Order the generalized eigenvalues of $Sv_i=\gamma_i Nv_i$ from largest to smallest, including zeros. The optimum is attained.
+
+$$
+\min_P\frac{1}{D}\mathrm{tr}\left((P^\top T P)^{-1}P^\top N P\right)
+=m_D=\frac{1}{D}\sum_{i=1}^D \frac{1}{1+\gamma_i}.
+$$
+
+1. Diagonalize $L^{-1}SL^{-\top}$ with orthonormal columns $U$. Set $a_i=1/(1+\gamma_i)$ and $C=L^{-\top}U\,\mathrm{diag}(\sqrt{a_i})$. These generalized eigenvectors satisfy $C^\top T C=I$ and $C^\top N C=\mathrm{diag}(a_i)$.
+2. Write any contender as $P=CA$. Its cost equals $\sum_i a_i w_i/D$, where $w_i$ are the diagonal entries of $A(A^\top A)^{-1}A^\top$. This orthogonal projector and its complement have nonnegative diagonal, and its trace is $D$.
+3. Subtract a threshold between the selected and remaining fractions. Each selected coefficient is now nonpositive and minimized by unit weight, each remaining one nonnegative and minimized by zero weight. The threshold contribution is fixed. Taking the selected columns of $C$ attains the bound. Lean accepts any selection satisfying the threshold inequalities, so ties and permutations are allowed. Invertible changes of the selected basis preserve the cost by [congruence](../lean/StableSSL/Covariance.lean).
+
+**Width cost.** With the next mode available, $m_{D+1}-m_D=(a_{D+1}-m_D)/(D+1)\ge0$. Equality requires that all included fractions equal the new one. A smaller mean can simply reflect selecting fewer modes. Each added mode changes the *sum* of explained fractions by $\gamma_{D+1}/(1+\gamma_{D+1})$. A good loss value alone cannot pick the number of semantic directions. Inspect both curves, retained contrasts and the batch ceiling from Section 3. For frozen features estimate the pair on training data, regularize noise once if necessary to make it positive definite, freeze the pair, solve using triangular solves, and check the projected covariances and semantic recovery on held-out data. This solves a linear problem for that pair. It provides no convergence theorem for a trained encoder.
+
+### Why refitting the noise breaks the guarantee
+
+Take raw within-object covariance $W=I_2$ and $S=\mathrm{diag}(1,0)$. Compare identity with $\mathrm{diag}(2,1)$, which spans exactly the same space. Recompute the isotropic target $\mu=\mathrm{tr}(P^\top W P)/2$ and noise $(1-\alpha)P^\top W P+(\alpha+j)\mu I$ after each projection. Keep $0\le\alpha\le1$ and relative jitter $j\ge0$ fixed. The second coordinate has no signal. For the first one the new noise is $u=4(1-\alpha)+2.5(\alpha+j)$. For $\alpha+j>0$,
+
+$$
+\frac12\left(\frac{u}{u+4}+1\right)
+<\frac12\left(\frac{1+j}{2+j}+1\right).
+$$
+
+At full shrinkage and zero jitter, the cost drops from $3/4$ to $9/13$. The subspace alone no longer specifies a cost. Even holding the coefficient fixed does not fix the target. The [implementation](../losses/covariance_snr.py) also estimates the coefficient from object scatters and detaches it in backward. Gradients still pass through the mean variance and relative jitter above its floor. Absolute floors and retries require separate checks. The CPU example uses two objects with means $\pm(1,0)$ and two views with opposite unit deviations on axis one for the first object and axis two for the second. With shrinkage enabled the original isotropic covariance triggers the degenerate-denominator rule. After rescaling the raw coefficient is $17/(9/2)=34/9$, clipped to one. Without either regularizer both costs are $3/4$ and the scale derivative vanishes. The example also works with shrinkage disabled and positive relative jitter.
+
+[Lean proof](../lean/StableSSL/Projectors/RatioTrace.lean) · `admissible`, `generalized`, `leverage_bounds`, `weighted`, `best_weights`, `minimum`, `sorted_minimum`, `extra_mode`, `extra_tie`, `refit`. The last theorem proves the scalar inequality after substitution. [CPU checks](../tests/test_projector_ratio.py) cover tied modes, rectangular competitors, gradients and refitting through the public loss.
