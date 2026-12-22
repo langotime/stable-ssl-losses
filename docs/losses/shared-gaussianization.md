@@ -72,7 +72,7 @@ In Euclidean polar coordinates the normalized Gaussian density $c\exp(-\|y\|^2/2
 
 > **Lean** · [`StableSSL.SIGReg.grid_shift`](../../lean/StableSSL/SIGReg.lean) proves the finite-grid identity for $h>0$. Evenness covers negative knots.
 
-- **Per-sample spherical invariance:** Above the normalization floor, because $z_{v,b}$ is L2-normalized before averaging, both `global_rad_frac` and `per_sample_rad_frac` vanish (`~2.5e-18`), while the *centroid length* $\|\bar{u}_b\|$ carries the view-alignment gradient into the Gaussianity test.
+- **Per-sample spherical invariance & centroid shrinkage near zero:** Above the normalization floor, because $z_{v,b}$ is L2-normalized before averaging, both `global_rad_frac` and `per_sample_rad_frac` vanish (`~2.5e-18`), so individual rows do not experience Euclidean MSE shrinkage toward $0$. However, view disagreement shrinks the centroid length $\|\bar{u}_b\| \to 0$ ([`StableSSL.Shared.deficit`](../../lean/StableSSL/Shared.lean)), which sends $y_b = r_b \bar{u}_b \to 0$ directly into the stationary, flat $O(\|y\|)$ region of the raw Epps–Pulley integrand ([`StableSSL.SIGReg.zero_slope`, `StableSSL.SIGReg.raw_second_deriv`](../../lean/StableSSL/Gradients.lean); see [near-zero comparison](../glossary.md#near-zero-and-collapse-behavior)).
 - **Why the U-statistic stays unclamped:** Negative batch values are valid. For fixed projection directions and independent, identically distributed observations, the raw estimator is unbiased for the discretized target. On Images and Text, `0.0%` of batches were negative; occasional negative realizations on other distributions are expected U-statistic noise and should not be clamped.
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)

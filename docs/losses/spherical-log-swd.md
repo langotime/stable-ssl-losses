@@ -49,6 +49,18 @@ This gives one for a unit row, less for a short row. A finite set of sampled dir
 
 > **Lean** · [`StableSSL.Angular.scaled_projection`, `StableSSL.Angular.surface_spherical`](../../lean/StableSSL/Angular.lean) establish this for the uniform sphere. [`StableSSL.SWD.sliced_optimal`](../../lean/StableSSL/SWD.lean) proves the finite average is minimal over per-slice permutations.
 
+### Near-zero escape vs SIGReg
+
+Because positive scaling preserves sort order, for any $a \ge 0$ the sliced cost is an exact quadratic polynomial in $a$:
+
+$$\mathrm{SWD}^2(a X) = \frac{1}{B}\sum_{i=1}^{B} q_i^2 - 2 a\, c_1 + a^2 c_2, \qquad c_1 = \frac{1}{B M}\sum_{m=1}^{M}\sum_{i=1}^{B} q_i\, y_{m,i}, \qquad c_2 = \frac{1}{B M}\sum_{m=1}^{M}\sum_{i=1}^{B} y_{m,i}^2,$$
+
+where $y_m = \mathrm{sort}(X w_m)$. For centered strictly increasing quantiles ($\sum_i q_i = 0$), Chebyshev's rearrangement identity gives $c_1 > 0$ whenever at least one slice is non-constant, so the right-hand derivative at $a = 0^+$ is **strictly negative** ($-2 c_1 < 0$). Consequently:
+- **Against Euclidean MSE invariance:** For any $\lambda > 0$ and any batch size $B \ge 2$, the linear outward pull $-2\lambda c_1 a$ beats quadratic invariance $(1-\lambda)c_{\rm inv} a^2$ near $a = 0^+$, so $Z = 0$ is **never** a local minimum — in sharp contrast to [`SIGReg`](sigreg.md#near-zero-collapse-basin).
+- **Inside `Spherical log-SWD`:** Above the $\delta = 10^{-6}$ normalization floor, projection onto $\sqrt{D}\,S^{D-1}$ already removes radial MSE shrinkage ([`StableSSL.LogCoupling.radial`](../../lean/StableSSL/Gradients.lean)). Even strictly below $\delta$, normalization becomes linear ($u = z/\delta$, [`StableSSL.LogCoupling.short_slope`](../../lean/StableSSL/Gradients.lean)), so $\mathrm{SWD}^2(\sqrt{D}\,u)$ still exerts a non-vanishing linear outward pull away from $0$.
+
+> **Lean** · [`StableSSL.SWD.sliced_quad`, `StableSSL.SWD.right_slope_zero`, `StableSSL.SWD.sorted_corr_nonneg`, `StableSSL.SWD.sorted_corr_pos`, `StableSSL.SWD.no_zero_local_min`](../../lean/StableSSL/SWD.lean).
+
 ### Why It Has No Zero-Clamping Step (Finite-Sample Null Expectation)
 - Because $\mathrm{SWD}^2$ is a squared $L_2$ distance between empirical order statistics and exact Gaussian quantiles, it is **nonnegative** (zero only if every sorted projection matches the Gaussian quantiles identically) and **has no zero-clamping step**.
 - Note a mathematical nuance: 1D marginals of $\sqrt{D}\,S^{D-1}$ are only *approximately* $\mathcal{N}(0, 1)$ (4th moment $3D/(D+2)$), making this ordinary 1D projected `SWD²` rather than intrinsic spherical Wasserstein distance.

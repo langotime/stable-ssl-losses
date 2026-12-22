@@ -43,6 +43,17 @@ For a pair $s_{ij}=u_i^\top u_j$, $ds_{ij}=du_i^\top u_j+u_i^\top du_j$. The dif
 
 > **Lean** · [`StableSSL.LogCoupling.clamp_kink`, `StableSSL.LogCoupling.normalize_slope`, `StableSSL.LogCoupling.short_slope`, `StableSSL.LogCoupling.radial`, `StableSSL.dot_slope`, `StableSSL.coherence_slope`, `StableSSL.LogCoupling.aligned`](../lean/StableSSL/Gradients.lean) give directional derivatives along scalar paths.
 
+### Near-zero and collapse behavior
+
+Losses in this repository behave very differently as embeddings shrink toward $Z = 0$ (or collapse to a constant vector $c$):
+
+- **Epps–Pulley (`SIGReg`, `Shared Gaussianization`, `Spherical log-SIGReg`):** First derivative vanishes at $Z = 0$ and along centered dispersion from any constant $c$. With Euclidean MSE invariance, both terms scale as $O(a^2)$ along $a \mapsto a Z$, so small $\lambda B$, subset anchoring (`n_global < V`), nonzero means, or weight decay turn $Z = 0$ into a **strict local minimum** ([`sigreg.md`](losses/sigreg.md#near-zero-collapse-basin)).
+- **Sliced Wasserstein (`SWD²`, `VISReg`, `Spherical log-SWD`):** On $a \ge 0$, $\mathrm{SWD}^2(a X)$ is an exact quadratic with strictly negative linear slope at $a = 0^+$ whenever any slice is non-constant. This $O(1)$ linear outward pull beats quadratic MSE invariance for any $\lambda > 0$ ([`spherical-log-swd.md`](losses/spherical-log-swd.md#near-zero-escape-vs-sigreg)); in `VISReg`, `scale` flattens strictly below $\delta = 10^{-6}$ while `stop_grad(σ)` amplifies `shape` by $1/\max(s, \delta)$ ([`visreg.md`](losses/visreg.md)).
+- **Wristband radial CDF vs. `Angular Log-MMD`:** The radial map $t = F_{\chi^2_D}(\|z\|^2)$ has Jacobian $\propto r^{D-1} e^{-r^2/2}$, which takes over on the $\sqrt{D}$ shell ($O(1)$ vs. angular $O(1/\sqrt{D})$) yet vanishes to numerical zero well before $r = 0$ (requiring auxiliary radial penalties). `Angular Log-MMD` drops the radial branch so it is scale-invariant above $\delta = 10^{-6}$, while clamping `raw < 0` to $0$ in a neighborhood of $Z = 0$ ([`angular-log-mmd.md`](losses/angular-log-mmd.md#radial-wristband-jacobian-on-and-off-the-shell)).
+- **Spherical (`CC-PR`, `InfoNCE`) and Covariance-SNR (`MMSE-LW`, `Log-Det SNR`):** Scale-invariant above their numerical floors (preventing Euclidean zero-norm drift), though identical above-floor unit directions remain stationary for smooth pair-dot losses (`LogCoupling.aligned`) and identical centroids give zero first-order slope for covariance ratios (`Covariance.no_signal_slope`).
+
+> **Lean** · [`StableSSL.SIGReg.zero_slope`, `StableSSL.SIGReg.const_dispersion_slope`, `StableSSL.SIGReg.plugin_second_deriv`, `StableSSL.SIGReg.zero_local_min`](../lean/StableSSL/Gradients.lean), [`StableSSL.SWD.sliced_quad`, `StableSSL.SWD.right_slope_zero`, `StableSSL.SWD.no_zero_local_min`](../lean/StableSSL/SWD.lean), [`StableSSL.VISReg.scale_flat`](../lean/StableSSL/VISReg.lean), [`StableSSL.Angular.zero_rows`](../lean/StableSSL/Angular.lean).
+
 ## Representation & Gradient Diagnostics
 - **`RankMe`**: Effective rank $\exp(-\sum_i p_i \log p_i)$ of the singular-value spectrum of centered/uncentered embeddings (Garrido et al., ICML 2023). Note backbone widths: `384` for `ViT-S/8` (`1536` for `last4`), `256` for default projectors.
 - **`PR_c` (Centered Participation Ratio)**: $(\sum_i \lambda_i)^2 / \sum_i \lambda_i^2$ of eigenvalues $\lambda_i$ of the centered feature covariance matrix. Measures linear spectral spread (`1` = rank-1 collapse, `D` = isotropic).

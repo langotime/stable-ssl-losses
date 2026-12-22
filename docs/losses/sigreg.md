@@ -63,6 +63,27 @@ On the half grid each term gets step $h$ with half weight at both endpoints. The
 
 > **Lean** · [`StableSSL.SIGReg.weights`, `StableSSL.SIGReg.estimate_mean`](../../lean/StableSSL/Estimators.lean). Shared Gaussianization uses the doubled half grid with the raw integrand. Spherical log-SIGReg uses the half grid and clips after averaging.
 
+### Near-zero collapse basin
+
+Along any scaling ray $a \mapsto a Z$, both the plug-in and U-statistic Epps–Pulley integrands are **stationary at $a = 0$** (gradient $O(a) \to 0$). Even at a nonzero constant collapse $x_i \equiv c$, every centered dispersion perturbation ($\sum_i \delta_i = 0$) has zero first-order Epps–Pulley derivative, leaving only a mean-centering force that pulls $c \to 0$.
+
+At second order, for one slice $x = Z_v w_m$ with mean $\mu = \frac{1}{B}\sum_i x_i$ and variance $v = \frac{1}{B}\sum_i (x_i - \mu)^2$, the exact second derivatives at $a = 0$ are
+
+$$\left.\frac{d^2}{da^2}F_{\rm SIGReg}(a x, t)\right|_{a=0} = 2 B t^2 \phi(t)\Big(\phi(t)\mu^2 - (1 - \phi(t)) v\Big),$$
+
+$$\left.\frac{d^2}{da^2}F_{\rm raw}(a x, t)\right|_{a=0} = 2 t^2 \phi(t)\left(\phi(t)\mu^2 - \left(\frac{B}{B-1} - \phi(t)\right) v\right).$$
+
+Because $\mathcal{L}_{\text{inv}}^{\text{MSE}}(a Z) = a^2 \mathcal{L}_{\text{inv}}^{\text{MSE}}(Z)$ is also quadratic in $a$, invariance and Epps–Pulley compete at the **same order $O(a^2)$**. Writing $C_{\rm var} = T_{\rm full}[t \mapsto t^2(1-\phi(t))\phi(t)] \approx 1.546$ and $C_{\rm mean} = T_{\rm full}[t \mapsto t^2\phi(t)^2] \approx 0.886$ on the 17-knot `[-3, 3]` grid (and half those values on `[0, 3]`), the second derivative of $\mathcal{L}_{\text{LeJEPA}}(a Z)$ at $a = 0$ is strictly positive — making **$a = 0$ a strict local minimum** along the ray — whenever
+
+$$(1 - \lambda)\mathcal{L}_{\text{inv}}^{\text{MSE}}(Z) + \lambda B\, C_{\rm mean}\,\overline{\mu^2} \;>\; \lambda B\, C_{\rm var}\,\overline{v}.$$
+
+> **Lean** · [`StableSSL.SIGReg.zero_slope`, `StableSSL.SIGReg.const_dispersion_slope`, `StableSSL.SIGReg.plugin_second_deriv`, `StableSSL.SIGReg.raw_second_deriv`, `StableSSL.SIGReg.zero_local_min`](../../lean/StableSSL/Gradients.lean).
+
+**Practical consequences (and contrast with `SWD²` and `Wristband`):**
+- **Matches the observed `B = 32` / small-`λ` collapse:** For zero-mean unaligned views ($\overline{v} \approx \mathcal{L}_{\text{inv}}^{\text{MSE}}$) at $\lambda = 0.02$, the threshold is $B_{\rm crit} \approx 31.7$ on `[-3, 3]` and $\approx 63.4$ on `[0, 3]`. Subset anchoring (`n_global < V`, [`StableSSL.mse_anchor`](../../lean/StableSSL/Common.lean)), nonzero batch mean $\overline{\mu^2} > 0$, and weight decay all raise the left-hand side and widen the attracting basin around $Z = 0$.
+- **Same quadratic flatness on close pairs:** Expanding $\cos(t(x_i - x_j)) \approx 1 - \frac{1}{2}t^2(x_i - x_j)^2$ gives $O(|x_i - x_j|)$ repulsion, matching the minimal-pair dead zone below.
+- **Contrast:** Euclidean [`SWD²`](spherical-log-swd.md#near-zero-escape-vs-sigreg) has a strictly negative $O(1)$ right-hand slope at $a = 0^+$, so $Z = 0$ is **never** a local minimum against MSE for any $\lambda > 0$. By contrast, a pure radial [`Wristband`](angular-log-mmd.md#radial-wristband-jacobian-on-and-off-the-shell) CDF coordinate $t = F_{\chi^2_D}(\|z\|^2)$ has derivative $\propto r^{D-1} e^{-r^2/2}$, going flat far faster than `SIGReg` whenever $\|z\| \ll \sqrt{D}$. See the [near-zero comparison](../glossary.md#near-zero-and-collapse-behavior).
+
 ### Exact Configuration & Porting Matrix (Important for Comparing `λ`)
 Because small differences in quadrature range, slice count, and view anchoring shift the effective regularization scale, keep these four configurations distinct:
 
@@ -76,7 +97,7 @@ Because small differences in quadrature range, slice count, and view anchoring s
 ### Three Critical Implementation & Scaling Pitfalls
 1. **The hidden factor-of-2 quadrature trap (`[-3, 3]` vs. `[0, 3]`):** Integrating symmetrically over `[-3, 3]` (`2*dt` interior weights, `dt` endpoints) is **exactly `2×`** integrating only `[0, 3]` (`dt` interior, `0.5*dt` endpoints). For identical anchors and slices, set $\lambda_{\rm sym}=\lambda_{\rm half}/(2-\lambda_{\rm half})$ to preserve relative weights. The whole loss then scales by $2/(2-\lambda_{\rm half})$, which also scales gradients. See [`StableSSL.SIGReg.weight_conversion`](../../lean/StableSSL/SIGReg.lean) for $0\le\lambda_{\rm half}\le1$.
 2. **Batch-size `B`-scaling shifts optimal `λ` (`16×` batch shift):** Because `SIGReg` multiplies the biased V-statistic $|\hat{\varphi} - \phi|^2$ by `B`, changing `B = 32 → 128 → 512` sweeps effective regularization along a sharp non-monotonic curve:
-   - At `B = 32` on from-scratch text, `SIGReg` hits **zero-norm projector collapse** (`pNorm = 0.01`, leaving the backbone near `random_init`), and warm-start text drops `-18.43 pp` (`34.36% → 15.93%`).
+   - At `B = 32` on from-scratch text, `SIGReg` hits **zero-norm projector collapse** (`pNorm = 0.01`, leaving the backbone near `random_init`), and warm-start text drops `-18.43 pp` (`34.36% → 15.93%`) — matching the [near-zero local-minimum threshold](#near-zero-collapse-basin) above.
    - Removing `B`-scaling + debiasing (`Fixed-Scale SIGReg`, `B_ref = 128` + U-stat) stabilized `16×` batch swings (`2.5 pp` spread vs zero-norm collapse), **but** did not restore competitive accuracy and still required tuning `λ`.
 3. **Active radial pull (`reg_rad_frac`):** `SIGReg` puts `61%–74%` of regularizer gradient into radial length at epoch 1 (`15.3%–23.7%` at epoch 400). This helps from-scratch `BatchNorm` image encoders lock into a clean Gaussian shell, while coinciding with strong conflict under `LayerNorm` and pretrained warm-starts.
 
