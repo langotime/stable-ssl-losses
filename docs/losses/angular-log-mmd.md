@@ -108,8 +108,15 @@ The diagonal contributes $1/B$ and the uniform reference subtracts $1/D$. For th
 
 ## 3. Mechanistic Behavior
 
-### Why Radial Wristband Took Over (Candidate $O(\sqrt{D})$ Jacobian Mechanism)
-For the radial probability integral transform $t = F_{\chi^2_D}(\|z\|^2) \in [0, 1]$, on the concentrated high-dimensional shell ($\|z\| \sim \sqrt{D}$) the radial derivative $\mathrm{d}t / \mathrm{d}\|z\| = 2\|z\| f_{\chi^2_D}(\|z\|^2) = O(1)$, whereas the angular projection $u = z/\|z\|$ has tangential Jacobian $O(1/\sqrt{D})$ (`1/16` at $D = 256$). Balancing *expected squared chordal distances* ($\alpha^2 = 1/12$) does not balance Euclidean *gradient norms*, plausibly creating an $O(\sqrt{D})$ radial-to-tangential imbalance. Removing the radial term restores `reg_rad_frac = 0.000` and keeps `tan_r` in **`1.27–1.76`** across every tested batch size.
+### Radial Wristband Jacobian on and off the shell
+For the radial probability integral transform $t = F_{\chi^2_D}(\|z\|^2) \in [0, 1]$ with $r = \|z\|$, the exact radial derivative is
+
+$$\frac{\mathrm{d}t}{\mathrm{d}r} = 2 r\, f_{\chi^2_D}(r^2) = \frac{2}{2^{D/2}\Gamma(D/2)}\, r^{D-1} e^{-r^2/2}.$$
+
+This single Jacobian creates **opposite pathologies on and off the Gaussian shell** ($D = 256$, shell radius $\sqrt{D} = 16$):
+- **On the shell ($r \approx \sqrt{D}$):** $\mathrm{d}t/\mathrm{d}r \approx 0.56 = O(1)$, whereas the angular projection $u = z/\|z\|$ has tangential Jacobian $O(1/\sqrt{D})$ (`1/16` at $D = 256$). Balancing *expected squared chordal distances* ($\alpha^2 = 1/12$) does not balance Euclidean *gradient norms*, plausibly creating an $O(\sqrt{D})$ radial-to-tangential imbalance (`99.2%–99.9%` radial takeover in our full-Wristband re-implementation).
+- **Near zero ($r \ll \sqrt{D}$) and in the outer tail ($r \gg \sqrt{D}$):** $\mathrm{d}t/\mathrm{d}r$ vanishes as $r^{D-1}$ — far steeper than [`SIGReg`'s linear $O(r)$ decay](sigreg.md#near-zero-collapse-basin). At $D = 256$, $\mathrm{d}t/\mathrm{d}r \approx 4.8 \times 10^{-36}$ at $r = 8$, $\approx 1.3 \times 10^{-79}$ at $r = 5$ (underflows to exact `0.0` in `fp32`), and $\approx 1.2 \times 10^{-252}$ at $r = 1$. Pure Wristband radial repulsion is therefore dead well before $r = 0$ (including at typical $O(1)$ initialization scales), which is why full Wristband implementations rely on auxiliary radial scale/moment penalties (`radial W_2`, `kl_diag`, or `log r`) that re-introduce extra weights.
+- **What dropping the radial branch changes:** Removing the radial branch in `Angular Log-MMD` eliminates both the off-shell $r^{D-1}$ dead zone and on-shell radial takeover (`reg_rad_frac = 0.000`, `tan_r = 1.27–1.76`) for all rows above the normalization floor $\delta = 10^{-6}$. Strictly inside $\|z\| < \delta$, however, an all-zero view gives raw MMD $e^{-\kappa} - c < 0$ ([`StableSSL.Angular.zero_rows`](../../lean/StableSSL/Angular.lean)), so `clamp_min(0)` silences the regularizer gradient in an open neighborhood of $0$ ([`StableSSL.LogCoupling.clipped`](../../lean/StableSSL/LogCoupling.lean)).
 
 ### Why It Struggles Under `LayerNorm` (Candidate Mechanism)
 Expanding $k_\kappa(u_i, u_j) = \exp(\kappa(\langle u_i, u_j\rangle - 1))$ around $\langle u_i, u_j\rangle = 0$ at $\kappa = 4/3$:
