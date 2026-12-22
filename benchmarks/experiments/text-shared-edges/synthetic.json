@@ -1,0 +1,85 @@
+{
+  "grid_16": {
+    "optimal_scale": 0.7831156253814697,
+    "target_power": 0.7163872122764587,
+    "null_cost": 0.14827874302864075
+  },
+  "grid_32": {
+    "optimal_scale": 0.8711538910865784,
+    "target_power": 0.8216274380683899,
+    "null_cost": 0.08018599450588226
+  },
+  "grid_128": {
+    "optimal_scale": 0.9570261240005493,
+    "target_power": 0.9361677169799805,
+    "null_cost": 0.02262810617685318
+  },
+  "iid": 0.12463649362325668,
+  "pair_iid": 0.49979227249111446,
+  "two_equal": 0.15567374229431152,
+  "pair": 0.5175278420959201,
+  "shared_gaussianization": {
+    "cosine": 0.6253334283828735,
+    "mean_edge_grad": 0.0010437648743391037,
+    "full_grad": 0.002976510673761368,
+    "edge_noise_rms": 0.003206641504423973
+  },
+  "shared_swd": {
+    "cosine": 0.5053139925003052,
+    "mean_edge_grad": 0.0012488680658861995,
+    "full_grad": 0.004620684776455164,
+    "edge_noise_rms": 0.0036538675816481705
+  },
+  "profile_32": {
+    "shared_gaussianization": {
+      "ms": 5.285853985697031,
+      "saved_storage_bytes": 7361176
+    },
+    "pair_sg": {
+      "ms": 5.185479298233986,
+      "saved_storage_bytes": 6964952
+    },
+    "shared_swd": {
+      "ms": 2.916062716394663,
+      "saved_storage_bytes": 1706112
+    },
+    "pair_shared_swd": {
+      "ms": 2.8577703051269054,
+      "saved_storage_bytes": 1508032
+    },
+    "mmse_lw": {
+      "ms": 2.955166157335043,
+      "saved_storage_bytes": 2687000
+    },
+    "cc_pr": {
+      "ms": 0.6356663070619106,
+      "saved_storage_bytes": 624712
+    }
+  },
+  "profile_128": {
+    "shared_gaussianization": {
+      "ms": 12.445208616554737,
+      "saved_storage_bytes": 22316440
+    },
+    "pair_sg": {
+      "ms": 12.273667380213737,
+      "saved_storage_bytes": 20731352
+    },
+    "shared_swd": {
+      "ms": 3.8199168629944324,
+      "saved_storage_bytes": 3678720
+    },
+    "pair_shared_swd": {
+      "ms": 3.832791931927204,
+      "saved_storage_bytes": 2886208
+    },
+    "mmse_lw": {
+      "ms": 3.962291404604912,
+      "saved_storage_bytes": 4456472
+    },
+    "cc_pr": {
+      "ms": 1.9946456886827946,
+      "saved_storage_bytes": 2904136
+    }
+  }
+}

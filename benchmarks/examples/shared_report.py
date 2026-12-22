@@ -121,6 +121,9 @@ def summarize(root: Path, dest: Path) -> None:
         for k in READOUTS:
             x = {a: np.asarray(r["hits"][k], dtype=float) for a, r in runs.items()}
             changes = {f"{a} minus {SG}": x[a] - x[SG] for a in ARMS if a != SG}
+            for a in runs:
+                if a not in ("zero", SG):
+                    changes[f"{a} minus zero"] = x[a] - x["zero"]
             changes["pair effect under SWD"] = x[BOTH] - x[SWD]
             changes["SWD effect on pairs"] = x[BOTH] - x[PAIR]
             if extra:

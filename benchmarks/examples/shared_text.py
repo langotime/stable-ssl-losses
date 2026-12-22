@@ -37,23 +37,31 @@ ARMS.update(
 )
 
 
-def data() -> tuple:
+def fetch(key: str, name: str) -> Path:
     sources = json.loads(Path("benchmarks/manifests/artifacts.json").read_text())[
         "text_datasets"
     ]
 
-    def fetch(key, name):
-        src = sources[key]
-        path = Path(
-            hf_hub_download(
-                src["repo_id"], name, repo_type="dataset", revision=src["revision"]
-            )
+    src = sources[key]
+    path = Path(
+        hf_hub_download(
+            src["repo_id"], name, repo_type="dataset", revision=src["revision"]
         )
+    )
 
-        if hashlib.sha256(path.read_bytes()).hexdigest() != src["file_sha256"][name]:
-            raise ValueError(f"Checksum failed for {name}")
-        return path
+    if hashlib.sha256(path.read_bytes()).hexdigest() != src["file_sha256"][name]:
+        raise ValueError(f"Checksum failed for {name}")
+    return path
 
+
+def pattern(text: str) -> tuple[str, ...]:
+    first = text.strip().casefold().removeprefix("the time series exhibits ")
+    return tuple(
+        sorted(part.strip().casefold() for part in first.rstrip(".").split(";"))
+    )
+
+
+def data() -> tuple:
     rows = _load_multiview_jsonl_or_parquet(
         fetch("corpus", "paraphrase_corpus.parquet")
     )
@@ -81,12 +89,6 @@ def data() -> tuple:
             vectors["anchor_" + k] = y[idx]
         anchors[split] = (texts, vectors)
         held.update(seen)
-
-    def pattern(text):
-        first = text.strip().casefold().removeprefix("the time series exhibits ")
-        return tuple(
-            sorted(part.strip().casefold() for part in first.rstrip(".").split(";"))
-        )
 
     pure = []
     patterns = {pattern(t) for t in held}
