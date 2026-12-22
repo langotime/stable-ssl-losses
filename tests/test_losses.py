@@ -625,6 +625,12 @@ def test_infonce_logit_grad_metrics(v: int) -> None:
     if v == 4:
         assert metrics["logit_neg_descent"] < 0
 
+        # The squared negative norm underflows before the cross term.
+        _, cold = InfoNCELoss(temperature=0.015)(views, return_metrics=True, logit_grad_metrics=True)
+        assert cold["logit_neg_norm"] == 0
+        for key in ("logit_grad_ratio", "logit_grad_cos", "logit_neg_descent"):
+            assert cold[key].isnan()
+
 
 def test_shared_gaussianization_reproducible_with_generators() -> None:
     views = _make_views(v=4, b=16, d=24, seed=21).detach()

@@ -40,12 +40,14 @@ def _logit_grad_metrics(
     b2 = b2_rows.sum()
     ab = -missing.dot(b2_rows)
     a, b = a2.sqrt(), b2.sqrt()
+    # The squared norm can underflow even when the cross term is representable.
+    denom = a.masked_fill(a == 0, torch.nan)
     return {
         "logit_neg_norm": a / n,
         "logit_imb_norm": b / n,
-        "logit_grad_ratio": (b / a).masked_fill(a == 0, torch.nan),
-        "logit_grad_cos": ab / (a * b),
-        "logit_neg_descent": 1 + ab / a2,
+        "logit_grad_ratio": b / denom,
+        "logit_grad_cos": ab / (denom * b),
+        "logit_neg_descent": 1 + ab / denom / denom,
         "logit_imb_descent": log_mass.exp().dot(b2_rows) / b2,
     }
 
