@@ -22,6 +22,7 @@ def compute_csls_r10(
     *,
     csls_k: int = 10,
     top_k: int = 10,
+    hits: list[int] | None = None,
 ) -> dict[str, float]:
     """Compute CSLS Recall@10 and exact chance rate (top_k / N_gallery)."""
     q = _l2_normalize(queries)
@@ -39,7 +40,10 @@ def compute_csls_r10(
     k_eff = min(int(top_k), n_g)
     topk = np.argpartition(-csls, kth=k_eff - 1, axis=1)[:, :k_eff]
     targets = np.arange(n_q)[:, None]
-    r_at_k = float((topk == targets).any(axis=1).mean())
+    found = (topk == targets).any(axis=1)
+    if hits is not None:
+        hits.extend(found.astype(int).tolist())
+    r_at_k = float(found.mean())
     r_at_1 = float((csls.argmax(axis=1) == np.arange(n_q)).mean())
     return {
         f"r_at_{k_eff}": r_at_k,
@@ -92,6 +96,7 @@ def evaluate_crossmodal_r10(
     text_test: np.ndarray,
     anchor_test: np.ndarray,
     map_type: str = "ridge",
+    hits: list[int] | None = None,
     alphas: tuple[float, ...] = (0.1, 1.0, 10.0, 100.0, 1000.0),
 ) -> dict[str, Any]:
     """Fit a linear map on paired fit splits, select alpha on val, score locked test R@10.
@@ -131,7 +136,7 @@ def evaluate_crossmodal_r10(
     else:
         raise ValueError(f"Unsupported map_type={map_type!r}; expected 'ridge' or 'procrustes'")
 
-    test_ret = compute_csls_r10(pred_test, y_test)
+    test_ret = compute_csls_r10(pred_test, y_test, hits=hits)
     return {
         "map_type": map_type,
         "selected_alpha": selected_alpha,
