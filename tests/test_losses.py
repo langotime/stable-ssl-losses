@@ -553,19 +553,31 @@ def test_infonce_matches_independent_reference(v: int) -> None:
     views = _make_views(v=v, b=b, d=8, seed=41)
     criterion = InfoNCELoss(temperature=tau)
     z = F.normalize(views, dim=-1, eps=1e-6)
-    rows, divergences = [], []
+    rows, divergences, penalties, imbalances = [], [], [], []
     for i, j in product(range(v), range(b)):
         logits = (z @ z[i, j]) / tau
         indices = [(k, obj) for k, obj in product(range(v), range(b)) if (k, obj) != (i, j)]
         candidates = torch.stack([logits[k, obj] for k, obj in indices])
         positives = torch.stack([logits[k, j] for k in range(v) if k != i])
         rows.append(candidates.logsumexp(0) - positives.mean())
-        target = torch.tensor([float(obj == j) for _, obj in indices]) / (v - 1)
-        divergences.append(F.kl_div(candidates.detach().log_softmax(0), target, reduction="sum"))
+        target = torch.tensor([obj == j for _, obj in indices], dtype=torch.float64) / (v - 1)
+        log_probs = candidates.detach().double().log_softmax(0)
+        divergences.append(F.kl_div(log_probs, target, reduction="sum"))
+        weights = log_probs[target > 0].exp()
+        mass = weights.sum()
+        penalties.append(-mass.log())
+        imbalances.append(F.kl_div((weights / mass).log(), target[target > 0], reduction="sum"))
     loss, metrics = criterion(views, return_metrics=True)
     _check_value_and_grad(loss, torch.stack(rows).mean(), views)
-    assert not metrics["excess_loss"].requires_grad
-    torch.testing.assert_close(metrics["excess_loss"], torch.stack(divergences).mean())
+    for name, values in (
+        ("excess_loss", divergences),
+        ("negative_penalty", penalties),
+        ("positive_imbalance", imbalances),
+    ):
+        assert not metrics[name].requires_grad
+        torch.testing.assert_close(metrics[name], torch.stack(values).mean().float())
+    if v == 2:
+        assert metrics["positive_imbalance"] == 0
     assert criterion(torch.zeros_like(views)).item() == pytest.approx(math.log(v * b - 1))
 
 

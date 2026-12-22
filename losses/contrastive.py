@@ -37,6 +37,8 @@ class InfoNCELoss(nn.Module):
     is at least log(V - 1). Equal logits give log(V * B - 1).
     The detached metric ``excess_loss`` subtracts log(V - 1), giving the mean
     KL divergence in nats from the uniform positive target to the masked softmax.
+    It splits into ``negative_penalty`` (mass lost to negatives) and
+    ``positive_imbalance`` (uneven weights among positives).
     """
 
     def __init__(self, *, temperature: float = 0.1) -> None:
@@ -70,8 +72,19 @@ class InfoNCELoss(nn.Module):
             logits = logits / self.temperature
             logits = logits.masked_fill(self_mask, float("-inf"))
             log_probs = F.log_softmax(logits, dim=-1)
-            loss = -log_probs[pos_mask].mean()
+            positive_logs = log_probs[pos_mask]
+            loss = -positive_logs.mean()
 
             if return_metrics:
-                return loss, {"pos_cos_mean": pos_cos, "excess_loss": loss.detach() - math.log(n_views - 1)}
+                excess = loss.detach() - math.log(n_views - 1)
+                negative_penalty = excess  # A single positive has no imbalance.
+                if n_views > 2:
+                    by_anchor = positive_logs.detach().view(n_total, n_views - 1)
+                    negative_penalty = -by_anchor.logsumexp(dim=1).mean()
+                return loss, {
+                    "pos_cos_mean": pos_cos,
+                    "excess_loss": excess,
+                    "negative_penalty": negative_penalty,
+                    "positive_imbalance": excess - negative_penalty,
+                }
         return loss

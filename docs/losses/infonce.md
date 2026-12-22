@@ -56,9 +56,18 @@ D_{\mathrm{KL}}(q_i\Vert w_i)=\sum_{p\in P(i)}q_i(p)\log\frac{q_i(p)}{w_i(p)}.$$
 
 > **Lean** · [`StableSSL.InfoNCE.row_excess_eq_kl`, `StableSSL.InfoNCE.excess_eq_mean_kl`](../../lean/StableSSL/InfoNCE.lean) prove the row and batch identities for finite logits, $V\ge2$ and $B>0$.
 
-Two things raise this metric. The model can assign probability to negatives or split the positive mass unevenly. A single dominant positive can keep the metric high even when negatives receive little mass. With two views it equals the loss. With four views a loss of $1.20$ leaves about $0.10$ nats above the floor. Removing the floor helps interpret runs with different view counts, though the candidate pool, batch size and temperature still matter.
+With four views a loss of $1.20$ leaves about $0.10$ nats above the floor. To see where that excess comes from, let $S_i=\sum_{p\in P(i)} w_i(p)$ be the total positive probability and $r_i(p)=w_i(p)/S_i$ the distribution within the positives. Factoring $w_i(p)=S_i r_i(p)$ splits the divergence into two means.
 
-The metric is detached and leaves training unchanged. It is nonnegative over the reals. Near zero, float32 subtraction can give a tiny negative value.
+$$\mathrm{excess\_loss}=
+\underbrace{\frac1N\sum_i -\log S_i}_{\mathrm{negative\_penalty}}+
+\underbrace{\frac1N\sum_i D_{\mathrm{KL}}(q_i\Vert r_i)}_{\mathrm{positive\_imbalance}}.$$
+
+- High **`negative_penalty`** means negatives take probability away from positives. Check for hard negatives or false-negative collisions.
+- High **`positive_imbalance`** means some positives get much less weight than others. Check which augmentations the model struggles to match. With two views each anchor has one positive, so imbalance is zero and the entire loss is the negative penalty.
+
+> **Lean** · [`StableSSL.InfoNCE.split_kl`, `StableSSL.InfoNCE.excess_split`, `StableSSL.InfoNCE.two_view_imbalance`](../../lean/StableSSL/InfoNCE.lean) prove the split per anchor, its batch average and the two-view case.
+
+Batch size, candidate pool and temperature still matter when comparing runs. With `return_metrics=True`, the loss reports detached values. For multiple positives it computes $\log S_i$ by log-sum-exp of their log probabilities and recovers imbalance by subtraction. Float32 rounding can give tiny negative values near zero.
 
 ### Alignment & Uniformity Limit (Wang & Isola, ICML 2020)
 For the population objective with one positive, unit embeddings and iid negatives independent of the positive pair, as the number of negatives $M \to \infty$, Wang & Isola ([arXiv:2005.10242](https://arxiv.org/abs/2005.10242), Theorem 1) proved that InfoNCE decomposes asymptotically into two geometric forces on $S^{D-1}$:
@@ -108,6 +117,7 @@ views = torch.randn(4, 256, 256, requires_grad=True)  # (V, B, D)
 criterion = InfoNCELoss(temperature=0.1)
 loss, metrics = criterion(views, return_metrics=True)
 print(metrics["excess_loss"])  # loss minus log(3) for four views
+print(metrics["negative_penalty"], metrics["positive_imbalance"])
 loss.backward()
 ```
 
@@ -117,12 +127,12 @@ loss.backward()
 <summary>Agent Implementation & Debugging Notes (click to expand)</summary>
 
 - **Implementation invariants:**
-  - Run the entire forward pass — including both metrics — in **`fp32`** with AMP disabled internally (`bf16` softmax over `logits / tau` loses precision at small `tau`).
+  - Run the entire forward pass — including all metrics — in **`fp32`** with AMP disabled internally (`bf16` softmax over `logits / tau` loses precision at small `tau`).
   - After setting `logits.masked_fill(self_mask, float("-inf"))`, **never** compute `-(log_softmax(logits) * pos_mask.float())` — multiplying `-inf` on the diagonal by `0.0` produces **`NaN`**. Always index positives directly: `loss = -log_probs[pos_mask].mean()`.
   - Note `V = 2` is exact SimCLR NT-Xent; `V > 2` is the multi-positive average-log SupCon form (`arXiv:2004.11362`).
 - **Minimal regression check:** Verify `InfoNCELoss` matches an explicit loop log-sum-exp calculation for two and multiple views to `< 1e-5`, returns `fp32` metrics even under `bf16` autocast, and produces finite gradients.
 - **Returned metrics vs. external diagnostics:**
-  - *Returned by `criterion(..., return_metrics=True)`:* `pos_cos_mean`, `excess_loss`.
+  - *Returned by `criterion(..., return_metrics=True)`:* `pos_cos_mean`, `excess_loss`, `negative_penalty`, `positive_imbalance`.
   - *External diagnostics to compute in trainer:* negative cosine mean/max, temperature `τ`, and downstream accuracy across both instance-level and coarse-class tasks.
 - **Conditional symptom → action triage:**
   - High false-negative collision rate (small class count relative to `B`) → switch to a non-contrastive loss (`MMSELWLoss`, `CCPRLoss`, `SIGRegLoss`, or `SharedGaussianizationLoss`).

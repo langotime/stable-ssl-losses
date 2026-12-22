@@ -43,16 +43,19 @@ theorem row_eq (hV : 2 ≤ V) :
     Nat.cast_sub (show 1 ≤ V by omega), Nat.cast_one]
   field_simp
 
-/-- KL(target ‖ softmax) on non-self candidates. Only the V-1 positives have target mass. -/
-def positiveKL : ℝ :=
+/-- Softmax probability for any non-self candidate. -/
+def weight (j : Fin V × Fin B) := exp (s j) / partition a s
+
+/-- Only the V-1 positives have target mass. -/
+def uniformKL (w : Fin V × Fin B → ℝ) : ℝ :=
   let q := 1 / (V - 1 : ℝ)
-  ∑ p ∈ positives a, q * log (q / (exp (s p) / partition a s))
+  ∑ p ∈ positives a, q * log (q / w p)
 
 theorem row_excess_eq_kl (hV : 2 ≤ V) :
-    row a s - log (V - 1 : ℝ) = positiveKL a s := by
+    row a s - log (V - 1 : ℝ) = uniformKL a (weight a s) := by
   have hv : 1 < (V : ℝ) := by exact_mod_cast (show 1 < V by omega)
   have hp := partition_pos a s hV
-  unfold positiveKL row
+  unfold uniformKL weight row
   simp only [one_div, log_div (inv_ne_zero (sub_pos.mpr hv).ne')
     (div_ne_zero (exp_ne_zero _) hp.ne'), log_inv, ← mul_sum, sum_sub_distrib,
     sum_const, positive_count, nsmul_eq_mul, sum_neg_distrib,
@@ -64,10 +67,46 @@ theorem row_excess_eq_kl (hV : 2 ≤ V) :
 theorem excess_eq_mean_kl (scores : Fin V × Fin B → Fin V × Fin B → ℝ)
     (hV : 2 ≤ V) (hB : 0 < B) :
     (∑ i, row i (scores i)) / (V * B : ℝ) - log (V - 1 : ℝ) =
-      (∑ i, positiveKL i (scores i)) / (V * B : ℝ) := by
+      (∑ i, uniformKL i (weight i (scores i))) / (V * B : ℝ) := by
   simp_rw [← row_excess_eq_kl _ _ hV, sum_sub_distrib, sum_const, card_univ,
     Fintype.card_prod, Fintype.card_fin, nsmul_eq_mul, Nat.cast_mul]
   rw [sub_div, mul_div_cancel_left₀ _ (by positivity : (V * B : ℝ) ≠ 0)]
+
+def positiveMass := ∑ p ∈ positives a, weight a s p
+
+def imbalance := uniformKL a (fun p => weight a s p / positiveMass a s)
+
+/-- Conditioning on the positives separates missing mass from within-positive imbalance. -/
+theorem split_kl (hV : 2 ≤ V) :
+    uniformKL a (weight a s) = -log (positiveMass a s) + imbalance a s := by
+  have hv : 1 < (V : ℝ) := by exact_mod_cast (show 1 < V by omega)
+  have hw (p) : 0 < weight a s p := div_pos (exp_pos _) (partition_pos a s hV)
+  have hm : 0 < positiveMass a s := sum_pos (fun p _ => hw p)
+    (card_pos.mp (by rw [positive_count]; omega))
+  have h (p) : log (1 / (V - 1 : ℝ) / (weight a s p / positiveMass a s)) =
+      log (1 / (V - 1 : ℝ) / weight a s p) + log (positiveMass a s) := by
+    have hwp := hw p
+    rw [← log_mul (by positivity) hm.ne']
+    congr 1
+    field_simp
+  unfold imbalance uniformKL
+  simp only [h, ← mul_sum, sum_add_distrib, sum_const, positive_count, nsmul_eq_mul,
+    Nat.cast_sub (show 1 ≤ V by omega), Nat.cast_one]
+  field_simp
+  ring
+
+theorem excess_split (scores : Fin V × Fin B → Fin V × Fin B → ℝ)
+    (hV : 2 ≤ V) (hB : 0 < B) :
+    (∑ i, row i (scores i)) / (V * B : ℝ) - log (V - 1 : ℝ) =
+      (∑ i, -log (positiveMass i (scores i))) / (V * B : ℝ) +
+      (∑ i, imbalance i (scores i)) / (V * B : ℝ) := by
+  simp_rw [excess_eq_mean_kl scores hV hB, split_kl _ _ hV, sum_add_distrib, add_div]
+
+theorem two_view_imbalance (i : Fin 2 × Fin B) (scores : Fin 2 × Fin B → ℝ) :
+    imbalance i scores = 0 := by
+  obtain ⟨p, hp⟩ := card_eq_one.mp (positive_count i)
+  have hw : 0 < weight i scores p := div_pos (exp_pos _) (partition_pos i scores (by decide))
+  norm_num [imbalance, uniformKL, positiveMass, hp, hw.ne']
 
 /-- Even perfect separation cannot drive the multi-positive loss below log(V-1). -/
 theorem row_lower_bound (hV : 2 ≤ V) : log (V - 1 : ℝ) ≤ row a s := by
