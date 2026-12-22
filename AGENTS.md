@@ -1,13 +1,13 @@
 # AGENTS.md — `stable-ssl-loss-guide`
 
-Practical decision guide, drop-in PyTorch reference implementations, and technical playbook for AI agents covering **anti-collapse self-supervised learning (SSL) losses** in fast research iteration.
+Practical decision guide, drop-in PyTorch reference implementations, and technical playbook (for both humans and AI agents) covering **anti-collapse self-supervised learning (SSL) losses** in fast research iteration.
 
 > **Scope:** Small- and medium-scale research benchmarks (`ViT-S/8` images, warm/scratch text transformers, discrete event streams, mostly 2 seeds) — **not** a frontier `ImageNet-1K/22K` or billion-parameter pretraining benchmark.
 
 ## Repository Map (Load on Demand)
 
 - `README.md` — Practitioner guide: TL;DR defaults, Decision Tree, Capability Matrix, loss cards, silent failure modes, and *What We Changed vs. Original Formulations*.
-- `AGENT_PROMPT.md` — Deep technical reference for AI agents: exact equations, per-loss precision table, diagnostics, bibliography, and scientific honesty rules. **Read this first when selecting, implementing, or debugging an SSL loss.**
+- `AGENT_PROMPT.md` — Deep technical reference & playbook (for both humans and AI agents): exact equations, per-loss precision table, diagnostics, bibliography, and scientific honesty rules. **Read this first when selecting, implementing, or debugging an SSL loss.**
 - `losses/` — Standalone PyTorch-only `nn.Module` implementations (`covariance_snr.py`, `spherical.py`, `gaussian.py`, `contrastive.py`, `_common.py`, `__init__.py` with `build_loss` / `LOSS_REGISTRY`).
 - `tests/test_losses.py` — Fast CPU verification suite (shapes, `bf16` autocast safety, scale invariance, zero radial gradients, small-batch singularity rescue).
 - `scripts/build_decision_tree.py`, `scripts/build_three_geometries.py` → `assets/*.{svg,png}` — Programmatic diagram generators. Always edit the Python scripts, never hand-edit PNGs.
