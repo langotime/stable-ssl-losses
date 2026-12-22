@@ -113,11 +113,9 @@ def ep_u_statistic(angles: torch.Tensor, phi: torch.Tensor) -> torch.Tensor:
     """Raw Epps-Pulley terms per slice and knot, before weighting or clamping.
 
     The diagonal correction averages cos(angle_i - angle_j) over ordered i != j
-    in linear time. The result can be negative even when the target is Gaussian.
+    in linear time for B >= 2. The result can be negative even when the target is Gaussian.
     """
     bsz = angles.shape[0]
-    if bsz < 2:
-        raise ValueError("The off-diagonal U-statistic requires at least two samples")
     re = angles.cos().mean(dim=0)
     im = angles.sin().mean(dim=0)
     u2 = (float(bsz) * (re.square() + im.square()) - 1.0) / float(bsz - 1)
@@ -144,27 +142,15 @@ def sliced_wasserstein_2(
 ) -> torch.Tensor:
     """Mean optimal squared matching cost to a finite Gaussian quantile grid in ``float32``.
 
-    Supports ``z`` of shape ``(B, D)`` or ``(V, B, D)`` for B >= 2.
-    Below that minimum, the helper returns a zero sentinel outside the loss contract.
+    Callers pass float32 (B, D) or (V, B, D) with B >= 2 and autocast disabled.
     Reference: Wu, Balestriero & Levine (2026), VISReg Algorithm 1, arXiv:2606.02572.
     """
-    dev_type = autocast_device_type(z)
-    with torch.amp.autocast(device_type=dev_type, enabled=False):
-        zf = z.float()
-        if zf.ndim == 2:
-            zf = zf.unsqueeze(0)
-        if zf.ndim != 3:
-            raise ValueError(f"Expected 2D (B, D) or 3D (V, B, D) tensor, got shape {tuple(zf.shape)}")
-        _, bsz, dim = zf.shape
-        if bsz < 2:
-            return torch.zeros((), device=zf.device, dtype=torch.float32)
-
-        dirs = F.normalize(
-            torch.randn(dim, int(num_slices), device=zf.device, dtype=torch.float32, generator=generator),
-            p=2,
-            dim=0,
-            eps=1e-8,
-        )
-        proj_sorted = (zf @ dirs).sort(dim=1).values  # (V, B, K)
-        target = get_standard_normal_quantiles(bsz, zf.device).view(1, bsz, 1)
-        return (proj_sorted - target).square().mean()
+    bsz, dim = z.shape[-2:]
+    dirs = F.normalize(
+        torch.randn(dim, num_slices, device=z.device, dtype=z.dtype, generator=generator),
+        dim=0,
+        eps=1e-8,
+    )
+    proj_sorted = (z @ dirs).sort(dim=-2).values
+    target = get_standard_normal_quantiles(bsz, z.device)[:, None]
+    return (proj_sorted - target).square().mean()
