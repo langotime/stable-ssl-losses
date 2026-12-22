@@ -1,5 +1,7 @@
 # Your SSL Loss Can Change the Answer to Your Research Question
 
+> [Time-series integration](benchmarks/timeseries/README.md) · [Adapted] [Extrapolated] Try the losses on native LeJEPA and LeNEPA models. The pilot has no measured ranking yet.
+
 *Practical anti-collapse defaults for fast research experiments across images and text*
 
 > **Before concluding that your research idea failed, check whether your SSL objective changed what the encoder was learning.**

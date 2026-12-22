@@ -1,5 +1,7 @@
 # Glossary & Benchmark Definitions
 
+The [time-series pilot](../benchmarks/timeseries/README.md) uses `T` for patches per series. Temporal spread uses those patches as the sample axis within each series.
+
 Shared definitions for metrics, probes, notation, and evaluation setups referenced across [`README.md`](../README.md), [`SKILL.md`](../SKILL.md), and [`docs/losses/`](losses/).
 
 ## Notation

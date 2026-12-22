@@ -1,5 +1,7 @@
 # Reproducible Benchmarks & CPU Embedding Bank (`stable-ssl-losses`)
 
+See the [optional time-series pilot](timeseries/README.md) for native LeJEPA and LeNEPA training on synthetic or local windows.
+
 This directory contains the reproducible benchmark suites and lightweight **CPU Embedding Bank** backing [`README.md`](../README.md) and [`docs/losses/`](../docs/losses/).
 
 The core library (`losses/`) stays strictly **PyTorch-only** (`pip install stable-ssl-losses`). All benchmark and analysis dependencies live in **PEP 735 `[dependency-groups]`** inside the single root [`pyproject.toml`](../pyproject.toml) (never shipped in the PyPI wheel), and no large datasets or checkpoints are committed to Git.
