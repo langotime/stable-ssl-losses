@@ -17,9 +17,7 @@
 ## 1. TL;DR — When to Use (and When to Avoid)
 
 - **Best for:** **Balanced from-scratch image pretraining (`ViT` / CNN, `BatchNorm`, large batch $B \ge 256$)** when you want **`SIGReg`-grade accuracy (`90.75%` L2, `90.88%` SGD, `89.27%` raw `last4` k-NN, `0` pre-LN patch spikes) with zero `λ` tuning** and fast linear-$D$ scaling.
-- **Avoid when:**
-  - **Text / discrete tokens or small batches ($B \le 32$):** Dropped sharply on warm-start text (`24.7%` `BN`, `17.7%` `LN`) and suffered **complete backbone collapse** (`RankMe = 6.0`, projector `RankMe = 1.1`) on small-batch from-scratch text.
-  - **`LayerNorm` projectors** (fails on both warm-start and from-scratch text).
+- **Text** — Prefer `MMSE-LW` or `CC-PR` as a starting point. With `LayerNorm`, Shared Gaussianization trailed `MMSE-LW` on all three [warm-start readouts](#what-the-text-runs-establish) in one seed. The small-batch from-scratch run was retracted.
 
 ---
 
@@ -72,8 +70,24 @@ In Euclidean polar coordinates the normalized Gaussian density $c\exp(-\|y\|^2/2
 
 > **Lean** · [`StableSSL.SIGReg.grid_shift`](../../lean/StableSSL/SIGReg.lean) proves the finite-grid identity for $h>0$. Evenness covers negative knots.
 
-- **Per-sample spherical invariance & centroid shrinkage near zero:** Above the normalization floor, because $z_{v,b}$ is L2-normalized before averaging, both `global_rad_frac` and `per_sample_rad_frac` vanish (`~2.5e-18`), so individual rows do not experience Euclidean MSE shrinkage toward $0$. However, view disagreement shrinks the centroid length $\|\bar{u}_b\| \to 0$ ([`StableSSL.Shared.deficit`](../../lean/StableSSL/Shared.lean)), which sends $y_b = r_b \bar{u}_b \to 0$ directly into the stationary, flat $O(\|y\|)$ region of the raw Epps–Pulley integrand ([`StableSSL.SIGReg.zero_slope`, `StableSSL.SIGReg.raw_second_deriv`](../../lean/StableSSL/Gradients.lean); see [near-zero comparison](../glossary.md#near-zero-and-collapse-behavior)).
-- **Why the U-statistic stays unclamped:** Negative batch values are valid. For fixed projection directions and independent, identically distributed observations, the raw estimator is unbiased for the discretized target. On Images and Text, `0.0%` of batches were negative; occasional negative realizations on other distributions are expected U-statistic noise and should not be clamped.
+### Diagnosing view disagreement and collapse
+
+For fixed views, the independent radius satisfies $\mathbb E R^2=D$. For unit rows let $\rho$ be the mean cosine over distinct view pairs of the same object. The pair identity above gives
+
+$$\frac{\mathbb E_R\|R\bar u\|^2}{D}=\|\bar u\|^2=\frac{1+(V-1)\rho}{V}.$$
+
+Two orthogonal unit views retain half the target mean squared radius. Independent zero-mean unit views retain $1/V$ in expectation. For a toy version of the [text sampler](../../benchmarks/text/train_and_eval.py), fix two identical unit global views and draw six independent zero-mean unit local views. The expected fraction is $(2^2+6)/8^2=10/64$ because the cross terms with locals average to zero. This illustrates dilution even with perfect global agreement. Renormalizing a nonzero centroid would erase this length signal.
+
+Compute $Q=\frac1B\sum_b\|\bar u_b\|^2$ before drawing radii. The returned `centroid_norm_mean` averages lengths. Squaring it misses their variance.
+
+- **Low $Q$** — Check for raw norms below $10^{-8}$ first. With unit rows, compare global–global, global–local and local–local cosines to locate disagreement.
+- **High $Q$** — Check backbone and projector `RankMe` across objects. Even if every object maps to the same unit vector, $Q=1$.
+
+**Which gradient vanishes?** Positive rescaling of one raw view leaves the loss unchanged while its norm stays above the floor. Separately, if the **whole batch** of slice projections scales as $a x$, the raw Epps–Pulley derivative in $a$ vanishes at zero. A single zero centroid can still receive gradients through other samples. At nonzero frequency the curvature is negative for centered, nonconstant $x$, so stationarity alone does not establish a collapse basin.
+
+> **Lean** · [`StableSSL.SIGReg.zero_slope`, `StableSSL.SIGReg.raw_second_deriv`](../../lean/StableSSL/Gradients.lean) · [Near-zero comparison](../glossary.md#near-zero-and-collapse-behavior).
+
+**Keep the U-statistic unclamped.** For fixed projection directions and independent, identically distributed observations, the raw estimator is unbiased for the discretized target. Clamping negative batches would bias it upward.
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
 - Extended Zhao et al. (`arXiv:2610.10299`) from `V = 2` to **arbitrary `V ≥ 2` views**.
@@ -92,13 +106,11 @@ In Euclidean polar coordinates the normalized Gaussian density $c\exp(-\|y\|^2/2
   - `L12`: **`90.45% / 88.84%`** (`PR_c 60.9`, `L9 → L12 +1.66 pp`, `BB RankMe = 234.9 / 384`, `Proj RankMe = 100.5`).
 - **Clean readouts & zero outlier spikes:** `last4 MLP = 91.18%`, `L12 CLS+PM = 91.17%`, $C_w$-whitened k-NN reaches `90.80%` (`90.38%` val-selected). Pre-LN (`norm=False`) `L12` patch-norm `max/p50` averaged `1.432` with **`0 / 3,925` images `>3×`** on both seeds, `0.06%` gradient clipping, and fast `3.55 ms/step` loss compute (`8.37 s/ep`).
 
-### Why It Fails on Text (Nuisance-Preference Mechanism & Local-Crop Variance)
-Theorem 3 of Zhao et al. (`arXiv:2610.10299`) shows that away from the global optimum, **injecting view-specific nuisance noise can decrease the Shared Gaussianization loss to first order** — "Gaussianizing" the centroid using augmentation noise rather than semantic alignment (an optimization gap that led the authors to also study an explicit alignment-weighted variant `SG_α`).
+### What the text runs establish
 
-Our Text benchmarks are consistent with this vulnerability:
-- **Warm-start Text (`B=128, V=8`):** Drops to **`24.67%`** (`BN`, `proj RankMe = 36.6`) and **`17.66%`** (`LN`, `proj RankMe = 29.7`), with **`5.5×` higher local-crop within-view variance** (`2.335` vs `0.428` global, compared to `0.055 / 0.037` for `MMSE-LW`).
-- **Small-batch from-scratch text (`B=32, V=8, D=256`):** Complete backbone and projector collapse (`BB RankMe = 6.0`, `Proj RankMe = 1.1`, retrieval `6.35%`).
-- **Rules out negative-loss runaway:** The fraction of batches with `neg_batch_flag == 1` was **`0.0%`** across every text run — ruling out negative U-statistic runaway (whether the failure stems primarily from nuisance preference, `V = 8` multi-view pooling, or normalization remains unresolved without further ablations).
+The public warm-start sweep used one seed and eight views. With `BN`, Shared Gaussianization trailed `MMSE-LW` on both cross-modal splits (`split_a`, `split_b`) but led on pure-text retrieval. With `LN`, it trailed on all three. The [small-batch from-scratch run](../../benchmarks/experiments/text-paramfree-sweep/scratch-shared-gauss-ln-b32-s42/run.json) was retracted for under-convergence (`lr=1e-3`, 5% warmup). It cannot establish that this loss causes collapse.
+
+**[Extrapolated]** Local crops could disagree with global views, or the model could exploit view-specific noise as discussed by Zhao et al. Neither the population theorem nor retrieval scores identify the cause. Raw crop variance alone cannot establish directional disagreement after normalization.
 
 ---
 
@@ -107,14 +119,13 @@ Our Text benchmarks are consistent with this vulnerability:
 | Regime | Setup | Observed Result | Comparison |
 | :--- | :--- | :--- | :--- |
 | **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `BN`, `B=256` | **`90.75%`** L2 · **`90.88%`** SGD · **`89.27%`** raw `last4` k-NN · `91.18%` MLP | Statistically ties `SIGReg (λ=0.02)` (`-0.27 pp`) with **zero `λ`**; ties `VISReg 1:1:1` on `last4` raw k-NN; `0/3,925` spikes; `0.06%` clip. |
-| **Warm-Start Text (`BN` / `LN`)** | `B=128, V=8, D=256` | `24.67%` (`BN`) / `17.66%` (`LN`) | **Fails** (`-14.6` to `-21.7 pp` vs `MMSE-LW`; `proj RankMe 30–37`). |
-| **From-Scratch Text (`LN`, `B=32`)** | `B=32, V=8, D=256` | `6.35%` canonical (`BB RankMe = 6.0`, `Proj = 1.1`) | **Full collapse** (even with `0%` negative batches). |
+| **Warm-start text** | `BERT-base`, `B=128, V=8`, 1,000 steps | With `BN`, pure-text R@10 reached **77.05%** vs **68.95%** for `MMSE-LW`. With `LN`, it fell to **26.66%** vs **69.14%**. | [All three readouts and projector ranks](../../benchmarks/experiments/text-paramfree-sweep/summary.md) |
 
 ---
 
 ## 5. Known Failure Modes & Limitations
 
-1. **Do not use on text, small batches, or `LayerNorm`:** Collapses completely at `B = 32` from-scratch text and underperforms badly on warm text (consistent with Zhao et al.'s nuisance-preference theorem).
+1. **View count and normalization** — The warm-start runs compare projector normalization methods at fixed view count. They do not isolate the effect of local crops or batch size.
 2. **Early epochs lag `MMSE-LW`:** At epoch 100 on `ImageNette`, trails `MMSE-LW` by `-3.05 pp` (`83.7%` vs `86.8%`) before overtaking by epoch 200–400.
 3. **Untested regimes:** Long-tail images (`Galaxy10` / `ImageNet-LT`), `10k+` horizons, and `V = 2` vs `V = 8` text ablations remain `[Extrapolated]`.
 
@@ -153,9 +164,8 @@ loss.backward()
 - **Minimal regression check:** Verify finite loss/grad on `(4, 64, 128)`, per-sample scale invariance, exact reproducibility with fixed generators, and that `.bfloat16()` casting preserves exact `fp64` quadrature.
 - **Returned metrics vs. external diagnostics:**
   - *Returned by `criterion(..., return_metrics=True)`:* `centroid_norm_mean`, `neg_batch_flag`.
-  - *External diagnostics to compute in trainer:* backbone & projector `RankMe`, and within-view global vs. local variance when `V > 2`.
+  - *External diagnostics to compute in trainer:* [mean squared centroid length, pair cosines and rank](#diagnosing-view-disagreement-and-collapse).
 - **Conditional symptom → action triage:**
-  - Sharp projector `RankMe` collapse or low `centroid_norm_mean` on text / `LN` / small `B` → switch to `MMSELWLoss` or `CCPRLoss` (do not clamp `SharedGaussianizationLoss`).
-  - `neg_batch_flag == 1` on `5–25%` of batches with stable accuracy and low clipping → expected U-statistic noise, not a bug.
+  - If retrieval degrades, check agreement and rank separately and compare with `MMSELWLoss` or `CCPRLoss` under the same protocol. A negative batch alone is no reason to clamp the loss.
 
 </details>
