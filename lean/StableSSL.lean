@@ -9,4 +9,5 @@ public import StableSSL.LogCoupling
 public import StableSSL.Angular
 public import StableSSL.InfoNCE
 public import StableSSL.SWD
+public import StableSSL.VISReg
 public import StableSSL.SIGReg

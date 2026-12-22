@@ -33,7 +33,9 @@ $$\tilde{z}_{v,b,j} = \frac{\hat{z}_{v,b,j}}{\operatorname{sg}(\sigma_{v,j})}, \
 
 $$\mathcal{L}_{\text{VISReg}} = (1 - \lambda)\mathcal{L}_{\text{inv}}^{\text{MSE}} + \lambda\Big(w_{\text{scale}}\mathcal{L}_{\text{scale}} + w_{\text{shape}}\mathcal{L}_{\text{shape}} + w_{\text{center}}\mathcal{L}_{\text{center}}\Big).$$
 
-The [same sorted matching proof](spherical-log-swd.md#why-sorting-works) applies to each standardized slice ([`StableSSL.SWD.sorted_optimal`](../../lean/StableSSL/SWD.lean)). It covers the forward cost. The [CPU tests](../../tests/test_losses.py) separately check how freezing the standard deviation affects gradients.
+For each column, write $s^2=B^{-1}\sum_b (z_b-\mu)^2$ and $\sigma=\max(s,\delta)$ with $\delta=10^{-6}$. Centering removes the mean and splits the second moment as $B^{-1}\sum_b z_b^2=\mu^2+s^2$. The standardized column has zero mean and variance $s^2/\sigma^2$, equal to one only when $s\ge\delta$. If all rows and views equal a vector $c$, invariance vanishes. The center, scale and shape terms are $\|c\|^2/D$, $(1-\delta)^2$ and $B^{-1}\sum_i q_i^2$ respectively, where $q_i$ are the Gaussian grid points.
+
+> **Lean** · [`StableSSL.VISReg.centered`, `StableSSL.VISReg.energy`, `StableSSL.VISReg.covariance`, `StableSSL.VISReg.standardized`, `StableSSL.VISReg.unit_variance`, `StableSSL.VISReg.collapse`](../../lean/StableSSL/VISReg.lean) and [`StableSSL.SWD.sliced_optimal`](../../lean/StableSSL/SWD.lean). The latter minimizes the mean cost over independent assignments for each finite projection.
 
 ### Exact Configuration Matrix Across Upstream & Our Benchmarks
 
@@ -45,8 +47,17 @@ The [same sorted matching proof](spherical-log-swd.md#why-sorting-works) applies
 | **Our historical text benchmark** | `1024` | `sqrt(var + 1e-8)` with `(Z - μ)/(sg(σ) + 1e-5)` | Slightly smoothed denominator near zero variance; `λ ∈ [0.5, 0.85]`. |
 
 ### Why `stop_grad(σ)` Inside `SWD²` Is Mandatory
-- **Solving `SIGReg`'s vanishing scale gradient:** Wu et al. (`arXiv:2606.02572`) show that `SIGReg`'s scale-restoration gradient vanishes as feature scale $r \to 0$ (creating a collapse trap). Splitting out $\mathcal{L}_{\text{scale}} = \operatorname{mean}((1-\sigma)^2)$ preserves a strong, constant restoring force near zero.
-- **Role of each term vs. `stop_grad(σ)` (`[Paper result]`):** In Wu et al.'s component-removal ablations on `ImageNette`, removing $\mathcal{L}_{\text{scale}}$ collapsed accuracy `91.8% → 20.8%` and removing $\mathcal{L}_{\text{shape}}$ dropped it `91.8% → 33.4%`. Separately, detaching `std` (`std.detach()`) inside $\tilde{z} = \hat{z}/\operatorname{sg}(\sigma)$ prevents `L_shape` gradients from interfering with `L_scale`'s variance restoration near zero, improving linear probes across datasets in the original paper.
+Above the floor, the scale penalty has slope $2(s-1)$ with respect to $s$. Strictly below it the penalty is constant. This term alone cannot push a collapsed column off the floor.
+
+For fixed directions and a common positive rescaling $a$ with all standard deviations above the floor both before and after rescaling, recomputing $\sigma$ cancels $a$ in the shape term. Holding $\sigma$ fixed during backward gives the same forward value at $a=1$ and a different derivative in general. For a sorted standardized projection $y$ it gives
+
+$$\left.\frac{d}{da}\frac1B\sum_i(a y_i-q_i)^2\right|_{a=1}=\frac2B\sum_i(y_i-q_i)y_i.$$
+
+This is a single-slice derivative. Its sign depends on the projected values. The shape term averages these slopes over the sampled directions. The [CPU regression](../../tests/test_losses.py) uses $y=(-1,1)$, giving $2(1-\Phi^{-1}(2/3))$ instead of zero.
+
+> **Lean** · [`StableSSL.VISReg.rescale`, `StableSSL.VISReg.ordinary_slope`, `StableSSL.VISReg.scale_flat`](../../lean/StableSSL/VISReg.lean) and [`StableSSL.SWD.frozen_slope`, `StableSSL.SWD.sliced_slope`](../../lean/StableSSL/SWD.lean).
+
+- **Role of each term vs. `stop_grad(σ)` (`[Paper result]`):** In Wu et al.'s component-removal ablations on `ImageNette`, removing $\mathcal{L}_{\text{scale}}$ collapsed accuracy `91.8% → 20.8%` and removing $\mathcal{L}_{\text{shape}}$ dropped it `91.8% → 33.4%`. These ablations do not imply that shape and scale gradients always agree.
 - **No hidden `B` multiplier:** Unlike `SIGReg`, `VISReg` is batch-size normalized, shifting the operating regime to **`λ ∈ [0.6, 0.9]`** (`0.6` small datasets, `0.7–0.9` ImageNet-1K/22K).
 - **Two paper weight presets:** Balanced **`1:1:1`** (`scale=1, shape=1, center=1`) vs. long-tail / shape-heavy **`0.5:2:0.5`** (`shape 4:1`, achieving `35.14%` on `ImageNet-LT` vs `32.11%` `1:1:1` and `5.13%` `DINO` in the paper).
 
@@ -112,9 +123,9 @@ loss.backward()
 <summary>Agent Implementation & Debugging Notes (click to expand)</summary>
 
 - **Implementation invariants:**
-  - Match [altoslabs/visreg](https://github.com/altoslabs/visreg) (`visreg/losses/visreg.py`): **`fp32`** with AMP disabled, `unbiased=False` std (`z_centered.norm(dim=1) / sqrt(B)` clamped at `1e-6`), and **mandatory `std.detach()`** inside `z_centered / std.detach()` before `SWD²` so shape gradients do not fight `L_scale` near zero variance.
+  - Match [altoslabs/visreg](https://github.com/altoslabs/visreg) (`visreg/losses/visreg.py`): **`fp32`** with AMP disabled, `unbiased=False` std (`z_centered.norm(dim=1) / sqrt(B)` clamped at `1e-6`), and **mandatory `std.detach()`** inside `z_centered / std.detach()` before `SWD²` to freeze the denominator only in the shape term.
   - Cache standard normal quantiles `Phi^{-1}(i / (B + 1))` per `(B, device)`.
-- **Minimal regression check:** Verify finite loss/grad on `(4, 64, 128)`, and verify gradients with `std.detach()` strictly differ from an unstopped reference when `scale_weight = 0.0` (proving `stop_grad(σ)` is active).
+- **Minimal regression check:** Check the frozen slope on two opposite scalar samples and the flat scale penalty below the floor.
 - **Returned metrics vs. external diagnostics:**
   - *Returned by `criterion(..., return_metrics=True)`:* `inv_mse`, `visreg_scale`, `visreg_shape`, `visreg_center`.
   - *External diagnostics to compute in trainer:* online probe accuracy every 10–25 epochs (to catch mid-run dips early), and `PR` / top-eigenvalue anisotropy on small batches (`B <= 32`).
