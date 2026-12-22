@@ -180,3 +180,32 @@ def test_vision_layernorm_trajectory_checkpoints_telemetry_and_random_init(tmp_p
     assert "linear_l2_last4_acc" in res_rnd["forensics"]
     enc_rnd = load_encoder_safetensors(rnd_dir, device="cpu")
     assert enc_rnd.proj_norm == "batch"
+
+    # 3) Preemption resume reloads state from resume_state_path and finishes cleanly
+    res_dir = tmp_path / "resume_ckpt"
+    resume_pt = tmp_path / "resume_state.pt"
+    run_vision_benchmark(
+        loss_name="mmse_lw",
+        proj_norm="layer",
+        epochs=2,
+        smoke=True,
+        save_checkpoint_dir=res_dir,
+        save_checkpoint_epochs=(1, 2),
+        telemetry_interval_epochs=1,
+        resume_state_path=resume_pt,
+        resume_save_every_epochs=1,
+    )
+    assert resume_pt.is_file()
+    res_resumed = run_vision_benchmark(
+        loss_name="mmse_lw",
+        proj_norm="layer",
+        epochs=2,
+        smoke=True,
+        save_checkpoint_dir=res_dir,
+        save_checkpoint_epochs=(1, 2),
+        telemetry_interval_epochs=1,
+        resume_state_path=resume_pt,
+        resume_save_every_epochs=1,
+    )
+    assert res_resumed["training"]["total_steps"] == res_ln["training"]["total_steps"]
+    assert len(res_resumed["training"]["online_telemetry"]) == 2

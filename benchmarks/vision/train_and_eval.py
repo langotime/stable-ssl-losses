@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import math
+import os
+import random
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -122,6 +124,8 @@ def run_vision_benchmark(
     save_checkpoint_dir: str | Path | None = None,
     save_checkpoint_epochs: Sequence[int] = (),
     telemetry_interval_epochs: int = 50,
+    resume_state_path: str | Path | None = None,
+    resume_save_every_epochs: int = 25,
     replay_checkpoint_dir: str | Path | None = None,
     smoke: bool = False,
 ) -> dict[str, Any]:
@@ -249,6 +253,7 @@ def run_vision_benchmark(
             )
             total_steps = max(1, epochs * len(train_loader))
             warmup_steps = max(1, warmup_epochs * len(train_loader))
+            start_epoch = 0
             step = 0
             clipped = 0
             last_loss = 0.0
@@ -257,8 +262,38 @@ def run_vision_benchmark(
             win_steps = 0
             win_clipped = 0
 
+            resume_path = Path(resume_state_path) if resume_state_path is not None else None
+            resume_every = max(1, int(resume_save_every_epochs))
+            if resume_path is not None and resume_path.is_file():
+                state = torch.load(resume_path, map_location=device, weights_only=False)
+                encoder.load_state_dict(state["encoder"], strict=True)
+                optimizer.load_state_dict(state["optimizer"])
+                start_epoch = int(state["epoch"])
+                step = int(state["step"])
+                clipped = int(state["clipped"])
+                last_loss = float(state["last_loss"])
+                lr_now = float(state.get("lr_now", lr))
+                win_loss_sum = float(state.get("win_loss_sum", 0.0))
+                win_steps = int(state.get("win_steps", 0))
+                win_clipped = int(state.get("win_clipped", 0))
+                online_telemetry = list(state.get("online_telemetry", []))
+                saved_checkpoints = list(state.get("saved_checkpoints", []))
+                if "torch_rng" in state:
+                    torch.set_rng_state(state["torch_rng"].cpu())
+                if device.type == "cuda" and state.get("cuda_rng") is not None:
+                    torch.cuda.set_rng_state(state["cuda_rng"].cpu(), device=device)
+                if "py_rng" in state:
+                    random.setstate(state["py_rng"])
+                if "np_rng" in state:
+                    np.random.set_state(state["np_rng"])
+                print(
+                    f"[vision:{dataset_name}:{loss_name}:s{seed}] RESUMED from {resume_path} "
+                    f"at epoch {start_epoch}/{epochs} (step={step})",
+                    flush=True,
+                )
+
             encoder.train()
-            for ep_idx in range(epochs):
+            for ep_idx in range(start_epoch, epochs):
                 ep = ep_idx + 1
                 for vs, _ in train_loader:
                     step += 1
@@ -304,13 +339,14 @@ def run_vision_benchmark(
                         inter_dir,
                         metadata={**base_meta, "epoch": ep, "step": step},
                     )
-                    saved_checkpoints.append(
-                        {
-                            "epoch": ep,
-                            "step": step,
-                            "rel_path": f"trajectory/ep{ep:04d}/model.safetensors",
-                        }
-                    )
+                    if not any(int(c["epoch"]) == ep for c in saved_checkpoints):
+                        saved_checkpoints.append(
+                            {
+                                "epoch": ep,
+                                "step": step,
+                                "rel_path": f"trajectory/ep{ep:04d}/model.safetensors",
+                            }
+                        )
 
                 if telemetry_every > 0 and (ep % telemetry_every == 0 or ep == epochs):
                     snap = _run_online_telemetry(
@@ -341,6 +377,32 @@ def run_vision_benchmark(
                     win_loss_sum = 0.0
                     win_steps = 0
                     win_clipped = 0
+
+                if resume_path is not None and ep < epochs and (ep % resume_every == 0 or ep in ckpt_epochs_set):
+                    resume_path.parent.mkdir(parents=True, exist_ok=True)
+                    tmp_res = resume_path.with_name(resume_path.name + ".tmp")
+                    torch.save(
+                        {
+                            "epoch": ep,
+                            "step": step,
+                            "clipped": clipped,
+                            "last_loss": last_loss,
+                            "lr_now": lr_now,
+                            "win_loss_sum": win_loss_sum,
+                            "win_steps": win_steps,
+                            "win_clipped": win_clipped,
+                            "online_telemetry": online_telemetry,
+                            "saved_checkpoints": saved_checkpoints,
+                            "encoder": {k: v.detach().cpu() for k, v in encoder.state_dict().items()},
+                            "optimizer": optimizer.state_dict(),
+                            "torch_rng": torch.get_rng_state().cpu(),
+                            "cuda_rng": torch.cuda.get_rng_state(device).cpu() if device.type == "cuda" else None,
+                            "py_rng": random.getstate(),
+                            "np_rng": np.random.get_state(),
+                        },
+                        tmp_res,
+                    )
+                    os.replace(tmp_res, resume_path)
 
             out["training"] = {
                 "total_steps": step,
