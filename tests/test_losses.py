@@ -508,12 +508,66 @@ def test_swd_matches_best_quantile_assignment() -> None:
     assert exact < 1e-12
 
 
+@pytest.mark.parametrize(("t", "n_global"), [(2 / 3, None), (0.25, 1), (1.75, 2)])
+def test_angular_mmd_chordal_value_and_gradient(t: float, n_global: int | None) -> None:
+    # On S² a uniform point's projection onto any fixed direction is uniform on [-1, 1].
+    views = _make_views(v=3, b=6, d=3, seed=77)
+    criterion = AngularLogMMDLoss(t_kernel=t, p=0.7, log_eps=0.02, n_global=n_global)
+    actual, metrics = criterion(views, return_metrics=True)
+    u = F.normalize(views.double(), dim=-1)
+    coherence = _coherence_reference(u.float(), n_global)
+    baseline = -math.expm1(-4 * t) / (4 * t)
+    torch.testing.assert_close(_spherical_gaussian_uniform_expectation(3, 2 * t), baseline, atol=1e-14, rtol=0)
+    dist2 = (u[:, :, None] - u[:, None, :]).square().sum(-1)
+    raw = (-t * dist2).exp().mean((1, 2)) - baseline
+    assert (raw > 0).all()
+    expected = -coherence.log() + 0.7 * (raw.float() + 0.02).log().mean()
+    torch.testing.assert_close(metrics["mmd2_mean"], raw.float().mean())
+    torch.testing.assert_close(metrics["i_inv"], coherence)
+    _check_value_and_grad(actual, expected, views)
+
+
+def test_angular_mmd_second_moment_and_floor() -> None:
+    # Four compass points have the uniform second moment despite nonzero off-diagonal M2.
+    axes = torch.eye(2, dtype=torch.float64)
+    u = torch.cat([axes, -axes])
+    gram = u @ u.T
+    assert gram.square().mean() == 1 / 2
+    assert gram.square()[~torch.eye(4, dtype=torch.bool)].mean().item() == pytest.approx(1 / 3)
+    kappa = 4 / 3
+    baseline = math.exp(-kappa) * torch.special.i0(u.new_tensor(kappa)).item()
+    raw = ((1 + math.exp(-kappa)) / 2) ** 2 - baseline
+    assert math.exp(-kappa) < baseline and raw > 0
+
+    # The all-zero view is inside the normalization floor. Clamp before averaging logs.
+    views = torch.stack([u, torch.zeros_like(u)]).requires_grad_()
+    actual, metrics = AngularLogMMDLoss()(views, return_metrics=True)
+    assert metrics["mmd2_mean"].item() == pytest.approx(raw / 2)
+    assert actual.item() == pytest.approx(-math.log(0.5) + 0.25 * (math.log(raw + 0.01) + math.log(0.01)))
+    assert torch.isfinite(torch.autograd.grad(actual, views)[0]).all()
+
+
+@pytest.mark.parametrize(("kappa", "expected"), [(745.0, 4.298719721215779e-226), (800.0, 3.744931792637005e-237)])
+def test_angular_mmd_tiny_baseline(kappa: float, expected: float) -> None:
+    # Reference computed with 70-digit decimal arithmetic and 800 terms.
+    # exp(-kappa) alone is subnormal at 745 and zero at 800.
+    actual = _spherical_gaussian_uniform_expectation(1024, kappa)
+    assert actual == pytest.approx(expected, rel=1e-12, abs=0)
+
+
 def test_angular_log_mmd_expectation_and_convergence_guard() -> None:
     # For D=2, E[exp(kappa * (cos theta - 1))] = exp(-kappa) * I_0(kappa)
     kappa = 4.0 / 3.0
     eu = _spherical_gaussian_uniform_expectation(2, kappa)
     i0_ref = float(torch.special.i0(torch.tensor(kappa, dtype=torch.float64)).item())
     assert abs(eu - math.exp(-kappa) * i0_ref) < 1e-12
+
+    # Circle quadrature for two independent rows: fix the first and vary the relative angle.
+    theta = torch.arange(32, dtype=torch.float64) * (2 * math.pi / 32)
+    circle = torch.stack([theta.cos(), theta.sin()], dim=1)
+    pairs = torch.stack([circle[:1].expand_as(circle), circle], dim=1)
+    _, metrics = AngularLogMMDLoss()(pairs, return_metrics=True)
+    assert metrics["mmd2_mean"].item() == pytest.approx((1 - eu) / 2)
 
     # Non-positive t_kernel rejected; extreme t_kernel fails loudly instead of silent truncation
     with pytest.raises(ValueError):

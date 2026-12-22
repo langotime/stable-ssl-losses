@@ -25,27 +25,65 @@
 ---
 
 ## 2. Exact Mathematics & Symmetry
+### Unit rows and the normalization floor
 
-On L2-normalized vectors $u_{v,b} = z_{v,b} / \max(\|z_{v,b}\|_2, 10^{-6}) \in S^{D-1}$ ($D \ge 2$), apply the Wang & Isola (2020) hyperspherical RBF kernel at Parakhin's chordal balance $t = \beta\alpha^2 = 8 \cdot \frac{1}{12} = \frac{2}{3}$ ($\kappa = 2t = \frac{4}{3}$):
+Python uses $u=z/\max(\|z\|_2,10^{-6})$ for each row in $D\ge2$ dimensions. It evaluates the dot-product kernel at $\kappa=2t$, with $t=2/3$ by default (Parakhin's chordal balance $8/12$). For unit rows this is the Wang & Isola Gaussian kernel.
 
-$$k_{\text{ang}}(u_i, u_j) = \exp\!\Big(-\tfrac{2}{3}\|u_i - u_j\|^2\Big) = \exp\!\big(\kappa(\langle u_i, u_j\rangle - 1)\big), \qquad \kappa = \tfrac{4}{3}.$$
+$$k_\kappa(x,y)=\exp(\kappa(\langle x,y\rangle-1))=\exp(-t\|x-y\|^2).$$
 
-By Funk–Hecke / rotational invariance on $S^{D-1}$, the exact uniform expectation is closed-form via the confluent hypergeometric limit function ${}_0F_1$:
+For rows of norm at most one, $e^{-2\kappa}\le k_\kappa\le1$. Below the normalization floor, the distance formula can fail. Two zero rows give $e^{-\kappa}$ in the code and $1$ in the distance formula. Positive per-row rescaling preserves the loss when all rows stay above the floor.
 
-$$E_{\text{unif}}(D, \kappa) = \mathbb{E}_{u, u' \sim \mathrm{Unif}(S^{D-1})}\!\big[e^{\kappa(\langle u, u'\rangle - 1)}\big] = e^{-\kappa}\,{}_0F_1\!\left(\frac{D}{2};\,\frac{\kappa^2}{4}\right) = e^{-\kappa}\sum_{m=0}^{\infty}\frac{(\kappa^2/4)^m}{m!\,(D/2)_m},$$
+> **Lean** · [`StableSSL.Angular.chordal`, `StableSSL.Angular.kernel_bounds`, `StableSSL.Angular.feature_dot`, `StableSSL.Angular.kernel_psd`](../../lean/StableSSL/Angular.lean). The dot-product kernel is positive semidefinite for $\kappa\ge0$ even off the sphere. Each power of the inner product is a dot product of coordinate products, and the exponential combines these with nonnegative weights.
 
-which is strictly positive and monotonic; at default $t_{\text{kernel}} = 2/3$ and $D \ge 2$, the series converges to full IEEE-754 `fp64` precision in $\le 32$ terms (the implementation allows up to `512` terms and raises an explicit error if non-convergent for extreme custom $t_{\text{kernel}}$). The deterministic V-statistic `MMD²` and log-coupled loss are:
+### Uniform reference
 
-$$\mathrm{MMD}^2_V(u_v) = \max\!\left(\frac{1}{B^2}\sum_{i,j=1}^{B} k_{\text{ang}}(u_{v,i}, u_{v,j}) - E_{\text{unif}}(D, \kappa),\; 0\right)$$
+Let $Y$ be uniform on the unit sphere and $x$ any fixed unit vector. By rotational symmetry, $M_r=\mathbb E[\langle x,Y\rangle^r]$ is independent of $x$. Odd moments vanish, $M_0=1$, and
+
+$$M_{2m+2}=\frac{2m+1}{D+2m}M_{2m}.$$
+
+Integrating the exponential series gives the same reference for any unit row and for two independent uniform draws.
+
+$$c=E_{\rm unif}(D,\kappa)=\mathbb E[k_\kappa(x,Y)]=e^{-\kappa}{}_0F_1(D/2;\kappa^2/4)=e^{-\kappa}\sum_{m=0}^\infty a_m,\qquad a_m=\frac{(\kappa^2/4)^m}{m!\,(D/2)_m}.$$
+
+Here $(D/2)_m$ is the rising factorial. Python starts from $a_0=1$ and multiplies by $(\kappa^2/4)/[(m+1)(D/2+m)]$ to obtain $a_{m+1}$. It stops when the new term is at most $10^{-18}$ times the partial sum. Overflow or failure to meet this criterion within 512 terms raises an error.
+
+> **Lean** · [`StableSSL.Angular.moment_step`, `StableSSL.Angular.term_step`, `StableSSL.Angular.uniform_expectation`](../../lean/StableSSL/Angular.lean). The proof assumes a continuous unit-vector map on a compact probability space with equal moments for equal-length projections. It derives the recurrence and exact infinite sum. Python tests cover numerical values and error handling.
+
+For large custom $\kappa$, $e^{-\kappa}$ alone can round to zero before multiplication by the finite series sum $S$. If the prefactor is subnormal or zero, Python instead computes $e^{-\kappa/2}(e^{-\kappa/2}S)$. For $D=1024$ and $\kappa=800$, this recovers about $3.745\times10^{-237}$. The final result can still underflow if it is too small to represent.
+
+> **Lean** · [`StableSSL.Angular.split_scale`](../../lean/StableSSL/Angular.lean) proves the rearrangement for any real partial sum. The rounding examples are checked in pytest.
+
+### Log coupling
+
+For a unit batch the two cross terms and the reference self term in squared maximum mean discrepancy (MMD) combine to $-2c+c=-c$. The implementation includes all ordered pairs in each view and clamps before taking logs.
+
+$$\mathrm{MMD}^2_V(u_v) = \max\!\left(\frac{1}{B^2}\sum_{i,j=1}^{B} k_\kappa(u_{v,i}, u_{v,j}) - E_{\text{unif}}(D, \kappa),\; 0\right)$$
 
 $$\mathcal{L}_{\text{ang-mmd}} = -\log\max(I_{\text{inv}}, 10^{-6}) + \frac{p}{V}\sum_{v=1}^{V}\log\!\big(\mathrm{MMD}^2_V(u_v) + \varepsilon_{\log}\big), \qquad p = 0.5,\;\varepsilon_{\log} = 0.01.$$
 
+> **Lean** · [`StableSSL.Angular.moment_gap`, `StableSSL.Angular.raw_nonneg`, `StableSSL.Angular.zero_rows`](../../lean/StableSSL/Angular.lean). Under the [spherical law assumption](#uniform-reference), the raw difference for unit rows is nonnegative because every degree contributes a squared difference of feature means. For an all-zero view the raw difference is $e^{-\kappa}-c<0$ when $\kappa>0$. The clamp then changes the result even in exact arithmetic.
+
+> **Lean** · [`StableSSL.Angular.loss_floor`](../../lean/StableSSL/Angular.lean) uses [positive coherence](cc-pr.md#2-exact-mathematics--symmetry) and proves $\mathcal L\ge p\log\varepsilon_{\log}$ for $p\ge0$, $\varepsilon_{\log}>0$, $B>0$, $V\ge2$, a nonempty global-view set and row norms at most one.
+
 ### Built-In Finite-Sample Batch Damping (V-Statistic Bias)
-Because the diagonal self-pairs ($i = j$, $k_{\text{ang}} = 1$) are included, $\mathrm{MMD}^2_V$ is Mercer-nonnegative (avoiding unbiased Epps–Pulley's negative-view clamping) and carries an exact finite-sample expectation under $\mathrm{Unif}(S^{D-1})$ of:
+
+For independent uniform rows, the $B$ diagonal terms are one and every off-diagonal term has expectation $c$. The expected squared discrepancy is
 
 $$\mathbb{E}_{\text{unif}}\!\big[\mathrm{MMD}^2_V\big] = \frac{1 - E_{\text{unif}}(D, \kappa)}{B} \approx \frac{0.735}{B} \quad (D = 256, \kappa = 4/3).$$
 
-This equals **`~0.0057` at `B = 128`** and **`~0.0229` at `B = 32`**. Combined with explicit `log_eps = 0.01`, the effective floor in `MMD²` units at `B = 32` is **`~0.033`**. *(Scale note: expanding $k_{\text{ang}}$ to second order gives $\mathrm{MMD}^2 \approx e^{-\kappa}(\kappa^2/2) M_2 \approx 0.234\,M_2$ for zero-mean views, so `0.033` in `MMD²` units corresponds to an `M_2`-equivalent floor of `~0.14` — roughly `4.5×` stronger damping than `CC-PR`'s `1/B = 0.03125`.)*
+> **Lean** · [`StableSSL.Angular.expected_raw`](../../lean/StableSSL/Angular.lean) needs only unit rows and the common off-diagonal expectation. Correlated samples can change this expectation.
+
+At $B=128$ the expected contribution is about $0.0057$. At $B=32$ it is about $0.0230$, so the **mean input to the log** with `log_eps=0.01` is about $0.033$. The actual lower bound on that input is $0.01$.
+
+### Relation to CC-PR
+
+Keep the common factor $e^{-\kappa}$ and truncate both exponentials in the dot product through degree two. With row mean $\bar u$ and [CC-PR's off-diagonal second moment](cc-pr.md#2-exact-mathematics--symmetry) $M_2$, the resulting difference is
+
+$$\Delta_2=e^{-\kappa}\left[\kappa\|\bar u\|^2+\frac{\kappa^2}{2}\left(\frac1B+\frac{B-1}{B}M_2-\frac1D\right)\right].$$
+
+The diagonal contributes $1/B$ and the uniform reference subtracts $1/D$. For the four compass points $\{\pm e_1,\pm e_2\}$ in $D=2$, $M_2=1/3$ and $\Delta_2=0$, while the full kernel still detects higher-order differences.
+
+> **Lean** · [`StableSSL.Angular.quadratic`](../../lean/StableSSL/Angular.lean) proves the polynomial identity after factoring out $e^{-\kappa}$, for $B\ge2$ and unit rows. It gives no bound on the omitted higher degrees.
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
 - **Dropped the radial Wristband branch completely:** In our five-image truncated reflected-kernel radial+angular re-implementation of Parakhin et al. (`arXiv:2605.08749`) with radial $W_2$ and diagonal KL, **radial gradients took `99.2%–99.9%` of gradient norm** (`total_grad_ratio = 14.5×–69.4×`), collapsing scratch text below `random_init` and trailing `Angular Log-MMD` by `3.9–35.7 pp`. Dropping the radial branch eliminated `λ_rad`, `λ_mom`, and radial gradient takeover. *(Note: specific to our re-implementation; does not refute the original paper's own training recipe.)*
@@ -59,7 +97,7 @@ This equals **`~0.0057` at `B = 128`** and **`~0.0229` at `B = 32`**. Combined w
 For the radial probability integral transform $t = F_{\chi^2_D}(\|z\|^2) \in [0, 1]$, on the concentrated high-dimensional shell ($\|z\| \sim \sqrt{D}$) the radial derivative $\mathrm{d}t / \mathrm{d}\|z\| = 2\|z\| f_{\chi^2_D}(\|z\|^2) = O(1)$, whereas the angular projection $u = z/\|z\|$ has tangential Jacobian $O(1/\sqrt{D})$ (`1/16` at $D = 256$). Balancing *expected squared chordal distances* ($\alpha^2 = 1/12$) does not balance Euclidean *gradient norms*, plausibly creating an $O(\sqrt{D})$ radial-to-tangential imbalance. Removing the radial term restores `reg_rad_frac = 0.000` and keeps `tan_r` in **`1.27–1.76`** across every tested batch size.
 
 ### Why It Struggles Under `LayerNorm` (Candidate Mechanism)
-Expanding $k_{\text{ang}}(u_i, u_j) = \exp(\kappa(\langle u_i, u_j\rangle - 1))$ around $\langle u_i, u_j\rangle = 0$ at $\kappa = 4/3$:
+Expanding $k_\kappa(u_i, u_j) = \exp(\kappa(\langle u_i, u_j\rangle - 1))$ around $\langle u_i, u_j\rangle = 0$ at $\kappa = 4/3$:
 - The **1st-order mean-centering term** carries weight $\kappa = 1.333$,
 - While the **2nd-order covariance/rank term** carries weight $\kappa^2/2 = 0.889$.
 
@@ -106,10 +144,10 @@ loss.backward()
 
 - **Implementation invariants:**
   - Mixed precision: run the pairwise Gram matrix, `exp`, and `_0F_1` baseline subtraction strictly in **`fp64`** under **`@torch.compiler.disable`**; positive coherence and outer log run in **`fp32`** (AMP disabled internally).
-  - Leave the cosine Gram matrix `u @ u.T` **unclamped** so near-identical pairs retain smooth gradients (clamping cosines to `[-1, 1]` kills gradients at exact alignment).
+  - Leave the dot-product Gram matrix `u @ u.T` **unclamped** so near-identical pairs retain smooth gradients (clipping can change gradients when numerical error takes a dot product outside `[-1, 1]`).
   - Validate positive finite `t_kernel` and raise if `_0F_1` fails to converge within 512 terms (default `t_kernel = 2/3, D >= 2` converges in `<= 32` terms).
   - Keep both the V-statistic diagonal (`i == j`) and explicit `log_eps = 0.01`.
-- **Minimal regression check:** Verify `_spherical_gaussian_uniform_expectation(D=2, t_kernel=2/3)` matches `exp(-4/3) * I_0(4/3)` to `< 1e-12`, verify finite loss/grad on `(4, 64, 128)`, and verify per-sample scale invariance.
+- **Minimal regression check:** Verify `_spherical_gaussian_uniform_expectation(dim=2, kappa=4/3)` matches `exp(-4/3) * I_0(4/3)` to `< 1e-12`, verify finite loss/grad on `(4, 64, 128)`, and verify per-sample scale invariance above the normalization floor.
 - **Returned metrics vs. external diagnostics:**
   - *Returned by `criterion(..., return_metrics=True)`:* `i_inv`, `mmd2_mean`.
   - *External diagnostics to compute in trainer:* projector `RankMe`, `tan_r`, and wall-clock time if `B > 256`.

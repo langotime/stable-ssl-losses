@@ -1,0 +1,394 @@
+module
+
+public import StableSSL.Spherical
+public import Mathlib.MeasureTheory.Integral.DominatedConvergence
+public import Mathlib.Analysis.SpecialFunctions.Exponential
+public import Mathlib.Analysis.SpecialFunctions.Log.Basic
+import Mathlib.Tactic.FieldSimp
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Ring
+
+/-! Angular Log-MMD and spherical Gaussian kernels in losses/spherical.py. -/
+open Finset Real MeasureTheory
+
+@[expose] public noncomputable section
+
+namespace StableSSL.Angular
+
+variable {D B : ℕ} {κ : ℝ}
+
+/-- The unclamped dot-product kernel used after normalization. -/
+def kernel (κ : ℝ) (x y : Fin D → ℝ) : ℝ := exp (κ * (x ⬝ᵥ y - 1))
+
+theorem chordal (t : ℝ) {x y : Fin D → ℝ} (hx : x ⬝ᵥ x = 1) (hy : y ⬝ᵥ y = 1) :
+    kernel (2 * t) x y = exp (-t * ((x - y) ⬝ᵥ (x - y))) := by
+  rw [kernel, sub_dotProduct, dotProduct_sub, dotProduct_sub, hx, hy, dotProduct_comm y x]
+  congr 1
+  ring
+
+theorem kernel_bounds {x y : Fin D → ℝ} (hk : 0 ≤ κ)
+    (hx : x ⬝ᵥ x ≤ 1) (hy : y ⬝ᵥ y ≤ 1) :
+    exp (-2 * κ) ≤ kernel κ x y ∧ kernel κ x y ≤ 1 := by
+  have h := dot_sq_le_one hx hy
+  rw [kernel, exp_le_exp, exp_le_one_iff]
+  constructor
+  · nlinarith [mul_nonneg hk (show 0 ≤ x ⬝ᵥ y + 1 by nlinarith)]
+  · exact mul_nonpos_of_nonneg_of_nonpos hk (by nlinarith)
+
+/-- All degree-r coordinate products, including the empty product at degree zero. -/
+def features (r : ℕ) (x : Fin D → ℝ) (s : Fin r → Fin D) : ℝ := ∏ k, x (s k)
+
+theorem feature_dot (r : ℕ) (x y : Fin D → ℝ) :
+    features r x ⬝ᵥ features r y = (x ⬝ᵥ y) ^ r := by
+  simpa [features, dotProduct, prod_mul_distrib] using
+    (Fintype.prod_sum (fun (_ : Fin r) (i : Fin D) => x i * y i)).symm
+
+private def coeff (κ : ℝ) (r : ℕ) := exp (-κ) * (κ ^ r / r.factorial)
+
+private theorem kernel_series (κ : ℝ) (x y : Fin D → ℝ) :
+    HasSum (fun r => coeff κ r * (x ⬝ᵥ y) ^ r) (kernel κ x y) := by
+  have h := (NormedSpace.expSeries_div_hasSum_exp (κ * (x ⬝ᵥ y))).mul_left (exp (-κ))
+  rw [← Real.exp_eq_exp_ℝ, ← exp_add, show -κ + κ * (x ⬝ᵥ y) = κ * (x ⬝ᵥ y - 1) by ring] at h
+  exact h.congr_fun fun r => by simp only [coeff, mul_pow]; ring
+
+private theorem self_nonneg {ι : Type} [Fintype ι] (x : ι → ℝ) : 0 ≤ x ⬝ᵥ x :=
+  sum_nonneg fun i _ => mul_self_nonneg (x i)
+
+/-- Positive semidefiniteness holds even off the unit sphere. -/
+theorem kernel_psd (hk : 0 ≤ κ) (X : Fin B → Fin D → ℝ) (w : Fin B → ℝ) :
+    0 ≤ ∑ i, ∑ j, w i * w j * kernel κ (X i) (X j) := by
+  have hs := hasSum_sum (s := univ) fun i _ => hasSum_sum (s := univ) fun j _ =>
+    (kernel_series κ (X i) (X j)).mul_left (w i * w j)
+  refine hasSum_le (fun r => ?_) hasSum_zero hs
+  have h := mul_nonneg (show 0 ≤ coeff κ r by unfold coeff; positivity)
+    (self_nonneg (∑ i, w i • features r (X i)))
+  rw [sum_dotProduct] at h
+  simpa only [dotProduct_sum, smul_dotProduct, dotProduct_smul, smul_eq_mul,
+    feature_dot, mul_sum, mul_assoc, mul_left_comm, mul_comm] using h
+
+/-! ### V-statistic and finite-batch bias -/
+
+def raw (κ c : ℝ) (X : Fin B → Fin D → ℝ) : ℝ :=
+  (∑ i, ∑ j, kernel κ (X i) (X j)) / (B : ℝ) ^ 2 - c
+
+/-- The expected V-statistic uses only the diagonal and the off-diagonal pair mean. -/
+private theorem diagonal_bias (c : ℝ) (K : Fin B → Fin B → ℝ) (hb : 0 < B)
+    (diag : ∀ i, K i i = 1) (off : ∀ i j, i ≠ j → K i j = c) :
+    (∑ i, ∑ j, K i j) / (B : ℝ) ^ 2 - c = (1 - c) / B := by
+  have row (i : Fin B) : (∑ j, K i j) = 1 + (B - 1 : ℝ) * c := by
+    rw [← add_sum_erase _ _ (mem_univ i), diag]
+    have h : (∑ j ∈ univ.erase i, K i j) = ∑ _j ∈ univ.erase i, c :=
+      sum_congr rfl fun j hj => off i j (mem_erase.mp hj).1.symm
+    rw [h]
+    simp [card_erase_of_mem, Nat.cast_sub hb]
+  simp only [row, sum_const, card_univ, Fintype.card_fin, nsmul_eq_mul]
+  field_simp
+  ring
+
+/-- Pairwise independence of uniform rows suffices. Only the off-diagonal
+kernel expectations enter the proof, so no independence of all B rows is needed. -/
+theorem expected_raw {Ω : Type} [MeasurableSpace Ω] (μ : Measure Ω) [IsProbabilityMeasure μ]
+    (X : Ω → Fin B → Fin D → ℝ) (hb : 0 < B) (hx : ∀ ω i, X ω i ⬝ᵥ X ω i = 1)
+    (c : ℝ) (hi : ∀ i j, Integrable (fun ω => kernel κ (X ω i) (X ω j)) μ)
+    (off : ∀ i j, i ≠ j → (∫ ω, kernel κ (X ω i) (X ω j) ∂μ) = c) :
+    (∫ ω, raw κ c (X ω) ∂μ) = (1 - c) / B := by
+  have row (i : Fin B) := integrable_finsetSum univ (fun j _ => hi i j)
+  unfold raw
+  rw [integral_sub ((integrable_finsetSum univ (fun i _ => row i)).div_const _) (integrable_const c),
+    integral_div, integral_finsetSum univ (fun i _ => row i)]
+  simp only [integral_finsetSum univ (fun j _ => hi _ j), integral_const,
+    probReal_univ, one_smul]
+  exact diagonal_bias c _ hb (fun i => by simp [kernel, hx]) off
+
+/-! ### Reference moments and kernel mean on the sphere -/
+
+section Sphere
+
+variable {Ω : Type} [MeasurableSpace Ω] [TopologicalSpace Ω] [CompactSpace Ω]
+  [BorelSpace Ω] {μ : Measure Ω} [IsProbabilityMeasure μ]
+  {Y : Ω → Fin D → ℝ}
+
+/-- For any reference law with direction - independent projection moments, each
+power of the dot product contributes a squared feature-mean discrepancy. -/
+theorem moment_gap (X : Fin B → Fin D → ℝ) (hb : 0 < B)
+    (hx : ∀ i, X i ⬝ᵥ X i = 1) (hy : ∀ ω, Y ω ⬝ᵥ Y ω = 1) (hc : Continuous Y)
+    (r : ℕ) (c : ℝ) (hm : ∀ x, x ⬝ᵥ x = 1 → (∫ ω, (x ⬝ᵥ Y ω) ^ r ∂μ) = c) :
+    c ≤ (∑ i, ∑ j, (X i ⬝ᵥ X j) ^ r) / (B : ℝ) ^ 2 := by
+  let m := fun s => ∫ ω, features r (Y ω) s ∂μ
+  have avg (z : (Fin r → Fin D) → ℝ) :
+      (∫ ω, z ⬝ᵥ features r (Y ω) ∂μ) = z ⬝ᵥ m := by
+    unfold dotProduct
+    rw [integral_finsetSum]
+    · simp only [integral_const_mul, m]
+    · intro s _
+      apply Continuous.integrable_of_hasCompactSupport _ (HasCompactSupport.of_compactSpace _)
+      unfold features
+      fun_prop
+  have cross (x) (h : x ⬝ᵥ x = 1) : features r x ⬝ᵥ m = c := by
+    rw [← avg]
+    simp_rw [feature_dot, hm x h]
+  have mm : m ⬝ᵥ m = c := by
+    rw [← avg]
+    simp_rw [dotProduct_comm m, fun ω => cross _ (hy ω)]
+    simp
+  let S := ∑ i, features r (X i)
+  have sm : S ⬝ᵥ m = B * c := by
+    simp [S, sum_dotProduct, fun i => cross _ (hx i)]
+  have ss : S ⬝ᵥ S = ∑ i, ∑ j, (X i ⬝ᵥ X j) ^ r := by
+    unfold S
+    rw [sum_dotProduct]
+    simp only [dotProduct_sum, feature_dot]
+  have h := self_nonneg (S - (B : ℝ) • m)
+  rw [sub_dotProduct, dotProduct_sub, dotProduct_sub, smul_dotProduct, dotProduct_smul,
+    dotProduct_smul, smul_dotProduct, smul_eq_mul, smul_eq_mul, smul_eq_mul, smul_eq_mul,
+    dotProduct_comm m S, sm, mm, ss] at h
+  exact (le_div_iff₀ (by positivity)).mpr (by linarith)
+
+omit [CompactSpace Ω] in
+private theorem integrated_series (hk : 0 ≤ κ) (hc : Continuous Y)
+    (hy : ∀ ω, Y ω ⬝ᵥ Y ω = 1) {x : Fin D → ℝ} (hx : x ⬝ᵥ x = 1) :
+    HasSum (fun r => coeff κ r * ∫ ω, (x ⬝ᵥ Y ω) ^ r ∂μ)
+      (∫ ω, kernel κ x (Y ω) ∂μ) := by
+  simp_rw [← integral_const_mul]
+  apply hasSum_integral_of_dominated_convergence (fun r _ => coeff κ r)
+  · intro r
+    apply Continuous.aestronglyMeasurable
+    unfold dotProduct
+    fun_prop
+  · intro r
+    refine Filter.Eventually.of_forall fun ω => ?_
+    have hab : |x ⬝ᵥ Y ω| ≤ 1 := abs_le.mpr (by
+      have h := dot_sq_le_one hx.le (hy ω).le
+      constructor <;> nlinarith)
+    rw [Real.norm_eq_abs, abs_mul, abs_pow, abs_of_nonneg (show 0 ≤ coeff κ r by
+      unfold coeff; positivity)]
+    exact mul_le_of_le_one_right (by unfold coeff; positivity)
+      (pow_le_one₀ (abs_nonneg _) hab)
+  · exact Filter.Eventually.of_forall fun _ => by
+      simpa only [hx, one_pow, mul_one] using (kernel_series κ x x).summable
+  · exact integrable_const _
+  · exact Filter.Eventually.of_forall fun ω => kernel_series κ x (Y ω)
+
+
+/-- Equal-length projections have equal moments, as for the uniform sphere. -/
+def IsSpherical (μ : Measure Ω) (Y : Ω → Fin D → ℝ) : Prop :=
+  ∀ (r : ℕ) (x y : Fin D → ℝ), x ⬝ᵥ x = y ⬝ᵥ y →
+    (∫ ω, (x ⬝ᵥ Y ω) ^ r ∂μ) = ∫ ω, (y ⬝ᵥ Y ω) ^ r ∂μ
+
+open Polynomial in
+/-- Compare the quadratic coefficient of a tilted projection in a coordinate plane. -/
+private theorem mixed {f g : Ω → ℝ} (hf : Continuous f) (hg : Continuous g)
+    (m : ℕ) (c : ℝ) (h : ∀ t : ℝ, (∫ ω, (t * f ω + g ω) ^ (2 * m + 2) ∂μ) =
+      (t ^ 2 + 1) ^ (m + 1) * c) :
+    (2 * (m : ℝ) + 1) * (∫ ω, f ω ^ 2 * g ω ^ (2 * m) ∂μ) = c := by
+  let n := 2 * m + 2
+  let a (i : ℕ) := (∫ ω, f ω ^ i * g ω ^ (n - i) ∂μ) * (n.choose i : ℝ)
+  have eq : (∑ i ∈ range (n + 1), C (a i) * X ^ i) =
+      ∑ i ∈ range (m + 2), C (((m + 1).choose i : ℝ) * c) * X ^ (2 * i) := by
+    apply Polynomial.funext
+    intro t
+    simp only [eval_finsetSum, eval_mul, eval_pow, eval_C, eval_X]
+    trans (∫ ω, (t * f ω + g ω) ^ n ∂μ)
+    · simp_rw [add_pow]
+      rw [integral_finsetSum]
+      · refine sum_congr rfl fun i _ => ?_
+        rw [integral_mul_const]
+        simp only [a, mul_pow, mul_assoc, integral_const_mul]
+        ring
+      · intro i _
+        apply Continuous.integrable_of_hasCompactSupport _ (HasCompactSupport.of_compactSpace _)
+        fun_prop
+    · rw [h, add_pow, sum_mul]
+      exact sum_congr rfl fun i _ => by rw [pow_mul, one_pow]; ring
+  have e := congrArg (fun p : ℝ[X] => p.coeff 2) eq
+  have hc : n.choose 2 = (m + 1) * (2 * m + 1) := by
+    rw [Nat.choose_two_right, show n - 1 = 2 * m + 1 by omega,
+      show n = 2 * (m + 1) by omega, mul_assoc, Nat.mul_div_cancel_left _ (by decide)]
+  have iffTwo (i : ℕ) : 2 = 2 * i ↔ 1 = i := by omega
+  simp only [finsetSum_coeff, coeff_C_mul_X_pow, iffTwo, sum_ite_eq] at e
+  simp [a, hc, show n - 2 = 2 * m by omega, show 2 < n + 1 by omega] at e
+  apply mul_left_cancel₀ (by positivity : (m : ℝ) + 1 ≠ 0)
+  linarith
+
+/-- The uniform even-moment recursion obtained by summing over the coordinates. -/
+theorem moment_step (hy : ∀ ω, Y ω ⬝ᵥ Y ω = 1) (hc : Continuous Y)
+    (hs : IsSpherical μ Y) (i : Fin D) (m : ℕ) :
+    ((D : ℝ) + 2 * m) * (∫ ω, Y ω i ^ (2 * m + 2) ∂μ) =
+    (2 * (m : ℝ) + 1) * (∫ ω, Y ω i ^ (2 * m) ∂μ) := by
+  let c := ∫ ω, Y ω i ^ (2 * m + 2) ∂μ
+  let f (j : Fin D) := ∫ ω, Y ω j ^ 2 * Y ω i ^ (2 * m) ∂μ
+  have off (j : Fin D) (hj : j ≠ i) : (2 * (m : ℝ) + 1) * f j = c := by
+    apply mixed (continuous_apply j |>.comp hc) (continuous_apply i |>.comp hc)
+    intro t
+    let r := √(t ^ 2 + 1)
+    have hr : r ^ 2 = t ^ 2 + 1 := Real.sq_sqrt (by positivity)
+    have eq := hs (2 * m + 2) (t • Pi.single j 1 + Pi.single i 1) (r • Pi.single i 1)
+      (by simp [dotProduct_add, dotProduct_smul, hj, Ne.symm hj]; nlinarith)
+    have hpow : r ^ (2 * m + 2) = (t ^ 2 + 1) ^ (m + 1) := by rw [← hr, ← pow_mul]; ring_nf
+    simpa only [add_dotProduct, smul_dotProduct, single_dotProduct, smul_eq_mul, one_mul,
+      mul_pow, hpow, integral_const_mul, c, Function.comp_apply] using eq
+  have diag : f i = c := by simp only [f, c, ← pow_add, add_comm 2]
+  have total : (∑ j, f j) = ∫ ω, Y ω i ^ (2 * m) ∂μ := by
+    unfold f
+    rw [← integral_finsetSum]
+    · have unit (ω) : (∑ j, Y ω j ^ 2) = 1 := by simpa only [sq, dotProduct] using hy ω
+      simp_rw [← sum_mul, unit, one_mul]
+    · intro j _
+      apply Continuous.integrable_of_hasCompactSupport _ (HasCompactSupport.of_compactSpace _)
+      fun_prop
+  rw [← total, ← add_sum_erase _ _ (mem_univ i), diag, mul_add, mul_sum]
+  have e : (∑ j ∈ univ.erase i, (2 * (m : ℝ) + 1) * f j) = ((D : ℝ) - 1) * c := by
+    rw [sum_congr rfl (fun j hj => off j (mem_erase.mp hj).1)]
+    simp [card_erase_of_mem, Nat.cast_sub (show 1 ≤ D from Nat.zero_lt_of_lt i.isLt)]
+  rw [e]
+  unfold c
+  ring
+
+/-- The m-th term of ₀F₁(D/2; κ²/4) before multiplication by exp(-κ). -/
+def term (D : ℕ) (κ : ℝ) (m : ℕ) : ℝ :=
+  (κ ^ 2 / 4) ^ m / (m.factorial * ∏ j ∈ range m, ((D : ℝ) / 2 + j))
+
+theorem term_step (D : ℕ) (κ : ℝ) (m : ℕ) :
+    term D κ (m + 1) = term D κ m * ((κ ^ 2 / 4) / ((m + 1 : ℝ) * (D / 2 + m : ℝ))) := by
+  rw [term, term, pow_succ, Nat.factorial_succ, prod_range_succ]
+  push_cast
+  simp only [div_eq_mul_inv, mul_inv_rev]
+  ring
+
+/-- Multiply the finite sum before applying the second half of the scale. -/
+theorem split_scale (κ s : ℝ) :
+    exp (-κ / 2) * (exp (-κ / 2) * s) = exp (-κ) * s := by
+  rw [← mul_assoc, ← exp_add, show -κ / 2 + -κ / 2 = -κ by ring]
+
+def baseline (D : ℕ) (κ : ℝ) := exp (-κ) * ∑' m, term D κ m
+
+private theorem term_summable (κ : ℝ) (hd : 0 < D) : Summable (term D κ) := by
+  refine Summable.of_nonneg_of_le (fun m => by unfold term; positivity) ?_
+    (NormedSpace.expSeries_div_hasSum_exp (κ ^ 2 / 2)).summable
+  intro m
+  have h : (1 / 2 : ℝ) ^ m ≤ ∏ j ∈ range m, ((D : ℝ) / 2 + j) := by
+    have hd1 : (1 : ℝ) ≤ D := by exact_mod_cast hd
+    simpa using prod_le_prod₀ (s := range m) (f := fun _ => (1 / 2 : ℝ))
+      (g := fun j : ℕ => (D : ℝ) / 2 + j) (fun _ _ => by norm_num)
+      (fun j _ => by linarith [Nat.cast_nonneg (α := ℝ) j])
+  calc
+    term D κ m ≤ (κ ^ 2 / 4) ^ m / (m.factorial * (1 / 2 : ℝ) ^ m) :=
+      div_le_div_of_nonneg_left (by positivity) (by positivity)
+        (mul_le_mul_of_nonneg_left h (by positivity))
+    _ = _ := by rw [mul_comm (m.factorial : ℝ), ← div_div, ← div_pow]; ring_nf
+
+/-- Integrate the kernel series using the even-moment recursion and odd symmetry. -/
+theorem uniform_expectation (hk : 0 ≤ κ) (hd : 0 < D) (hc : Continuous Y)
+    (hy : ∀ ω, Y ω ⬝ᵥ Y ω = 1) (hs : IsSpherical μ Y)
+    {x : Fin D → ℝ} (hx : x ⬝ᵥ x = 1) :
+    (∫ ω, kernel κ x (Y ω) ∂μ) = baseline D κ := by
+  let i : Fin D := ⟨0, hd⟩
+  let a (r : ℕ) := κ ^ r / r.factorial * (∫ ω, Y ω i ^ r ∂μ)
+  have series : HasSum a (exp κ * ∫ ω, kernel κ x (Y ω) ∂μ) := by
+    refine ((integrated_series hk hc hy hx).mul_left (exp κ)).congr_fun fun r => ?_
+    rw [hs r x (Pi.single i 1) (by simp [hx])]
+    simp [a, coeff, ← mul_assoc, ← exp_add]
+  have odd (m : ℕ) : a (2 * m + 1) = 0 := by
+    have neg := hs (2 * m + 1) (Pi.single i 1) (-Pi.single i 1) (by simp)
+    simp only [neg_dotProduct, single_dotProduct, one_mul, Odd.neg_pow (show Odd (2 * m + 1)
+      from ⟨m, rfl⟩), integral_neg] at neg
+    exact mul_eq_zero_of_right _ (by linarith)
+  have even (m : ℕ) : a (2 * m) = term D κ m := by
+    induction m with
+    | zero => simp [term, a]
+    | succ m ih =>
+      rw [term_step, ← ih, Nat.mul_succ]
+      have step := moment_step hy hc hs i m
+      unfold a
+      rw [Nat.factorial_succ, Nat.factorial_succ, pow_add]
+      push_cast
+      rw [show (D / 2 + m : ℝ) = (D + 2 * m) / 2 by ring]
+      rw [mul_comm, ← eq_div_iff (by positivity : (D : ℝ) + 2 * m ≠ 0)] at step
+      rw [step]
+      field_simp
+      ring
+  have he : HasSum (fun m => a (2 * m)) (∑' m, term D κ m) := by
+    simp_rw [even]
+    exact (term_summable κ hd).hasSum
+  have ho : HasSum (fun m => a (2 * m + 1)) 0 := by simp_rw [odd]; exact hasSum_zero
+  have eq := series.unique (HasSum.even_add_odd he ho)
+  rw [add_zero] at eq
+  rw [baseline, ← eq, ← mul_assoc, ← exp_add, neg_add_cancel, exp_zero, one_mul]
+
+/-- Given a spherical reference law as in uniform_expectation, subtracting
+its exact kernel mean from a unit batch gives a nonnegative result. -/
+theorem raw_nonneg (X : Fin B → Fin D → ℝ) (hb : 0 < B) (hk : 0 ≤ κ)
+    (hx : ∀ i, X i ⬝ᵥ X i = 1) (hy : ∀ ω, Y ω ⬝ᵥ Y ω = 1) (hc : Continuous Y)
+    (hsph : IsSpherical μ Y) (hd : 0 < D) :
+    0 ≤ raw κ (baseline D κ) X := by
+  let u := X ⟨0, hb⟩
+  have hu : u ⬝ᵥ u = 1 := hx _
+  rw [← uniform_expectation hk hd hc hy hsph hu]
+  have hs := hasSum_sum (s := univ) fun i _ => hasSum_sum (s := univ) fun j _ =>
+    kernel_series κ (X i) (X j)
+  refine sub_nonneg.mpr (hasSum_le (fun r => ?_) (integrated_series hk hc hy hu)
+    (hs.div_const ((B : ℝ) ^ 2)))
+  simp only [← mul_sum, mul_div_assoc]
+  exact mul_le_mul_of_nonneg_left (moment_gap X hb hx hy hc r _
+    (fun x h => hsph r x u (h.trans hu.symm)))
+    (by unfold coeff; positivity)
+
+end Sphere
+
+/-! ### Normalization floor, CC-PR comparison and log coupling -/
+
+/-- Zero rows have diagonal exp(-κ) and the raw subtraction is strictly negative. -/
+theorem zero_rows (hd : 0 < D) (hb : 0 < B) (hk : 0 < κ) :
+    raw κ (baseline D κ) (fun _ : Fin B => (0 : Fin D → ℝ)) < 0 := by
+  have pos : 0 < term D κ 1 := by simp [term]; positivity
+  have h := (term_summable κ hd).sum_le_tsum (range 2)
+    (fun _ _ => by unfold term; positivity)
+  rw [sum_range_succ, sum_range_one, show term D κ 0 = 1 by simp [term]] at h
+  have lt := mul_lt_mul_of_pos_left (lt_of_lt_of_le (lt_add_of_pos_right _ pos) h) (exp_pos (-κ))
+  simp only [raw, baseline, kernel, zero_dotProduct, zero_sub, mul_neg, mul_one,
+    sum_const, card_univ, Fintype.card_fin, nsmul_eq_mul]
+  rw [← mul_assoc, ← sq, mul_div_cancel_left₀ _ (by positivity), sub_neg]
+  simpa using lt
+
+/-- Through degree two in the exponential series, restore the diagonal of
+CC-PR's off-diagonal M₂ and subtract the uniform second moment 1/D. -/
+theorem quadratic (X : Matrix (Fin B) (Fin D) ℝ) (hb : 2 ≤ B)
+    (hx : ∀ i, X i ⬝ᵥ X i = 1) (κ : ℝ) :
+    let s := ∑ i, X i
+    (∑ i, ∑ j, (1 + κ * (X i ⬝ᵥ X j) + κ ^ 2 / 2 * (X i ⬝ᵥ X j) ^ 2)) / (B : ℝ) ^ 2 -
+      (1 + κ ^ 2 / 2 * (1 / D)) =
+    κ * (s ⬝ᵥ s / (B : ℝ) ^ 2) + κ ^ 2 / 2 *
+      (1 / B + (B - 1 : ℝ) / B * CCPR.m2 X - 1 / D) := by
+  have h : 1 < (B : ℝ) := by exact_mod_cast (show 1 < B by omega)
+  have q := sum_excluding_self univ (fun i j => (X i ⬝ᵥ X j) ^ 2)
+  simp only [hx, one_pow, sum_const, card_univ, Fintype.card_fin, nsmul_eq_mul, mul_one] at q
+  intro s
+  have l : s ⬝ᵥ s = ∑ i, ∑ j, X i ⬝ᵥ X j := by
+    exact (sum_dotProduct univ (fun i => X i) s).trans
+      (sum_congr rfl fun i _ => dotProduct_sum (X i) univ (fun j => X j))
+  rw [l, CCPR.m2, q]
+  simp only [sum_add_distrib, ← mul_sum, sum_const, card_univ, Fintype.card_fin, nsmul_eq_mul]
+  field_simp
+  ring
+
+/-- The actual log coupling, including both clamps and the per-view reduction. -/
+def loss {V : ℕ} (G : Finset (Fin V)) (Z : Fin B → Fin V → Fin D → ℝ)
+    (κ p ε : ℝ) : ℝ :=
+  -log (max (coherence G Z) 1e-6) +
+    p * ((∑ v, log (max (raw κ (baseline D κ) (fun i => Z i v)) 0 + ε)) / V)
+
+theorem loss_floor {V : ℕ} (G : Finset (Fin V)) (Z : Fin B → Fin V → Fin D → ℝ)
+    (hb : 0 < B) (hv : 2 ≤ V) (hg : G.Nonempty) (hz : ∀ i v, Z i v ⬝ᵥ Z i v ≤ 1)
+    {p ε : ℝ} (hp : 0 ≤ p) (he : 0 < ε) :
+    p * log ε ≤ loss G Z κ p ε := by
+  have hi := (coherence_bounds G Z hb hv hg hz).2
+  have ha := Real.log_nonpos (le_max_of_le_right (by norm_num : (0 : ℝ) ≤ 1e-6))
+    (max_le hi (by norm_num))
+  unfold loss
+  refine le_add_of_nonneg_of_le (neg_nonneg.mpr ha) (mul_le_mul_of_nonneg_left ?_ hp)
+  apply (le_div_iff₀ (by exact_mod_cast (show 0 < V by omega) : 0 < (V : ℝ))).mpr
+  rw [show log ε * V = ∑ _ : Fin V, log ε by simp [mul_comm]]
+  exact sum_le_sum fun _ _ => log_le_log he (le_add_of_nonneg_left (le_max_right _ _))
+
+end StableSSL.Angular

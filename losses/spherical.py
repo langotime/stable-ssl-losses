@@ -16,6 +16,7 @@ Implements:
 from __future__ import annotations
 
 import math
+import sys
 
 import torch
 import torch.nn.functional as F
@@ -363,12 +364,14 @@ class SphericalLogSIGRegLoss(nn.Module):
 
 
 def _spherical_gaussian_uniform_expectation(dim: int, kappa: float) -> float:
-    """Exact ``E_{u,u' ~ Unif(S^{D-1})}[exp(kappa * (<u, u'> - 1))]`` via ``_0F_1(D/2; kappa^2/4)``.
+    """Evaluate the uniform spherical kernel mean exp(-kappa) * 0F1(D/2, kappa²/4).
 
-    For default ``t_kernel = 2/3`` (``kappa = 4/3``) and ``D >= 2``, the series converges to
-    full IEEE-754 ``fp64`` precision in <= 32 terms. Raises ``OverflowError``/``RuntimeError``
-    if a very large ``kappa`` fails to converge within the iteration cap rather than silently
-    returning a truncated value.
+    The even projection moments satisfy M[2m+2] / M[2m] = (2m+1) / (D+2m).
+    This gives the term ratio below after including the exponential factorial.
+
+    Stop when the new term is at most 1e-18 of the partial sum. Split the
+    exponential if its prefactor would be subnormal or zero. Overflow in
+    the series or exhaustion of the 512-term budget still raises an error.
     """
     if dim < 2:
         raise ValueError(f"Angular Log-MMD requires dim >= 2, got dim={dim}")
@@ -393,7 +396,12 @@ def _spherical_gaussian_uniform_expectation(dim: int, kappa: float) -> float:
         raise RuntimeError(
             f"_0F_1 series did not converge within 512 terms for dim={dim}, kappa={kappa}."
         )
-    return math.exp(-kappa) * total
+    scale = math.exp(-kappa)
+    if scale < sys.float_info.min:
+        # The product can be representable even when exp(-kappa) rounds to zero.
+        half = math.exp(-0.5 * kappa)
+        return half * (half * total)
+    return scale * total
 
 
 class AngularLogMMDLoss(nn.Module):
@@ -402,7 +410,13 @@ class AngularLogMMDLoss(nn.Module):
     Provenance: ``[Our formulation]`` using the Wang & Isola (ICML 2020) Gaussian
     uniformity kernel ``k(u, u') = exp(-t * ||u - u'||^2)`` at ``t = 2/3`` (``kappa = 4/3``),
     minus the exact closed-form uniform expectation ``exp(-kappa) * _0F_1(D/2; kappa^2/4)``,
-    coupled with spherical positive coherence in log space:
+    coupled with spherical positive coherence in log space.
+
+    On unit rows the raw V-statistic is nonnegative and its expectation for
+    independent uniform rows is (1 - uniform_mean) / B. Below the 1e-6 norm
+    floor, the dot-product form can differ from the distance kernel. For an
+    all-zero view the raw difference is negative and gets clamped before log.
+
       - Related official repo (Alignment & Uniformity, ICML 2020): https://github.com/SsnL/align_uniform
       - Papers: Wang & Isola (arXiv:2005.10242); Parakhin et al. (arXiv:2605.08749).
 
@@ -431,7 +445,7 @@ class AngularLogMMDLoss(nn.Module):
         if not math.isfinite(t_val) or t_val <= 0.0:
             raise ValueError(f"t_kernel must be finite and > 0, got {t_kernel!r}")
         self.p = float(p)
-        self.kappa = 2.0 * t_val  # exp(-t ||u - u'||^2) = exp(2t (<u,u'> - 1))
+        self.kappa = 2.0 * t_val  # Distance and dot-product forms agree on unit rows.
         self.log_eps = float(log_eps)
         self.n_global = n_global
 
