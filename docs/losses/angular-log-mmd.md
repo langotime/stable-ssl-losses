@@ -78,7 +78,7 @@ f_B=\frac{1-c}{B-1}+\frac{B\varepsilon}{B-1}.$$
 
 The first log is constant for a fixed batch size. The per-view weight on $dU$ in the loss is $p/[V(U+f_B)]$. The diagonal alone adds $(1-c)/(B-1)$ to $U$ in this denominator. At the same $U$ this damps the weight more in smaller batches. For $D=256$, $\kappa=4/3$ and `log_eps=0.01`, the total shift $f_B$ is about $0.0340$ at $B=32$ and $0.0159$ at $B=128$.
 
-> **Lean** · This derivation combines [`StableSSL.sum_excluding_self`](../../lean/StableSSL/Common.lean), [`StableSSL.Angular.raw_nonneg`](../../lean/StableSSL/Angular.lean) and the [log derivative](../glossary.md#spherical-log-coupling).
+> **Lean** · [`StableSSL.Angular.damping`, `StableSSL.Angular.log_damping`](../../lean/StableSSL/AngularBalance.lean) give the decomposition and log identity. See the [log derivative](../glossary.md#spherical-log-coupling) for the weight.
 
 **What the mean tells you.** With iid uniform rows, $\mathbb E U=0$ and $\mathbb E R=(1-c)/B$. For the same example the mean is $0.0230$ at $B=32$ and $0.0057$ at $B=128$. Individual batches can have $U<0$, so $R$ can fall below this mean. The clamp guarantees $R+\varepsilon\ge\varepsilon$. To estimate the average gradient weight, average the reciprocal over observations. Plugging in the mean can underestimate it by Jensen's inequality.
 
@@ -89,6 +89,94 @@ The inequality is strict when $R$ varies across batches.
 > **Lean** · [`StableSSL.Angular.expected_raw`](../../lean/StableSSL/Angular.lean) needs only unit rows and the common off-diagonal expectation. Correlated samples can change that expectation.
 
 **Hypothesis.** This damping may help stabilize small-batch training. Whether adapting `log_eps` to $B$ and $D$ improves on the fixed default is an open experimental question.
+
+### Tangent gradient balance across views
+
+**What does a ratio of one mean?** It gives the spread and alignment terms equal root-mean-square (RMS) gradient norms in a specified model. This is a diagnostic for choosing experiments. Keep `log_eps=0.01` as the default. Correlation between views can move the ratio far from one even when the independent model predicts balance.
+
+#### Exact gradients
+
+Take $B,D,V\ge2$ and $G=$ `n_global` with $1\le G\le V$. For a unit row $x=u_{v,i}$ let $P_x y=y-(x^\top y)x$. On the smooth branch, the raw per-view statistic and batch coherence $I=I_{\rm inv}$ give
+
+$$\nabla_x^T R_v=\frac{2\kappa}{B^2}\sum_{j\ne i} k_\kappa(x,u_{v,j})P_x u_{v,j},\qquad
+\nabla_x^T I=\frac{\sum_{a\ne v}w_{va}P_x u_{a,i}}{2BG(V-1)}.$$
+
+Each ordered pair contributes to **both** endpoints. Thus $w_{va}=\mathbf{1}_{v\le G}+\mathbf{1}_{a\le G}$ with views numbered from one. Two global views have weight two. Two local views have weight zero. The loss contributions are
+
+$$g_R=\frac{p}{V}\frac{\nabla_x^T R_v}{R_v+\varepsilon},\qquad
+g_I=-\frac{\nabla_x^T I}{I}.$$
+
+For a pre-normalization row $z$ above the norm floor, divide both by $\|z\|$. Unequal lengths reweight pooled norms. Below the floor the map is linear and the unit-sphere formulas need not apply. A strictly clipped $R_v$ or $I$ contributes zero through that clamp. At equality the scalar clamp has no classical derivative. See [observed PyTorch backward conventions](../glossary.md#normalization-and-pair-gradients).
+
+> **Lean** · [`StableSSL.Angular.raw_slope`, `StableSSL.Angular.coherence_tangent`](../../lean/StableSSL/AngularBalance.lean) collect both pair orders in the [shared derivatives](../glossary.md#normalization-and-pair-gradients). [`StableSSL.LogCoupling.derivative`](../../lean/StableSSL/LogCoupling.lean) gives the two log weights.
+
+#### Exact second moments for independent uniform rows
+
+Fix $x$ and draw each neighbor independently and uniformly on the sphere. For $s=x^\top Y$, write $C_D(\kappa)=c$ and $\tau=(D-1)/D$. Then
+
+$$A_D=\mathbb E[(1-s^2)e^{2\kappa(s-1)}]=\tau C_{D+2}(2\kappa),\qquad
+\mathrm{RMS}(\nabla_x^T R_v)=\frac{2\kappa}{B^2}\sqrt{(B-1)A_D}.$$
+
+Weighting the projection moments by $1-s^2$ gives $M_r-M_{r+2}$. Its zeroth moment is $\tau$ and its recursion is the one for dimension $D+2$. Each projected force has conditional mean zero by reflection fixing $x$. Independence then cancels the mixed terms in its sum. This argument applies separately to other objects in one view and to other views of one object.
+
+For alignment, $q_v=\sum_{a\ne v}w_{va}^2$ equals $4(G-1)+(V-G)=V+3G-4$ on global rows and $G$ on local rows. Pooling **squared** norms across all views gives
+
+$$\bar q=\frac{2G(V+G-2)}{V},\qquad
+\mathrm{RMS}(\nabla_x^T I)=\frac{\sqrt{\bar q\tau}}{2BG(V-1)}.$$
+
+> **Lean** · [`StableSSL.Angular.tangent_expectation`](../../lean/StableSSL/Angular.lean) proves the dimension shift. [`StableSSL.Angular.force_mean`, `StableSSL.Angular.iid_force_sq`, `StableSSL.Angular.raw_rms`, `StableSSL.Angular.alignment_sq`](../../lean/StableSSL/AngularBalance.lean) integrate over independent surface draws at fixed $x$. [`StableSSL.Angular.q_row`, `StableSSL.Angular.q_mean`](../../lean/StableSSL/AngularBalance.lean) count the weights.
+
+#### Approximation for choosing a candidate
+
+Replace $I$ by $I_0=1/2$ and $R_v$ by $(1-c)/B$ **only in the denominators**. For $p,\kappa>0$ the predicted ratio of pooled RMS norms and its candidate shift are
+
+$$n=\frac{4p\kappa G(V-1)I_0}{V\sqrt{\bar q\tau}}\sqrt{(B-1)A_D},\qquad
+\widehat r=\frac{n}{1-c+B\varepsilon},\qquad
+\varepsilon_*=\max\!\left(\varepsilon_{\min},\frac{n-(1-c)}B\right).$$
+
+If the required shift falls below $\varepsilon_{\min}$, even the smallest allowed value gives $\widehat r<1$. For $G=V$, $n=p\kappa\sqrt{(V-1)(B-1)A_D/\tau}$. With two views and large $D$ at fixed $\kappa$, $c\approx e^{-\kappa}$ and $A_D\approx e^{-2\kappa}$. At the defaults this gives approximately $(0.1757\sqrt{B-1}-0.7364)/B$ before flooring.
+
+The true squared spread norm involves $\mathbb E[\|\nabla_x^T R_v\|^2/(R_v+\varepsilon)^2]$. Its numerator and denominator can co-vary. The same issue applies to alignment. A ratio of pooled RMS norms can differ from the mean of batch ratios and from [`tan_r`](../glossary.md) on a particular batch.
+
+> **Lean** · [`StableSSL.Angular.proxy_ratio`, `StableSSL.Angular.all_global`, `StableSSL.Angular.balance`](../../lean/StableSSL/AngularBalance.lean) prove the algebra after substitution. The accuracy of that substitution is empirical.
+
+#### When views agree
+
+For a controlled example let every distinct pair of views of one object have cosine $\rho$. Now $I=(1+\rho)/2$, and two different projected neighbors have dot product $\rho-\rho^2$. Writing $m_v=\sum_{a\ne v}w_{va}$, which equals $V+G-2$ for global views and $G$ for local views, gives
+
+$$\left\|\sum_{a\ne v} w_{va}P_xu_{a,i}\right\|^2=(1-\rho)(q_v+\rho m_v^2).$$
+
+Thus in the ratio formula replace $\bar q\tau$ by $(1-\rho)(\bar q+\rho\,\overline{m^2})$ and $I_0$ by $(1+\rho)/2$. This adjustment assumes independent uniform objects in each view. It uses a common cosine across pairs. An arbitrary batch's mean cosine alone cannot determine the mixed terms. At $\rho=1$ the alignment gradient vanishes and the ratio is undefined.
+
+> **Lean** · [`StableSSL.Angular.weight_sum`, `StableSSL.Angular.matched_sq`](../../lean/StableSSL/AngularBalance.lean) prove the weight sum and the fixed-cosine identity.
+
+#### Synthetic check [Tested]
+
+Run `python -m benchmarks.examples.angular_balance` from the repository root ([CPU script](../../benchmarks/examples/angular_balance.py), PyTorch 2.15.0, seed 20261222). We used $p=0.5$, $\kappa=4/3$ and a **simulation-only** minimum of $10^{-6}$. Each batch uses the same unit inputs for both shifts. Observations pool squared norms using the actual denominators. On the first three batches of each of 15 settings, the analytical alignment and spread gradients agreed separately with autograd to relative L2 error below $1.3\times10^{-7}$.
+
+**Two independent views, both global, $D=256$.** Here $c=0.264514$ and $A_D=0.0701724$. Retaining $\tau=255/256$ gives $\varepsilon_*=0.009833$ at $B=128$. The default is already close for this geometry.
+
+| Batch | Batches sampled | Default prediction → observed | Candidate shift | Candidate prediction → observed |
+| ---: | ---: | ---: | ---: | ---: |
+| 16 | 256 | 0.765 → 0.763 | 0.000001 | 0.932 → 0.930 |
+| 32 | 256 | 0.933 → 0.931 | 0.007803 | 1 → 0.998 |
+| 64 | 256 | 1.021 → 1.021 | 0.010453 | 1 → 1.000 |
+| 128 | 128 | 0.989 → 0.989 | 0.009833 | 1 → 0.999 |
+| 256 | 64 | 0.857 → 0.853 | 0.008165 | 1 → 0.995 |
+| 512 | 32 | 0.683 → 0.685 | 0.006376 | 1 → 1.002 |
+| 1024 | 16 | 0.516 → 0.514 | 0.004809 | 1 → 0.997 |
+
+**Small batches.** At $B=4,D=3,V=G=2$ the default prediction was $0.610$ versus $0.524$ observed. The candidate hit the minimum and gave $0.647$ versus $0.569$. The raw gradient RMS was within 0.2% of theory, while the RMS after dividing the alignment gradient by the actual $I$ was 17.6% above the approximation. At $B=4,D=8,V=4,G=1$ the corresponding predictions and observations were $0.594$ versus $0.561$ and $0.628$ versus $0.594$ (4096 batches per setting).
+
+**Four views, $B=32,D=64$.** Each setting uses 512 batches. For $\rho=0.75$ each object has a random orthonormal frame, sharing one axis across views with a different residual axis per view. Both input models use the same candidate selected under independence. Each table entry shows **prediction → observation**. Predictions in the last two columns include the fixed-cosine adjustment.
+
+| Global views | Candidate shift | iid default | iid candidate | Matched default | Matched candidate |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.015572 | 1.169 → 1.163 | 1 → 0.995 | 2.568 → 2.555 | 2.196 → 2.185 |
+| 2 | 0.024218 | 1.432 → 1.425 | 1 → 0.995 | 2.933 → 2.924 | 2.048 → 2.044 |
+| 4 | 0.031506 | 1.654 → 1.647 | 1 → 0.998 | 3.186 → 3.170 | 1.926 → 1.918 |
+
+Estimated Monte Carlo standard errors of the ratios were at most 0.006 (paired delta method over batches). The candidate can be close to one under independence and still overshoot by a factor of two with correlated views. Whether a different shift helps stability or downstream accuracy requires training experiments.
 
 ### Relation to CC-PR
 
@@ -168,7 +256,7 @@ loss.backward()
   - Mixed precision: run the pairwise Gram matrix, `exp`, and `_0F_1` baseline subtraction strictly in **`fp64`** under **`@torch.compiler.disable`**; positive coherence and outer log run in **`fp32`** (AMP disabled internally).
   - Leave the dot-product Gram matrix `u @ u.T` **unclamped** so near-identical pairs retain smooth gradients (clipping can change gradients when numerical error takes a dot product outside `[-1, 1]`).
   - Validate positive finite `t_kernel` and raise if `_0F_1` fails to converge within 512 terms (default `t_kernel = 2/3, D >= 2` converges in `<= 32` terms).
-  - Keep the diagonal and `log_eps = 0.01`. When changing batch size, check the [effective shift](#built-in-finite-sample-batch-damping-v-statistic-bias) before attributing a change in gradient weight to training instability. Estimate weights per view before averaging.
+  - Keep the diagonal and `log_eps = 0.01`. When changing batch size, check the [effective shift](#built-in-finite-sample-batch-damping-v-statistic-bias) before attributing a change in gradient weight to training instability. Estimate weights per view before averaging. The [synthetic balance calculation](#tangent-gradient-balance-across-views) depends on `n_global` and positive agreement. Do not infer an optimal training shift from iid rows.
 - **Minimal regression check:** Verify `_spherical_gaussian_uniform_expectation(dim=2, kappa=4/3)` matches `exp(-4/3) * I_0(4/3)` to `< 1e-12`, verify finite loss/grad on `(4, 64, 128)`, and verify per-sample scale invariance above the normalization floor.
 - **Returned metrics vs. external diagnostics:**
   - *Returned by `criterion(..., return_metrics=True)`:* `i_inv`, `mmd2_mean`.

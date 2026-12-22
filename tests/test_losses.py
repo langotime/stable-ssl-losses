@@ -506,6 +506,21 @@ def test_angular_mmd_chordal_value_and_gradient(t: float, n_global: int | None) 
     _check_value_and_grad(actual, expected, views)
 
 
+def test_angular_gradient_balance_with_correlated_views() -> None:
+    # Two orthogonal objects. Within each, four views share a direction and have cosine 3/4.
+    axes = torch.eye(10, dtype=torch.float64).view(2, 5, 10)
+    u = ((math.sqrt(3) * axes[:, :1] + axes[:, 1:]) / 2).transpose(0, 1).requires_grad_()
+    inv = torch.autograd.grad(AngularLogMMDLoss(n_global=2, p=0)(u), u)[0]
+    full = torch.autograd.grad(AngularLogMMDLoss(n_global=2)(u), u)[0]
+    # The two global rows have weights (2,1,1), the two local rows (1,1,0).
+    rho, kappa = 0.75, 4 / 3
+    inv_rms = math.sqrt((1 - rho) * (4 + rho * 10)) / (2 * 2 * 3 * (1 + rho))
+    raw = (1 + math.exp(-kappa)) / 2 - _spherical_gaussian_uniform_expectation(10, kappa)
+    reg_rms = (0.5 / 4) * (kappa / 2) * math.exp(-kappa) / (raw + 0.01)
+    assert (inv.norm() / math.sqrt(8)).item() == pytest.approx(inv_rms)
+    assert ((full - inv).norm() / math.sqrt(8)).item() == pytest.approx(reg_rms)
+
+
 def test_angular_mmd_second_moment_and_floor() -> None:
     # Four compass points have the uniform second moment despite nonzero off-diagonal M2.
     axes = torch.eye(2, dtype=torch.float64)

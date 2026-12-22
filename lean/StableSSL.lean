@@ -7,6 +7,7 @@ public import StableSSL.Woodbury
 public import StableSSL.Spherical
 public import StableSSL.LogCoupling
 public import StableSSL.Angular
+public import StableSSL.AngularBalance
 public import StableSSL.InfoNCE
 public import StableSSL.SWD
 public import StableSSL.VISReg
