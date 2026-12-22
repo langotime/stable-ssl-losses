@@ -47,6 +47,10 @@ Read `SKILL.md` (and the relevant `docs/losses/` deep-dive page) before choosing
 - Validate inputs once at the public API boundary. Avoid redundant checks, conversions and computations inside training loops.
 - When changing a hot path, compare values, gradients and execution time before and after on representative inputs. Prefer the simplest implementation that meets the documented numerical contract.
 
+## Branch cleanup
+
+After merging a temporary branch into `main`, delete it from the remote and remove any unused local copy. First verify that the branch tip was merged and that no open pull request still uses the branch. Keep protected and long-lived branches.
+
 ## Verification Before Committing
 
 ```bash
