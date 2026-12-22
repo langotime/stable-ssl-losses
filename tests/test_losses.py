@@ -405,6 +405,22 @@ def test_visreg_scale_and_frozen_shape_gradient() -> None:
     assert torch.autograd.grad(scale(tiny * views, generator=gen), tiny)[0] == 0
 
 
+def test_visreg_shape_pullback() -> None:
+    z = _make_views(v=2, b=16, d=5)
+    shape = VISRegLoss(num_slices=32, lamb=1.0, scale_weight=0.0, center_weight=0.0)
+    gen = torch.Generator()
+    frozen = shape(z, generator=gen.manual_seed(123))
+    x = z - z.mean(1, keepdim=True)
+    std = x.norm(dim=1, keepdim=True) / math.sqrt(z.size(1))
+    assert (std > 1e-6).all()
+    live = sliced_wasserstein_2(x / std, num_slices=32, generator=gen.manual_seed(123))
+    torch.testing.assert_close(frozen, live)
+    d = torch.autograd.grad(frozen, z)[0]
+    col_proj = x * ((x * d).sum(1, keepdim=True) / x.square().sum(1, keepdim=True))
+    assert col_proj.norm() > 0
+    torch.testing.assert_close(torch.autograd.grad(live, z)[0], d - col_proj, atol=1e-7, rtol=1e-5)
+
+
 def _check_value_and_grad(actual: torch.Tensor, expected: torch.Tensor, x: torch.Tensor) -> None:
     torch.testing.assert_close(actual, expected)
     torch.testing.assert_close(torch.autograd.grad(actual, x)[0], torch.autograd.grad(expected, x)[0])

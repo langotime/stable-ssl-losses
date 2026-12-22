@@ -16,7 +16,7 @@
 
 ## 1. TL;DR — When to Use (and When to Avoid)
 
-- **Best for:** **Peak accuracy on balanced from-scratch images** (`ViT` / CNN, `BatchNorm`, large batch $B \ge 256$) — highest observed frozen linear (`91.02%`), MLP (`91.63%`), and $C_w$-whitened k-NN (`90.82%` val-selected / `91.08%` hindsight-best), `0/4` crashes, and `0 / 3,925` pre-LN patch-norm spikes at the official minimal-example default `λ = 0.02`.
+- **Best for:** **Peak accuracy on balanced from-scratch images** (`ViT` / CNN, `BatchNorm`, large batch $B \ge 256$) — highest observed frozen linear (`91.02%`), MLP (`91.63%`), and $C_w$-whitened k-NN (`90.82%` val-selected / `91.08%` hindsight-best), and `0 / 3,925` pre-LN patch-norm spikes at the official minimal-example default `λ = 0.02`.
 - **Avoid when:**
   - **`LayerNorm` projectors** (suffers severe Layer-12 gradient conflict: `-15.61 pp` drop and `100%` clipping on warm-start text).
   - **Varying batch sizes without retuning `λ`** (the `B` multiplier shifts effective `λ` linearly with batch size and triggers zero-norm collapse at small `B`).
@@ -128,8 +128,8 @@ On warm-start `BERT-base` (`B=128`, historical `[0, 3]` `λ=0.5`, equivalent to 
 
 | Regime | Setup | Observed Result | Comparison |
 | :--- | :--- | :--- | :--- |
-| **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `λ=0.02`, `BN` | **`91.02%`** L2 · **`91.63%`** MLP · **`90.82%`** whitened k-NN | Highest observed balanced images (statistically ties `Shared Gaussianization` `-0.27 pp` & `VISReg 1:1:1` `-0.13 pp`); `0/4` crashes; `0/3,925` spikes. |
-| **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `λ=0.02`, `BN` | `80.33%` L2 · `78.56%` Macro-F1 · `72.80%` k-NN | Solid (`0/4` crashes, `PR_c = 7.8`), slightly behind `VISReg 4:1` L2 and `Spherical log-SWD` Macro-F1/k-NN. |
+| **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `λ=0.02`, `BN` | **`91.02%`** L2 · **`91.63%`** MLP · **`90.82%`** whitened k-NN | Highest observed balanced images (within 0.3 pp of `Shared Gaussianization` and `VISReg 1:1:1`); 1/2 runs had an [online drawdown above 10 pp](visreg.md#online-probe-history) and `0/3,925` images had spikes. |
+| **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `λ=0.02`, `BN` | `80.33%` L2 · `78.56%` Macro-F1 · `72.80%` k-NN | Both runs had [online drawdowns above 10 pp](visreg.md#online-probe-history) before recovering. Final `PR_c = 7.8`. |
 | **Warm-Start Text (`BN` vs `LN`)** | `B=128`, `[0, 3]` `λ=0.5` (`0.333` on `[-3, 3]`) | `28.89%` (`BN`) → **`13.28%` (`LN`)** | `-15.61 pp` `LN` drop, `100%` clipping. |
 | **From-Scratch Text (`10k`, `BN`)** | `B=128`, `[0, 3]` `λ=0.25` (`0.143` on `[-3, 3]`) | `12.43%` canonical R@10 | Trails untuned `CC-PR LN` (`13.64%`, `-1.20 pp`). |
 

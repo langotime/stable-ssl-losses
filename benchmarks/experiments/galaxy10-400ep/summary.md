@@ -8,13 +8,13 @@
 
 ## Headline Outcomes (Locked Galaxy10 Test, `N = 1,774`)
 
-| Run Family | Published 2-Seed `last4` L2 Acc | Published 2-Seed Macro-F1 | Published Raw k-NN | Seed-42 CPU Bank Replay (`L2` / `F1` / `C_w k-NN` / `L12 PR_c`) | Mid-Run Dips |
+| Run Family | Published 2-Seed `last4` L2 Acc | Published 2-Seed Macro-F1 | Published Raw k-NN | Seed-42 CPU Bank Replay (`L2` / `F1` / `C_w k-NN` / `L12 PR_c`) | [Online drawdowns above 10 pp](../../../docs/losses/visreg.md#online-probe-history) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | `sph-log-swd` *(zero `λ`)* | 80.36% | **79.11%** | **73.51%** | `81.00%` / `79.03%` / `73.34%` / `30.0` | `0 / 2` |
 | `sph-log-sigreg` *(zero `λ`)* | 80.55% | 78.93% | 73.25% | `80.33%` / `78.52%` / `73.84%` / `25.7` | `0 / 2` |
-| `visreg-41-l0p6` | **80.92%** (`79.26–82.58`) | 78.94% | 72.38% | `82.19%` / `79.59%` / `76.49%` / `12.6` | `1 / 2` |
-| `visreg-111-l0p6` | 79.96% | — | — | *(in bank)* | `1 / 2` |
-| `sigreg-l0p02` | 80.33% | 78.56% | 72.80% | `81.12%` / `78.94%` / `74.75%` / `7.7` | `0 / 2` |
+| `visreg-41-l0p6` | **80.92%** (`79.26–82.58`) | 78.94% | 72.38% | `82.19%` / `79.59%` / `76.49%` / `12.6` | `2 / 2` |
+| `visreg-111-l0p6` | 79.96% | — | — | *(in bank)* | `2 / 2` |
+| `sigreg-l0p02` | 80.33% | 78.56% | 72.80% | `81.12%` / `78.94%` / `74.75%` / `7.7` | `2 / 2` |
 | `ccpr-invd` / `ccpr-0p01` | `79.48%` / `79.93%` | — | — | *(in bank)* | `0 / 4` |
 
 All four replayed seed-42 checkpoints showed **`0 / 1,774` pre-LN (`norm=False`) patch-norm spikes `>3×`**.
@@ -27,4 +27,4 @@ python benchmarks/examples/cpu_analysis.py --experiments galaxy10-400ep
 ```
 
 ## Limits
-- Moderate-scale imbalanced benchmark (`15,962` train / `1,774` test, 10 classes), 2 seeds per arm — `< 2 pp` differences between `Spherical log-SWD`, `Spherical log-SIGReg`, `VISReg 4:1`, and `SIGReg` are within noise; the primary operational distinction is stability (`0` spherical dips vs. `VISReg` mid-run dips) and zero `λ` retuning.
+- With two seeds per arm the observed linear accuracy gaps under 2 pp do not establish a reliable ranking. Online drawdowns above 10 pp occurred in 4/4 VISReg, 2/2 SIGReg and 0/8 spherical runs here. A post hoc five-epoch sliding median gives 2/4, 1/2 and 0/8. These probe histories alone cannot establish representation collapse.

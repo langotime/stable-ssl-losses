@@ -18,7 +18,7 @@
 
 - **Best for:** **Long-tail / imbalanced image pretraining** (`Galaxy10`, `ImageNet-LT`, medical/wild imagery) where clustering methods like `DINO` collapse (`5.1%` vs `35.1%` for `VISReg` on `ImageNet-LT`, `[Paper result]`), when you want peak linear probe accuracy (`80.92%` on `Galaxy10`, single-seed `82.58%`) and can monitor/tune `λ` and `(scale, shape, center)` weights.
 - **Avoid when:**
-  - You need **crash-free zero-sweep stability** across seeds — **3 of 8 `VISReg` image runs suffered severe temporary mid-training accuracy dips**, and warm-start text had wide seed variance (`6.35 pp` spread vs `0.13 pp` for `Spherical log-SIGReg`). Prefer [`Spherical log-SWD`](spherical-log-swd.md) for crash-free long-tail stability without `λ` sweeps.
+  - You need stable online probe accuracy. All eight image runs had [temporary drops above 10 pp](#online-probe-history). Warm-start text also had wide seed variance (`6.35 pp` spread vs `0.13 pp` for `Spherical log-SIGReg`).
   - **Small-batch from-scratch text (`B = 32`)** — suffered `tan_r` explosion (`71,379`) at `λ = 0.5`.
 
 ---
@@ -57,7 +57,17 @@ This is a single-slice derivative. Its sign depends on the projected values. The
 
 > **Lean** · [`StableSSL.VISReg.rescale`, `StableSSL.VISReg.ordinary_slope`, `StableSSL.VISReg.scale_flat`](../../lean/StableSSL/VISReg.lean) and [`StableSSL.SWD.frozen_slope`, `StableSSL.SWD.sliced_slope`](../../lean/StableSSL/SWD.lean).
 
-- **Near-zero behavior vs. `SIGReg`:** Above the $\delta = 10^{-6}$ floor, both $\mathcal{L}_{\text{scale}}$ (slope $2(s - 1) \to -2$) and Euclidean $\mathrm{SWD}^2$ (strictly negative $O(1)$ right-hand slope at $a = 0^+$, [`StableSSL.SWD.right_slope_zero`, `StableSSL.SWD.no_zero_local_min`](../../lean/StableSSL/SWD.lean)) exert a **linear** outward pull that beats quadratic MSE invariance for any $\lambda > 0$ — avoiding [`SIGReg`'s quadratic zero-norm basin](sigreg.md#near-zero-collapse-basin). Strictly below $\delta$, `scale` flattens (`scale_flat`), while `stop_grad(σ)` amplifies `shape` gradients by $1/\max(s, \delta)$ (up to $10^6\times$), the opposite extreme of `SIGReg`'s vanishing gradient and a plausible contributor to small-batch `tan_r` spikes.
+### Column gradients
+
+Fix a view and a feature. Let $x=z-\bar z$ be its centered **column across the batch**, $s=\|x\|/\sqrt B>\delta>0$ and $g$ the upstream gradient at $x/s$. The shape gradients with respect to the original column are
+
+$$d=\frac{g-\bar g}{s}, \qquad \ell=d-\frac{\langle d,x\rangle}{\langle x,x\rangle}x,\qquad \langle \ell,x\rangle=0.$$
+
+Here $d$ freezes the denominator as in VISReg and $\ell$ differentiates through it. They give identical forward values. Only $d$ can push along the column, where the scale gradient $2(s-1)x/(VDBs)$ also acts. The two pushes can reinforce or oppose each other. This orthogonality is specific to the projector output and need not survive propagation into shared weights.
+
+> **Lean** · [`StableSSL.VISReg.shape_pullback`](../../lean/StableSSL/VISReg.lean) proves both directional derivatives and orthogonality for any upstream vector. The [CPU test](../../tests/test_losses.py) checks the projection against autograd with fixed slices. The theorem does not choose a sort derivative at ties or a clamp derivative at equality.
+
+- **Near zero.** For $\delta<s<1$ the scale gradient encourages larger variance. Strictly below the floor the scale gradient vanishes and both shape rules divide the centered upstream gradient by $\delta$. At equality the clamp has a kink. The [negative right slope for Euclidean SWD](../../lean/StableSSL/SWD.lean) (`StableSSL.SWD.right_slope_zero`, `StableSSL.SWD.no_zero_local_min`) assumes a fixed ray with a nonconstant projection and a strictly increasing centered grid. It cannot determine the sign of the frozen slope at unit scale.
 - **Role of each term vs. `stop_grad(σ)` (`[Paper result]`):** In Wu et al.'s component-removal ablations on `ImageNette`, removing $\mathcal{L}_{\text{scale}}$ collapsed accuracy `91.8% → 20.8%` and removing $\mathcal{L}_{\text{shape}}$ dropped it `91.8% → 33.4%`. These ablations do not imply that shape and scale gradients always agree.
 - **No hidden `B` multiplier:** Unlike `SIGReg`, `VISReg` is batch-size normalized, shifting the operating regime to **`λ ∈ [0.6, 0.9]`** (`0.6` small datasets, `0.7–0.9` ImageNet-1K/22K).
 - **Two paper weight presets:** Balanced **`1:1:1`** (`scale=1, shape=1, center=1`) vs. long-tail / shape-heavy **`0.5:2:0.5`** (`shape 4:1`, achieving `35.14%` on `ImageNet-LT` vs `32.11%` `1:1:1` and `5.13%` `DINO` in the paper).
@@ -70,13 +80,89 @@ This is a single-slice derivative. Its sign depends on the projected values. The
 - **`ImageNette` (`1:1:1`, `λ=0.6`, 400 ep):** Matches `SIGReg` closely: `90.89 ± 0.05%` L2, `90.79%` SGD, `89.22%` raw `last4` k-NN, **`90.14%` raw `L12` k-NN** (`90.94%` z-std), compact spectrum (`BB RankMe = 174.6 / 384`, `PR_c = 31.9`, `Proj RankMe = 49.8`, `tan_r = 0.450`, `reg_rad_frac = 0.304`), and steep layer progression (`L3 74.47% → L6 83.15% → L9 88.98% → L12 91.12%`).
 - **`Galaxy10 DECaLS` (`shape 4:1` `0.5:2:0.5`, `λ=0.6`, 400 ep):** Posts the highest linear top-1 mean (**`80.92 ± 2.35%`**, single-seed peak **`82.58%`**, within `< 2 pp` of `Spherical log-SIGReg 80.55%` and `Spherical log-SWD 80.36%`) and lifts `PR_c` (`12.1` vs `7.9` for `1:1:1` and `7.8` for `SIGReg`), **but** with `3.33 pp` seed spread and slightly lower k-NN (`72.38%`) than `Spherical log-SWD` (`73.51%`).
 
-### Exact Mid-Training Online Accuracy Dips (3 of 8 Image Runs)
-Across 8 image runs (`4` on `ImageNette`, `4` on `Galaxy10`), **3 `VISReg` runs suffered severe temporary mid-training collapses** before partially recovering (versus **0/16** crashes in spherical log-losses and **0/4** in `SIGReg`, where every dip stayed `≤ 0.73 pp`):
-1. `ImageNette` `shape 4:1` (seed A): **`71.52%` (ep 50) → `9.89%` (ep 60) → `22.85%` (ep 100) → `86.29%` (ep 400)** (final offline L2 `86.93%` vs healthy seed `90.85%`).
-2. `Galaxy10` `1:1:1` (seed A): **`56.9%` (ep 25) → `40.7%` (ep 50) → `76.32%` (ep 400)** (final L2 `79.31%` vs `80.61%`).
-3. `Galaxy10` `shape 4:1` (seed B): dipped to **`22.60%` (ep 20) / `25.8%` (ep 25) → `76.78%` (ep 400)** (final L2 `79.26%` vs `82.58%`).
+### Online probe history
 
-*Causal caveat:* Because `SIGReg` also had substantial `reg_rad_frac` (`0.61–0.74` ep 1) with `0` crashes, whether `VISReg`'s mid-run dips are driven by `stop_grad(σ)`, `λ = 0.6`, or `shape 4:1` remains an open hypothesis.
+**[Tested]** We recovered all 400 epochs from the original training states. The public weights exclude training histories. The CSV includes the seven settings run on both datasets (two VISReg presets, SIGReg, two CC-PR floors, spherical log-SIGReg and spherical log-SWD). The ImageNette-only MMSE-LW, LogDet-SNR and Shared Gaussianization runs are outside this comparison. The [correct prediction counts](../../benchmarks/reference/online_correct.csv) cover 3,925 ImageNette and 1,774 Galaxy10 evaluation images per epoch. We checked all 21 printed epochs per run against the training logs. The probe learned from detached features. Its accuracy measures how well that classifier tracked the encoder.
+
+For each run we took the largest drop from a running accuracy peak to a later trough, then found the first epoch after the trough at or above the peak. The first eight rows are VISReg. Values are online top-1 percentages with epochs in parentheses. Drops use unrounded values. `4:1` means scale, shape and center weights `0.5:2:0.5`.
+
+| Dataset | Preset | Seed | Peak → trough | Drop (pp) | Recovered at | Epoch 400 |
+|---|---|---:|---|---:|---:|---:|
+| ImageNette | 1:1:1 | 42 | 68.61 (49) → 37.78 (51) | 30.83 | 54 | 90.85 |
+| ImageNette | 1:1:1 | 43 | 58.45 (25) → 37.48 (26) | 20.97 | 31 | 91.18 |
+| ImageNette | 4:1 | 42 | 73.76 (55) → 8.31 (62) | 65.45 | 211 | 86.29 |
+| ImageNette | 4:1 | 43 | 85.20 (154) → 15.13 (156) | 70.06 | 165 | 90.96 |
+| Galaxy10 | 1:1:1 | 42 | 57.05 (32) → 15.22 (35) | 41.83 | 73 | 76.32 |
+| Galaxy10 | 1:1:1 | 43 | 41.94 (7) → 23.22 (8) | 18.71 | 9 | 77.96 |
+| Galaxy10 | 4:1 | 42 | 59.98 (28) → 45.72 (32) | 14.26 | 33 | 80.50 |
+| Galaxy10 | 4:1 | 43 | 41.21 (9) → 14.15 (11) | 27.06 | 35 | 76.78 |
+| ImageNette | SIGReg | 42 | 54.34 (19) → 43.69 (21) | 10.65 | 23 | 91.03 |
+| ImageNette | SIGReg | 43 | 81.55 (97) → 71.67 (99) | 9.89 | 104 | 90.96 |
+| Galaxy10 | SIGReg | 42 | 69.05 (87) → 36.41 (92) | 32.64 | 97 | 78.24 |
+| Galaxy10 | SIGReg | 43 | 70.52 (109) → 16.12 (112) | 54.40 | 130 | 78.13 |
+
+At a descriptive cutoff of **more than 10 pp**, the counts depend on the time scale. We applied the same peak-to-trough calculation to every complete sliding window, choosing the smoothing methods after seeing the curves.
+
+| Series | VISReg | SIGReg | Spherical |
+|---|---:|---:|---:|
+| Every epoch | 8/8 | 3/4 | 0/16 |
+| Five-epoch median | 3/8 | 1/4 | 0/16 |
+| Five-epoch mean | 4/8 | 1/4 | 0/16 |
+
+The median retained the three VISReg runs with the longest recoveries (26, 41 and 156 epochs **from peak**). The other five took 2–11 epochs. Even the 70.06 pp ImageNette drop shrinks to 7.64 pp with the median. Short, deep dips can disappear. The largest unsmoothed spherical drop was 7.69 pp. Two seeds per setting describe these runs only. A probe dip on its own cannot establish representation collapse.
+
+<details>
+<summary>Recompute the table from the public counts (Python standard library)</summary>
+
+```python
+import csv
+from statistics import mean, median
+
+with open("benchmarks/reference/online_correct.csv") as f:
+    rows = list(csv.DictReader(f))
+
+def drawdown(a):
+    peak = p = t = 0
+    for i, value in enumerate(a):
+        if value > a[peak]:
+            peak = i
+        if a[peak] - value > a[p] - a[t]:
+            p, t = peak, i
+    recovered = next((i + 1 for i in range(t + 1, len(a)) if a[i] >= a[p]), None)
+    return a[p] - a[t], p + 1, t + 1, recovered
+
+for name in list(rows[0])[1:]:
+    n = 3925 if name.startswith("imagenette") else 1774
+    a = [int(row[name]) for row in rows]
+    gap, p, t, recovered = drawdown(a)
+    windows = [a[i:i+5] for i in range(len(a)-4)]
+    print(name, p, t, 100*gap/n, recovered, 100*a[-1]/n,
+          *(100*drawdown(list(map(f, windows)))[0]/n for f in (median, mean)))
+```
+</details>
+
+### Frozen checkpoint gradients
+
+**[Tested]** The archive kept only epoch 400 weights. Its historical `reg_rad_frac` projects the combined regularizer gradient along each **sample**, across features. It cannot recover the [column projection](#column-gradients) of shape. The logged `ep_clamp_rate` belongs to Epps–Pulley and says nothing about the VISReg floor.
+
+Run `python -m benchmarks.examples.visreg_gradients` with the `vision` dependency group. The [CPU analysis](../../benchmarks/examples/visreg_gradients.py) uses the eight pinned checkpoints and their `fp32-v1` training features. Each run uses 16 disjoint batches of 256 images, two stored crops per image (four in training) and projector batch statistics without buffer updates. Within each dataset, the sample order and the 4,096 slice directions per batch are shared across comparisons. No weights change. These batches probe the same eight models repeatedly.
+
+The [cached features](../../benchmarks/extract.py) use an evaluation-mode backbone without stochastic depth. Replay uses both views as anchors. Training used all four global views. This halves the projector BatchNorm population from 1,024 to 512 and changes the MSE target. The ratios below describe this two-crop replay only.
+
+The table reports medians over 16 batches per run. The script also counts columns below unit standard deviation (`below_one`), where the scale term pushes outward above the floor. $C$ is the cosine of frozen shape and scale gradients at the projector output. $R=\|d-\ell\|/\|d\|$ uses all columns together. $T$ is the norm of the change in the **full** projector parameter gradient divided by its original norm when differentiating through the denominator. It equals $\lambda w_{\mathrm{shape}}\|J^\top(d-\ell)\| / \|\nabla_\theta L\|$ for the projector Jacobian $J=\partial z/\partial\theta$, with all preset weights and $\lambda=0.6$. It measures a change of the gradient vector, before the optimizer step. A ratio above one is possible when the original terms partially cancel.
+
+| Dataset | Preset | Seed | $C$ | $R$ | $T$ |
+|---|---|---:|---:|---:|---:|
+| ImageNette | 1:1:1 | 42 | −0.529 | 0.573 | 0.801 |
+| ImageNette | 1:1:1 | 43 | −0.524 | 0.574 | 0.786 |
+| ImageNette | 4:1 | 42 | −0.590 | 0.600 | 1.180 |
+| ImageNette | 4:1 | 43 | −0.621 | 0.631 | 1.727 |
+| Galaxy10 | 1:1:1 | 42 | −0.520 | 0.561 | 0.731 |
+| Galaxy10 | 1:1:1 | 43 | −0.533 | 0.584 | 0.762 |
+| Galaxy10 | 4:1 | 42 | −0.629 | 0.640 | 1.552 |
+| Galaxy10 | 4:1 | 43 | −0.621 | 0.631 | 1.800 |
+
+The shape and scale gradients had negative cosine on all 128 batches at both the output and the projector parameters. No sampled column hit the floor (minimum $s\approx 0.608$ across 65,536 columns). A negative cosine occurred for both short and long recoveries. It describes opposing components at the final weights and is insufficient to diagnose instability. **Keep `detach` to reproduce VISReg.** Removing it substantially changes the projector gradient in this replay. This comparison cannot tell us which variant trains better. These final snapshots cannot establish what caused earlier dips or rule out near-zero variance then.
 
 ### Text Regimes
 - **Warm-start Text (`10k`, `BN`, `λ=0.85`):** Starts slowly (`34.07%` at 1k, `36.78%` at 5k), climbs to `38.30%` at 10k, **but with `6.35 pp` seed spread (`35.12%`–`41.47%`)** vs `0.13 pp` for `Spherical log-SIGReg`, and carries `49–58%` radial regularizer gradient.
@@ -88,9 +174,9 @@ Across 8 image runs (`4` on `ImageNette`, `4` on `Galaxy10`), **3 `VISReg` runs 
 
 | Regime | Setup | Observed Result | Comparison |
 | :--- | :--- | :--- | :--- |
-| **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `4:1`, `λ=0.6` | **`80.92 ± 2.35%`** L2 (`82.58%` peak) · `78.94%` F1 | Highest observed linear top-1 mean (within `< 2 pp` of spherical losses); **`3/8` image runs dipped**; trails `Spherical log-SWD` on k-NN (`72.4%` vs `73.5%`). |
+| **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `4:1`, `λ=0.6` | **`80.92 ± 2.35%`** L2 (`82.58%` peak) · `78.94%` F1 | Highest observed linear top-1 mean (within `< 2 pp` of spherical losses); all four Galaxy10 probes dipped by over 10 pp; trails `Spherical log-SWD` on k-NN (`72.4%` vs `73.5%`). |
 | **Long-Tail (`ImageNet-LT`)** | `ViT-S/8`, `400 ep`, `4:1` `[Paper result]` | **`35.14%`** (`32.11%` `1:1:1`) | Above `SIGReg` (`32.0%`), `VICReg` (`33.1%`), and `DINO` (`5.1%` collapse). |
-| **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `1:1:1`, `λ=0.6` | **`90.89 ± 0.05%`** L2 · **`90.14%`** raw `L12` k-NN | Matches `SIGReg` (`91.02%`); `4:1` dropped to `88.89 ± 2.77%` due to ep-60 dip. |
+| **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `1:1:1`, `λ=0.6` | **`90.89 ± 0.05%`** L2 · **`90.14%`** raw `L12` k-NN | Matches `SIGReg` (`91.02%`); `4:1` averaged `88.89 ± 2.77%` with large seed variation. |
 | **Warm-Start Text (`10k`, `BN`)** | `B=128`, `λ=0.85` | `38.30%` (`35.12%–41.47%` spread) | High seed variance (`6.35 pp`) and weak soft-prefix generative decoding (`38.80%` F1 vs `44.64%` `CC-PR`). |
 | **From-Scratch Text (`10k`, `BN`)** | `B=128`, dev-tuned `λ` | `12.71%` canonical R@10 | Slightly above `SIGReg BN` (`12.43%`), below `CC-PR LN` (`13.64%`). |
 
@@ -98,7 +184,7 @@ Across 8 image runs (`4` on `ImageNette`, `4` on `Galaxy10`), **3 `VISReg` runs 
 
 ## 5. Known Failure Modes & Limitations
 
-1. **Mid-training accuracy dips (3/8 image runs):** Always log frequent online probe curves and save best-val checkpoints; expect higher seed dispersion on `shape 4:1`.
+1. **Online probe dips:** Record every epoch. Compare the drop and recovery time with the training losses before diagnosing collapse.
 2. **Four coupled hyperparameters (`λ`, `scale`, `shape`, `center`):** Requires retuning across domains (`0.6` images vs `0.7–0.85` text).
 3. **Small-batch instability on from-scratch text:** `tan_r` blow-up (`71,379`) on from-scratch text at `B = 32`, `λ = 0.5`.
 4. **Weak soft-prefix generative decoding:** Trailed `CC-PR LN` by `-5.84 pp` unseen-style F1 and `-14.33 pp` counterfactual accuracy.
@@ -126,12 +212,12 @@ loss.backward()
 - **Implementation invariants:**
   - Match [altoslabs/visreg](https://github.com/altoslabs/visreg) (`visreg/losses/visreg.py`): **`fp32`** with AMP disabled, `unbiased=False` std (`z_centered.norm(dim=1) / sqrt(B)` clamped at `1e-6`), and **mandatory `std.detach()`** inside `z_centered / std.detach()` before `SWD²` to freeze the denominator only in the shape term.
   - Cache standard normal quantiles `Phi^{-1}(i / (B + 1))` per `(B, device)`.
-- **Minimal regression check:** Check the frozen slope on two opposite scalar samples and the flat scale penalty below the floor.
+- **Minimal regression check:** Check the [column projection](#column-gradients) with identical slices and the flat scale penalty below the floor.
 - **Returned metrics vs. external diagnostics:**
   - *Returned by `criterion(..., return_metrics=True)`:* `inv_mse`, `visreg_scale`, `visreg_shape`, `visreg_center`.
-  - *External diagnostics to compute in trainer:* online probe accuracy every 10–25 epochs (to catch mid-run dips early), and `PR` / top-eigenvalue anisotropy on small batches (`B <= 32`).
+  - *External diagnostics to compute in trainer:* online probe accuracy every epoch, minimum per-column std, and `PR` / top-eigenvalue anisotropy on small batches (`B <= 32`).
 - **Conditional symptom → action triage:**
-  - Mid-run online accuracy dip (`> 10 pp`) or wide seed spread on long-tail images → switch to `SphericalLogSWDLoss(p=0.5)` (zero `λ`, `0/4` crashes, stronger Macro-F1 & k-NN).
+  - A dip alone cannot identify the cause. Check the [history and frozen replay](#online-probe-history) before changing `std.detach()` or the floor.
   - Rank-1 collapse or `tan_r` blow-up at `B <= 32` → switch to `MMSELWLoss` or `CCPRLoss`.
 
 </details>

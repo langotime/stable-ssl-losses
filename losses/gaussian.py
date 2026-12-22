@@ -262,7 +262,9 @@ class VISRegLoss(nn.Module):
     Notes:
       - Paper presets: ``lamb = 0.6`` with ``(scale, shape, center) = (1, 1, 1)`` (balanced)
         or ``(0.5, 2.0, 0.5)`` (shape-heavy for long-tail images).
-      - Watch-out: monitor online probe curves for occasional mid-training accuracy dips.
+      - Above the floor, freezing std retains the shape gradient along each centered batch column.
+        Differentiating through std removes this component without changing the forward loss.
+      - Monitor online probe accuracy every epoch. Brief dips can disappear between checkpoints.
     """
 
     def __init__(
