@@ -1,4 +1,4 @@
-# AGENTS.md — `stable-ssl-loss-guide`
+# AGENTS.md — `stable-ssl-losses`
 
 Practical decision guide, drop-in PyTorch reference implementations, and technical playbook (for both humans and AI agents) covering **anti-collapse self-supervised learning (SSL) losses** in fast research iteration.
 

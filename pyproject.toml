@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "stable-ssl-loss-guide"
+name = "stable-ssl-losses"
 version = "0.1.0"
 description = "Practical PyTorch reference implementations for anti-collapse SSL losses"
 readme = "README.md"
