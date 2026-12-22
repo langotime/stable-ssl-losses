@@ -211,7 +211,9 @@ class MMSELWLoss(nn.Module):
       ``L = (1 / D) * tr((Sigma_W_tilde + S_B)^{-1} Sigma_W_tilde) in (0, 1]``
     with no balance weight ``lambda``. Both covariance ratios are scale invariant
     when noise and total scale together. Absolute floors can break this.
-    Identical object centroids give MMSE 1 and Log-Det SNR 0.
+    MMSE is at least 1 - rank(S_B) / D, with rank(S_B) <= B - 1 even with shrinkage.
+    Identical centroids give MMSE 1, Log-Det SNR 0 and zero first derivatives
+    on a smooth branch with inactive log clamps.
     Positive alpha_lw * mu_w makes the noise positive definite even without jitter.
 
     What we changed & why (hyperparameters removed):
@@ -220,8 +222,8 @@ class MMSELWLoss(nn.Module):
         easy high-SNR directions saturate naturally without tuning ``lambda``.
       - Added analytical object-clustered Ledoit-Wolf-style shrinkage on ``Sigma_W``
         only (detached ``alpha_lw``, differentiable ``mu_w``) to eliminate tuning a
-        statistical ridge penalty (while retaining numerical Cholesky safeguards)
-        and survive ``B * V <= D`` singularities.
+        statistical ridge penalty. Keep jitter since ``shrink=True`` still allows
+        zero alpha_lw (identical anisotropic scatters) or zero mu_w (duplicate views).
 
     Recommended default for:
       - Pretrained / warm-start encoders, tokenized text, ``LayerNorm`` projectors,
@@ -289,6 +291,9 @@ class LogDetSNRLoss(nn.Module):
     Without shrinkage, let k be the rank gained by adding S_B to Sigma_W.
     As jitter eps tends to zero, the ideal log ratio has leading term
     k * log(eps) / (2 D) plus a finite remainder, even at deficient rank.
+    With shrinkage and identical views per object, the same formula holds for
+    k = rank(S_B) since alpha_lw = 1 but mu_w = 0. Fixed jitter and the log
+    clamp limit what is observable in PyTorch.
     It continues rewarding high-SNR directions logarithmically (unlike bounded
     ``MMSELWLoss``). Pairs especially well with train-fitted z-scoring or 2-crop
     augmentation-noise whitening for frozen k-NN readouts; watch gradient clipping

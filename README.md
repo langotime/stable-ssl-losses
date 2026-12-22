@@ -66,7 +66,7 @@ Across modalities, three engineering problems regularly decouple and move in opp
 
 ### Capability Matrix *(Eight Primary Non-Contrastive Losses)*
 
-**Legend:** `✅` strong / reliable · `~` works with caveat (see footnotes/cards) · `❌` avoid / known failure · `?` not tested here *(see also [`Angular Log-MMD`](docs/losses/angular-log-mmd.md) and [`InfoNCE`](docs/losses/infonce.md))*
+**Legend:** `✅` strong / reliable · `~` works with caveat (see footnotes/cards) · `❌` avoid / known failure · `?` no valid run here *(see also [`Angular Log-MMD`](docs/losses/angular-log-mmd.md) and [`InfoNCE`](docs/losses/infonce.md))*
 
 | Loss *(general → specialized)* | Zero-Sweep | `BN` | `LN` | `B ≤ 32` | `D ≥ 1024` (cost)‖ | Pretrained Text | From-Scratch Text | Balanced Images | Long-Tail Images | `10k+` Steps | Raw k-NN |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -75,7 +75,7 @@ Across modalities, three engineering problems regularly decouple and move in opp
 | [**`Log-Det SNR`**](docs/losses/logdet-snr.md) | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | `~` | `?` | `?` | ❌* |
 | [**`Spherical log-SWD`**](docs/losses/spherical-log-swd.md) | `~`‡ | ✅ | `~`‡ | ✅ | ✅ | ✅ | ✅ | `~` | ✅ | ✅ | `~` |
 | [**`Spherical log-SIGReg`**](docs/losses/spherical-log-sigreg.md) | `~`‡ | ✅ | `~` | `~`‡ | ✅ | ✅ | `~` | `~` | ✅ | `~`‡ | ✅ |
-| [**`Shared Gaussianization`**](docs/losses/shared-gaussianization.md) | ✅ | `~` | ❌ | ❌ | ✅ | ❌ | ❌ | ✅ | `?` | `?` | ✅ |
+| [**`Shared Gaussianization`**](docs/losses/shared-gaussianization.md) | ✅ | `~` | ❌ | `?` | ✅ | ❌ | `?` | ✅ | `?` | `?` | ✅ |
 | [**`SIGReg`**](docs/losses/sigreg.md) | ❌ | ✅ | ❌ | ❌ | ✅ | `~` | `~` | ✅ | `~` | `~` | ✅ |
 | [**`VISReg`**](docs/losses/visreg.md) | ❌ | `~`§ | `~` | `~` | ✅ | `~` | `~` | `~`§ | ✅§ | `~` | ✅§ |
 
@@ -98,7 +98,7 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 2. **Spherical** (`CC-PR`, `Spherical log-SWD`, `Spherical log-SIGReg`) — divides out vector length (`‖u‖ = 1`) before the loss, then spreads directions with zero per-sample radial gradient (above the normalization epsilon).
 3. **Gaussian Matching** (`SIGReg`, `VISReg`, and the hybrid `Shared Gaussianization`) — matches batch distributions toward an isotropic Gaussian $\mathcal{N}(0, I)$. `SIGReg` and `VISReg` directly pull on Euclidean vector lengths and directions, whereas **`Shared Gaussianization`** first L2-normalizes each raw view (zero radial gradient above the norm floor) and then tests randomly rescaled view centroids.
 
-**Working hypothesis (and counterexample):** Direct radial pull in `SIGReg`/`VISReg` often helps from-scratch `BatchNorm` image encoders while conflicting with `LayerNorm` and pretrained features — **however, `Shared Gaussianization` is a direct counterexample**: it has zero per-sample radial gradient above the norm floor, yet still matches `SIGReg` on balanced images and still fails on text/`LayerNorm`. Radial pull is therefore neither strictly necessary on images nor the sole reason Gaussian-matching tests fail on text.
+**Does radial pull explain the results?** Above the norm floor, `Shared Gaussianization` has zero per-sample radial gradient. It matched `SIGReg` on balanced images and trailed `MMSE-LW` on all three [warm-start text readouts](docs/losses/shared-gaussianization.md#what-the-text-runs-establish) with `LayerNorm`. Radial pull alone cannot explain that gap.
 
 ![Three Families of Anti-Collapse SSL Objectives](assets/ssl_three_geometries.png)
 
@@ -109,11 +109,12 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 ### Card 1: [`MMSE-LW`](docs/losses/mmse-lw.md) `[Our formulation]` — Default for Text, Warm-Starts, `LayerNorm`, & Small Batches
 
 - **Use when:** Tokenized text, adapting pretrained encoders (`warm-start`), `LayerNorm` projectors, small batches (`B ≤ 32`), or any setup where you frequently switch architecture/normalization and want zero balance-weight tuning.
-- **How it works:** Estimates two batch covariances — variation *across views of the same example* (augmentation noise) versus variation *across different examples* (signal) — and minimizes the average noise-to-total-variance fraction across embedding dimensions. Because each direction's contribution is bounded in `(0, 1]`, easy high-SNR directions saturate naturally instead of dominating gradients, and no manual trade-off weight `λ` is needed. To survive small batches where sample count is near or below projector width, we apply object-clustered Ledoit–Wolf shrinkage to the within-view covariance only.
+- **How it works:** Estimates two batch covariances — variation *across views of the same example* (augmentation noise) versus variation *across different examples* (signal) — and minimizes the average noise-to-total-variance fraction across embedding dimensions. Because each direction's contribution is bounded in `(0, 1]`, easy high-SNR directions saturate naturally instead of dominating gradients, and no manual trade-off weight `λ` is needed. We apply object-clustered Ledoit–Wolf shrinkage to the within-view covariance only.
+- **Reading the loss at small batches.** With 32 objects and 256 features, MMSE has a lower bound of $1-31/256\approx0.879$, even with `shrink=True`. More crops leave this bound unchanged. A loss near 0.9 alone tells you little about collapse. [Check centroid spread, `alpha_lw` and `mu_w`](docs/losses/mmse-lw.md#what-shrinkage-cannot-fix).
 - **Why it helps fast iteration:**
   - **Nearly normalization-agnostic:** On warm-start `BERT-base`, `BN` (`39.27%`) and `LN` (`39.36%`) produced almost identical cross-modal retrieval (`≈ 0.1 pp` gap; `+0.08 pp` unrounded), whereas fixed `SIGReg` dropped `-15.61 pp` under `LN` with `100%` gradient clipping *(disclosed caveat: `SIGReg` anchored views to 2 global views while `MMSE-LW` pooled all 8 views uniformly)*.
   - **Zero clipping across all 6 `MMSE-LW` text runs** (`0.005%` on images).
-  - **Survives small-batch singularity:** At `B = 32, V = 8, D = 256`, unshrunk MMSE approaches a near-constant (`3.17%`); cluster shrinkage brings it to `16.37%` (ahead of `CC-PR exact_b1` at `14.06%`). Note that at this extreme ratio shrinkage approaches `1.0`, effectively acting as isotropic-noise SNR.
+  - **Small-batch retrieval:** At `B = 32, V = 8, D = 256`, unshrunk MMSE approached a near-constant in our run. Cluster shrinkage raised retrieval from `3.17%` to `16.37%` (ahead of `CC-PR exact_b1` at `14.06%`). Note that at this extreme ratio shrinkage approaches `1.0`, effectively acting as isotropic-noise SNR.
 - **Knobs & constraints:** Keep projector width **`D ≤ 512`** (`O(D³)` `fp64` Cholesky cost: `~4.5 ms/step` on text shapes; live 400-ep `ViT-S/8` epoch wall-clock `8.36 s/ep` matched `SIGReg` `8.46 s/ep` at `D = 256`, though a standalone microbenchmark showed a `39 ms` outlier on `B=256, V=4`).
 - **Watch-outs:** On 400-epoch balanced images (`ImageNette`), `MMSE-LW` leads early (ep 100: `86.8%` vs. `84.3%` `SIGReg`) and at early layers (`L3/L6`), then plateaus at `L9→L12`, finishing `-2.00 pp` behind `SIGReg` on linear probe (`89.02%` vs. `91.02%`) and `-3.52 pp` on raw k-NN (`85.35%` vs. `88.87%`). Finalized readout forensics confirmed neither MLP/patch probes (`-0.11 pp` difference-in-differences) nor val-selected spectral filters (`-0.50 pp`) close this gap, and pre-LayerNorm residual extraction (`norm=False`) exposed `>3×` patch-norm outlier spikes in `MMSE-LW` (absent in `SIGReg`/`Shared Gaussianization`/`CC-PR`). Long-horizon (`10k+`) text and generative decoding remain `[Extrapolated]`.
 - **Evidence:** `[Tested]` across warm-start and from-scratch text and ImageNette.
@@ -160,8 +161,8 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 - **Why it helps fast iteration:**
   - **Matches `SIGReg` (`λ=0.02`, official minimal-example default) on 400-epoch `ImageNette` with zero `λ`:** `90.75%` vs. `91.02%` frozen L2 (`-0.27 pp`, 95% CI `[-0.80, +0.27]`), `90.88%` vs. `90.55%` SGD, `89.27%` vs. `88.87%` raw k-NN (`last4`), and `91.18%` MLP probe.
   - **Fast and scales linearly in width `D`:** `~1.6–3.6 ms/step`, `0.06%` clipping, zero patch-norm outlier spikes (`0 / 3,925` images `>3×`).
-- **Watch-outs:** **Do not use as a text or small-batch default.** In our multi-view implementation, it dropped to `24.67%` (`BN`) / `17.66%` (`LN`) on warm text and suffered full backbone collapse on small-batch from-scratch text (`RankMe = 6.0`) — even with `0%` negative batches. Consistent with a failure mode analyzed in Zhao et al. (`arXiv:2610.10299`), where view-specific nuisance can satisfy the Gaussian test more cheaply than semantic alignment. Also keep the U-statistic **unclamped** (negative finite-sample values are valid realizations of the unbiased estimator for iid observations).
-- **Evidence:** `[Tested]` on ImageNette and warm-start and from-scratch text.
+- **Watch-outs:** [Check view agreement and rank separately](docs/losses/shared-gaussianization.md#diagnosing-view-disagreement-and-collapse). Crops can cancel within one example, and perfectly aligned crops can still point in the same direction across all examples. Keep the U-statistic unclamped.
+- **Evidence:** `[Tested]` on ImageNette and [warm-start text](benchmarks/experiments/text-paramfree-sweep/summary.md). Results depend on the readout and projector normalization. The small-batch from-scratch text run was retracted.
 
 <details>
 <summary>Math & Literature Provenance (Zhao et al., arXiv:2610.10299)</summary>
