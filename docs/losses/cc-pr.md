@@ -2,7 +2,7 @@
 
 # `CC-PR` (Coherence Capital with Batch-Aware Floor)
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time-series P0, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
 > **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
 
@@ -20,9 +20,9 @@
 
 - **Best for:** Wide projectors ($D \ge 1024$ where $O(D^3)$ covariance solves are slow), unfamiliar domains where you want one deterministic 10-line baseline, and soft-prefix generative decoding.
 - **Avoid when:**
-  - From-scratch small-batch **`BatchNorm`** (`B = 32`) — switches to directional collapse; use `LayerNorm` (or [`MMSE-LW`](mmse-lw.md)) instead.
+  - From-scratch **`BatchNorm`** at `D/B = 8` under `floor="inv_d"` (`B=32, D=256` at `0.98%` and `B=128, D=1024` at `7.23%` orig / `24.41%` ext, seed 42; `exact_b1` untested in those scratch `BN` cells — use `LayerNorm` or [`MMSE-LW`](mmse-lw.md) there).
   - You rely on **unstandardized raw cosine k-NN** on frozen images without fitting a cheap feature transform (z-scoring or $C_w$ whitening recovers `+6.6` to `+8.9 pp`).
-- **Golden rule:** Never lower the exponent `p` below `0.5` to calm small-batch noise — lowering `p` disables anti-collapse globally and triggers rank-1 collapse. Raise the **floor `f`** instead.
+- **Golden rule:** Never lower the exponent `p` below `0.5` to calm small-batch noise — lowering `p` weakens anti-collapse globally (triggered total rank-1 collapse in our historical reduced-`p` protocol). Raise the **floor `f`** instead.
 
 ---
 
@@ -122,20 +122,21 @@ In a separate decoding study, `CC-PR` with **`LayerNorm`** produced the stronges
 
 | Regime | Setup & Exact Floor | Observed Result | Comparison |
 | :--- | :--- | :--- | :--- |
-| **Warm text** | LN, B=32 | 67.19% with `inv_min_bd` | 55.86% with `inv_d`. |
+| **Warm text** | LN, B=32 | **69.53%** with `exact_b1` (`67.19%` `inv_min_bd`) | `+13.67 pp` over `inv_d` (`55.86%`). |
 | **Warm text** | B=128, `exact_b1` | 71.78% BN / 68.85% LN | Single-seed comparison. |
 | **Scratch text** | LN, B=32, D=1024 | 64.16% with `exact_b1` | [Width sweep](../../benchmarks/experiments/text-ccpr-width-batch-scaling/summary.md) gave 60.35% with 0.01 and 47.46% with `inv_d`. |
 | **Soft-Prefix Decoding** | Warm `LN`, `floor="inv_d"`, `Qwen3-4B-Base` | **`44.64%`** unseen-style F1 · `26.67%` CF | `+3.82 pp` F1 vs `SIGReg`, `+7.39 pp` F1 vs `bge-large` (`bge-large` higher CF `30.53%`). |
 | **Balanced Images (`ImageNette`, `BN`)** | `ViT-S/8`, `400 ep`, `floor="inv_d"` | `89.68%` L2 · `90.19%` MLP · `82.47% → 89.11%` val-sel k-NN | `-1.34 pp` L2 vs `SIGReg`; `+6.64 pp` k-NN lift via whitening; `0/3,925` spikes. |
-| **Vision `LayerNorm` & Small Batch (`ImageNette`)** | `LN B=256` (`exact_b1`, 400 ep) · `LN B=32` (`exact_b1` vs `inv_d`, 200 ep) | `80.55%` L2 (`B=256`) · **`84.41%`** (`exact_b1`, `4.2%` clip) vs **`23.95%`** (`inv_d`, `100%` clip) at `B=32` | **`+60.46 pp` small-batch rescue on real images** (`inv_d` collapses far below `random_init` `50.25%`); #2 behind `MMSE-LW` (`86.11%`) at `LN B=32`. |
+| **Vision `LayerNorm` & Small Batch (`ImageNette`)** | `LN B=256` (`exact_b1`, 400 ep) · `LN B=32` (`exact_b1` vs `inv_d`, seed 42, 200 ep, `lr=3.5e-4`) | `80.55%` L2 (`B=256`) · **`84.41%`** (`exact_b1`, `4.2%` clip) vs **`23.95%`** (`inv_d`, `100%` clip) at `B=32` | **`+60.46 pp` small-batch rescue on real images** (`inv_d` collapses far below `random_init` `50.25%`); #2 behind `MMSE-LW` (`86.11%`) at `LN B=32`. |
 | **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `floor="inv_d"` / `0.01` | `79.48%` (`1/D`) / `79.93%` (`0.01`) L2 | Trails `VISReg 4:1` (`-0.99` to `-1.44 pp`) and `Spherical log-SWD` Macro-F1. |
+| **Time Series (P0, `LN`, mixed)** | `ViT-XS`, `D=64, B=256, V=3`, 5k steps, seeds `42/43` | UCR **`90.70 / 89.88%`** (real `90.28 / 87.91%`) · Freq MAE `7.71 / 7.89 Hz` · Spikes `57.81 / 58.72` | Strong deterministic UCR baseline (within `~0.4 pp` of `MMSE-LW` and `~0.9 pp` of `InfoNCE`); trails covariance-SNR losses on in-range frequency regression (`MMSE-LW` `5.81 / 4.63 Hz`); `27.7%` 6-arm clip. |
 
 ---
 
 ## 5. Known Failure Modes & Limitations
 
 1. **Lowering `p` destroys the collapse barrier:** Matching small-batch `tan_r` by shrinking `p` (`0.177` at `D=256, B=32` or `0.088` at `D=1024, B=32`) causes total **rank-1 projector collapse** (projector participation ratio `1.0`, `M_2 · D ≈ D`). These gradient diagnostics used an earlier protocol.
-2. **Small batches.** With `inv_d` and D=256, scratch BN reached 0.98% at B=32 and 62.11% at B=128. This comparison also changes the number of views processed per update.
+2. **Scratch `BN` at high `D/B` under `floor="inv_d"`.** With `inv_d`, scratch `BN` failed at `D/B = 8` (`0.98%` at `B=32, D=256` vs `62.11%` at `B=128`, and `7.23%` orig / `24.41%` ext at `B=128, D=1024`, seed 42; `exact_b1` has not yet been tested in those scratch `BN` cells). Note that changing `B` also changes the number of views processed per update.
 3. **2nd-order ceiling on fine geometry:** Because `M_2` constrains only 2nd moments, it trails higher-order Gaussian/spherical objectives on raw image k-NN (`-6.4 pp` before whitening) and long-tail Macro-F1 (`-1.5 pp` vs `Spherical log-SWD`).
 4. **Width sensitivity.** At D=1024, B=128 and scratch LN the fixed floor reached 66.80% versus 65.53% for `exact_b1`. Their order reversed at B=32.
 5. **Untested / extrapolated regimes:** Wide `D ≥ 1024` images remain `[Extrapolated]`.

@@ -2,7 +2,7 @@
 
 # `Spherical log-SIGReg`
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time-series P0; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
 > **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
 
@@ -20,7 +20,7 @@
 
 ## 1. TL;DR — When to Use (and When to Avoid)
 
-- **Best for:** **Imbalanced or balanced images** where you want zero-`λ` stability (`0/4` crashes; `0/16` across spherical runs) **plus stronger raw cosine k-NN** than `Spherical log-SWD` (`88.20%` vs `86.57%` on `ImageNette`).
+- **Best for:** **Imbalanced or balanced images** where you want zero-`λ` stability (`0/4` online probe drawdowns above 10 pp across both image datasets; `0/16` across spherical runs) **plus stronger raw cosine k-NN** than `Spherical log-SWD` (`88.20%` vs `86.57%` on `ImageNette`).
 - **Avoid when:**
   - In the long v2 scratch LN series, SWD scored above SIGReg across both seeds and all nine recipes.
   - Treat the small-batch BN clamp diagnostics below as historical observations.
@@ -88,8 +88,9 @@ On the [base corpus](../../benchmarks/experiments/text-scratch-20k-ln/summary.md
 | :--- | :--- | :--- | :--- |
 | **Warm text** | BN, B=128, p=0.50 | 68.16% across two seeds | 69.58% on the extended grid. |
 | **Warm text** | BN, B=32, 1,000 steps | 64.26% | The Euclidean log variant reached 61.52%. |
-| **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `p=0.5` | `89.67%` L2 · **`88.20%`** raw k-NN · `90.00%` SGD | `-1.35 pp` L2 vs `SIGReg`; `+1.63 pp` raw k-NN vs `Spherical log-SWD`; `0/4` crashes. |
-| **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `p=0.5` | **`80.55%`** L2 · `78.93%` Macro-F1 · `73.25%` k-NN | Matches `SIGReg` / `VISReg` within CI; highest observed online probe (`79.14%`); `0/4` crashes. |
+| **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `p=0.5` | `89.67%` L2 · **`88.20%`** raw k-NN · `90.00%` SGD | `-1.35 pp` L2 vs `SIGReg`; `+1.63 pp` raw k-NN vs `Spherical log-SWD`; `0/2` online probe drawdowns > 10 pp. |
+| **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `p=0.5` | **`80.55%`** L2 · `78.93%` Macro-F1 · `73.25%` k-NN | Matches `SIGReg` / `VISReg` within CI; highest observed online probe (`79.14%`); `0/2` online probe drawdowns > 10 pp. |
+| **Time Series (P0, `LN`, mixed)** | `ViT-XS`, `D=64, B=256, V=3`, 5k steps, seeds `42/43` | UCR `87.50 / 87.75%` · Freq MAE `8.81 / 9.53 Hz` · Spikes `51.95 / 51.57` | Trails `MMSE-LW` (`91.11 / 90.16%`, `5.81 / 4.63 Hz`) on UCR and in-range frequency regression; below `catch22` (`53.48`) on mean-pooled spikes; `100%` 6-arm clip. |
 | **Scratch text** | LN, 20,000 steps, base | 22.17% across two seeds | 22.31% on the extended grid. |
 
 ---

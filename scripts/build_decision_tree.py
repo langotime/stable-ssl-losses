@@ -21,21 +21,21 @@ SKIP_BOX = {
     "title": "Skip Multi-View Invariance",
     "lead": "Use masked or future latent prediction:",
     "methods": "I-JEPA  ·  V-JEPA  ·  LeWorldModel  ·  MAE",
-    "note": "e.g., video, world models, raw medical or sensor time series",
+    "note": "e.g., forecasting, video, world models, or label-distorting views",
 }
 
 STEP1_QUESTION = "Start with a general default, or target a specific regime?"
 
 # (condition_text, pill_label, pill_width)
 ZERO_SWEEP_ROWS: list[tuple[str, str, int]] = [
-    ("Safe default across norms & small batches (D ≤ 512)", "MMSE-LW", 118),
-    ("Wide projector (D ≥ 1024) or cheapest baseline", "CC-PR", 96),
+    ("Default: norms, small B, TS class./freq. (D ≤ 512)", "MMSE-LW", 118),
+    ("Wide projector (D ≥ 1024) or cheapest baseline", "CC-PR (exact_b1)", 148),
     ("Balanced images from scratch (BN, large batch)", "Shared Gaussianization", 204),
 ]
 
 SPECIALIZED_ROWS: list[tuple[str, str, int]] = [
     ("Imbalanced / long-tail images", "Spherical log-SWD (no λ) / VISReg*", 280),
-    ("Long warm-start runs (10k+ steps, BN)", "Spherical log-SWD / log-SIGReg (no λ)", 296),
+    ("Long scratch text (20k, LN; check controls)", "Spherical log-SWD (no λ)", 214),
     ("Peak balanced images (BN, large batch)", "SIGReg (tuned λ)", 152),
     ("Clean known negatives (instance retrieval)", "InfoNCE / SimCLR*", 168),
 ]

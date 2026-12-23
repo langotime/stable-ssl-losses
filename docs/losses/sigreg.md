@@ -2,7 +2,7 @@
 
 # `SIGReg` (LeJEPA — Sketched Isotropic Gaussian Regularizer)
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time-series P0, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
 > **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
 
@@ -101,7 +101,7 @@ Because small differences in quadrature range, slice count, and view anchoring s
 1. **The hidden factor-of-2 quadrature trap (`[-3, 3]` vs. `[0, 3]`):** Integrating symmetrically over `[-3, 3]` (`2*dt` interior weights, `dt` endpoints) is **exactly `2×`** integrating only `[0, 3]` (`dt` interior, `0.5*dt` endpoints). For identical anchors and slices, set $\lambda_{\rm sym}=\lambda_{\rm half}/(2-\lambda_{\rm half})$ to preserve relative weights. The whole loss then scales by $2/(2-\lambda_{\rm half})$, which also scales gradients. See [`StableSSL.SIGReg.weight_conversion`](../../lean/StableSSL/SIGReg.lean) for $0\le\lambda_{\rm half}\le1$.
 2. **Batch-size `B`-scaling shifts optimal `λ` (`16×` batch shift):** Because `SIGReg` multiplies the biased V-statistic $|\hat{\varphi} - \phi|^2$ by `B`, changing `B = 32 → 128 → 512` sweeps effective regularization along a sharp non-monotonic curve:
    - With 32 objects and LN the v2 scratch run clipped every step. The historical gradient diagnostics used different settings.
-   - Removing `B`-scaling + debiasing (`Fixed-Scale SIGReg`, `B_ref = 128` + U-stat) stabilized `16×` batch swings (`2.5 pp` spread vs zero-norm collapse), **but** did not restore competitive accuracy and still required tuning `λ`.
+   - Removing `B`-scaling + debiasing (`Fixed-Scale SIGReg`, `B_ref = 128` + U-stat) stabilized `16×` batch swings (`2.5 pp` spread vs zero-norm collapse) in historical diagnostics; on Dataset v2 warm `BN` (`B=32/128`), two-seed extended-grid means reached `66.1–67.1%` (`λ = 0.1–0.25`), **but** still required tuning `λ` and trailed warm `MMSE-LW` (`73.8%`).
 3. **Active radial pull (`reg_rad_frac`):** `SIGReg` puts `61%–74%` of regularizer gradient into radial length at epoch 1 (`15.3%–23.7%` at epoch 400). This helps from-scratch `BatchNorm` image encoders lock into a clean Gaussian shell, while coinciding with strong conflict under `LayerNorm` and pretrained warm-starts.
 
 ---
@@ -131,10 +131,11 @@ The [warm normalization comparison](../../benchmarks/experiments/text-paramfree-
 | Regime | Setup | Observed Result | Comparison |
 | :--- | :--- | :--- | :--- |
 | **Balanced Images (`ImageNette`, `BN`)** | `ViT-S/8`, `400 ep`, `λ=0.02`, `BN` | **`91.02%`** L2 · **`91.63%`** MLP · **`90.82%`** whitened k-NN | Highest observed balanced images (within 0.3 pp of `Shared Gaussianization` and `VISReg 1:1:1`); 1/2 runs had an [online drawdown above 10 pp](visreg.md#online-probe-history) and `0/3,925` images had spikes. |
-| **Vision `LayerNorm` & Small Batch (`ImageNette`)** | `LN B=256` (`400 ep`) / `LN B=32` (`200 ep`), `λ=0.02, n_global=4` | `83.07%` L2 / `81.21%` raw k-NN (`B=256`) · `80.43%` L2 / `75.80%` raw k-NN (`B=32`, `PR_c = 7.1`) | **`-7.95 pp`** L2 drop vs `BN` at `B=256` (`-2.5 pp` L2 / `-5.2 pp` raw k-NN vs `MMSE-LW LN`); trails `MMSE-LW` by `-5.7 pp` L2 / `-11.3 pp` raw k-NN at `LN B=32`. |
+| **Vision `LayerNorm` & Small Batch (`ImageNette`)** | `LN B=256` (`400 ep`) / `LN B=32` (`seed 42, 200 ep, lr=3.5e-4`), `λ=0.02, n_global=4` | `83.07%` L2 / `81.21%` raw k-NN (`B=256`) · `80.43%` L2 / `75.80%` raw k-NN (`B=32`, `PR_c = 7.1`) | **`-7.95 pp`** L2 drop vs `BN` at `B=256` (`-2.5 pp` L2 / `-5.2 pp` raw k-NN vs `MMSE-LW LN`); trails `MMSE-LW` by `-5.7 pp` L2 / `-11.3 pp` raw k-NN at `LN B=32`. |
 | **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `λ=0.02`, `BN` | `80.33%` L2 · `78.56%` Macro-F1 · `72.80%` k-NN | Both runs had [online drawdowns above 10 pp](visreg.md#online-probe-history) before recovering. Final `PR_c = 7.8`. |
 | **Warm text** | B=128, half-range | 61.33% BN / 37.89% LN | MMSE-LW reached 73.83% / 73.24%. |
 | **Scratch text** | B=32, LN, half-range | 38.28% | MMSE-LW reached 65.72%. |
+| **Time Series (P0, `LN`, mixed)** | `ViT-XS`, `D=64, B=256, V=3`, 5k steps, seeds `42/43` | UCR `86.45 / 87.43%` · Freq MAE `6.79 / 6.43 Hz` · Spikes `57.81 / 58.93` | Competitive on in-range frequency regression (behind `MMSE-LW` `5.81 / 4.63 Hz` and `Log-Det SNR` `5.78 / 5.74 Hz`), but trails on UCR (`MMSE-LW` `91.11 / 90.16%`); `28.3%` 6-arm clip. |
 
 ---
 
@@ -154,7 +155,7 @@ import torch
 from losses import SIGRegLoss
 
 views = torch.randn(4, 256, 256, requires_grad=True)  # (V, B, D), balanced images, BN, large B
-criterion = SIGRegLoss(lamb=0.02, num_slices=1024, n_global=2)
+criterion = SIGRegLoss(lamb=0.02, num_slices=1024)    # n_global=None uses all 4 global views
 loss, metrics = criterion(views, return_metrics=True)  # metrics: inv_mse, sigreg
 loss.backward()
 ```

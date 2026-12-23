@@ -2,7 +2,7 @@
 
 # `Shared Gaussianization`
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px `ImageNette` & `Galaxy10 DECaLS`, `BERT-base`/`BERT-small` text; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px `ImageNette` & `Galaxy10 DECaLS`, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time-series P0; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
 > **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
 
@@ -19,7 +19,7 @@
 ## 1. TL;DR — When to Use (and When to Avoid)
 
 - **Best for:** **Balanced from-scratch image pretraining (`ViT` / CNN, `BatchNorm`, large batch $B \ge 256$)** when you want **`SIGReg`-grade accuracy (`90.75%` L2, `90.88%` SGD, `89.27%` raw `last4` k-NN, `0` pre-LN patch spikes) with zero `λ` tuning** and fast linear-$D$ scaling.
-- **Text.** Check the [normalization sweep](#what-the-text-runs-establish) before using this loss with LayerNorm.
+- **Avoid when:** Using **`LayerNorm`** on vision or text — drops `-19.24 pp` L2 on `ImageNette` (`B=256`), trails `MMSE-LW` by `-26.52 pp` at Vision `LN B=32` (seed 42, 200 ep), and fails on scratch text `LN B=32` (`1.17%`; see [text diagnostics](#what-the-text-runs-establish)). *(Nuance: on 1D Time-Series P0 with `LN`, `B=256, D=64, V=3`, it did not collapse — `Proj RankMe 44.3/64`, `1.6%` clip — though it still trailed `MMSE-LW` on UCR and continuous frequency regression.)*
 
 ---
 
@@ -110,9 +110,11 @@ Compute $Q=\frac1B\sum_b\|\bar u_b\|^2$ before drawing radii. The returned `cent
 
 ### What the text runs establish
 
-In the [warm sweep](../../benchmarks/experiments/text-paramfree-sweep/summary.md), Shared Gaussianization trailed MMSE-LW under both normalizations. The [scratch comparison](../../benchmarks/experiments/text-scratch-b32-singularity/summary.md) used LN and 32 objects. Recall was close to chance (0.98%). This single configuration cannot establish the cause.
+In the [warm sweep](../../benchmarks/experiments/text-paramfree-sweep/summary.md), Shared Gaussianization trailed MMSE-LW under both normalizations (`54.00% BN / 43.36% LN`), and in [Dataset v2 warm `LN`](../../benchmarks/reference/text_v2_runs.csv) the projector decoupled sharply from the backbone (`BB RankMe = 219.98` vs `Proj RankMe = 11.26`; see [Silent Failure #7](../../README.md#5-seven-silent-failures-that-can-invalidate-an-experiment-and-how-to-catch-them)). The [Dataset v2 scratch comparison](../../benchmarks/experiments/text-scratch-b32-singularity/summary.md) used `LN` and 32 objects, where recall was close to chance (`1.17%` on the original grid; `0.98%` unshrunk MMSE).
 
-**[Extrapolated]** Local crops could disagree with global views, or the model could exploit view-specific noise as discussed by Zhao et al. Neither the population theorem nor retrieval scores identify the cause.
+- **Historical v1 two-seed diagnostics** *(internal, retired v1 artifacts, 11,041 filtered rows; separate from Dataset v2)*: on scratch `LN B=32`, projector rank fell from `8.7` (step 100) to `1.54 / 1.62` (step 500) even as all-view `Q` **rose** from `0.275` to `0.381` and pooled encoder gradient norm `dh` dropped `~350×` (`0.00594 → 0.0000168`). Switching to `8 global` views did not prevent the rank drop (`1.49 / 1.72` at step 500), whereas `2 global` views retained projector rank `15.6`.
+
+**[Extrapolated]** Radial-gradient attenuation near low-rank or short-centroid regimes, local-crop disagreement, or view-specific noise exploitation (as discussed by Zhao et al.) remain candidate mechanisms; neither the population theorem nor these diagnostics establish a single universal cause across modalities.
 
 ---
 
@@ -122,8 +124,9 @@ In the [warm sweep](../../benchmarks/experiments/text-paramfree-sweep/summary.md
 | :--- | :--- | :--- | :--- |
 | **Balanced Images (`ImageNette`, `BN`)** | `ViT-S/8`, `400 ep`, `BN`, `B=256` | **`90.75%`** L2 · **`90.88%`** SGD · **`89.27%`** raw `last4` k-NN · `91.18%` MLP | Statistically ties `SIGReg (λ=0.02)` (`-0.27 pp`) with **zero `λ`**; ties `VISReg 1:1:1` on `last4` raw k-NN; `0/3,925` spikes; `0.06%` clip. |
 | **Long-Tail Images (`Galaxy10`, `BN`)** | `ViT-S/8`, `400 ep`, `BN`, `B=256` | `79.09%` L2 (`78.35 / 79.82`) · `76.38%` Macro-F1 · `71.57%` raw k-NN (`72.75%` $C_w$) | `0/2` pre-LN spikes, `0.04%` clip, `0/2` drawdowns on 50-ep telemetry; trails `Spherical log-SWD` by `~1.3 pp` L2 / `2.7 pp` Macro-F1. |
-| **Vision `LayerNorm` & Small Batch (`ImageNette`)** | `LN B=256` (`400 ep`) / `LN B=32` (`200 ep`) | **`71.51%`** L2 / `65.75%` k-NN (`B=256`) · **`59.59%`** L2 / `51.46%` k-NN (`B=32`) | **`-19.24 pp` L2 / `-23.52 pp` k-NN drop** vs `BN` at `B=256`; **`-26.52 pp`** behind `MMSE-LW` at `LN B=32`. |
-| **Text** | Warm B=128 / scratch LN B=32 | Warm 54.00% BN / 43.36% LN, scratch 1.17% | Warm MMSE-LW scored 73.83% and 73.24%, respectively. |
+| **Vision `LayerNorm` & Small Batch (`ImageNette`)** | `LN B=256` (`400 ep`) / `LN B=32` (`seed 42, 200 ep, lr=3.5e-4`) | **`71.51%`** L2 / `65.75%` k-NN (`B=256`) · **`59.59%`** L2 / `51.46%` k-NN (`B=32`) | **`-19.24 pp` L2 / `-23.52 pp` k-NN drop** vs `BN` at `B=256`; **`-26.52 pp`** behind `MMSE-LW` at `LN B=32`. |
+| **Text** | Warm B=128 / scratch LN B=32 | Warm 54.00% BN / 43.36% LN (`Proj RankMe 11.26` vs `BB 219.98`), scratch 1.17% | Warm MMSE-LW scored 73.83% and 73.24%, respectively. |
+| **Time Series (P0, `LN`, mixed)** | `ViT-XS`, `D=64, B=256, V=3`, 5k steps, seeds `42/43` | UCR `86.73 / 85.60%` (real `83.74 / 84.70%`) · Freq MAE `9.39 / 9.10 Hz` · Spikes `50.88 / 50.63` | Did **not** collapse on P0 `LN` (`Proj RankMe 44.3/64`, `1.6%` 6-arm clip), but trailed `MMSE-LW` (`91.11 / 90.16%`, `5.81 / 4.63 Hz`) on UCR and in-range frequency regression. |
 
 ---
 
@@ -131,7 +134,7 @@ In the [warm sweep](../../benchmarks/experiments/text-paramfree-sweep/summary.md
 
 1. **Normalization sensitivity.** Switching `BN → LN` dropped `ImageNette` (`B=256`) by **`-19.24 pp` L2 (`90.75% → 71.51%`)**. Warm text recall also fell with LN at B=128.
 2. **Early epochs lag `MMSE-LW`:** At epoch 100 on `ImageNette` (`BN`), trails `MMSE-LW` by `-3.05 pp` (`83.7%` vs `86.8%`) before overtaking by epoch 200–400; similarly ramps slower on `Galaxy10` (`70.5%` vs `75.0%` at ep 50).
-3. **Evidence gaps:** Two versus eight text views and `10k+`-step horizons remain `[Extrapolated]`.
+3. **Evidence gaps:** Two-versus-eight view behavior has only been probed in historical v1 scratch diagnostics (not yet replicated on Dataset v2), and `10k+`-step horizons remain `[Extrapolated]`.
 
 ---
 

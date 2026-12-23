@@ -2,7 +2,7 @@
 
 # `Angular Log-MMD`
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px `ImageNette`, `BERT-base`/`BERT-small` text; not yet benchmarked on `Galaxy10`, `10k+` horizons, or ImageNet-1K/billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px `ImageNette`, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time-series P0; not yet benchmarked on `Galaxy10`, `10k+` horizons, or ImageNet-1K/billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
 > **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
 
@@ -20,7 +20,7 @@
 
 - **Best for:** Moderate **`BatchNorm`** batches ($B \le 256$) where you want **deterministic, slice-free higher-order angular uniformity** with zero random projections and zero Monte Carlo gradient noise (strong on warm-start `BN` text at `B = 32–128`).
 - **Avoid when:**
-  - **`LayerNorm` projectors** — consistently drops `-5.5` to `-11.0 pp` behind [`CC-PR`](cc-pr.md) and compresses projector rank (projector `RankMe = 26–84` vs `157–182`).
+  - **`LayerNorm` projectors** — in Dataset v2 warm text, drops `-9.4 pp` at `B=128` (`59.47%` vs `68.85%`) and `-20.6 pp` at `B=32` (`48.93%` vs `69.53%`) behind [`CC-PR`](cc-pr.md) (`exact_b1`), and compresses projector rank (historical projector `RankMe = 26–84` vs `157–182`).
   - **Large batches ($B \ge 512$)** — quadratic $O(V B^2 D)$ pairwise cost grows fast (switch to `CC-PR` or sliced [`Spherical log-SWD`](spherical-log-swd.md)).
   - **Long-tail images or long-horizon (`10k+`) runs** — `[Extrapolated]` (`Galaxy10` and `10k+` horizons not yet benchmarked).
 
@@ -261,17 +261,19 @@ With `BatchNorm1d` in the projector's hidden layers (stabilizing hidden-layer ce
 | **Warm text** | BN, B=128 | 70.12% | [Wristband](../../benchmarks/experiments/text-angular-mmd-vs-wristband/summary.md) reached 46.48%. |
 | **Warm text** | BN, B=32 | 60.35% | This also changes the number of examples processed per step. |
 | **Scratch text** | BN, B=128 | 65.72% | Wristband reached 2.15% at 1,500 steps. |
-| **Balanced Images (`ImageNette`, `BN`)** | `ViT-S/8`, `400 ep`, `B=256, n_global=4` (2 seeds) | `87.70%` L2 (`87.44 / 87.95`) · **`86.72%`** raw k-NN · **`88.49%`** z-std k-NN (`3.3%` clip) | Stronger raw k-NN than `CC-PR` (`82.47%`), `Log-Det SNR` (`83.11%`), and `MMSE-LW` (`85.35%`); trails `SIGReg` (`91.02%`) by `-3.32 pp` L2 (`0 / 15` pre-LN spikes). |
-| **Warm text** | LN, B=128 / 32 | 59.47% / 48.93% | Both trailed their BN counterparts. |
+| **Balanced Images (`ImageNette`, `BN`)** | `ViT-S/8`, `400 ep`, `B=256, n_global=4` (2 seeds) | `87.70%` L2 (`87.44 / 87.95`) · **`86.72%`** raw k-NN · **`88.49%`** z-std k-NN (`3.3%` clip) | Stronger raw k-NN than `CC-PR` (`82.47%`), `Log-Det SNR` (`83.11%`), and `MMSE-LW` (`85.35%`); trails `SIGReg` (`91.02%`) by `-3.32 pp` L2 (`0` on seed 42 and `15` on seed 43 out of `3,925` images with pre-LN spikes `>3×`). |
+| **Warm text** | LN, B=128 / 32 | 59.47% / 48.93% | Both trailed their BN counterparts (`-10.65 / -11.42 pp`) and `CC-PR exact_b1` (`-9.38 / -20.60 pp`). |
+| **Time Series (P0, `LN`, mixed)** | `ViT-XS`, `D=64, B=256, V=3`, 5k steps, seeds `42/43` | UCR mixed `84.86 / 85.65%` (real-only `87.24 / 87.42%`) · Freq MAE `8.66 / 8.54 Hz` · Spikes `51.53 / 52.70` | Only tested recipe whose mixed-vs-real UCR delta was negative at **both seeds** at equal optimizer steps (`-2.38 / -1.77 pp` at 5k; exposure-matched 2.5k CIs include 0; P0 had no `BN` arm); trails `MMSE-LW` on UCR and in-range frequency regression; `100%` 6-arm clip. |
 
 ---
 
 ## 5. Known Failure Modes & Limitations
 
-1. **Normalization.** Check hidden-layer normalization in the intended training recipe. The warm LN runs trailed BN at both batch sizes tested.
-2. **Coverage.** The v2 scratch comparison uses 128 objects. The warm batch-size comparison need not carry over to scratch.
-3. **Quadratic batch scaling $O(V B^2 D)$:** Fast for $B \le 256$; for $B \ge 512$, switch to `CC-PR` or sliced `Spherical log-SWD` (or spectral Neumann expansions).
-4. **Untested regimes:** Long-tail images (`Galaxy10`) and `10k+` horizons remain `[Extrapolated]`.
+1. **Normalization.** Check hidden-layer normalization in the intended training recipe. Warm text `LN` runs trailed `BN` at both batch sizes tested.
+2. **Time-Series P0 mixed-vs-real reversal.** On P0 (which tested `LN` only, with no `BN` arm), `Angular Log-MMD` was the only recipe with negative mixed-vs-real UCR deltas at both seeds at 5k steps (`-2.38 / -1.77 pp`; exposure-matched 2.5k CIs include 0; `100%` 6-arm clip). Because P0 held normalization fixed, the cause is unresolved.
+3. **Coverage.** The v2 scratch comparison uses 128 objects. The warm batch-size comparison need not carry over to scratch.
+4. **Quadratic batch scaling $O(V B^2 D)$:** Fast for $B \le 256$; for $B \ge 512$, switch to `CC-PR` or sliced `Spherical log-SWD` (or spectral Neumann expansions).
+5. **Untested regimes:** Long-tail images (`Galaxy10`) and `10k+` horizons remain `[Extrapolated]`.
 
 ---
 
