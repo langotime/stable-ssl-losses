@@ -45,7 +45,7 @@ All losses in [`losses/`](losses/) accept `(V, B, D)` (`V ≥ 2, B ≥ 2`), disa
 | **`Spherical log-SIGReg`** (`spherical_log_sigreg`), **`SIGReg`** (`sigreg`) | **`fp32`** | No | $O(VBDM + VBMK)$ — linear in $D$ |
 | **`InfoNCE`** (`infonce`) | **`fp32`** (including [all metrics](docs/losses/infonce.md#interpreting-excess-loss)) | No | $O(V^2B^2D)$ compute, $O(V^2B^2)$ logit memory |
 
-- **[Training projector](docs/projectors.md):** Treat hidden width, output width and depth as separate choices. Keep BN/LN in the hidden layers and pass the raw final linear output to the loss. Check encoder and projector features separately on validation data. A checkpoint loaded without its head still reflects the head used during training.
+- **[Training projector](docs/projectors.md):** Treat hidden width, output width and depth as separate choices. Keep BN/LN in the hidden layers and pass the raw final linear output to the loss. Check encoder and projector features separately on validation data. A checkpoint loaded without its head still reflects the head used during training. Consult [projector theory](docs/projector-theory.md) before inferring encoder geometry from head agreement or applying the fixed-covariance MMSE optimum to refitted shrinkage.
 - **Quadrature buffers:** Keep the criterion in its native dtype and cast inputs as needed. The three EP losses rebuild [quadrature weights](docs/losses/sigreg.md#what-the-implementation-computes) when the buffers have the wrong dtype.
 
 ---

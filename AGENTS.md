@@ -44,6 +44,16 @@ Read `SKILL.md` (and the relevant `docs/losses/` deep-dive page) before choosing
 
 For new experiments with configurable anchors, explicitly set `loss_kwargs.n_global` to the number of global crops (`n_global_views` in text, `n_views` for all-global vision). Reserve `two-anchors` for ablations. Keep [crop counts and loss anchors](benchmarks/README.md#crop-generation-and-loss-anchors) separate. Preserve prior presets, archived configurations and public defaults.
 
+### Trajectory checkpoints
+
+By default, save sanitized trajectory checkpoints (`model.safetensors` + `config.json`, optimizer states stripped) on a log-dense-early, uniform-later schedule alongside a `step-0` / `random_init` control:
+
+- **400-epoch vision (`B = 256`):** epochs `(10, 25, 50, 100, 200, 300, 400)`.
+- **200-epoch small-batch vision (`B = 32`):** epochs `(5, 15, 25, 50, 100, 150, 200)` (where epoch 50 matches the optimizer step count of 400 epochs at `B = 256`).
+- **Step-based training:** use an equivalent log-dense-early, uniform-later step grid (plus `step-0` / `random_init`).
+
+Record intermediate checkpoint paths, revisions, and SHA-256 digests under `intermediate_checkpoints` in `run.json` so trajectory embeddings can be extracted cheaply without retraining.
+
 ### Practicality and minimalism
 
 - Synchronization means semantic consistency. A new Lean proof alone does not require a Python change.

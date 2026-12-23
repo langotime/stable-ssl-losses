@@ -1,5 +1,7 @@
 # Choosing a projection head for self-supervised learning
 
+See [projector theory](projector-theory.md) for transfer guarantees and counterexamples.
+
 A training projector maps encoder features `h` to the coordinates `z` used by the loss. Start with the features you plan to deploy. If you will deploy the encoder, evaluate **frozen encoder features** while choosing the projector.
 
 ```text
@@ -21,19 +23,38 @@ Count linear layers when reporting depth. In `d → H → H → D`, the encoder 
 | Balanced images, [SIGReg](losses/sigreg.md) or [Shared Gaussianization](losses/shared-gaussianization.md) | `384 → 2048 → 2048 → 256`, BatchNorm1d + ReLU | `[Tested]` Matches the ViT-S/8 reference at 256 images and four crops per image. |
 | Time series with next-latent prediction | [LeNEPA](https://arxiv.org/pdf/2607.00958#page=4) uses BatchNorm, ReLU and a 64-dimensional output | `[Paper result]` This is a temporal prediction recipe. Check whether the views preserve timing and amplitude before borrowing an image recipe. |
 
-The [text model](../benchmarks/text/model.py) supports two or three linear layers and either hidden norm. Its `has_projector=False` option supports feature extraction through `encode_backbone()` and `extract_layers()`. The training forward pass requires a head. The [vision model](../benchmarks/vision/model.py) flattens views and objects together before BatchNorm. Record whether normalization pools views together when comparing implementations.
+The [text model](../benchmarks/text/model.py) supports two or three linear layers and either hidden norm. Its `has_projector=False` option supports feature extraction through `encode_backbone()` and `extract_layers()`. The training forward pass requires a head. The [vision model](../benchmarks/vision/model.py) supports `proj_norm="batch"` and `proj_norm="layer"`. BatchNorm pools views and objects together in training. LayerNorm operates across hidden features of one view. Record the reduction axes and train/eval mode.
 
 ## Which change is worth testing?
 
 | Question | Comparison | What to hold fixed |
 | --- | --- | --- |
-| Does training with a head help? | Identity, learned linear map, nonlinear head | Encoder, views, optimizer schedule and evaluation layer. Identity gives `D = d`. Include a width-matched head if the loss depends on dimension. |
+| Does training with a head help? | Identity, fixed linear map, learned linear map, nonlinear head | Encoder, views, optimizer schedule and evaluation layer. Identity gives `D = d`. Include a width-matched head if the loss depends on dimension. |
 | Does hidden width matter? | Change `H` for both hidden layers | `D`, depth, activation and norm |
 | Does the loss need more coordinates? | Change only the final layer, for example `D = 64, 128, 256` | `H`, views, number of distinct objects and loss settings |
 | Does depth help? | Compare `d → H → D` with `d → H → H → D` | Same hidden width and output, with parameter counts reported. The text implementations also differ in hidden bias. |
 | Which features should be kept? | Probe encoder blocks, encoder output, hidden head layers and final projection | One frozen checkpoint, same validation split and readout. Run BatchNorm in evaluation mode. |
 
 These comparisons are diagnostic suggestions `[Extrapolated]`. Choose on validation data, retain a held-out test set and report variation across seeds. If a smaller head ties a larger one within the observed variation, prefer the cheaper configuration.
+
+### Choose the simplest head that preserves the required information
+
+[Extrapolated] Write down two contrasts before choosing an architecture. Which view difference should disappear at the output? Which attribute must stay separable at the output or available before the head?
+
+1. **Try identity** when both requirements already hold at the encoder. Include a separate no-head training run if training utility is the question.
+2. **Try a fixed map** when the unwanted directions are known. Measure [signal loss and noise amplification](projector-theory.md#3-how-wide-and-how-stable) before widening. If the subspaces are nearly parallel, revisit the views.
+3. **Fit a linear map** when the directions depend on the data. For covariance objectives compare with the [fixed-pair spectral solution](projector-theory.md#mmse-with-fixed-covariances). Estimate it on training data only. Recheck the actual loss after refitting its noise model.
+4. **Add a hidden activation** if no single linear map can meet the [contrast constraints](projector-theory.md#2-when-is-a-separate-training-head-necessary). Check inactive ReLU channels or small GELU slopes. Compare a second hidden layer at fixed output size.
+5. **Check both sides** of the head. Record rank, the [gradient direction](projector-theory.md#which-gradients-reach-the-encoder) and held-out task performance at the layer to be deployed. When testing platonic convergence, compare [centered Grams and signed distortions](projector-theory.md#1-does-agreement-survive-removing-the-heads) on corresponding states before fitting any alignment.
+
+### Check what survives removing the head
+
+For two frozen models in evaluation mode, compare the same held-out states in the same order, before fitting any alignment map. Use one row per state. When pooling views, apply the head to each view first, then average each layer separately. Center the encoder rows $H$ and projected rows $Z$ independently across states. Record their scales. Compute the signed distortion $R=HH^\top-ZZ^\top$ for each model.
+
+- When output Grams agree, encoder Grams agree exactly if the two distortions match, and only then. For a reference model without a head, set $Z=H$ on that side. For a missing checkpoint head, the distortion is unknown.
+- When output Grams differ, their Frobenius gap bounds the absolute difference between the encoder Gram gap $\|H_AH_A^\top-H_BH_B^\top\|_F$ and $\|R_A-R_B\|_F$. Compare all three quantities on the same rows. This measures geometry on those states. A task probe still has to check whether a specific attribute survives.
+
+See [`transfer_iff` and `transfer`](../lean/StableSSL/Projectors/Transfer.lean) and the [numerical examples](../tests/test_projector_transfer.py).
 
 ### First separate training from extraction
 
@@ -48,6 +69,10 @@ These comparisons are diagnostic suggestions `[Extrapolated]`. Choose on validat
 `[Paper result]` [LeJEPA, Tables 1d and 4](https://arxiv.org/pdf/2511.08544#page=13) illustrates why these choices can move independently. The 64-dimensional projection led all four columns of the ViT-L/14 output sweep. In a [separate ImageNet-100 comparison](https://arxiv.org/pdf/2511.08544#page=42) without a predictor or weight averaging, three layers beat one on all three backbones. [LeNEPA, Table 5](https://arxiv.org/pdf/2607.00958#page=7) reports improvements in 22 of 24 probe comparisons from adding a head, with no further gain from larger or deeper heads.
 
 **If the covariance loss barely moves**, count distinct objects before widening the output. At `B = 32, D = 256`, the [MMSE rank bound](losses/mmse-lw.md#what-shrinkage-cannot-fix) leaves only the interval [0.879, 1] to three decimals. More views can improve noise estimates while the number of independent centroid directions stays bounded by 31. Try a smaller output or more objects. Compare validation scores across widths, since each width has a different loss floor. For very wide outputs the dense solver also gets expensive. See [CC-PR](losses/cc-pr.md) for a cheaper alternative.
+
+**When widening a directional head**, also check the loss floor. [Tested] In the [CC-PR width sweep](../benchmarks/experiments/text-ccpr-width-batch-scaling/summary.md) on BERT-small trained from scratch for 1,500 steps at $D=1024$, $B=32$ with hidden LayerNorm, the batch-aware floor $1/(B-1)$ gave 93.85% Recall@10 using frozen final encoder `[CLS]` features on `split_a` versus 33.98% for $1/D$. On `split_b` the corresponding numbers were 32.91% and 30.08%. A fixed floor of 0.01 reached 88.57% and 30.47%, so it recovered much of the first-split gap. Gradient clipping rates were 43.3% for $1/(B-1)$, 91.9% for 0.01 and 100% for $1/D$. The comparison does not isolate the role of clipping.
+
+In this single-seed [replay](../benchmarks/examples/cpu_analysis.py), each split used 2,000 pairs for ridge fitting, 1,024 for regularization selection, no separate calibration pairs and 1,024 test pairs. Neural training used zero cross-modal pairs. Varying the floor at fixed width cannot establish an optimal width or a universal effect size.
 
 ### Put normalization in the right place
 

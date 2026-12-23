@@ -99,9 +99,16 @@ def _crossmodal_ridge_r10(
     return _csls_r10(reg.predict(xt), yt)
 
 
-def analyze_vision_run(run_ref: str, *, include_cw: bool = True, cache_dir: Path | None = None) -> dict[str, Any]:
+def analyze_vision_run(
+    run_ref: str,
+    *,
+    include_cw: bool = True,
+    include_layer_sweep: bool = True,
+    cache_dir: Path | None = None,
+) -> dict[str, Any]:
     h = load(run_ref, cache_dir=cache_dir)
-    eval_split = "val" if any(k.startswith("val/") for k in h.keys()) else "test"
+    keys = set(h.keys())
+    eval_split = "val" if any(k.startswith("val/") for k in keys) else "test"
     y_tr = h.y("train")
     y_ev = h.y(eval_split)
 
@@ -135,7 +142,33 @@ def analyze_vision_run(run_ref: str, *, include_cw: bool = True, cache_dir: Path
     spikes_gt_3x = int((ratios > 3.0).sum())
     geom_l12 = compute_rankme_and_pr(h[f"{eval_split}/cls_l12_post_ln"])
 
-    return {
+    layer_sweep: dict[str, dict[str, float]] | None = None
+    if include_layer_sweep:
+        layer_sweep = {}
+        for li in (3, 6, 9, 12):
+            tr_k = f"train/cls_l{li:02d}_post_ln"
+            ev_k = f"{eval_split}/cls_l{li:02d}_post_ln"
+            if tr_k not in keys or ev_k not in keys:
+                continue
+            lx_tr = h[tr_k]
+            lx_ev = h[ev_k]
+            l_scaler = StandardScaler()
+            lx_tr_s = l_scaler.fit_transform(lx_tr)
+            lx_ev_s = l_scaler.transform(lx_ev)
+            l_clf = LogisticRegression(C=0.1, max_iter=500, random_state=42)
+            l_clf.fit(lx_tr_s, y_tr)
+            l_preds = l_clf.predict(lx_ev_s)
+            l_geom = compute_rankme_and_pr(lx_ev)
+            layer_sweep[f"L{li}"] = {
+                "linear_l2_acc": round(float(accuracy_score(y_ev, l_preds)), 4),
+                "linear_l2_macro_f1": round(float(f1_score(y_ev, l_preds, average="macro")), 4),
+                "knn_raw": round(_knn_accuracy(lx_tr, y_tr, lx_ev, y_ev), 4),
+                "knn_zstd": round(_knn_accuracy(lx_tr_s, y_tr, lx_ev_s, y_ev), 4),
+                "rankme": round(float(l_geom["rankme"]), 1),
+                "pr_c": round(float(l_geom["pr_c"]), 1),
+            }
+
+    out: dict[str, Any] = {
         "run_ref": run_ref,
         "eval_split": eval_split,
         "linear_l2_last4_acc": round(l2_acc, 4),
@@ -147,6 +180,9 @@ def analyze_vision_run(run_ref: str, *, include_cw: bool = True, cache_dir: Path
         "l12_rankme": round(geom_l12["rankme"], 1),
         "l12_pr_c": round(geom_l12["pr_c"], 1),
     }
+    if layer_sweep is not None:
+        out["layer_sweep"] = layer_sweep
+    return out
 
 
 def _load_frozen_anchors(cache_dir: Path | None = None) -> tuple[dict[str, np.ndarray], dict[str, np.ndarray]]:
@@ -221,6 +257,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--experiments", nargs="*", default=None, help="Filter to specific experiment IDs")
     parser.add_argument("--max-runs-per-exp", type=int, default=None, help="Cap runs evaluated per experiment")
     parser.add_argument("--no-cw", action="store_true", help="Skip 2-crop C_w whitening download for faster vision preview")
+    parser.add_argument("--no-layer-sweep", action="store_true", help="Skip L3/L6/L9/L12 per-layer Vision readout sweep")
     parser.add_argument("--cache-dir", type=Path, default=None)
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args(argv)
@@ -252,7 +289,12 @@ def main(argv: list[str] | None = None) -> int:
 
         for r in refs:
             if is_vision:
-                row = analyze_vision_run(r, include_cw=not bool(args.no_cw), cache_dir=args.cache_dir)
+                row = analyze_vision_run(
+                    r,
+                    include_cw=not bool(args.no_cw),
+                    include_layer_sweep=not bool(args.no_layer_sweep),
+                    cache_dir=args.cache_dir,
+                )
             else:
                 assert anchors_a is not None and anchors_b is not None
                 row = analyze_text_run(r, anchors_a=anchors_a, anchors_b=anchors_b, cache_dir=args.cache_dir)

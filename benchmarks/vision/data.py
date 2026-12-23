@@ -289,6 +289,7 @@ class RamCachedImageFolderDataset:
         *,
         transform: Any,
         preload_bytes: bool = True,
+        shared_bytes: list[bytes] | None = None,
         unsqueeze_view_dim: bool = False,
         return_index: bool = False,
     ) -> None:
@@ -308,7 +309,11 @@ class RamCachedImageFolderDataset:
         self.unsqueeze_view_dim = bool(unsqueeze_view_dim)
         self.return_index = bool(return_index)
         self._raw_bytes: list[bytes] | None = None
-        if preload_bytes:
+        if shared_bytes is not None:
+            if len(shared_bytes) != len(self.samples):
+                raise ValueError(f"shared_bytes length {len(shared_bytes)} != dataset length {len(self.samples)}")
+            self._raw_bytes = shared_bytes
+        elif preload_bytes:
             self._raw_bytes = [Path(p).read_bytes() for p, _ in self.samples]
 
     def __len__(self) -> int:
