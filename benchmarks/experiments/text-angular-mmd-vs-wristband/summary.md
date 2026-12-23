@@ -15,6 +15,6 @@
 | [`warm-wristband-bn-b128-s42`](warm-wristband-bn-b128-s42/run.json) | 46.48 | 52.73 | 0.01 |
 | [`warm-wristband-ln-b128-s42`](warm-wristband-ln-b128-s42/run.json) | 45.51 | 49.71 | 0.01 |
 
-The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. The population and scoring changed from the [archived study](https://github.com/langotime/stable-ssl-losses/tree/776ff801804fd5f3159a0956c924f293eb5ca9ad/benchmarks/experiments/text-angular-mmd-vs-wristband).
+The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. Compare runs within Dataset v2 because the population and scoring changed.
 
 [Split and replay instructions](../../text/dataset-v2.md) · [All retrieval routes](../../reference/text_v2_runs.csv) · [Validation curves](../../reference/text_v2_sensitivity.csv)

@@ -45,6 +45,6 @@
 | [`seen-axes-samebatch-25pct-sph-log-swd-s42`](seen-axes-samebatch-25pct-sph-log-swd-s42/run.json) | 35.74 | 39.55 | 1e-06 |
 | [`seen-axes-samebatch-25pct-sph-log-swd-s43`](seen-axes-samebatch-25pct-sph-log-swd-s43/run.json) | 48.24 | 52.44 | 0.001 |
 
-The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. The population and scoring changed from the [archived study](https://github.com/langotime/stable-ssl-losses/tree/776ff801804fd5f3159a0956c924f293eb5ca9ad/benchmarks/experiments/text-scratch-20k-ln).
+The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. Compare runs within Dataset v2 because the population and scoring changed.
 
 [Split and replay instructions](../../text/dataset-v2.md) · [All retrieval routes](../../reference/text_v2_runs.csv) · [Validation curves](../../reference/text_v2_sensitivity.csv)

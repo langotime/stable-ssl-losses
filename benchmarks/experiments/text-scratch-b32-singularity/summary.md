@@ -28,6 +28,6 @@
 | [`warm-b128-infonce-bn-s42`](warm-b128-infonce-bn-s42/run.json) | 62.11 | 67.38 | 0.01 |
 | [`warm-b128-infonce-ln-s42`](warm-b128-infonce-ln-s42/run.json) | 63.09 | 62.30 | 0.01 |
 
-The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. The population and scoring changed from the [archived study](https://github.com/langotime/stable-ssl-losses/tree/776ff801804fd5f3159a0956c924f293eb5ca9ad/benchmarks/experiments/text-scratch-b32-singularity).
+The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. Compare runs within Dataset v2 because the population and scoring changed.
 
 [Split and replay instructions](../../text/dataset-v2.md) · [All retrieval routes](../../reference/text_v2_runs.csv) · [Validation curves](../../reference/text_v2_sensitivity.csv)

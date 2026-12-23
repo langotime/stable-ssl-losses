@@ -4,7 +4,7 @@
 
 > **Evidence scope:** Included as a faithful contrastive reference baseline. Directly benchmarked here on `ImageNette` (`ViT-S/8`, `400 ep`, `BN, B=256`, `τ = 0.1`, 2 seeds) and on our public Text suite (`warm` & `from-scratch`, `BN` & `LN`, `B=128/32`). Section 3 links the earlier external comparison.
 >
-> **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate [historical studies](https://github.com/langotime/stable-ssl-losses/tree/776ff80/docs/losses) cover gradient diagnostics and decoding.
+> **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
 
 | Property | Value |
 | :--- | :--- |
@@ -132,7 +132,7 @@ This published limit concerns an expected loss. The finite-batch proofs above al
 
 ### External Pretrained Contrastive `bge-large` vs. Non-Contrastive JEPA
 
-The [earlier external comparison](https://github.com/langotime/stable-ssl-losses/blob/776ff80/docs/losses/infonce.md) used a different gallery and protocol. The external model has no matched Dataset v2 result.
+The earlier external comparison used a different gallery and protocol. The external model has no matched Dataset v2 result.
 
 ---
 
