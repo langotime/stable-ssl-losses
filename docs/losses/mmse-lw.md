@@ -3,6 +3,8 @@
 # `MMSE-LW` (Pillai-Trace SNR + Cluster Ledoit–Wolf Shrinkage)
 
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+>
+> **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate [historical studies](https://github.com/langotime/stable-ssl-losses/tree/776ff80/docs/losses) cover gradient diagnostics and decoding.
 
 | Property | Value |
 | :--- | :--- |
@@ -161,7 +163,7 @@ If $R$ has full row rank, $G^{-1}$ stays bounded as $\varepsilon\downarrow0$, so
 
 > **Lean** · [`StableSSL.Covariance.mmse_limit`](../../lean/StableSSL/Woodbury.lean) proves the full-row-rank limit. With shrinkage, [`StableSSL.Covariance.noise_posDef`](../../lean/StableSSL/Covariance.lean) proves that $\alpha_{\mathrm{LW}}\mu_W>0$ keeps the noise positive definite even at zero jitter. If $\mu_W=0$, full shrinkage alone cannot do this.
 
-At $B = 32, V = 8, D = 256$ ($BV - 1 = 255 < D$), unshrunk MMSE is numerically close to the limiting constant $225/256 = 0.878906$ with vanishing gradient (`raw_cond_w = 3.78e29`, `grad_norm ≈ 0`, retrieval `3.17%`), whereas cluster LW shrinkage brings `shrunk_cond_w` down to `4.2` (`0` Cholesky retries) and raises retrieval to **`16.37%` (`+13.20 pp`)**.
+At $B = 32, V = 8, D = 256$ ($BV - 1 = 255 < D$), unshrunk MMSE is numerically close to the limiting constant $225/256 = 0.878906$. In the [v2 comparison](../../benchmarks/experiments/text-scratch-b32-singularity/summary.md) with LN, recall was 0.98% without shrinkage and 65.72% with cluster shrinkage.
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
 - Replaced additive invariance + covariance penalties (`VICReg` / `Barlow Twins` / `CorInfoMax`) with a **single bounded dimensionless SNR ratio** — **removing balance weight `λ`**.
@@ -171,8 +173,8 @@ At $B = 32, V = 8, D = 256$ ($BV - 1 = 255 < D$), unshrunk MMSE is numerically c
 
 ## 3. Mechanistic & Layer-by-Layer Behavior
 
-### Nearly Normalization-Agnostic on Pretrained Text (`BN ≈ LN`)
-On warm-start `BERT-base` (`B=128, V=8, D=256`), `MMSE-LW` scored **`39.27%`** (`BN`) vs. **`39.36%`** (`LN`) — a **`+0.08 pp`** gap, while `SIGReg` (`λ=0.5`) plunged **`-15.61 pp`** under `LN` with `100%` clipping *(disclosed caveat: `MMSE-LW` pools all 8 views uniformly, whereas `SIGReg` anchored to 2 global views)*. At backbone Layer 12 (step 1,000, warm `LN`), `MMSE-LW` maintained **positive invariance alignment** (`raw cos = +0.05 to +0.11`, `AdamW cos = +0.003 to +0.034`) versus negative conflict in `SIGReg` (`raw -0.20 to -0.30`, `AdamW -0.025`), with **`0.00%` gradient clipping across all text runs**.
+### Normalization on pretrained text
+In the [warm sweep](../../benchmarks/experiments/text-paramfree-sweep/summary.md) with 128 objects and eight views, MMSE-LW scored 73.83% with BN and 73.24% with LN. The half-range SIGReg comparison gave 61.33% and 37.89%. This single seed cannot establish normalization invariance.
 
 ### Why It Leads Early on Images, Then Plateaus at `L9 → L12`
 On 400-epoch `ImageNette` (`ViT-S/8`, backbone width `384`, projector `D = 256`, `B = 256, V = 4`), `MMSE-LW` shows an early-vs-late convergence reversal and spectrum expansion:
@@ -189,8 +191,8 @@ On 400-epoch `ImageNette` (`ViT-S/8`, backbone width `384`, projector `D = 256`,
 - **Spectral / $C_w$ k-NN filters help modestly but do not close the gap:** `last4` k-NN moves `85.35%` raw → `86.80%` val-selected (`pca_top_32`) / `88.19%` hindsight-best (`z_std`), vs `SIGReg` `88.87% → 90.82%` val-selected / `91.08%` hindsight-best (val-selected DiD **`-0.50 pp [-1.25, +0.23]`**).
 - **Pre-LN (`norm=False`) patch-norm spikes at `L9–L12`:** At `L12` pre-LN, `MMSE-LW` developed `>3×` patch-norm spikes (`4` and `159 / 3,925` images across two seeds, max `5.55×`, vs **`0 / 3,925`** in `SIGReg`, `Shared Gaussianization`, and `CC-PR`; `[CLS]` itself stayed normal at `1.07×`). Reading post-LN (`norm=True`) hid and reversed the sign (`1.045` vs `SIGReg` `1.078`). Trimming the top-5% spiked patches did not improve post-LN patch-mean accuracy (`-0.28 pp`).
 
-### Text Layer Sweep
-- **Text (`BERT-base` / `BERT-small`):** Monotonic rise to final layer (`warm LN` `L4 13.0% → L8 16.6% → L12 39.4%`; `small LN B=32` `L2 9.3% → L4 11.0% → final 16.4%`).
+### Text retrieval across styles
+For warm LN, 99.41% of technical descriptions retrieved the matching plain description at layer four and 98.05% at layer eight. The final layer reached 100%. This [text-only readout](../../benchmarks/reference/text_v2_runs.csv) can exploit common phrases.
 
 ---
 
@@ -198,8 +200,8 @@ On 400-epoch `ImageNette` (`ViT-S/8`, backbone width `384`, projector `D = 256`,
 
 | Regime | Setup | Observed Result | Comparison |
 | :--- | :--- | :--- | :--- |
-| **Warm-Start Text (`BN` / `LN`)** | `B=128, V=8, D=256` | **`39.27%` (`BN`) / `39.36%` (`LN`)** (`0.00%` clip) | `+0.08 pp` BN–LN gap (vs `-15.61 pp` `SIGReg`); edges `bge-large` (`38.35%`) on canonical retrieval. |
-| **From-Scratch Text Singularity (`LN`)** | `B=32, V=8, D=256` | **`16.37%`** canonical (`0.00%` clip, `0` retries) | **`+13.20 pp`** over unshrunk MMSE (`3.17%`), above `CC-PR exact_b1` (`14.06%`) & `SIGReg` (`5.36%`). |
+| **Warm text** | B=128, D=256 | 73.83% BN / 73.24% LN | Neither run clipped gradients. |
+| **Scratch text** | LN, B=32, D=256 | 65.72% | The [unshrunk comparison](../../benchmarks/experiments/text-scratch-b32-singularity/summary.md) reached 0.98%. |
 | **Balanced Images (`ImageNette`, `BN`)** | `ViT-S/8`, `400 ep`, `D=256` | `89.02%` L2 · `89.50%` MLP · `85.35% → 86.80%` val-sel k-NN (`88.19%` hindsight) | Ahead at ep 100 (`+2.5 pp`) & `L3/L6`; trails `SIGReg` `-2.00 pp` at ep 400; `8.36 s/ep` (matches `SIGReg` `8.46 s/ep`). |
 | **Long-Tail Images (`Galaxy10`, `BN`)** | `ViT-S/8`, `400 ep`, `B=256` | **`79.48%`** L2 (`80.27 / 78.69`) · `77.04%` Macro-F1 · **`73.79%`** raw k-NN (`74.63%` $C_w$) | `0/2` pre-LN spikes, `0/2` drawdowns `> 10 pp` on 50-ep telemetry (`maxDD ≤ 1.07 pp`), `0.45%` clip; within `~1 pp` L2 of `Spherical log-SWD`. |
 | **Vision `LayerNorm` & Small Batch (`ImageNette`)** | `LN B=256` (`400 ep`) / `LN B=32` (`200 ep, lr=3.5e-4`) | **`85.56%`** L2 / **`86.37%`** raw k-NN (`B=256`) · **`86.11%`** L2 / **`87.13%`** raw k-NN (`B=32`, `0.00%` clip) | Clear #1 under Vision `LN` (`+2.5 pp` vs `SIGReg`, `+5.0 pp` vs `CC-PR`, `+14.1 pp` vs `Shared Gauss`); **`+36.33 pp`** over unshrunk MMSE at `B=32` (`49.78%` freeze below `random_init` `50.25%`). |
@@ -211,7 +213,7 @@ On 400-epoch `ImageNette` (`ViT-S/8`, backbone width `384`, projector `D = 256`,
 1. **`O(D³)` Cholesky scaling:** Practical at $D = 256$ (live 400-ep `ViT-S/8` wall-clock `8.36 s/ep` matches `SIGReg` `8.46 s/ep`; text loss step overhead `~4.5 ms/step`, though an unamortized single-step image pilot measured `39 ms/step` at `B=256, V=4`), but prohibitive for wide projectors $D \ge 1024$.
 2. **Late image plateau & pre-LN patch spikes:** Plateaus from `L9 → L12` on 400-epoch balanced `BN` images (`-2.00 pp` behind `SIGReg`) and develops `>3×` pre-LN patch-norm tails (`4–159 / 3,925` images on `ImageNette` `BN`; `0/2` on `Galaxy10` `BN` and `ImageNette` `LN B=256`).
 3. **Late `alpha_lw` saturation on images:** Shrinkage climbs to `~0.999` by epoch 400 on `ImageNette`, turning $\widetilde{\Sigma}_W$ nearly isotropic.
-4. **Same-style text lexical trap:** On `small LN B=32` same-style retrieval, untrained `BERT-small` (`27.4%`) exceeds all short scratch runs (`MMSE-LW` `18.8%`); always evaluate cross-style/canonical (`MMSE-LW` `16.4%` vs `random_init` `5.8%`).
+4. **Lexical overlap.** Even an untrained small encoder averaged 85.50% for technical-to-plain retrieval over two seeds. Include a lexical control.
 5. **Untested regimes:** Long-horizon (`10k+`) text, soft-prefix generative decoding, and wide $D \ge 1024$ remain `[Extrapolated]`.
 
 ---

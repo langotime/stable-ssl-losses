@@ -1,15 +1,18 @@
 {
-  "train_code_commit": "f6256087bdbdabe9a511282d9854598ca2c005c0",
+  "train_code_commit": "0cb4df0a152f25c32b0fa3db0197ab57938ba735",
   "seed": 42,
   "resolved_config": {
     "batch_size": 128,
     "loss_kwargs": {
       "floor": "inv_d",
+      "n_global": 8,
       "p": 0.5
     },
     "loss_name": "cc_pr",
     "lr": 0.0003,
+    "mask_ratio": 0.15,
     "model_mode": "scratch_small",
+    "n_global_views": 2,
     "n_views": 8,
     "optimizer": {
       "backbone_lr": 0.0003,
@@ -17,21 +20,84 @@
       "warmup_frac": 0.1,
       "weight_decay": 0.05
     },
+    "origin": "f6256087bdbdabe9a511282d9854598ca2c005c0",
     "pooling": "cls",
     "proj_hidden_dim": 2048,
     "proj_layers": 3,
     "proj_norm": "layer",
     "proj_out_dim": 256,
+    "schedule": "cosine_floor",
     "seed": 42,
     "steps": 1500,
     "warmup_frac": 0.1,
     "weight_decay": 0.05
   },
+  "base_manifest": "dedd873ca06b3005c91b58fed6f9fc8703d29179f92d0d04cd124045e63e748c",
+  "supplement_sha256": null,
   "checkpoint": {
-    "repo_id": "langotime/stable-ssl-losses-text-checkpoints",
-    "hf_revision": "514e2e4423b4f2a38289bbaf5618149dc19f2df6",
-    "path": "text-ccpr-width-batch-scaling-ln-d256-b128-inv-d-s42/model.safetensors",
-    "checkpoint_sha256": "40e49744d8ba47d62a4ab20cd2b407d40987af84168ac3f3450ccee4b7489f41",
-    "size_bytes": 154926936
-  }
+    "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+    "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+    "step": 1500,
+    "path": "runs/text-ccpr-width-batch-scaling/ln-d256-b128-inv-d-s42/step-1500/model.safetensors",
+    "checkpoint_sha256": "92080591497425165ce7d72995c3b253345ede3d0ca558f30c791aece85fff39",
+    "config_sha256": "63dd57d268ec3368502e01965bda9d18f7d011fdcc959da5b31b4b05f480e848"
+  },
+  "intermediate_checkpoints": [
+    {
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+      "step": 0,
+      "path": "runs/text-ccpr-width-batch-scaling/ln-d256-b128-inv-d-s42/step-0/model.safetensors",
+      "checkpoint_sha256": "77aa14129bada338df792837da80c0680182c5982ba98b69ce904fb08ac963f2",
+      "config_sha256": "928b08a8981f22cde540b909ae68fb61bb0ec3124a6f535d1f315d7cccb6d5aa"
+    },
+    {
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+      "step": 37,
+      "path": "runs/text-ccpr-width-batch-scaling/ln-d256-b128-inv-d-s42/step-37/model.safetensors",
+      "checkpoint_sha256": "f8f499e19c1a68ca3b103d46d26372589c1a4f5c8c01e1f4a0ee686c99fdfa7a",
+      "config_sha256": "b4d344bc30b3a5ee32332ac5bc402e568971e4bca84d853793e655d019d82492"
+    },
+    {
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+      "step": 93,
+      "path": "runs/text-ccpr-width-batch-scaling/ln-d256-b128-inv-d-s42/step-93/model.safetensors",
+      "checkpoint_sha256": "4a25d6ebfdb8c24678fc4f7e0d25e1c1a690f15d6e9a69cc096485e83694726d",
+      "config_sha256": "c38dd4e288a36eb7a7b4322c9dc8248c0e9aa28dea565749fe2fa5b4770bcc9f"
+    },
+    {
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+      "step": 187,
+      "path": "runs/text-ccpr-width-batch-scaling/ln-d256-b128-inv-d-s42/step-187/model.safetensors",
+      "checkpoint_sha256": "d3a838cdd4551ffcb580c4fcc23c44ef2340476a94a9ba9a30c5b6d783b44fb0",
+      "config_sha256": "3262d3d798f47a55ddbd792b4acc17b533ec34a14ef5beeee16f57a143e48b06"
+    },
+    {
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+      "step": 375,
+      "path": "runs/text-ccpr-width-batch-scaling/ln-d256-b128-inv-d-s42/step-375/model.safetensors",
+      "checkpoint_sha256": "fa2b4f17253ba0c372b071372d8018f6a84e8485c529030e0dfc4ae513cc1124",
+      "config_sha256": "9f703467e86df3e552b229d7c9598be43888522fc678bc24354493b2893c24da"
+    },
+    {
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+      "step": 750,
+      "path": "runs/text-ccpr-width-batch-scaling/ln-d256-b128-inv-d-s42/step-750/model.safetensors",
+      "checkpoint_sha256": "360fad13e05e3cc0f80e7c6a9acbe36a0a9791eb972fac55811d0f9c0755646a",
+      "config_sha256": "e35ab70445a54a55545e67619f9adc2964f25decbf7fc5135abc0484eb04923c"
+    },
+    {
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+      "step": 1125,
+      "path": "runs/text-ccpr-width-batch-scaling/ln-d256-b128-inv-d-s42/step-1125/model.safetensors",
+      "checkpoint_sha256": "2746536980827596a9bcf75611c88085d75492c8b0deb8fe055c5b1283193953",
+      "config_sha256": "ace179c754ba3a0656023efbbaee2aa4454e20781544fea595fcbf62b100d6f7"
+    }
+  ]
 }

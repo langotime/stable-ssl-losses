@@ -33,40 +33,21 @@
     }
   },
   "text_datasets": {
-    "corpus": {
-      "source": "hf_dataset",
-      "repo_id": "langotime/stable-ssl-losses-text",
-      "revision": "eb86097d527d07aadc1c5286a470acf535f2f5c4",
-      "files": [
-        "paraphrase_corpus.parquet",
-        "eval_splits.parquet"
-      ],
-      "provenance_note": "20,000 synthetic multi-view (6 paraphrase views per item, sampled/cropped into V=8 training views) descriptions of synthetic time-series patterns generated with Claude Haiku; see HF Dataset Card for generation details and terms.",
-      "file_sha256": {
-        "paraphrase_corpus.parquet": "ec7ff11dd342fe0e7b55aa80a2e6492726a08407602fbac05cf4ef572e70a9d7",
-        "eval_splits.parquet": "0d6bf3b8989c7571cac6d0f7bd90b3b5da14f04ff4c0168e7dcc64224cc6a7ef"
+    "v2": {
+      "repo_id": "langotime/stable-ssl-losses-text-v2",
+      "revision": "1433a92c623a9dbdcee64042d7e7b496a4e2728d",
+      "manifest_sha256": "dedd873ca06b3005c91b58fed6f9fc8703d29179f92d0d04cd124045e63e748c",
+      "supplemental_revision": "0a4198315f2f676e98973e3d345c2d6e9c6a687e",
+      "release": {
+        "revisions": {
+          "model": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+          "dataset": "df05720b6c4566dd4017dd84ce23968828929237"
+        },
+        "manifest": "fda305c5f33c24b38877fe4bcd63cae3840bbabddc2689836297e17adfd277ce"
       },
-      "file_bytes": {
-        "paraphrase_corpus.parquet": 1557129,
-        "eval_splits.parquet": 144555
-      }
-    },
-    "frozen_anchors": {
-      "source": "hf_dataset",
-      "repo_id": "langotime/stable-ssl-losses-text-anchors",
-      "revision": "7ff80dcb338283ecdeb9cf1e3f261bc80881a5a9",
-      "files": [
-        "ts_anchors_split_a.npz",
-        "ts_anchors_split_b.npz"
-      ],
-      "note": "Optional precomputed frozen time-series embeddings (~5-15 MB) enabling exact cross-modal R@10 reproduction without installing time-series foundation models.",
-      "file_sha256": {
-        "ts_anchors_split_a.npz": "95bad12a89d6d7714bc5fa149d72bc914999cd81296056e15a26e5f7b072cb09",
-        "ts_anchors_split_b.npz": "815806ca6952c3fdff53b215e5e6741c921d2eba7d2e45f2e6aba1e36f95b2b6"
-      },
-      "file_bytes": {
-        "ts_anchors_split_a.npz": 4469208,
-        "ts_anchors_split_b.npz": 4970918
+      "repos": {
+        "model": "langotime/stable-ssl-losses-text-checkpoints-v2",
+        "dataset": "langotime/stable-ssl-losses-text-embeddings-v2"
       }
     }
   }

@@ -1,19 +1,9 @@
-"""Canonical fp32 embedding extractor (Vision & Text) with row-order-by-construction and batch CLI.
+"""Extract vision and Dataset v2 text embeddings.
 
-Design invariants enforced mechanically:
-  1. ``autocast=False`` and ``allow_tf32=False`` for canonical IEEE fp32 exports so small
-     eigenvalues of ``C_w`` and linear alignment maps are never corrupted by bf16 rounding.
-  2. Row order is correct BY CONSTRUCTION: inputs carry explicit ``row_idx``, outputs are
-     scattered into ``NaN``-initialized arrays ``out[row_idx] = emb``, and zero NaNs / zero
-     duplicate indices are asserted before saving.
-  3. Zero ``BF16`` tensors in any ``.safetensors`` file (pure-NumPy safetensors compatibility).
-  4. Vision: separate ``crops.safetensors`` stores paired ``L9-L12`` ``fp32`` training crops so
-     headline ``last4`` (1536x1536) ``C_w`` whitening is reproducible offline on CPU; optional
-     ``patch500.safetensors`` stores post-LN patch tokens only (``fp16`` safe; pre-LN residual
-     norms stay ``fp32`` in ``core.safetensors``).
-  5. Text: ``core.safetensors`` stores ``fp32`` final-layer pooled embeddings + projector outputs
-     across all evaluation splits in ``split_jsonl_gz``, plus intermediate layers (``L4``, ``L8``)
-     on designated test splits.
+The vision path scatters by row index and uses full precision. The text CLI
+uses the same view order, pinned tokenizer, batching and mixed-precision CUDA
+inference as refresh.export. All public text bank tensors are float32.
+The explicit split helper remains available for custom full-precision studies.
 """
 
 from __future__ import annotations
@@ -31,14 +21,11 @@ from safetensors.torch import save_file
 
 from benchmarks.common.artifacts import (
     compute_ordered_samples_sha256,
-    ensure_hf_file,
-    load_manifest,
     load_split_jsonl_gz,
     sha256_file,
 )
 from benchmarks.common.runtime import seed_everything
 
-MANIFEST_PATH = Path(__file__).parent / "manifests" / "artifacts.json"
 SPLITS_ROOT = Path(__file__).parent / "splits"
 
 
@@ -320,7 +307,7 @@ def extract_text_embeddings(
     device: torch.device,
     batch_size: int = 256,
     max_length: int = 128,
-    layer_sweep_splits: tuple[str, ...] = ("split_a_test_canonical", "split_b_test_canonical"),
+    layer_sweep_splits: tuple[str, ...] = (),
     shuffle_batches_for_test: bool = False,
     allow_dirty: bool = False,
     extract_commit_override: str | None = None,
@@ -447,50 +434,6 @@ def extract_text_embeddings(
     return draft
 
 
-def load_canonical_text_eval_splits(
-    *, cache_dir: str | Path | None = None, offline: bool = False
-) -> dict[str, list[str]]:
-    """Load the 13 canonical text evaluation splits from pinned HF text-anchors."""
-    manifest = load_manifest(MANIFEST_PATH)["text_datasets"]["frozen_anchors"]
-    pa = ensure_hf_file(
-        manifest["repo_id"],
-        "ts_anchors_split_a.npz",
-        repo_type="dataset",
-        revision=manifest["revision"],
-        expected_sha256=manifest["file_sha256"]["ts_anchors_split_a.npz"],
-        cache_dir=cache_dir,
-        offline=offline,
-        require_sha256=True,
-    )
-    pb = ensure_hf_file(
-        manifest["repo_id"],
-        "ts_anchors_split_b.npz",
-        repo_type="dataset",
-        revision=manifest["revision"],
-        expected_sha256=manifest["file_sha256"]["ts_anchors_split_b.npz"],
-        cache_dir=cache_dir,
-        offline=offline,
-        require_sha256=True,
-    )
-    da = np.load(pa, allow_pickle=False)
-    db = np.load(pb, allow_pickle=False)
-    return {
-        "split_a_fit": [str(x) for x in da["fit_texts"].tolist()],
-        "split_a_val": [str(x) for x in da["val_texts"].tolist()],
-        "split_a_test_canonical": [str(x) for x in da["test_texts"].tolist()],
-        "split_a_test_seen": [str(x) for x in da["test_texts_seen"].tolist()],
-        "split_a_test_unseen_lex": [str(x) for x in da["test_texts_unseen_lex"].tolist()],
-        "split_a_cf_seen": [str(x) for x in da["test_cf_texts_seen"].tolist()],
-        "split_a_cf_unseen_struct": [str(x) for x in da["test_cf_texts_unseen_struct"].tolist()],
-        "split_b_fit": [str(x) for x in db["fit_texts"].tolist()],
-        "split_b_val": [str(x) for x in db["val_texts"].tolist()],
-        "split_b_test_canonical": [str(x) for x in db["test_texts"].tolist()],
-        "split_b_test_seen": [str(x) for x in db["test_texts_seen"].tolist()],
-        "split_b_test_unseen_struct": [str(x) for x in db["test_texts_unseen_struct"].tolist()],
-        "split_b_cf": [str(x) for x in db["test_cf_texts"].tolist()],
-    }
-
-
 def _is_already_extracted(output_dir: Path, checkpoint_sha256: str) -> bool:
     draft_path = output_dir / "draft_extraction.json"
     if not draft_path.is_file():
@@ -578,50 +521,43 @@ def _run_vision_batch(args: argparse.Namespace) -> int:
 def _run_text_batch(args: argparse.Namespace) -> int:
     from transformers import AutoTokenizer
 
+    from benchmarks.text.dataset_v2 import fetch_dataset, load_dataset, digest
     from benchmarks.text.model import load_text_encoder_safetensors
+    from benchmarks.text.refresh import BERT, export, tokenize
 
-    items: list[dict[str, Any]] = json.loads(Path(args.batch_manifest).read_text())
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    split_jsonl = SPLITS_ROOT / f"{args.split_name}.jsonl.gz"
-    split_texts = load_canonical_text_eval_splits(cache_dir=args.cache_dir, offline=bool(args.offline))
-    tokenizer = AutoTokenizer.from_pretrained(args.tokenizer_name)
-
-    for i, item in enumerate(items, 1):
-        ckpt_dir = Path(item["checkpoint_dir"])
-        out_dir = Path(item["output_dir"])
-        ckpt_sha = item.get("checkpoint_sha256") or sha256_file(ckpt_dir / "model.safetensors")
-        if _is_already_extracted(out_dir, ckpt_sha):
-            print(f"[{i}/{len(items)}] SKIP (already extracted): {item['run_ref']}", flush=True)
-            continue
-        print(f"[{i}/{len(items)}] Extracting Text {item['run_ref']} -> {out_dir}", flush=True)
-        enc = load_text_encoder_safetensors(ckpt_dir, device=device)
-        extract_text_embeddings(
-            enc,
-            split_texts=split_texts,
-            tokenizer=tokenizer,
-            split_name=str(args.split_name),
-            split_jsonl_gz=split_jsonl,
-            run_ref=str(item["run_ref"]),
-            extract_id=str(item.get("extract_id", args.extract_id)),
-            checkpoint_sha256=ckpt_sha,
-            output_dir=out_dir,
-            device=device,
-            batch_size=int(args.batch_size),
-            max_length=int(args.max_length),
-            allow_dirty=bool(args.allow_dirty),
-            extract_commit_override=args.extract_commit,
-        )
+    rows, _ = load_dataset(
+        args.dataset_v2 or fetch_dataset(cache_dir=args.cache_dir, offline=args.offline)
+    )
+    tok = AutoTokenizer.from_pretrained(
+        "google-bert/bert-base-uncased",
+        revision=BERT,
+        local_files_only=args.offline,
+    )
+    groups = {s: tokenize(tok, rows[s]) for s in ("fit", "val", "test")}
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    if device == "cuda":
+        torch.backends.cuda.matmul.allow_tf32 = False
+        torch.backends.cudnn.allow_tf32 = False
+    for item in json.loads(args.batch_manifest.read_text()):
+        ckpt = Path(item["checkpoint_dir"])
+        if (
+            digest(ckpt / "model.safetensors") != item["checkpoint_sha256"]
+            or digest(ckpt / "config.json") != item["config_sha256"]
+        ):
+            raise ValueError("Wrong encoder or config")
+        out = Path(item["output_dir"])
+        out.mkdir(exist_ok=False, parents=True)
+        enc = load_text_encoder_safetensors(ckpt, device=torch.device(device))
+        export(enc, groups, out / "core.safetensors", device)
+        print(out, device, digest(out / "core.safetensors"))
         del enc
-        if device.type == "cuda":
-            torch.cuda.empty_cache()
-    print(f"Completed Text batch extraction ({len(items)} items).", flush=True)
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m benchmarks.extract",
-        description="Canonical IEEE fp32 batch embedding extractor for Vision and Text checkpoints.",
+        description="Extract fp32 Vision banks or Dataset v2 Text banks with mixed precision on CUDA.",
     )
     sub = parser.add_subparsers(dest="modality", required=True)
 
@@ -638,17 +574,13 @@ def main(argv: list[str] | None = None) -> int:
     pv.add_argument("--allow-dirty", action="store_true")
     pv.add_argument("--extract-commit", type=str, default=None)
 
-    pt = sub.add_parser("text", help="Batch-extract Text embeddings across canonical evaluation splits.")
+    pt = sub.add_parser(
+        "text", help="Extract Dataset v2 text embeddings for fit, validation and test."
+    )
     pt.add_argument("--batch-manifest", type=Path, required=True)
-    pt.add_argument("--split-name", type=str, default="text-eval-v1")
-    pt.add_argument("--extract-id", type=str, default="fp32-v1")
-    pt.add_argument("--tokenizer-name", type=str, default="google-bert/bert-base-uncased")
-    pt.add_argument("--batch-size", type=int, default=256)
-    pt.add_argument("--max-length", type=int, default=128)
+    pt.add_argument("--dataset-v2", type=Path)
     pt.add_argument("--cache-dir", type=Path, default=None)
     pt.add_argument("--offline", action="store_true")
-    pt.add_argument("--allow-dirty", action="store_true")
-    pt.add_argument("--extract-commit", type=str, default=None)
 
     args = parser.parse_args(argv)
     if args.modality == "vision":

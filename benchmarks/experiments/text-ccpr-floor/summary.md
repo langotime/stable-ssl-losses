@@ -1,32 +1,20 @@
-# Experiment: `CC-PR` Batch-Aware Floor Comparison at `B < D` (Public Code)
+# How sensitive is CC-PR to its denominator floor?
 
-- **Question:** On small-batch `LayerNorm` runs where $B = 32 < D = 256$, how much does switching from the dimension-only `1/D` floor to analytical batch-aware floors (`exact_b1 = 1/(B-1)`, `inv_min_bd = 1/min(B,D)`, `const_tan_bd`, `inv_sqrt_bd`, `0.01`) reduce gradient clipping and recover cross-modal retrieval?
-- **Setup:** Exact preset `text.ccpr-floor` in [`benchmarks/configs/presets.yaml`](../../configs/presets.yaml) (`train_code_commit`: `76f7781d`), 6 floors × (`warm_base` 1,000 steps, `scratch_small` 1,500 steps) at `B = 32, D = 256, LN` (`seed = 42`, 12 runs total).
-- **Artifacts:**
-  - Checkpoints (`train_code_commit`: `76f7781d58fd6e57f191d4df79509d23501bf26a`): 12 sanitized `safetensors` in `langotime/stable-ssl-losses-text-checkpoints` @ `778548019efb37b6b7ca9081c990a5a6bffc1a91`.
-  - CPU Embedding Bank (`fp32-v1`, `extract_code_commit`: `76f7781d`): all 12 runs published in `langotime/stable-ssl-losses-embeddings` @ `3033533acc2ed451f89547129c91c611c835de7b`.
+[Tested] Dataset v2 covers 6 runs in this series. Each directory contains training settings and pinned references to the eight weight snapshots and the final embedding bank. The [full report](../../text/results-v2.md) describes the untrained and lexical controls, paired comparisons and uncertainty.
 
-## Zero-PyTorch CPU Bank Replay — Warm-Start `LN B = 32` (`N = 1,024`, Chance `0.98%`)
+## Retrieval by run
 
-| Floor Mode | Formula at `(B=32, D=256)` | `split_a` R@10 | Delta vs. `1/D` | `split_b` R@10 | Pure-Text R@10 | Clip Rate |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`exact_b1`** *(shipped default)* | `1/31 ≈ 0.0323` | **89.65%** | **`+56.94 pp`** | **68.16%** | 48.14% | **22.1%** |
-| **`const_tan_bd`** | `0.0182` | **87.21%** | **`+54.50 pp`** | 61.43% | 40.04% | 49.6% |
-| **`inv_min_bd`** | `1/32 = 0.03125` | **86.72%** | **`+54.01 pp`** | **68.16%** | **50.49%** | **23.5%** |
-| **`inv_sqrt_bd`** | `1/√(8192) ≈ 0.0110` | 72.07% | `+39.36 pp` | 58.30% | 29.49% | 99.7% |
-| **`0.01`** | `0.0100` | 64.45% | `+31.74 pp` | 56.15% | 27.64% | 100.0% |
-| **`inv_d`** *(baseline heuristic)* | `1/256 ≈ 0.0039` | 32.71% | `0.00 pp` | 45.21% | 17.09% | 100.0% |
+[Tested] Each number is the percentage of 1,024 technical descriptions that retrieve the matching MantisV2 signal among the top ten. Chance is 0.98%. The encoder trained on text only. Each map used 2,000 fit pairs and a separate 1,024 pairs to select the ridge penalty. The third column includes smaller penalties in a post hoc sensitivity check. Both columns use the same held-out gallery.
 
-## Reproduce (CPU Replay or Full GPU Retrain)
+| Run | Original grid | Extended grid | Extended penalty |
+|---|---:|---:|---:|
+| [`warm-ln-b32-c0p01-s42`](warm-ln-b32-c0p01-s42/run.json) | 58.98 | 58.98 | 0.1 |
+| [`warm-ln-b32-const-tan-bd-s42`](warm-ln-b32-const-tan-bd-s42/run.json) | 64.84 | 64.84 | 0.1 |
+| [`warm-ln-b32-exact-b1-s42`](warm-ln-b32-exact-b1-s42/run.json) | 69.53 | 69.53 | 0.1 |
+| [`warm-ln-b32-inv-d-s42`](warm-ln-b32-inv-d-s42/run.json) | 55.86 | 55.86 | 1 |
+| [`warm-ln-b32-inv-min-bd-s42`](warm-ln-b32-inv-min-bd-s42/run.json) | 67.19 | 67.19 | 0.1 |
+| [`warm-ln-b32-inv-sqrt-bd-s42`](warm-ln-b32-inv-sqrt-bd-s42/run.json) | 60.35 | 60.35 | 1 |
 
-```bash
-# Laptop CPU replay (zero PyTorch)
-python benchmarks/examples/cpu_analysis.py --experiments text-ccpr-floor
+The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. The population and scoring changed from the [archived study](https://github.com/langotime/stable-ssl-losses/tree/776ff801804fd5f3159a0956c924f293eb5ca9ad/benchmarks/experiments/text-ccpr-floor).
 
-# Full GPU retrain (~15 min on 1x H100)
-python -m benchmarks.run text --preset ccpr-floor --hf-anchors split_a
-```
-
-## Limits
-- Single seed (`42`) per arm.
-- **Retraction notice:** The 6 `scratch-*` runs in this directory were trained at `lr = 1e-3, warmup = 5%` (under-converged for 12-layer post-LN `BERT-small` from scratch) and have been marked `"status": "retracted"` in `run.json`; all 6 `warm-*` runs remain active. Converged from-scratch `CC-PR` floor comparisons (`lr = 3e-4, warmup = 10%`) live in `text-scratch-b32-singularity`.
+[Split and replay instructions](../../text/dataset-v2.md) · [All retrieval routes](../../reference/text_v2_runs.csv) · [Validation curves](../../reference/text_v2_sensitivity.csv)

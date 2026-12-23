@@ -1,0 +1,20 @@
+{
+  "checkpoint_sha256": "413c1a471b9de68bee40c05066d317f5536d68a2c9f088c2484cc81fbb99f345",
+  "extract_code_commit": "0cb4df0a152f25c32b0fa3db0197ab57938ba735",
+  "precision": "bf16_inference_fp32_storage",
+  "autocast": true,
+  "split": {
+    "name": "track-b-v2"
+  },
+  "ordered_samples_sha256": {
+    "fit": "af0ed3924099baede2266d00054d2b96e5a247aebaa861ef042cbc9c9f2c5845",
+    "val": "fa7c68dd6a1612e185e074e3b45f244f3bc6406883f7787a2ae259895070da7f",
+    "test": "f089805e205f83dcd2cb937a5473e8594cbc7ead148498a29f544a277f5da618"
+  },
+  "repo_id": "langotime/stable-ssl-losses-text-embeddings-v2",
+  "hf_revision": "df05720b6c4566dd4017dd84ce23968828929237",
+  "files": {
+    "core.safetensors": "9c5a34b5c8bcf464e919f4ba43a531fd1d7a4b00f374e086972e3ead5663d2a8"
+  },
+  "bank_path": "runs/text-warm-controls-and-sweeps/fixed-sigreg-l0p1-bn-b128-s42/core.safetensors"
+}

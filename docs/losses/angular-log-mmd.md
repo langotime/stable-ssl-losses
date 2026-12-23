@@ -3,6 +3,8 @@
 # `Angular Log-MMD`
 
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px `ImageNette`, `BERT-base`/`BERT-small` text; not yet benchmarked on `Galaxy10`, `10k+` horizons, or ImageNet-1K/billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+>
+> **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate [historical studies](https://github.com/langotime/stable-ssl-losses/tree/776ff80/docs/losses) cover gradient diagnostics and decoding.
 
 | Property | Value |
 | :--- | :--- |
@@ -180,7 +182,7 @@ Estimated Monte Carlo standard errors of the ratios were at most 0.006 (paired d
 
 #### What the historical text ratios measured [Tested]
 
-The warm-start and scratch results in Section 4 come from an earlier two-seed study. Both training and diagnostics used **two anchors**, the first two global crops followed by six local crops, $D=256$, $\kappa=4/3$, $p=0.5$ and $\varepsilon=0.01$. The public [single-seed benchmark](../../benchmarks/experiments/text-angular-mmd-vs-wristband/summary.md) is a different series. Its [preset](../../benchmarks/configs/presets.yaml) creates two global crops but omits `loss_kwargs.n_global`, so the public loss uses **eight anchors**. Its training loop does not record `tan_r`.
+These gradient ratios come from an earlier two-seed study. Both training and diagnostics used **two anchors**, the first two global crops followed by six local crops, $D=256$, $\kappa=4/3$, $p=0.5$ and $\varepsilon=0.01$. The public [single-seed benchmark](../../benchmarks/experiments/text-angular-mmd-vs-wristband/summary.md) is a different series. Its [v2 configuration](../../benchmarks/configs/text_v2.json) explicitly uses eight loss anchors with two global crops. Its training loop does not record `tan_r`.
 
 The original diagnostic detached the raw projector output $z$ of the **last training batch** before the final optimizer update, converted it to float32 and differentiated the two log terms separately **with respect to $z$**. It normalized rows inside the graph, re-normalizing in float64 for the kernel, then removed each radial component along $u=z/\|z\|$. For lengths $l_{vi}=\|z_{vi}\|$ above the floor and inactive clamps, the resulting statistic is
 
@@ -226,7 +228,7 @@ The diagonal contributes $1/B$ and the uniform reference subtracts $1/D$. For th
 > **Lean** · [`StableSSL.Angular.quadratic`](../../lean/StableSSL/Angular.lean) proves the polynomial identity after factoring out $e^{-\kappa}$, for $B\ge2$ and unit rows. It gives no bound on the omitted higher degrees.
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
-- **Dropped the radial Wristband branch completely:** In our five-image truncated reflected-kernel radial+angular re-implementation of Parakhin et al. (`arXiv:2605.08749`) with radial $W_2$ and diagonal KL, **radial gradients took `99.2%–99.9%` of gradient norm** (`total_grad_ratio = 14.5×–69.4×`), collapsing from-scratch text below `random_init` and trailing `Angular Log-MMD` by `3.9–35.7 pp`. Dropping the radial branch eliminated `λ_rad`, `λ_mom`, and radial gradient takeover. *(Note: specific to our re-implementation; does not refute the original paper's own training recipe.)*
+- **Dropped the radial Wristband branch completely:** In our historical five-image truncated reflected-kernel radial+angular re-implementation of Parakhin et al. (`arXiv:2605.08749`) with radial $W_2$ and diagonal KL, **radial gradients took `99.2%–99.9%` of gradient norm** (`total_grad_ratio = 14.5×–69.4×`). The [v2 sweep](../../benchmarks/experiments/text-angular-mmd-vs-wristband/summary.md) compares these implementations at B=128. The difference cannot isolate the role of radial gradients or establish performance for the original paper’s recipe.
 - **Exact `_0F_1` baseline + log-coupling:** Eliminated Monte Carlo baseline calibration, random projection slice counts (`M`), and additive `λ` tuning.
 
 ---
@@ -256,18 +258,18 @@ With `BatchNorm1d` in the projector's hidden layers (stabilizing hidden-layer ce
 
 | Regime | Setup | Observed Result | Comparison |
 | :--- | :--- | :--- | :--- |
-| **Warm-Start Text (`BN`, `B=128`)** | `D=256`, `p=0.5` | **`38.64%`** canonical R@10 (`tan_r = 1.68`) | **`+1.30 pp`** vs `Spherical log-SWD`, `+5.34 pp` vs `VISReg`, `+9.18 pp` vs `SIGReg`; ties `CC-PR BN` on canonical (trails `-2.4 pp` on multi-style). |
-| **Warm-Start Text (`BN`, `B=32`)** | `D=256`, `p=0.5` | **`35.76%`** canonical · `54.33%` multi-style | **`+2.26 pp`** vs `Spherical log-SWD`, `+4.35 pp` vs `VISReg`; ties `CC-PR BN inv_sqrt`. |
-| **From-Scratch Text (`BN`, `B=128`)** | `1.5k` steps | **`14.10%`** canonical R@10 (`tan_r = 1.71`) | **`+7.05 pp`** vs `Spherical log-SWD (p=0.5)`, ties `SIGReg` & `CC-PR BN`. |
+| **Warm text** | BN, B=128 | 70.12% | [Wristband](../../benchmarks/experiments/text-angular-mmd-vs-wristband/summary.md) reached 46.48%. |
+| **Warm text** | BN, B=32 | 60.35% | This also changes the number of examples processed per step. |
+| **Scratch text** | BN, B=128 | 65.72% | Wristband reached 2.15% at 1,500 steps. |
 | **Balanced Images (`ImageNette`, `BN`)** | `ViT-S/8`, `400 ep`, `B=256, n_global=4` (2 seeds) | `87.70%` L2 (`87.44 / 87.95`) · **`86.72%`** raw k-NN · **`88.49%`** z-std k-NN (`3.3%` clip) | Stronger raw k-NN than `CC-PR` (`82.47%`), `Log-Det SNR` (`83.11%`), and `MMSE-LW` (`85.35%`); trails `SIGReg` (`91.02%`) by `-3.32 pp` L2 (`0 / 15` pre-LN spikes). |
-| **Warm-Start / From-Scratch Text (`LN`)** | `B=32–128` | `30.8% / 24.6%` warm · `9.1% / 7.7%` scratch | **`-5.55` to `-11.00 pp`** behind `CC-PR LN`; avoid with `LayerNorm`. |
+| **Warm text** | LN, B=128 / 32 | 59.47% / 48.93% | Both trailed their BN counterparts. |
 
 ---
 
 ## 5. Known Failure Modes & Limitations
 
-1. **Avoid under `LayerNorm`:** Loses `5.5–11.0 pp` vs `CC-PR LN` with compressed projector `RankMe` (`26–84`).
-2. **Weak on from-scratch `BN` small batch (`B = 32`):** Scores `7.03%` canonical R@10 — avoids total collapse unlike `CC-PR BN 1/D` (`3.87%`), yet trails `VISReg` (`-3.74 pp`), `CC-PR BN inv_min` (`-1.82 pp`), and `Spherical log-SWD` (`-1.45 pp`).
+1. **Normalization.** Check hidden-layer normalization in the intended training recipe. The warm LN runs trailed BN at both batch sizes tested.
+2. **Coverage.** The v2 scratch comparison uses 128 objects. The warm batch-size comparison need not carry over to scratch.
 3. **Quadratic batch scaling $O(V B^2 D)$:** Fast for $B \le 256$; for $B \ge 512$, switch to `CC-PR` or sliced `Spherical log-SWD` (or spectral Neumann expansions).
 4. **Untested regimes:** Long-tail images (`Galaxy10`) and `10k+` horizons remain `[Extrapolated]`.
 

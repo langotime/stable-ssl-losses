@@ -70,18 +70,18 @@ See [`transfer_iff` and `transfer`](../lean/StableSSL/Projectors/Transfer.lean) 
 
 **If the covariance loss barely moves**, count distinct objects before widening the output. At `B = 32, D = 256`, the [MMSE rank bound](losses/mmse-lw.md#what-shrinkage-cannot-fix) leaves only the interval [0.879, 1] to three decimals. More views can improve noise estimates while the number of independent centroid directions stays bounded by 31. Try a smaller output or more objects. Compare validation scores across widths, since each width has a different loss floor. For very wide outputs the dense solver also gets expensive. See [CC-PR](losses/cc-pr.md) for a cheaper alternative.
 
-**When widening a directional head**, also check the loss floor. [Tested] In the [CC-PR width sweep](../benchmarks/experiments/text-ccpr-width-batch-scaling/summary.md) on BERT-small trained from scratch for 1,500 steps at $D=1024$, $B=32$ with hidden LayerNorm, the batch-aware floor $1/(B-1)$ gave 93.85% Recall@10 using frozen final encoder `[CLS]` features on `split_a` versus 33.98% for $1/D$. On `split_b` the corresponding numbers were 32.91% and 30.08%. A fixed floor of 0.01 reached 88.57% and 30.47%, so it recovered much of the first-split gap. Gradient clipping rates were 43.3% for $1/(B-1)$, 91.9% for 0.01 and 100% for $1/D$. The comparison does not isolate the role of clipping.
+**When widening a directional head**, also check the loss floor. [Tested] In the [v2 width sweep](../benchmarks/experiments/text-ccpr-width-batch-scaling/summary.md) with hidden LayerNorm at $D=1024$, $B=32$, seed 42, the batch-aware floor $1/(B-1)$ gave 64.16% technical-to-Mantis recall at ten versus 47.46% for $1/D$ and 60.35% for 0.01. The extended grid gave 66.41%, 49.71% and 60.84%. The comparison does not isolate the role of clipping.
 
 In this single-seed [replay](../benchmarks/examples/cpu_analysis.py), each split used 2,000 pairs for ridge fitting, 1,024 for regularization selection, no separate calibration pairs and 1,024 test pairs. Neural training used zero cross-modal pairs. Varying the floor at fixed width cannot establish an optimal width or a universal effect size.
 
 ### Put normalization in the right place
 
-`[Tested]` Pretrained BERT-base, 128 objects, eight views, 256 output coordinates. Values are cross-style text retrieval Recall@10 after fitting a linear map from time series. The neural networks saw zero paired examples.
+[Tested] The [v2 sweep](../benchmarks/experiments/text-paramfree-sweep/summary.md) used pretrained BERT-base, 128 objects, eight views and 256 output coordinates. Values show technical-to-Mantis recall at ten on the original grid for seed 42. Each linear map used 2,000 fit pairs. Neural training used zero paired examples.
 
 | Objective | Hidden BatchNorm | Hidden LayerNorm |
 | --- | ---: | ---: |
-| [MMSE-LW](losses/mmse-lw.md) | 39.27% | 39.36% |
-| [SIGReg](losses/sigreg.md), historical [0, 3] interval and weight 0.5 | 28.89% | 13.28% |
+| [MMSE-LW](losses/mmse-lw.md) | 73.83% | 73.24% |
+| [SIGReg](losses/sigreg.md), historical [0, 3] interval and weight 0.5 | 61.33% | 37.89% |
 
 Compare within rows. MMSE-LW uses all eight views uniformly, while SIGReg uses two global anchors for agreement. The small MMSE-LW difference does not establish a winning norm. The SIGReg result concerns this warm-start recipe.
 
