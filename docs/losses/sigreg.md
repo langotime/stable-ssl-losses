@@ -2,9 +2,9 @@
 
 # `SIGReg` (LeJEPA — Sketched Isotropic Gaussian Regularizer)
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time series, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time series; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
-> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
+> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_sensitivity.csv) before comparing losses.
 
 | Property | Value |
 | :--- | :--- |
@@ -83,7 +83,7 @@ $$(1 - \lambda)\mathcal{L}_{\text{inv}}^{\text{MSE}}(Z) + \lambda B\, C_{\rm mea
 
 **Practical consequences (and contrast with `SWD²` and `Wristband`):**
 - **Matches the observed `B = 32` / small-`λ` collapse:** For zero-mean unaligned views ($\overline{v} \approx \mathcal{L}_{\text{inv}}^{\text{MSE}}$) at $\lambda = 0.02$, the threshold is $B_{\rm crit} \approx 31.7$ on `[-3, 3]` and $\approx 63.4$ on `[0, 3]`. Subset anchoring (`n_global < V`, [`StableSSL.mse_anchor`](../../lean/StableSSL/Common.lean)), nonzero batch mean $\overline{\mu^2} > 0$, and weight decay all raise the left-hand side and widen the attracting basin around $Z = 0$.
-- **Same quadratic flatness on close pairs:** Expanding $\cos(t(x_i - x_j)) \approx 1 - \frac{1}{2}t^2(x_i - x_j)^2$ gives $O(|x_i - x_j|)$ repulsion, matching the minimal-pair dead zone below.
+- **Same quadratic flatness on close pairs:** Expanding $\cos(t(x_i - x_j)) \approx 1 - \frac{1}{2}t^2(x_i - x_j)^2$ gives $O(|x_i - x_j|)$ repulsion, so nearly identical pairs receive vanishing Epps–Pulley separation force at small $\lambda$.
 - **Contrast:** Euclidean [`SWD²`](spherical-log-swd.md#near-zero-escape-vs-sigreg) has a strictly negative $O(1)$ right-hand slope at $a = 0^+$, so $Z = 0$ is **never** a local minimum against MSE for any $\lambda > 0$. By contrast, a pure radial [`Wristband`](angular-log-mmd.md#radial-wristband-jacobian-on-and-off-the-shell) CDF coordinate $t = F_{\chi^2_D}(\|z\|^2)$ has derivative $\propto r^{D-1} e^{-r^2/2}$, going flat far faster than `SIGReg` whenever $\|z\| \ll \sqrt{D}$. See the [near-zero comparison](../glossary.md#near-zero-and-collapse-behavior).
 
 ### Exact Configuration & Porting Matrix (Important for Comparing `λ`)
@@ -95,13 +95,13 @@ Because small differences in quadrature range, slice count, and view anchoring s
 | **This package (`SIGRegLoss`)** | `[-3, 3]` (`33`-knot equiv.) | `1024` | All views (`None`) | Default `lamb=0.02` on `[-3, 3]`. |
 | **Original vision training and new `global-anchors` preset** | `[-3, 3]` (`33`-knot equiv.) | `4096` | `4` | All four global crops, `ViT-S/8`, `λ = 0.02`, `B = 256`. |
 | **Published vision presets and `two-anchors` ablation** | `[-3, 3]` (`33`-knot equiv.) | `4096` | `2` | First two of four global crops. See [training provenance](../../benchmarks/README.md#crop-generation-and-loss-anchors). |
-| **Half-range text recipe (earlier studies and current warm/scratch runs)** | **`[0, 3]` half-range** | `1024` | `2` | **`0.5×` regularizer scale** vs. `[-3, 3]`: reported `λ = 0.50` / `0.25` correspond to `λ = 0.333` / `0.143` on `[-3, 3]`. |
+| **Half-range text recipe (warm & scratch text runs)** | **`[0, 3]` half-range** | `1024` | `2` | **`0.5×` regularizer scale** vs. `[-3, 3]`: reported `λ = 0.50` / `0.25` correspond to `λ = 0.333` / `0.143` on `[-3, 3]`. |
 
 ### Three Critical Implementation & Scaling Pitfalls
 1. **The hidden factor-of-2 quadrature trap (`[-3, 3]` vs. `[0, 3]`):** Integrating symmetrically over `[-3, 3]` (`2*dt` interior weights, `dt` endpoints) is **exactly `2×`** integrating only `[0, 3]` (`dt` interior, `0.5*dt` endpoints). For identical anchors and slices, set $\lambda_{\rm sym}=\lambda_{\rm half}/(2-\lambda_{\rm half})$ to preserve relative weights. The whole loss then scales by $2/(2-\lambda_{\rm half})$, which also scales gradients. See [`StableSSL.SIGReg.weight_conversion`](../../lean/StableSSL/SIGReg.lean) for $0\le\lambda_{\rm half}\le1$.
-2. **Batch-size `B`-scaling shifts optimal `λ` (`16×` batch shift):** Because `SIGReg` multiplies the biased V-statistic $|\hat{\varphi} - \phi|^2$ by `B`, changing `B = 32 → 128 → 512` sweeps effective regularization along a sharp non-monotonic curve:
-   - With 32 objects and LN the scratch text run clipped every step. The historical gradient diagnostics used different settings.
-   - Removing `B`-scaling + debiasing (`Fixed-Scale SIGReg`, `B_ref = 128` + U-stat) stabilized `16×` batch swings (`2.5 pp` spread vs zero-norm collapse) in historical diagnostics; in the current text benchmark, warm `BN` runs (`B=32/128`) reached two-seed extended-grid means of `66.1–67.1%` (`λ = 0.1–0.25`), **but** still required tuning `λ` and trailed warm `MMSE-LW` (`73.8%`).
+2. **Batch-size `B`-scaling shifts optimal `λ`:** Because `SIGReg` multiplies the biased V-statistic $|\hat{\varphi} - \phi|^2$ by `B`, changing batch size shifts the effective regularization scale linearly:
+   - With 32 objects and `LN`, the scratch text run clipped at every step.
+   - Removing `B`-scaling + debiasing (`Fixed-Scale SIGReg`, `B_ref = 128` + U-stat) reached two-seed extended-grid means of `66.1–67.1%` (`λ = 0.1–0.25`) on warm `BN` text (`B = 32/128`), **but** still required tuning `λ` and trailed warm `MMSE-LW` (`73.8%`).
 3. **Active radial pull (`reg_rad_frac`):** `SIGReg` puts `61%–74%` of regularizer gradient into radial length at epoch 1 (`15.3%–23.7%` at epoch 400). This helps from-scratch `BatchNorm` image encoders lock into a clean Gaussian shell, while coinciding with strong conflict under `LayerNorm` and pretrained warm-starts.
 
 ---
@@ -119,10 +119,7 @@ Because small differences in quadrature range, slice count, and view anchoring s
 - **2-crop $C_w$ whitening lifts k-NN to match the linear probe:** `last4` k-NN rises from `88.87%` raw → **`90.82%`** val-selected (`cw_whiten_pca_256`, `+1.95 pp`) → **`91.08%`** hindsight-best (`cw_whiten_full`); `L12` reaches `91.10%`.
 
 ### Normalization in the text sweep
-The [warm normalization comparison](../../benchmarks/experiments/text-paramfree-sweep/summary.md) used BERT-base, 128 objects and the historical half-range rule. Recall fell from 61.33% with BN to 37.89% with LN. Every LN step clipped gradients. The comparison does not isolate the mechanism.
-
-### Small-$\Delta$ Dead Zone on Minimal-Pair Text Twins
-- On **minimal-pair text twins** at `λ = 0.02`, near-identical twins sat in Epps–Pulley's small-$\Delta$ dead zone (`twin_sigreg_grad_share = 0.6%` vs `5.3%` unrelated batchmate); raising `λ` to `0.10` widened separation, though seed-to-seed twin stability remained fragile.
+The [warm normalization comparison](../../benchmarks/experiments/text-paramfree-sweep/summary.md) used BERT-base, 128 objects and the half-range `[0, 3]` rule. Recall fell from 61.33% with BN to 37.89% with LN, and every LN step clipped gradients.
 
 ---
 
@@ -144,7 +141,6 @@ The [warm normalization comparison](../../benchmarks/experiments/text-paramfree-
 1. **Must retune `λ` across batch sizes, domains, and quadrature ranges (`[-3, 3]` vs `[0, 3]`).**
 2. **Gradient clipping.** The half-range text runs with LN clipped at every step in the warm normalization and scratch small-batch comparisons.
 3. **Compact spectrum on imbalanced domains:** Low `PR_c` (`35.6` `ImageNette`, `7.8` `Galaxy10`) aligns strongly with coarse balanced object classes, but trails `Spherical log-SWD` on `Galaxy10` Macro-F1 and k-NN.
-4. **Trails `CC-PR LN` on soft-prefix generative decoding** (`40.81%` vs `44.64%` unseen-style F1; `17.0%` vs `26.7%` CF).
 
 ---
 

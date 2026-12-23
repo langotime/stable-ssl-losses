@@ -25,6 +25,6 @@
 | [`ln-d64-b128-c0p01-s42`](ln-d64-b128-c0p01-s42/run.json) | 67.09 | 69.82 | 0.01 |
 | [`ln-d64-b128-inv-d-s42`](ln-d64-b128-inv-d-s42/run.json) | 64.94 | 67.87 | 0.01 |
 
-The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. Compare runs within this text benchmark; do not compare these scores with earlier studies, which used different data, galleries and scoring.
+The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. Compare runs within this text benchmark.
 
 [Split and replay instructions](../../text/dataset.md) · [All retrieval routes](../../reference/text_runs.csv) · [Validation curves](../../reference/text_sensitivity.csv)

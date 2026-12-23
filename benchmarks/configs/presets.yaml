@@ -180,7 +180,7 @@ text:
   two-anchors: *text_global_anchors  # The text baseline already has two global crops.
 
   warm-bn-ln:
-    description: "Reproduce warm-start BERT-base BN vs LN normalization sensitivity (MMSE-LW invariant vs. historical SIGReg -15.6 pp)."
+    description: "Reproduce warm-start BERT-base BN vs LN normalization sensitivity (MMSE-LW invariant vs. half-range SIGReg -23.4 pp)."
     estimated_compute: "~5-10 min per arm on 1x GPU"
     required_downloads: ["google-bert/bert-base-uncased (tokenizer and warm weights)", "langotime/stable-ssl-losses-text"]
     runs:

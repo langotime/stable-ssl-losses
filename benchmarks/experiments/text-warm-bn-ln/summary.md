@@ -37,6 +37,6 @@
 | [`visreg-l0p85-bn-b128-s42`](visreg-l0p85-bn-b128-s42/run.json) | 62.01 | 66.31 | 0.01 |
 | [`visreg-l0p85-bn-b128-s43`](visreg-l0p85-bn-b128-s43/run.json) | 62.40 | 65.72 | 0.01 |
 
-The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. Compare runs within this text benchmark; do not compare these scores with earlier studies, which used different data, galleries and scoring.
+The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. Compare runs within this text benchmark.
 
 [Split and replay instructions](../../text/dataset.md) · [All retrieval routes](../../reference/text_runs.csv) · [Validation curves](../../reference/text_sensitivity.csv)

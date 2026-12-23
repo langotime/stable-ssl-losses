@@ -119,7 +119,7 @@ class CCPRLoss(nn.Module):
 
     Recommended for:
       - Wide projectors (``D >= 1024``), unknown domains, cheapest deterministic baseline,
-        long-horizon from-scratch ``LayerNorm`` text, and generative soft-prefix decoding.
+        and long-horizon from-scratch ``LayerNorm`` text.
       - Watch-outs: never lower ``p`` below ``0.5`` to calm small-batch noise (raise ``floor``
         instead); avoid ``BatchNorm`` on small scratch batches (``B <= 32``); standardize or
         whiten features for frozen image k-NN readouts.
@@ -411,11 +411,12 @@ class AngularLogMMDLoss(nn.Module):
 
     What we changed & why (hyperparameters removed):
       - Compared to full radial+angular Wristband (Parakhin et al. 2026) and additive
-        Wang & Isola alignment+uniformity: we dropped the radial branch (which caused
-        >99% radial gradient takeover in our 5-image impl., eliminating ``lambda_rad``
-        and ``lambda_mom``), subtracted the exact closed-form ``_0F_1`` uniform
-        expectation (eliminating Monte Carlo calibration & random slicing), and
-        coupled in log space (eliminating additive ``lambda``).
+        Wang & Isola alignment+uniformity: we dropped the radial branch (whose
+        chi^2_D CDF Jacobian plausibly creates an O(sqrt(D)) radial-to-angular
+        imbalance on the shell and vanishes as r^(D-1) near zero, eliminating
+        ``lambda_rad`` and ``lambda_mom``), subtracted the exact closed-form ``_0F_1``
+        uniform expectation (eliminating Monte Carlo calibration & random slicing),
+        and coupled in log space (eliminating additive ``lambda``).
 
     Complexity: ``O(V B^2 D)`` — deterministic and slice-free for moderate ``BatchNorm``
     batches (``B <= 256``). Avoid under ``LayerNorm``.

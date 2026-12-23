@@ -19,7 +19,7 @@ Count linear layers when reporting depth. In `d → H → H → D`, the encoder 
 | Use case | Starting head | Decision |
 | --- | --- | --- |
 | Pretrained text, [MMSE-LW](losses/mmse-lw.md) | `768 → 2048 → 2048 → 256`, LayerNorm + GELU on hidden layers | `[Tested]` Both hidden norms worked well for this loss. LayerNorm avoids mixing examples in the head. |
-| Pretrained text, [SIGReg](losses/sigreg.md) | Same widths, BatchNorm1d + GELU | `[Tested]` Keep the historical loss scaling fixed when reproducing the normalization comparison below. |
+| Pretrained text, [SIGReg](losses/sigreg.md) | Same widths, BatchNorm1d + GELU | `[Tested]` Keep the half-range `[0, 3]` loss scaling fixed when reproducing the normalization comparison below. |
 | Balanced images, [SIGReg](losses/sigreg.md) or [Shared Gaussianization](losses/shared-gaussianization.md) | `384 → 2048 → 2048 → 256`, BatchNorm1d + ReLU | `[Tested]` Matches the ViT-S/8 reference at 256 images and four crops per image. |
 | Time series with next-latent prediction | [LeNEPA](https://arxiv.org/pdf/2607.00958#page=4) uses BatchNorm, ReLU and a 64-dimensional output | `[Paper result]` This is a temporal prediction recipe. Check whether the views preserve timing and amplitude before borrowing an image recipe. |
 
@@ -81,7 +81,7 @@ In this single-seed [replay](../benchmarks/examples/cpu_analysis.py), each split
 | Objective | Hidden BatchNorm | Hidden LayerNorm |
 | --- | ---: | ---: |
 | [MMSE-LW](losses/mmse-lw.md) | 73.83% | 73.24% |
-| [SIGReg](losses/sigreg.md), historical [0, 3] interval and weight 0.5 | 61.33% | 37.89% |
+| [SIGReg](losses/sigreg.md), half-range `[0, 3]` interval and weight 0.5 | 61.33% | 37.89% |
 
 Compare within rows. MMSE-LW uses all eight views uniformly, while SIGReg uses two global anchors for agreement. The small MMSE-LW difference does not establish a winning norm. The SIGReg result concerns this warm-start recipe.
 

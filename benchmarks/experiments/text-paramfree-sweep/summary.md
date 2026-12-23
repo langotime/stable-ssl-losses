@@ -19,6 +19,6 @@
 | [`warm-sigreg-hist-bn-b128-s42`](warm-sigreg-hist-bn-b128-s42/run.json) | 61.33 | 61.62 | 0.01 |
 | [`warm-sigreg-hist-ln-b128-s42`](warm-sigreg-hist-ln-b128-s42/run.json) | 37.89 | 37.89 | 0.1 |
 
-The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. Compare runs within this text benchmark; do not compare these scores with earlier studies, which used different data, galleries and scoring.
+The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. Compare runs within this text benchmark.
 
 [Split and replay instructions](../../text/dataset.md) · [All retrieval routes](../../reference/text_runs.csv) · [Validation curves](../../reference/text_sensitivity.csv)

@@ -28,6 +28,6 @@
 | [`warm-b128-infonce-bn-s42`](warm-b128-infonce-bn-s42/run.json) | 62.11 | 67.38 | 0.01 |
 | [`warm-b128-infonce-ln-s42`](warm-b128-infonce-ln-s42/run.json) | 63.09 | 62.30 | 0.01 |
 
-The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. Compare runs within this text benchmark; do not compare these scores with earlier studies, which used different data, galleries and scoring.
+The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. Compare runs within this text benchmark.
 
 [Split and replay instructions](../../text/dataset.md) · [All retrieval routes](../../reference/text_runs.csv) · [Validation curves](../../reference/text_sensitivity.csv)

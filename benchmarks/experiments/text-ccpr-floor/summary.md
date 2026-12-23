@@ -15,6 +15,6 @@
 | [`warm-ln-b32-inv-min-bd-s42`](warm-ln-b32-inv-min-bd-s42/run.json) | 67.19 | 67.19 | 0.1 |
 | [`warm-ln-b32-inv-sqrt-bd-s42`](warm-ln-b32-inv-sqrt-bd-s42/run.json) | 60.35 | 60.35 | 1 |
 
-The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. Compare runs within this text benchmark; do not compare these scores with earlier studies, which used different data, galleries and scoring.
+The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. Compare runs within this text benchmark.
 
 [Split and replay instructions](../../text/dataset.md) · [All retrieval routes](../../reference/text_runs.csv) · [Validation curves](../../reference/text_sensitivity.csv)

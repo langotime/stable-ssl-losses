@@ -45,6 +45,6 @@
 | [`seen-axes-samebatch-25pct-sph-log-swd-s42`](seen-axes-samebatch-25pct-sph-log-swd-s42/run.json) | 35.74 | 39.55 | 1e-06 |
 | [`seen-axes-samebatch-25pct-sph-log-swd-s43`](seen-axes-samebatch-25pct-sph-log-swd-s43/run.json) | 48.24 | 52.44 | 0.001 |
 
-The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. Compare runs within this text benchmark; do not compare these scores with earlier studies, which used different data, galleries and scoring.
+The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. Compare runs within this text benchmark.
 
 [Split and replay instructions](../../text/dataset.md) · [All retrieval routes](../../reference/text_runs.csv) · [Validation curves](../../reference/text_sensitivity.csv)

@@ -4,7 +4,7 @@
 
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time series; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
-> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
+> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_sensitivity.csv) before comparing losses.
 
 | Property | Value |
 | :--- | :--- |
@@ -216,7 +216,7 @@ For warm LN, 99.41% of technical descriptions retrieved the matching plain descr
 3. **Late `alpha_lw` saturation on images:** Shrinkage climbs to `~0.999` by epoch 400 on `ImageNette`, turning $\widetilde{\Sigma}_W$ nearly isotropic.
 4. **Lexical overlap.** Even an untrained small encoder averaged 85.50% for technical-to-plain retrieval over two seeds. Include a lexical control.
 5. **Time-series negative slices:** Strong in-range sine-frequency regression does not generalize to all regression/noise tasks — `MMSE-LW` trailed `InfoNCE` on raw trend slope (`0.6245 / 0.6367` vs. `0.5815 / 0.5930`), rose to `73.70 / 87.69 Hz` on `>170 Hz` frequency extrapolation (worse than `catch22` by `+7.06 / +21.05 Hz`), and scored `54.51 / 60.39%` on 0 dB Gaussian-noise sine detection (below `random_init` `61.57 / 63.14%`).
-6. **Untested regimes:** Long-horizon (`10k+`) text, soft-prefix generative decoding, wide $D \ge 1024$, and `BN` / `B ≤ 32` / `D > 64` time series remain `[Extrapolated]`.
+6. **Untested regimes:** Long-horizon (`10k+`) text, wide $D \ge 1024$, and `BN` / `B ≤ 32` / `D > 64` time series remain `[Extrapolated]`.
 
 ---
 

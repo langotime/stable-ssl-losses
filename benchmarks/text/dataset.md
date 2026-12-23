@@ -37,13 +37,13 @@ Pinned manifest SHA-256 is `dedd873ca06b3005c91b58fed6f9fc8703d29179f92d0d04cd12
 
 [Tested] Of the 1,536 test descriptions per scope, 110 familiar and 114 novel received extra phrasing cues. About 99.0% of familiar and 99.2% of novel test descriptions share at least one eight-word span with the combined SSL and fit texts. This is a test of combinations in a shared synthetic vocabulary. It does not measure transfer to a new language domain. Maximum correlation of a test signal with its closest fit neighbor was 0.989. Similar signals are possible despite exact deduplication.
 
-[Tested] The frozen files were rechecked after all replacements, including 19,791 descriptions of reversals. In test, 536 familiar and 576 novel descriptions (out of 1,536 each) have a one-word neighbor from a different class in SSL or fit. These can be meaningful minimal contrasts. Neither scope has a one-word neighbor in its own class. The 64,085 distinct normalized historical strings checked had zero exact matches. This last check does not exclude shared phrases with historical data.
+[Tested] The frozen files were rechecked after all replacements, including 19,791 descriptions of reversals. In test, 536 familiar and 576 novel descriptions (out of 1,536 each) have a one-word neighbor from a different class in SSL or fit. These can be meaningful minimal contrasts. Neither scope has a one-word neighbor in its own class.
 
 ## Reporting
 
 Use the full 1,024-row gallery within one split. Apply scope masks to query scores only. Every class has one candidate, so equal class weighting agrees with row weighting. Chance is 1/1,024 at rank one and 10/1,024 at rank ten. Report familiar, novel and pooled results. For uncertainty, resample matched blocks together across methods and report seed variation. Report zero paired neural examples, 2,000 fit pairs per map, 1,024 validation rows, zero calibration pairs unless separately used, and 1,024 final rows. Alternate styles and anchors reuse the same signal IDs.
 
-Only new training from the declared initialization on this SSL split supports these exposure claims. Historical mixtures, counterfactual corpora and extra data require their own overlap checks. Do not treat differences from earlier studies' scores as an estimate of leakage.
+Only new training from the declared initialization on this SSL split supports these exposure claims. External mixtures, counterfactual corpora and extra data require their own overlap checks.
 
 ## Run a new benchmark
 
@@ -70,7 +70,7 @@ With one target per row, if b candidates are strictly better and t tie with the 
 
 ## Rebuilding the text matrix
 
-The [resolved matrix](../configs/text.json) maps the 175 active text configurations to fresh training. The 16 superseded scratch runs stay retired. These are reconstructions on a different distribution. Each encoder starts from random initialization or the pinned Google BERT weights. No historical SSL weights are used. Replaying these results does not identify the effect of historical contamination.
+The [resolved matrix](../configs/text.json) maps the 175 active text configurations to fresh training. Each encoder starts from random initialization or the pinned Google BERT weights.
 
 Run a subset with a separate output directory per worker, the exact revision used to build the worker and a local snapshot of Google BERT. A restart must reuse the same inputs and paths.
 
@@ -102,9 +102,9 @@ python -c 'import os,pathlib; from benchmarks.text.dataset import digest; assert
 
 For step zero run with a fresh output directory and `--control initial` or `--control random`. The matched control uses the same architecture and seed. The random control bypasses pretrained weights.
 
-- The 58 pre-release warm starts reconstruct 1,000 updates, 100 warmup steps, AdamW with backbone and auxiliary learning rates 0.00003 and 0.0003 and weight decay 0.05. The masked-language control samples a single uncropped text and applies 15% BERT masking. The historical eight-view setting applied to SSL only. The tied prediction head is part of private recovery state and excluded from exported encoders.
-- The 36 long scratch runs use 20,000 steps, 1,000 warmup steps, two full captions, 10% masking, learning rate 0.0003 and weight decay 0.05. Both pre-release series use the original zero-based cosine schedule, which approaches zero at the last update. Later public runs use the 5% cosine floor. Preserve the distinction between two global crops and the anchor count used inside each loss, including two anchors for half-range SIGReg.
-- The two historical Euclidean regularizers reuse the unbiased, nonnegative half-range Epps–Pulley statistic per view on raw projections. The fixed-scale variant uses the mean statistic times 128 with squared invariance error. The logarithmic variant uses the mean of log-regularized statistics with the spherical coherence term. They are benchmark controls.
+- The 58 warm-start runs use 1,000 updates, 100 warmup steps, AdamW with backbone and auxiliary learning rates 0.00003 and 0.0003 and weight decay 0.05. The masked-language control samples a single uncropped text and applies 15% BERT masking (eight-view cropping applies to SSL only). The tied prediction head is part of private recovery state and excluded from exported encoders.
+- The 36 long scratch runs use 20,000 steps, 1,000 warmup steps, two full captions, 10% masking, learning rate 0.0003 and weight decay 0.05. Both series use a zero-based cosine schedule, which approaches zero at the last update; later presets use a 5% cosine floor. Preserve the distinction between two global crops and the anchor count used inside each loss, including two anchors for half-range SIGReg.
+- The two Euclidean Epps–Pulley controls reuse the unbiased, nonnegative half-range statistic per view on raw projections. The fixed-scale variant uses the mean statistic times 128 with squared invariance error. The logarithmic variant uses the mean of log-regularized statistics with the spherical coherence term. They are benchmark controls.
 - Each two-step twin window draws the same primary rows and secondary pairs across placement variants. Each batch receives 32 or 64 secondary rows. Within-batch placement takes half the pairs at each step. Adjacent placement takes one member of every pair at each step. Caption choices and masks follow the member across placements. Dropout can differ. Singletons and generic examples come from separate pools. The supplemental pools have two styles versus six in the base corpus, and the distributions of classes and backgrounds vary across pools. Restrict comparisons accordingly.
 - The sampler and learning rate are deterministic functions of config and step. The worker writes atomic private recovery files and separate sanitized snapshots. Use one writer per output. Resume only trusted local training state. Each final bank stores float32 values from mixed-precision inference for three separate views per split, including blocks 4, 8, 12 and the projection when present. Labels, anchors and held-out texts never enter the optimizer.
 

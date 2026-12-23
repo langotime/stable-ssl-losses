@@ -2,9 +2,9 @@
 
 # `InfoNCE` / `SimCLR` (Multi-View NT-Xent Contrastive Baseline)
 
-> **Evidence scope:** Included as a faithful contrastive reference baseline. Directly benchmarked here on `ImageNette` (`ViT-S/8`, `400 ep`, `BN, B=256`, `τ = 0.1`, 2 seeds), on our public Text suite (`warm` & `from-scratch`, `BN` & `LN`, `B=128/32`), and on 1D time series (`ViT-XS`, `LN, B=256, V=3, D=64, τ=0.1`, 5k steps, 2 seeds). Section 3 links the earlier external comparison.
+> **Evidence scope:** Included as a faithful contrastive reference baseline. Directly benchmarked here on `ImageNette` (`ViT-S/8`, `400 ep`, `BN, B=256`, `τ = 0.1`, 2 seeds), on our public Text suite (`warm` & `from-scratch`, `BN` & `LN`, `B=128/32`), and on 1D time series (`ViT-XS`, `LN, B=256, V=3, D=64, τ=0.1`, 5k steps, 2 seeds).
 >
-> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
+> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_sensitivity.csv) before comparing losses.
 
 | Property | Value |
 | :--- | :--- |
@@ -121,19 +121,13 @@ This published limit concerns an expected loss. The finite-batch proofs above al
 
 ---
 
-## 3. Empirical Reference Points (Direct Vision/Text Benchmarks & External `bge-large`)
-
-### Direct Matched Runs (`ImageNette` & Text Embedding Bank)
+## 3. Empirical Reference Points
 
 | Regime | Setup | Observed Result | Comparison |
 | :--- | :--- | :--- | :--- |
 | **Balanced Images (`ImageNette`, `BN`)** | `ViT-S/8`, `400 ep`, `B=256, V=4, τ=0.1` (2 seeds) | **`88.17%`** L2 (`87.54 / 88.79`) · `85.26%` raw k-NN · `88.17%` $C_w$ k-NN · `0` spikes | Trails non-contrastive leaders (`SIGReg 91.02%`, `Shared Gauss 90.75%`) by `~2.6–2.9 pp` — consistent with false-negative collisions on 10 classes; high gradient clip (`50.9–63.0%`). |
 | **Text** | Warm B=128 / scratch LN B=32 | Warm 62.11% BN / 63.09% LN, scratch 27.15% | [Scratch BN](../../benchmarks/reference/text_runs.csv) reached 65.23% at B=128 with a different training budget. |
 | **Time Series (`LN`, mixed)** | `ViT-XS`, `D=64, B=256, V=3, τ=0.1`, 5k steps, seeds `42/43` | UCR **`91.20 / 90.75%`** (real `90.85 / 88.78%`) · Mean-pooled spikes **`67.70 / 68.17`** (dev-selected `66.88 / 76.66`) · Slope `0.5815 / 0.5930` · Freq MAE `8.50 / 8.36 Hz` | Top UCR group, strongest under default mean pooling on rare spikes (dev-selected `MMSE-LW` reaches `78.31 / 75.21`, AP `0.652 / 0.631` vs `0.468 / 0.648`), and lower slope MAE than `MMSE-LW` (`0.6245 / 0.6367`); trails `MMSE-LW`/`Log-Det SNR` on in-range frequency regression; `97.8%` 6-arm clip. |
-
-### External Pretrained Contrastive `bge-large` vs. Non-Contrastive JEPA
-
-The earlier external comparison used a different gallery and protocol. The external model has no matched result on our synthetic text benchmark.
 
 ---
 

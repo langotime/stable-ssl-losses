@@ -2,9 +2,9 @@
 
 # `Spherical log-SWD`
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time series, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time series; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
-> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
+> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_sensitivity.csv) before comparing losses.
 
 > **[Tested] Synthetic text benchmark results.** For short scratch BatchNorm runs, compare `p = 0.25` and `0.50` on validation. The size of the difference depends on the ridge penalty grid. Include an untrained encoder and TF-IDF under the same grid. Spherical log-SWD led spherical log-SIGReg in all nine long scratch recipes. On the base corpus its gain over training-free controls remained unclear on the wider grid. [Results, uncertainty and coverage](../../benchmarks/text/results.md)
 
@@ -90,10 +90,10 @@ On the [base corpus](../../benchmarks/experiments/text-scratch-20k-ln/summary.md
 ### Projector Norm Drift & Effective Step-Size Scaling
 Even with zero radial regularizer gradient, $\frac{\partial \hat{z}}{\partial z} = \frac{I - \hat{z}\hat{z}^\top}{\|z\|}$ means angular step size under plain SGD scales as $\approx \eta / \|z\|^2$. On `ImageNette`, `Spherical log-SWD` drifted to projector norm **`30.31`** (`35.84` on `Galaxy10`) vs `5.51` for `CC-PR (f=0.01)` — a **`5.5×`** norm ratio (**`~30×`** idealized SGD angular step-size difference at identical nominal LR).
 
-### Archived gradient and schedule diagnostics
-- In a separate historical study under `LayerNorm` on warm-start text, `Spherical log-SWD` transmitted high raw Layer-12 reg/inv gradient ratios (**`4.8–9.1×`**) through the projector Jacobian. That study found worse retrieval when relaxing the clipping limit. The current text comparisons did not vary this limit.
-- Increasing random slices $M: 1024 \to 4096$ cut Monte Carlo gradient noise-to-signal ratio from `1.10–1.29` down to `0.28–0.32`.
-- In closed-loop vs. open-loop weight-controller ablations, replaying another seed's recorded decaying weight trajectory **open-loop** captured **`93–95%`** of the controller's gain (`+0.18 pp` from live per-batch feedback), indicating that a decaying schedule matters far more than online gradient-ratio feedback.
+### Backbone Layer-12 gradient diagnostics (synthetic text benchmark)
+`[Tested]` In our [two-seed `BERT-base` diagnostic](../../benchmarks/reference/text_diagnostics.csv) ([script](../../benchmarks/examples/text_diagnostics.py); seeds `42/43`, `B = 128`, `V = 8`, `n_global = 2`, step 500, 8-batch mean; validation `R@10` selects Ridge `α` on the same split and test was not scored):
+- **Higher Layer-12 reg/inv ratio (`~2.75×`) and sign flip under `LayerNorm`:** At nearly identical projector `tan_r` (`3.21–3.22` `BN` vs. `3.05–3.08` `LN`), `L12_rho` jumped from **`1.67–1.68`** (`BN`) to **`4.51–4.70`** (`LN`) — consistent with stronger regularizer transmission through the `LN` projector Jacobian — flipping Layer-12 invariance descent $S_{\text{inv}}$ from **`+0.51 / +0.59`** (`BN`, `14–15%` clip, `65.4–67.6%` ext val `R@10`) to **`-0.74 / -0.46`** (`LN`, `95–98%` clip, `48.2–51.3%` ext val `R@10`).
+- **Debiased variance NSR (`R = 64` redraws on one frozen step-500 batch, pooled across `BN` and `LN`):** Raising random slices $M: 256 \to 1024 \to 4096$ cut projector regularizer-gradient variance NSR cleanly as $1/M$: **`5.5–6.5 → 1.37–1.63 → 0.34–0.41`**.
 
 ---
 

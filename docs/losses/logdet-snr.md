@@ -4,7 +4,7 @@
 
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time series; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
-> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
+> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_sensitivity.csv) before comparing losses.
 
 | Property | Value |
 | :--- | :--- |
@@ -113,7 +113,7 @@ Because unbounded log-det SNR rewards strong directions logarithmically without 
 3. **Heaviest pre-LN patch spikes on balanced images:** Up to `206 / 3,925` images `>3×` and `19` `>5×` (max `6.45×`) on `ImageNette` `L12` (note: `0 / 1,774` on `Galaxy10`).
 4. **OOD projector directional concentration:** On real-only 1D time-series pretraining evaluated on an OOD 256-sine slice, projector variance concentrated almost entirely in one direction (`~99.5%` top-eigenvalue share, `Proj RankMe ≈ 3.5`) while backbone `RankMe` stayed `≈ 50` and 1-NN stayed `91–93%` (real-input geometry was not measured separately) — see [Silent Failure #7](../../README.md#5-silent-failures-that-can-invalidate-an-experiment-and-how-to-catch-them).
 5. **`O(D³)` Cholesky scaling:** Fast at $D \le 512$ (`4.4–4.7 ms/step` on Text at $D=256$), prohibitive at $D \ge 1024$.
-6. **Untested regimes:** Long-horizon (`10k+`) text, soft-prefix decoding, and wide $D \ge 1024$ remain `[Extrapolated]`.
+6. **Untested regimes:** Long-horizon (`10k+`) text, wide $D \ge 1024$, and `BN` / `B ≤ 32` / `D > 64` time series remain `[Extrapolated]`.
 
 ---
 

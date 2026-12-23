@@ -4,7 +4,7 @@
 
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px `ImageNette`, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time series; not yet benchmarked on `Galaxy10`, `10k+` horizons, or ImageNet-1K/billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
-> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
+> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_sensitivity.csv) before comparing losses.
 
 | Property | Value |
 | :--- | :--- |
@@ -20,7 +20,7 @@
 
 - **Best for:** Moderate **`BatchNorm`** batches ($B \le 256$) where you want **deterministic, slice-free higher-order angular uniformity** with zero random projections and zero Monte Carlo gradient noise (strong on warm-start `BN` text at `B = 32–128`).
 - **Avoid when:**
-  - **`LayerNorm` projectors** — in warm-start text, drops `9.4 pp` at `B=128` and `20.6 pp` at `B=32` behind [`CC-PR`](cc-pr.md) (`exact_b1`), and compresses projector rank (`RankMe 26–84` vs `157–182` in earlier diagnostics).
+  - **`LayerNorm` projectors** — in warm-start text, drops `9.4 pp` at `B=128` and `20.6 pp` at `B=32` behind [`CC-PR`](cc-pr.md) (`exact_b1`), and compresses projector rank (`projection_rank = 38.6` at `B=128` and `22.9` at `B=32` vs. `216.8` and `128.4` for `CC-PR exact_b1`).
   - **Large batches ($B \ge 512$)** — quadratic $O(V B^2 D)$ pairwise cost grows fast (switch to `CC-PR` or sliced [`Spherical log-SWD`](spherical-log-swd.md)).
   - **Long-tail images or long-horizon (`10k+`) runs** — `[Extrapolated]` (`Galaxy10` and `10k+` horizons not yet benchmarked).
 
@@ -180,27 +180,9 @@ Run `python -m benchmarks.examples.angular_balance` from the repository root ([C
 
 Estimated Monte Carlo standard errors of the ratios were at most 0.006 (paired delta method over batches). The candidate can be close to one under independence and still overshoot by a factor of two with correlated views. Whether a different shift helps stability or downstream accuracy requires training experiments.
 
-#### What the historical text ratios measured [Tested]
-
-These gradient ratios come from an earlier two-seed study. Both training and diagnostics used **two anchors**, the first two global crops followed by six local crops, $D=256$, $\kappa=4/3$, $p=0.5$ and $\varepsilon=0.01$. The public [single-seed benchmark](../../benchmarks/experiments/text-angular-mmd-vs-wristband/summary.md) is a different series. Its [published configuration](../../benchmarks/configs/text.json) explicitly uses eight loss anchors with two global crops. Its training loop does not record `tan_r`.
-
-The original diagnostic detached the raw projector output $z$ of the **last training batch** before the final optimizer update, converted it to float32 and differentiated the two log terms separately **with respect to $z$**. It normalized rows inside the graph, re-normalizing in float64 for the kernel, then removed each radial component along $u=z/\|z\|$. For lengths $l_{vi}=\|z_{vi}\|$ above the floor and inactive clamps, the resulting statistic is
-
-$$T=\frac{\sqrt{\sum_{v,i}\|g_{R,vi}\|^2/l_{vi}^2}}
-{\max\!\left(10^{-12},\sqrt{\sum_{v,i}\|g_{I,vi}\|^2/l_{vi}^2}\right)}.$$
-
-Here $g_R,g_I$ are the unit-sphere gradients above, including $p/V$, each view's $R_v+\varepsilon$ and the shared $I$. The reduction uses one norm across views, objects and coordinates per term. The code rounded each ratio to six decimals, read the final history entry per seed and averaged those ratios. Earlier steps, milestones and evaluation splits have no weight in that mean.
-
-| BatchNorm text, $B=128$ | Last step | Seed 42 | Seed 43 | Mean |
-| --- | ---: | ---: | ---: | ---: |
-| Warm start | 1,000 | 1.668694 | 1.695251 | 1.681973 |
-| Scratch | 1,500 | 1.690602 | 1.730092 | 1.710347 |
-
-The source and archived per-seed telemetry establish the reduction. The original last-batch tensors are unavailable here. The [CPU implementation](../../benchmarks/examples/angular_balance.py) reproduced the original diagnostic to all six reported decimals on 100 synthetic inputs.
-
 #### Paired anchor check [Tested]
 
-The same script draws 64 independent Gaussian batches per setting and reuses the draws for $G=2$ and $G=V$. Each raw row is $\sqrt{\gamma}\,h_i+\sqrt{1-\gamma}\,e_{vi}$ with independent standard Gaussian vectors. The shared part sets correlation **before** normalization. At $\gamma=0$, row lengths are independent of directions, so their common inverse-square moment cancels in the population RMS ratio for $D>2$. At $\gamma=0.5$ the realized pair cosines vary. The fixed-cosine identity is only a model for these batches.
+The [CPU script](../../benchmarks/examples/angular_balance.py) draws 64 independent Gaussian batches per setting and reuses the draws for $G=2$ and $G=V$. Each raw row is $\sqrt{\gamma}\,h_i+\sqrt{1-\gamma}\,e_{vi}$ with independent standard Gaussian vectors. The shared part sets correlation **before** normalization. At $\gamma=0$, row lengths are independent of directions, so their common inverse-square moment cancels in the population RMS ratio for $D>2$. At $\gamma=0.5$ the realized pair cosines vary. The fixed-cosine identity is only a model for these batches.
 
 Entries show **mean batch $T$ / pooled RMS ratio** at the default shift, with actual denominators and row lengths. The last columns compare the iid candidate with the shift found numerically for pooled balance at $\gamma=0.5$.
 
@@ -228,7 +210,7 @@ The diagonal contributes $1/B$ and the uniform reference subtracts $1/D$. For th
 > **Lean** · [`StableSSL.Angular.quadratic`](../../lean/StableSSL/Angular.lean) proves the polynomial identity after factoring out $e^{-\kappa}$, for $B\ge2$ and unit rows. It gives no bound on the omitted higher degrees.
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
-- **Dropped the radial Wristband branch completely:** In our historical five-image truncated reflected-kernel radial+angular re-implementation of Parakhin et al. (`arXiv:2605.08749`) with radial $W_2$ and diagonal KL, **radial gradients took `99.2%–99.9%` of gradient norm** (`total_grad_ratio = 14.5×–69.4×`). The [text sweep](../../benchmarks/experiments/text-angular-mmd-vs-wristband/summary.md) compares these implementations at B=128. The difference cannot isolate the role of radial gradients or establish performance for the original paper’s recipe.
+- **Dropped the radial Wristband branch completely:** The [warm text sweep](../../benchmarks/experiments/text-angular-mmd-vs-wristband/summary.md) and [scratch text sweep](../../benchmarks/experiments/text-scratch-b32-singularity/summary.md) compare `Angular Log-MMD` against our five-image truncated reflected-kernel radial+angular Wristband reference at `B=128` (`70.12%` vs. `46.48%` warm `BN`; `65.72%` vs. `2.15%` scratch `BN`). The difference cannot isolate the role of radial gradients or establish performance for the original paper's recipe.
 - **Exact `_0F_1` baseline + log-coupling:** Eliminated Monte Carlo baseline calibration, random projection slice counts (`M`), and additive `λ` tuning.
 
 ---
@@ -241,16 +223,16 @@ For the radial probability integral transform $t = F_{\chi^2_D}(\|z\|^2) \in [0,
 $$\frac{\mathrm{d}t}{\mathrm{d}r} = 2 r\, f_{\chi^2_D}(r^2) = \frac{2}{2^{D/2}\Gamma(D/2)}\, r^{D-1} e^{-r^2/2}.$$
 
 This single Jacobian creates **opposite pathologies on and off the Gaussian shell** ($D = 256$, shell radius $\sqrt{D} = 16$):
-- **On the shell ($r \approx \sqrt{D}$):** $\mathrm{d}t/\mathrm{d}r \approx 0.56 = O(1)$, whereas the angular projection $u = z/\|z\|$ has tangential Jacobian $O(1/\sqrt{D})$ (`1/16` at $D = 256$). Balancing *expected squared chordal distances* ($\alpha^2 = 1/12$) does not balance Euclidean *gradient norms*, plausibly creating an $O(\sqrt{D})$ radial-to-tangential imbalance (`99.2%–99.9%` radial takeover in our full-Wristband re-implementation).
+- **On the shell ($r \approx \sqrt{D}$):** $\mathrm{d}t/\mathrm{d}r \approx 0.56 = O(1)$, whereas the angular projection $u = z/\|z\|$ has tangential Jacobian $O(1/\sqrt{D})$ (`1/16` at $D = 256$). Balancing *expected squared chordal distances* ($\alpha^2 = 1/12$) does not balance Euclidean *gradient norms*, plausibly creating an $O(\sqrt{D})$ radial-to-tangential imbalance.
 - **Near zero ($r \ll \sqrt{D}$) and in the outer tail ($r \gg \sqrt{D}$):** $\mathrm{d}t/\mathrm{d}r$ vanishes as $r^{D-1}$ — far steeper than [`SIGReg`'s linear $O(r)$ decay](sigreg.md#near-zero-collapse-basin). At $D = 256$, $\mathrm{d}t/\mathrm{d}r \approx 4.8 \times 10^{-36}$ at $r = 8$, $\approx 1.3 \times 10^{-79}$ at $r = 5$ (underflows to exact `0.0` in `fp32`), and $\approx 1.2 \times 10^{-252}$ at $r = 1$. Pure Wristband radial repulsion is therefore dead well before $r = 0$ (including at typical $O(1)$ initialization scales), which is why full Wristband implementations rely on auxiliary radial scale/moment penalties (`radial W_2`, `kl_diag`, or `log r`) that re-introduce extra weights.
-- **What dropping the radial branch changes:** Removing the radial branch in `Angular Log-MMD` eliminates both the off-shell $r^{D-1}$ dead zone and on-shell radial takeover (`reg_rad_frac = 0.000`, `tan_r = 1.27–1.76`) for all rows above the normalization floor $\delta = 10^{-6}$. Strictly inside $\|z\| < \delta$, however, an all-zero view gives raw MMD $e^{-\kappa} - c < 0$ ([`StableSSL.Angular.zero_rows`](../../lean/StableSSL/Angular.lean)), so `clamp_min(0)` silences the regularizer gradient in an open neighborhood of $0$ ([`StableSSL.LogCoupling.clipped`](../../lean/StableSSL/LogCoupling.lean)).
+- **What dropping the radial branch changes:** Removing the radial branch in `Angular Log-MMD` eliminates both the off-shell $r^{D-1}$ dead zone and on-shell radial takeover (`reg_rad_frac = 0.000`) for all rows above the normalization floor $\delta = 10^{-6}$. Strictly inside $\|z\| < \delta$, however, an all-zero view gives raw MMD $e^{-\kappa} - c < 0$ ([`StableSSL.Angular.zero_rows`](../../lean/StableSSL/Angular.lean)), so `clamp_min(0)` silences the regularizer gradient in an open neighborhood of $0$ ([`StableSSL.LogCoupling.clipped`](../../lean/StableSSL/LogCoupling.lean)).
 
 ### Why It Struggles Under `LayerNorm` (Candidate Mechanism)
 Expanding $k_\kappa(u_i, u_j) = \exp(\kappa(\langle u_i, u_j\rangle - 1))$ around $\langle u_i, u_j\rangle = 0$ at $\kappa = 4/3$:
 - The **1st-order mean-centering term** carries weight $\kappa = 1.333$,
 - While the **2nd-order covariance/rank term** carries weight $\kappa^2/2 = 0.889$.
 
-With `BatchNorm1d` in the projector's hidden layers (stabilizing hidden-layer centering across the batch; note the final projector output layer is unnormalized), this softer $\kappa = 4/3$ kernel remains well-conditioned. Under `LayerNorm`, the weaker 2nd-order coefficient relative to `CC-PR`'s pure quadratic `log(M_2 + f)` coincides with `2–6×` lower projector `RankMe` (`26–84` vs `157–182` for `CC-PR LN`).
+With `BatchNorm1d` in the projector's hidden layers (stabilizing hidden-layer centering across the batch; note the final projector output layer is unnormalized), this softer $\kappa = 4/3$ kernel remains well-conditioned. Under `LayerNorm`, the weaker 2nd-order coefficient relative to `CC-PR`'s pure quadratic `log(M_2 + f)` coincides with `5–6×` lower projector `RankMe` (`22.9–38.6` vs. `128.4–216.8` for `CC-PR exact_b1 LN` in [the text run table](../../benchmarks/reference/text_runs.csv)).
 
 ---
 

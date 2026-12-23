@@ -4,7 +4,7 @@
 
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px `ImageNette` & `Galaxy10 DECaLS`, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time series; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
-> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
+> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_sensitivity.csv) before comparing losses.
 
 | Property | Value |
 | :--- | :--- |
@@ -112,7 +112,7 @@ Compute $Q=\frac1B\sum_b\|\bar u_b\|^2$ before drawing radii. The returned `cent
 
 In the [warm sweep](../../benchmarks/experiments/text-paramfree-sweep/summary.md), Shared Gaussianization trailed MMSE-LW under both normalizations (`54.0% BN / 43.4% LN`), and in [warm `LN` text](../../benchmarks/reference/text_runs.csv) the projector decoupled sharply from the backbone (`BB RankMe = 220` vs `Proj RankMe = 11`; see [Silent Failure #7](../../README.md#5-silent-failures-that-can-invalidate-an-experiment-and-how-to-catch-them)). In the [scratch text comparison](../../benchmarks/experiments/text-scratch-b32-singularity/summary.md) (`LN`, `B = 32`), recall stayed near chance (`1.2%`).
 
-- **Historical two-seed diagnostics** *(unpublished artifacts from an earlier study; separate from the current text benchmark)*: on scratch `LN B=32`, projector rank fell from `8.7` (step 100) to `~1.6` (step 500) even as all-view `Q` **rose** (`0.275 → 0.381`) and pooled encoder gradient norm dropped `~350×`. Switching to `8 global` views did not prevent the rank drop (`~1.6`), whereas `2 global` views retained projector rank `15.6`.
+- **Two-seed view-count diagnostic (`scratch LN B = 32`, 1,000 steps):** `[Tested]` In our [synthetic text diagnostics](../../benchmarks/reference/text_diagnostics.csv) ([script](../../benchmarks/examples/text_diagnostics.py); seeds `42/43`; validation `R@10` selects Ridge `α` on the same split, test not scored), with `2 global + 6 local` views (`V = 8`), projector `RankMe` collapsed from `29.6–39.1` (step 50) to **`1.9–2.0`** (step 1,000; `BB RankMe = 3.0–3.5`, `val R@10 = 2.1–2.6%`, `ext 2.7–4.3%`) even as all-view `Q` rose from `0.20–0.24` (step 50) to `0.52–0.62` (step 500; `0.47 / 0.29` at step 1,000, mean pairwise cosine `ρ = 0.39 / 0.19`) and per-row encoder gradient norm dropped `~50–250×` between steps 50 and 1,000. Switching to `8 global` views (`V = 8`, no local crops) did **not** prevent the collapse (`Proj RankMe = 2.1–2.5`, `val R@10 = 1.9–3.2%`, `ext 6.1–15.3%`, seed 43 hitting the `1e-6` floor), whereas `2 global` views (`V = 2`) retained much higher rank (`Proj RankMe = 13.5–14.7`, `BB RankMe = 26.2–27.7`, `val R@10 = 10.5–11.7%`, `ext 28.9–33.3%`, though still well behind `V = 8` `CC-PR exact_b1` at `58.3–58.7%` / `ext 62.6–63.8%`).
 
 **[Extrapolated]** Radial-gradient attenuation near low-rank or short-centroid regimes, local-crop disagreement, or view-specific noise exploitation (as discussed by Zhao et al.) remain candidate mechanisms; neither the population theorem nor these diagnostics establish a single universal cause across modalities.
 
@@ -134,7 +134,7 @@ In the [warm sweep](../../benchmarks/experiments/text-paramfree-sweep/summary.md
 
 1. **Normalization sensitivity.** Switching `BN → LN` dropped `ImageNette` (`B=256`) by **`-19.24 pp` L2 (`90.75% → 71.51%`)**. Warm text recall also fell with LN at B=128.
 2. **Early epochs lag `MMSE-LW`:** At epoch 100 on `ImageNette` (`BN`), trails `MMSE-LW` by `-3.05 pp` (`83.7%` vs `86.8%`) before overtaking by epoch 200–400; similarly ramps slower on `Galaxy10` (`70.5%` vs `75.0%` at ep 50).
-3. **Evidence gaps:** Two-versus-eight view behavior has only been probed in historical scratch diagnostics (not yet replicated on the current text benchmark), and `10k+`-step horizons remain `[Extrapolated]`.
+3. **Evidence gaps:** `10k+`-step text horizons remain `[Extrapolated]`.
 
 ---
 

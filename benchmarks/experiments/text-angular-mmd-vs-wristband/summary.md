@@ -15,6 +15,6 @@
 | [`warm-wristband-bn-b128-s42`](warm-wristband-bn-b128-s42/run.json) | 46.48 | 52.73 | 0.01 |
 | [`warm-wristband-ln-b128-s42`](warm-wristband-ln-b128-s42/run.json) | 45.51 | 49.71 | 0.01 |
 
-The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. Compare runs within this text benchmark; do not compare these scores with earlier studies, which used different data, galleries and scoring.
+The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. Compare runs within this text benchmark.
 
 [Split and replay instructions](../../text/dataset.md) · [All retrieval routes](../../reference/text_runs.csv) · [Validation curves](../../reference/text_sensitivity.csv)
