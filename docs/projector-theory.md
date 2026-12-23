@@ -129,6 +129,45 @@ The first-order drift cancels. The second-order term can break balance even with
 - Smooth activations such as GELU and tanh allow curvature with either sign. Saturation can make numerical rank much smaller than algebraic rank. Inspect singular values and task-relevant directions at actual samples. [Joudaki et al., Theorem 4](https://arxiv.org/pdf/2305.18399) concerns initialization under a mean-field model.
 - [Extrapolated] If a fixed or single linear head fails the semantic contrasts, try a hidden activation. Compare depth at fixed loss width, then vary hidden width, reporting parameter counts. Recheck the frozen encoder and the head. No general ordering of activations follows.
 
+### When must the head respond differently to different inputs?
+
+**[Our formulation]** Imagine sending the same unit gradient back through a scalar output at two points. At $(1,-1)$ we want the input gradient $(1,0)$. At $(-1,1)$ we want $(0,1)$. One affine map has a constant derivative. The two-unit MLP $g(x)=\max(x_1,0)+\max(x_2,0)$ gives exactly these responses, and even a much deeper network cannot do this through a single first hidden unit without a bypass.
+
+**Fix the question.** Work at one parameter snapshot in finite-dimensional real Euclidean spaces. Prescribe output probes $u_i$ and desired gradients $v_i$ at the input of a head $g$ on examples $x_i$. The chain rule gives $v_i=J_g(x_i)^\top u_i$ for actual responses. A probe can be a loss gradient at that snapshot or a vector deliberately reused across inputs. For a rowwise head the loss may still couple examples. For a head mixing rows, use entire batches as inputs and probes. Section 6 handles batch-stat BatchNorm directly.
+
+**Exact affine fit.** Stack probes and targets as columns $U,V$. Every affine head, including a stack of affine layers with frozen whitening, uses a shared backward map $T$. An unrestricted forward map can realize any $T$ by taking its transpose. Let $Q$ project orthogonally onto $\ker U$ in coefficient space. Then
+
+$$
+\exists T,\ TU=V\quad\Longleftrightarrow\quad\ker U\subseteq\ker V,
+\qquad
+\min_T \|V-TU\|_{\rm op}=\|VQ\|_{\rm op}.
+$$
+
+Each dependence among probes must hold among the responses. Every candidate leaves the residual $VQ$ on the kernel. Conversely $V(I-Q)$ factors through $U$ since it kills that kernel. The error is the worst Euclidean error over unit coefficient combinations. Its scale depends on the weighting of the columns. The minimum here has no width or gain constraint. For freely chosen affine factors through width $H$, an exact fit additionally requires and suffices to have $\mathrm{rank}(V)\le H$.
+
+Independent probe columns admit **any** response with an unrestricted linear head. Repeat a probe to isolate input dependence. As a two-column consequence of the general minimum, for identical nonzero probes the kernel is spanned by $(1,-1)/\sqrt{2}$ and the minimum error is $\|v_1-v_2\|/\sqrt{2}$. If both probes are zero then $Q=I$ and the error is $\|V\|_{\rm op}$ for every map. For nearly identical probes an exact fit requires $\|v_1-v_2\|\le\|T\|_{\rm op}\|u_1-u_2\|$. Report conditioning and the numerical rank convention when computing with a pseudoinverse.
+
+**An MLP of sharp width.** Suppose every path passes through a shared first affine layer $Ax+b$ of width $H$ and the rest is differentiable at the sampled activations. Every response lies in the image of $A^\top$ even when the later Jacobians differ. Thus $H\ge\mathrm{rank}(V)$ remains necessary. For $k\ge2$ consider the scalar MLP with identity first layer and sum readout
+
+$$
+g(x)=\sum_{j=1}^k\phi(x_j),\qquad
+x_i=b\mathbf{1}+(a-b)e_i.
+$$
+
+With $\alpha=\phi'(a)$ and $\beta=\phi'(b)$, unit probes give gradients $\beta\mathbf{1}+(\alpha-\beta)e_i$. If $\alpha\ne\beta$ and $\alpha+(k-1)\beta\ne0$, the gradients are independent. Width $k$ is therefore both sufficient and minimal **for this family**. One hidden activation layer suffices, and an all-affine stack fails at any depth. ReLU at $a=1,b=-1$ gives the coordinate vectors. The Lean proof covers specified slopes and explicitly verifies ReLU away from zero. The GELU check at $a=1,b=0$ is numerical. The construction has no normalization.
+
+**Frozen hidden network.** For a known MLP body with Jacobians $J_i$, a common final linear readout $W$ can realize prescribed full derivatives $D_i=WJ_i$ exactly if, for every choice of perturbations $p_i$,
+
+$$
+\sum_i J_i p_i=0\quad\Longrightarrow\quad \sum_i D_i p_i=0.
+$$
+
+For a scalar readout this solves the simultaneous equations $J_i^\top w=v_i$ for unit probes. A separate feasible readout for each example may fail this joint test. For vector outputs, specifying all derivatives is stronger than matching a single probe per example.
+
+**Limits.** These statements take the targets as given. They do not identify desirable gradients from data. Replacing the head can change the output probes produced by the loss. Shared encoder parameters can cancel differences between examples. Neither gradient matching nor its failure determines final retrieval quality, the optimizer trajectory or a universal depth.
+
+[Lean gradient and fit proofs](../lean/StableSSL/Projectors/Pullback.lean) · `through_head`, `affine`, `realize`, `fit_iff`, `min_error`, `width_iff`, `gain_bound`, `first_width`. [MLP proofs](../lean/StableSSL/Projectors/MLP.lean) · `mlp_gradient`, `independent`, `mlp_width`, `no_constant`, `relu_gradient`, `readout_iff`. [CPU checks](../tests/test_projector_pullback.py)
+
 ### What the Hessian can tell us
 
 For a smooth loss $L$ and a twice differentiable head along a line, set $h(t)=g(x+tu)$, $v=h'(0)=Ju$, $a=h''(0)$, $r=\nabla L(h(0))$ and $H=\nabla^2 L(h(0))$. The directional second derivative is
@@ -178,6 +217,32 @@ For learned elementwise scale and bias, $a=\gamma\odot(y/r)+\beta$, backpropagat
 **Use it.** [Extrapolated] Compare hidden normalization before the activation with a linear final layer first. If amplitude is valuable, test an unnormalized path. If batch composition changes, measure the same example with different neighbors and again with frozen statistics. Log pre-normalization scales, the fraction under the L2 floor, affine scales and centered ranks at each layer. For the loss-specific choice see Section 7.
 
 [Lean proof](../lean/StableSSL/Projectors/Normalization.lean) · `removeMean_slope`, `block_slope`, `affine_slope`, `removeMean_add_const`, `blockJ_zero`, `singleton_ln`, `centered_slope`, `centered_radial`, `bn_cross_slope`, `tangent`, `radial_block`, `radial_nonzero`, `shift_killed`, `coupled_bn`, `row_local`, `final_ln_rank`. [L2 proof](../lean/StableSSL/Gradients.lean) · `normalize_slope`, `short_slope`, `radial`, `clamp_kink`. [CPU checks](../tests/test_projector_normalization.py) cover Jacobians, running statistics, floor boundaries and placement.
+
+### How LN and BN constrain the gradients of an MLP
+
+**[Our formulation]** For one centered block of size $n$, use $q=1/n$, $\epsilon>0$, $w=\gamma\odot u$ and the same $C,y,r$ as above. For any differentiable input path the slope of the output probed by $u$ is the inner product of its input velocity with
+
+$$
+v=C\left(\frac{w}{r}-\frac{y(y^\top w)}{nr^3}\right).
+$$
+
+This follows by moving the two symmetric factors of the Jacobian across the inner product in reverse order. The input gradient sums to zero over the normalized block. Hold the probe, scale and offset fixed. LN uses a scale per coordinate. BN uses one shared scale per channel across the actual normalization group.
+
+Consider a shared first affine layer of width $H$ immediately followed by normalization, with no bypass. Put one gradient per row in $G$ at the normalization input. For forward weights $A$ of shape $H\times d$, gradients at the encoder output are the rows of $GA$. Later layers, including activations, enter through the upstream probes.
+
+| Operation | Constraint in the backward pass | Implication |
+|---|---|---|
+| LN over $H$ features | Each row of $G$ sums to zero | $\mathrm{rank}(GA)\le H-1$. Responses spanning $r_0$ directions require $H\ge r_0+1$. |
+| BN over $B$ rows with current statistics | Each column of $G$ and of $GA$ sums to zero | $\mathrm{rank}(GA)\le B-1$ within this batch. Increasing $H$ cannot remove this constraint. |
+| BN with fixed statistics | Constant slope per channel | It can be folded into the affine layer. No batch zero-sum constraint follows. |
+
+The BN rank bound concerns one joint backward pass in a single normalization group. The LN bound also applies to rows collected across inputs at fixed weights. Both are necessary bounds. Changing the order of normalization and activation can invalidate the argument.
+
+**Input dependence from LN alone.** Take $x=(1,-1,1,-1)$ and $z=(1,1,-1,-1)$, probe the first output coordinate with unit scale and perturb each input in direction $x$. Both inputs have variance one. The slopes are $\epsilon/(1+\epsilon)^{3/2}$ at $x$ and $1/\sqrt{1+\epsilon}$ at $z$. No affine map can match both. A frozen whitener is affine, even when the current covariance has drifted.
+
+**Dependence on other rows.** In a constant batch with at least two rows, the nonzero cross derivative for $\gamma\ne0$ rules out every rowwise function, including a rowwise MLP of arbitrary width, reproducing that BN channel on all batches. The Lean statement treats one channel. For a multi-feature row function, fix every other channel to zero. This gives a scalar function that would have to reproduce the same channel on every batch, contradicting the theorem. A single batch is insufficient to conclude this. Other layers can also erase the dependence. With fixed statistics the exact affine identity requires positive running variance plus epsilon.
+
+[Lean block proofs](../lean/StableSSL/Projectors/Normalization.lean) · `norm_pullback`, `norm_pullback_sum`, `ln_gradient_rank`, `bn_gradient_rank`, `bn_not_rowwise`, `bn_fixed`. [LN example](../lean/StableSSL/Projectors/Pullback.lean) · `ln_slope`, `ln_gap`, `ln_witness`. [CPU checks](../tests/test_projector_pullback.py) include a linear layer, LN or BN, GELU and a linear readout.
 
 ## 7. What does each loss ask of the projector?
 
