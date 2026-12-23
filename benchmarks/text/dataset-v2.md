@@ -79,7 +79,27 @@ python -m benchmarks.text.refresh --dataset "$DATASET" --revision "$(git rev-par
   --output "$OUT" text-angular-mmd-vs-wristband/warm-ang-mmd-bn-b128-s42
 ```
 
-The base release does not include supplemental pools. For mixtures add `--supplement pools.jsonl --supplement-sha "$SHA256"`. Use the pinned release checksum. For step zero run with a fresh output directory and `--control initial` or `--control random`. The matched control uses the same architecture and seed. The random control bypasses pretrained weights.
+The [supplemental release](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-v2/tree/0a4198315f2f676e98973e3d345c2d6e9c6a687e/supplement) preserves the base files. For the 32 long mixture runs, also download the supplemental training file and verify it independently. Append `--supplement "$POOLS" --supplement-sha "$SHA256"` to the training command for the corresponding matrix entry.
+
+```bash
+POOLS=$(python -c 'from huggingface_hub import hf_hub_download; print(hf_hub_download("langotime/stable-ssl-losses-text-v2", "supplement/pools.jsonl", repo_type="dataset", revision="0a4198315f2f676e98973e3d345c2d6e9c6a687e", token=False))')
+SHA256=911ef8ef585cf08b378637acd832c6b7808d8f2e457d7a888a2da4c28037bf2f
+export POOLS SHA256
+python -c 'import os,pathlib; from benchmarks.text.dataset_v2 import digest; assert digest(pathlib.Path(os.environ["POOLS"])) == os.environ["SHA256"]'
+```
+
+[Tested] All 38,400 extra groups have two distinct retained views with matching blind decodes. Combined with the base, 208,944 normalized strings and BERT input sequences were distinct. Supplemental groups share no active key or signal digest with the base and no coarsened factor combination with validation or test. Every planned group was retained. The [audit](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-v2/blob/0a4198315f2f676e98973e3d345c2d6e9c6a687e/supplement/audit.json) reports decoded attempts by intervention axis. Counts include multiple candidates for some slots. Missing and malformed responses do not enter the denominator.
+
+| Training pool | Groups | Decoded attempts | Kept views | Classes | Clean or light background |
+|---|---:|---:|---:|---:|---:|
+| All-axis twins | 9,600 | 31,657 | 19,200 | 5,842 | 2,636 |
+| Three-axis twins | 9,600 | 30,779 | 19,200 | 5,492 | 2,654 |
+| Single examples | 9,600 | 31,554 | 19,200 | 6,038 | 2,619 |
+| Generic mixture | 9,600 | 33,308 | 19,200 | 5,142 | 5,678 |
+
+[Tested] Of 3,072 test captions, 3,040 share an eight-word span with the supplement and 112 have a one-word neighbor in a different class. Corresponding validation counts are 3,045 and 135. Neither split has a one-word neighbor in the same class. The supplement uses the base screening rules and favors explicit wording. No independent human audit was performed. Cross-pool changes include exposure to the base, class frequencies and style diversity.
+
+For step zero run with a fresh output directory and `--control initial` or `--control random`. The matched control uses the same architecture and seed. The random control bypasses pretrained weights.
 
 - The 58 pre-release warm starts reconstruct 1,000 updates, 100 warmup steps, AdamW with backbone and auxiliary learning rates 0.00003 and 0.0003 and weight decay 0.05. The masked-language control samples a single uncropped text and applies 15% BERT masking. The historical eight-view setting applied to SSL only. The tied prediction head is part of private recovery state and excluded from exported encoders.
 - The 36 long scratch runs use 20,000 steps, 1,000 warmup steps, two full captions, 10% masking, learning rate 0.0003 and weight decay 0.05. Both pre-release series use the original zero-based cosine schedule, which approaches zero at the last update. Later public runs use the 5% cosine floor. Preserve the distinction between two global crops and the anchor count used inside each loss, including two anchors for half-range SIGReg.
