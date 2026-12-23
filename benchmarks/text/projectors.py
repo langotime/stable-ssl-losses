@@ -95,7 +95,16 @@ class CLS(nn.Module):
 
 
 class Study:
-    def __init__(self, root: Path, out: Path, smoke: bool, device: str):
+    def __init__(
+        self,
+        root: Path,
+        out: Path,
+        smoke: bool,
+        device: str,
+        *,
+        identity_file: str = "identity.json",
+        extra_tag: dict | None = None,
+    ):
         self.root, self.out, self.smoke, self.device = root, out, smoke, device
         self.ds = CFG["dataset"]
         self.model_id = CFG["models"]["text_encoder"]
@@ -127,8 +136,9 @@ class Study:
             allocation=hashlib.sha256(self.all_ids.tobytes()).hexdigest(),
             torch=str(torch.__version__),
         )
+        fingerprint.update(extra_tag or {})
         self.tag = fingerprint
-        tag = out / "identity.json"
+        tag = out / identity_file
         if tag.exists() and json.loads(tag.read_text()) != fingerprint:
             raise RuntimeError("Run directory belongs to a different configuration")
         record(tag, fingerprint)
@@ -483,24 +493,38 @@ class Study:
         select.requires_grad_(arm == "learned_G")
         return nn.Sequential(white, select)
 
-    def train(self, arm, seed, pilot=False, interrupt=None):
+    def training_head(self, arm, seed):
+        return self.head(arm, read(self.out / "selector.pt", self.device), seed)
+
+    def training_config(self, head):
+        return TRAIN
+
+    def train(self, arm, seed, pilot=False, interrupt=None, *, stop_at=None):
         root = self.out / ("pilots" if pilot else "runs") / f"{seed}-{arm}"
         summary = root / "run.json"
+        if stop_at is not None and not summary.exists():
+            if pilot or not 0 < stop_at < self.steps:
+                raise ValueError("Expected an intermediate training step")
+            summary = root / "partial.json"
         if summary.exists():
             prior = json.loads(summary.read_text())
-            if prior["tag"] != self.tag:
+            if (prior["tag"], prior["arm"], prior["seed"]) != (self.tag, arm, seed):
                 raise ValueError("Mismatched cached result")
             if pilot:
                 return prior
             last = prior["intermediate_checkpoints"][-1]
-            if digest(root / last["path"]) != last["sha256"]:
+            expected = self.steps if summary.name == "run.json" else stop_at
+            if (
+                last["step"] != expected
+                or digest(root / last["path"]) != last["sha256"]
+            ):
                 raise ValueError("Invalid cached checkpoint")
             return prior
-        f = read(self.out / "selector.pt", self.device)
         model = self.model()
         # Keep the same attention implementation and dropout path during replay.
         model.model.set_attn_implementation("eager")
-        head = self.head(arm, f, seed)
+        head = self.training_head(arm, seed)
+        config = self.training_config(head)
         net = nn.Sequential(model, head)
         criterion = build_loss(TRAIN["loss_name"], **TRAIN["loss_kwargs"])
         optimizer = torch.optim.AdamW(
@@ -541,7 +565,7 @@ class Study:
                     step=step,
                     tag=self.tag,
                     encoder=self.rev,
-                    train=TRAIN,
+                    train=config,
                 ),
             )
             checks.append(
@@ -556,7 +580,10 @@ class Study:
         if not start and not pilot:
             snapshot(0)
         start_time = time.monotonic()
-        for it in range(start, steps):
+        # A phase boundary must never change the denominator of the LR schedule.
+        if stop_at is not None and (stop_at not in milestones or start > stop_at):
+            raise ValueError("Invalid phase boundary")
+        for it in range(start, stop_at or steps):
             net.train()
 
             # Deterministic epoch permutations, including the batch crossing an epoch boundary.
@@ -683,7 +710,10 @@ class Study:
             if not pilot and step in milestones:
                 snapshot(step)
             if not pilot and (
-                step % 50 == 0 or step in (1, 8, 32) or step == interrupt
+                step % 50 == 0
+                or step in (1, 8, 32)
+                or step == interrupt
+                or step == stop_at
             ):
                 save(
                     state,
@@ -711,7 +741,7 @@ class Study:
             arm=arm,
             trace=trace,
             intermediate_checkpoints=checks,
-            resolved_config=TRAIN,
+            resolved_config=config,
             train_code_commit=self.tag["code"],
         )
         if pilot:
@@ -719,7 +749,7 @@ class Study:
             save(root / "features.pt", {"x": x.cpu()})
             result["pilot_risk"] = float(risk(x, derange(len(x), 83)).mean())
         record(summary, result)
-        if state.exists():
+        if stop_at is None and state.exists():
             state.unlink()
         return result
 
