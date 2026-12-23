@@ -104,8 +104,8 @@ def main(argv: list[str] | None = None) -> int:
             )
             ps.add_argument("--save-checkpoint-dir", type=Path, default=None)
         if suite_name == "text":
-            ps.add_argument("--dataset-v2", type=Path, help="Verified local Dataset v2 directory")
-            ps.add_argument("--dataset-v2-test", action="store_true", help="Score the final test gallery")
+            ps.add_argument("--text-dataset", type=Path, help="Verified local synthetic text benchmark directory")
+            ps.add_argument("--text-dataset-test", action="store_true", help="Score the final test gallery")
             ps.add_argument("--corpus-path", type=Path, default=None)
             ps.add_argument("--anchor-npz-path", type=Path, default=None)
             ps.add_argument("--save-checkpoint-dir", type=Path, default=None)
@@ -176,23 +176,23 @@ def main(argv: list[str] | None = None) -> int:
 
             kwargs["offline"]=bool(args.offline)
             legacy = args.corpus_path or args.anchor_npz_path
-            if args.smoke and (legacy or args.dataset_v2 or args.dataset_v2_test):
+            if args.smoke and (legacy or args.text_dataset or args.text_dataset_test):
                 raise ValueError("Smoke mode requires synthetic inputs")
             if legacy:
-                if args.dataset_v2 or args.dataset_v2_test or not args.corpus_path:
+                if args.text_dataset or args.text_dataset_test or not args.corpus_path:
                     raise ValueError(
-                        "Supply a local corpus for custom anchors and keep Dataset v2 separate"
+                        "Supply a local corpus for custom anchors and keep the pinned text dataset separate"
                     )
                 kwargs["corpus_path"] = args.corpus_path
                 if args.anchor_npz_path:
                     kwargs["anchor_npz_path"] = args.anchor_npz_path
             elif not args.smoke:
-                from benchmarks.text.dataset_v2 import fetch_dataset
+                from benchmarks.text.dataset import fetch_dataset
 
-                root = args.dataset_v2 or fetch_dataset(
+                root = args.text_dataset or fetch_dataset(
                     cache_dir=args.cache_dir, offline=args.offline
                 )
-                kwargs.update(dataset_v2=root, dataset_v2_test=args.dataset_v2_test)
+                kwargs.update(text_dataset=root, text_dataset_test=args.text_dataset_test)
             if args.save_checkpoint_dir is not None:
                 kwargs["save_checkpoint_dir"] = (
                     args.save_checkpoint_dir

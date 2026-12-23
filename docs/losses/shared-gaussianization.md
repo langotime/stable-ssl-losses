@@ -2,9 +2,9 @@
 
 # `Shared Gaussianization`
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px `ImageNette` & `Galaxy10 DECaLS`, `BERT-base`/`BERT-small` text; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px `ImageNette` & `Galaxy10 DECaLS`, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time series; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
-> **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
+> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_sensitivity.csv) before comparing losses.
 
 | Property | Value |
 | :--- | :--- |
@@ -18,8 +18,8 @@
 
 ## 1. TL;DR — When to Use (and When to Avoid)
 
-- **Best for:** **Balanced from-scratch image pretraining (`ViT` / CNN, `BatchNorm`, large batch $B \ge 256$)** when you want **`SIGReg`-grade accuracy (`90.75%` L2, `90.88%` SGD, `89.27%` raw `last4` k-NN, `0` pre-LN patch spikes) with zero `λ` tuning** and fast linear-$D$ scaling.
-- **Text.** Check the [normalization sweep](#what-the-text-runs-establish) before using this loss with LayerNorm.
+- **Best for:** **Balanced from-scratch image pretraining (`ViT` / CNN, `BatchNorm`, large batch $B \ge 256$)** when you want **`SIGReg`-grade accuracy (`90.8%` L2, `89.3%` raw k-NN, zero pre-LN patch spikes) with zero `λ` tuning** and fast linear-$D$ scaling.
+- **Avoid when:** Using **`LayerNorm`** on vision or text — drops `19.2 pp` L2 on `ImageNette` (`B=256`), trails `MMSE-LW` by `26.5 pp` at Vision `LN B=32` (seed 42), and fails on scratch text `LN B=32` (see [text diagnostics](#what-the-text-runs-establish)). *(Nuance: it did not collapse on 1D time-series `LN`, though it still trailed `MMSE-LW` on UCR and in-range frequency regression.)*
 
 ---
 
@@ -110,9 +110,11 @@ Compute $Q=\frac1B\sum_b\|\bar u_b\|^2$ before drawing radii. The returned `cent
 
 ### What the text runs establish
 
-In the [warm sweep](../../benchmarks/experiments/text-paramfree-sweep/summary.md), Shared Gaussianization trailed MMSE-LW under both normalizations. The [scratch comparison](../../benchmarks/experiments/text-scratch-b32-singularity/summary.md) used LN and 32 objects. Recall was close to chance (0.98%). This single configuration cannot establish the cause.
+In the [warm sweep](../../benchmarks/experiments/text-paramfree-sweep/summary.md), Shared Gaussianization trailed MMSE-LW under both normalizations (`54.0% BN / 43.4% LN`), and in [warm `LN` text](../../benchmarks/reference/text_runs.csv) the projector decoupled sharply from the backbone (`BB RankMe = 220` vs `Proj RankMe = 11`; see [Silent Failure #7](../../README.md#5-silent-failures-that-can-invalidate-an-experiment-and-how-to-catch-them)). In the [scratch text comparison](../../benchmarks/experiments/text-scratch-b32-singularity/summary.md) (`LN`, `B = 32`), recall stayed near chance (`1.2%`).
 
-**[Extrapolated]** Local crops could disagree with global views, or the model could exploit view-specific noise as discussed by Zhao et al. Neither the population theorem nor retrieval scores identify the cause.
+- **Two-seed view-count diagnostic (`scratch LN B = 32`, 1,000 steps):** `[Tested]` In our [synthetic text diagnostics](../../benchmarks/reference/text_diagnostics.csv) ([script](../../benchmarks/examples/text_diagnostics.py); seeds `42/43`; validation `R@10` selects Ridge `α` on the same split, test not scored), with `2 global + 6 local` views (`V = 8`), projector `RankMe` collapsed from `29.6–39.1` (step 50) to **`1.9–2.0`** (step 1,000; `BB RankMe = 3.0–3.5`, `val R@10 = 2.1–2.6%`, `ext 2.7–4.3%`) even as all-view `Q` rose from `0.20–0.24` (step 50) to `0.52–0.62` (step 500; `0.47 / 0.29` at step 1,000, mean pairwise cosine `ρ = 0.39 / 0.19`) and per-row encoder gradient norm dropped `~50–250×` between steps 50 and 1,000. Switching to `8 global` views (`V = 8`, no local crops) did **not** prevent the collapse (`Proj RankMe = 2.1–2.5`, `val R@10 = 1.9–3.2%`, `ext 6.1–15.3%`, seed 43 hitting the `1e-6` floor), whereas `2 global` views (`V = 2`) retained much higher rank (`Proj RankMe = 13.5–14.7`, `BB RankMe = 26.2–27.7`, `val R@10 = 10.5–11.7%`, `ext 28.9–33.3%`, though still well behind `V = 8` `CC-PR exact_b1` at `58.3–58.7%` / `ext 62.6–63.8%`).
+
+**[Extrapolated]** Radial-gradient attenuation near low-rank or short-centroid regimes, local-crop disagreement, or view-specific noise exploitation (as discussed by Zhao et al.) remain candidate mechanisms; neither the population theorem nor these diagnostics establish a single universal cause across modalities.
 
 ---
 
@@ -122,8 +124,9 @@ In the [warm sweep](../../benchmarks/experiments/text-paramfree-sweep/summary.md
 | :--- | :--- | :--- | :--- |
 | **Balanced Images (`ImageNette`, `BN`)** | `ViT-S/8`, `400 ep`, `BN`, `B=256` | **`90.75%`** L2 · **`90.88%`** SGD · **`89.27%`** raw `last4` k-NN · `91.18%` MLP | Statistically ties `SIGReg (λ=0.02)` (`-0.27 pp`) with **zero `λ`**; ties `VISReg 1:1:1` on `last4` raw k-NN; `0/3,925` spikes; `0.06%` clip. |
 | **Long-Tail Images (`Galaxy10`, `BN`)** | `ViT-S/8`, `400 ep`, `BN`, `B=256` | `79.09%` L2 (`78.35 / 79.82`) · `76.38%` Macro-F1 · `71.57%` raw k-NN (`72.75%` $C_w$) | `0/2` pre-LN spikes, `0.04%` clip, `0/2` drawdowns on 50-ep telemetry; trails `Spherical log-SWD` by `~1.3 pp` L2 / `2.7 pp` Macro-F1. |
-| **Vision `LayerNorm` & Small Batch (`ImageNette`)** | `LN B=256` (`400 ep`) / `LN B=32` (`200 ep`) | **`71.51%`** L2 / `65.75%` k-NN (`B=256`) · **`59.59%`** L2 / `51.46%` k-NN (`B=32`) | **`-19.24 pp` L2 / `-23.52 pp` k-NN drop** vs `BN` at `B=256`; **`-26.52 pp`** behind `MMSE-LW` at `LN B=32`. |
-| **Text** | Warm B=128 / scratch LN B=32 | Warm 54.00% BN / 43.36% LN, scratch 1.17% | Warm MMSE-LW scored 73.83% and 73.24%, respectively. |
+| **Vision `LayerNorm` & Small Batch (`ImageNette`)** | `LN B=256` (`400 ep`) / `LN B=32` (`seed 42, 200 ep, lr=3.5e-4`) | **`71.51%`** L2 / `65.75%` k-NN (`B=256`) · **`59.59%`** L2 / `51.46%` k-NN (`B=32`) | **`-19.24 pp` L2 / `-23.52 pp` k-NN drop** vs `BN` at `B=256`; **`-26.52 pp`** behind `MMSE-LW` at `LN B=32`. |
+| **Text** | Warm B=128 / scratch LN B=32 | Warm 54.00% BN / 43.36% LN (`Proj RankMe 11.26` vs `BB 219.98`), scratch 1.17% | Warm MMSE-LW scored 73.83% and 73.24%, respectively. |
+| **Time Series (`LN`, mixed)** | `ViT-XS`, `D=64, B=256, V=3`, 5k steps, seeds `42/43` | UCR `86.73 / 85.60%` (real `83.74 / 84.70%`) · Freq MAE `9.39 / 9.10 Hz` · Spikes `50.88 / 50.63` | Did **not** collapse on time-series `LN` (`Proj RankMe 44.3/64`, `1.6%` 6-arm clip), but trailed `MMSE-LW` (`91.11 / 90.16%`, `5.81 / 4.63 Hz`) on UCR and in-range frequency regression. |
 
 ---
 
@@ -131,7 +134,7 @@ In the [warm sweep](../../benchmarks/experiments/text-paramfree-sweep/summary.md
 
 1. **Normalization sensitivity.** Switching `BN → LN` dropped `ImageNette` (`B=256`) by **`-19.24 pp` L2 (`90.75% → 71.51%`)**. Warm text recall also fell with LN at B=128.
 2. **Early epochs lag `MMSE-LW`:** At epoch 100 on `ImageNette` (`BN`), trails `MMSE-LW` by `-3.05 pp` (`83.7%` vs `86.8%`) before overtaking by epoch 200–400; similarly ramps slower on `Galaxy10` (`70.5%` vs `75.0%` at ep 50).
-3. **Evidence gaps:** Two versus eight text views and `10k+`-step horizons remain `[Extrapolated]`.
+3. **Evidence gaps:** `10k+`-step text horizons remain `[Extrapolated]`.
 
 ---
 

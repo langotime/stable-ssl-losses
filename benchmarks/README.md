@@ -4,7 +4,7 @@ This directory contains the reproducible benchmark suites and lightweight **CPU 
 
 The core library (`losses/`) stays strictly **PyTorch-only** (`pip install stable-ssl-losses`). All benchmark and analysis dependencies live in **PEP 735 `[dependency-groups]`** inside the single root [`pyproject.toml`](../pyproject.toml) (never shipped in the PyPI wheel), and no large datasets or checkpoints are committed to Git.
 
-For new synthetic Track B text experiments use [Dataset v2](text/dataset-v2.md) for the joint training and evaluation split, offline verification and usage. The [v2 analysis](text/results-v2.md) covers all 175 active text runs and six extra controls. [Checkpoints](https://huggingface.co/langotime/stable-ssl-losses-text-checkpoints-v2/tree/e6c7df3386ec51da812ad7c10278af65491cc11c) · [Embedding banks](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings-v2/tree/df05720b6c4566dd4017dd84ce23968828929237) · [All 181 records](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings-v2/blob/df05720b6c4566dd4017dd84ce23968828929237/manifest.json).
+For new synthetic time-series–description text experiments use our [synthetic text benchmark](text/dataset.md) for the joint training and evaluation split, offline verification and usage. The [text benchmark analysis](text/results.md) covers all 175 active text runs and six extra controls. [Checkpoints](https://huggingface.co/langotime/stable-ssl-losses-text-checkpoints/tree/e6c7df3386ec51da812ad7c10278af65491cc11c) · [Embedding banks](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings/tree/df05720b6c4566dd4017dd84ce23968828929237) · [All 181 records](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings/blob/df05720b6c4566dd4017dd84ce23968828929237/manifest.json).
 
 ---
 
@@ -31,7 +31,7 @@ pip install -e . --group all-benchmarks  # Everything
 Every experiment lives in one self-contained folder under `benchmarks/experiments/<exp_id>/`:
 - `summary.md` — human report (question, setup, CPU replay numbers, limits)
 - `<run_id>/run.json` — immutable training config, code commit, seed, pinned HF final checkpoint (`repo_id`, 40-char `hf_revision`, `checkpoint_sha256`), and optional `intermediate_checkpoints` trajectory schedule (`ep 10/25/50/100/200/300` or `ep 5/15/25/50/100/150`)
-- Text uses `<run_id>/mixed-v2.json` with three views per split and float32 storage after mixed-precision inference. See [pinned data and replay](text/dataset-v2.md).
+- Text uses `<run_id>/mixed.json` with three views per split and float32 storage after mixed-precision inference. See [pinned data and replay](text/dataset.md).
 - Vision uses `<run_id>/fp32-v1.json` — immutable canonical IEEE `fp32` (`autocast=False`, `allow_tf32=False`, zero `BF16`) extraction manifest (`extract_code_commit`, `checkpoint_sha256`, `ordered_samples_sha256`, pinned HF `safetensors` + `file_sha256`)
 
 ```python
@@ -58,20 +58,24 @@ The catalog contains 62 vision runs and 175 text runs. The text release also inc
 
 | Experiment (`benchmarks/experiments/`) | Modality & Backbone | Active / Total Runs | Training Provenance | Headline Question Answered |
 | :--- | :--- | :---: | :---: | :--- |
-| [**`imagenette-400ep`**](experiments/imagenette-400ep/summary.md) | Vision (`ViT-S/8`, 400 ep, `BN`) | 26 / 26 (`core+crops+patch500`) | Pre-release + Public `5157d12`/`3c5445e`/`776ff80` | Full 10/10 losses + `random-init` on balanced images (`Shared Gaussianization` ties `SIGReg` zero-`λ`; `InfoNCE` `88.17%`, `Angular Log-MMD` `87.70%`; 2-crop $C_w$ lifts `CC-PR` `+6.75 pp` & `Log-Det SNR` `+5.17 pp`) |
-| [**`galaxy10-400ep`**](experiments/galaxy10-400ep/summary.md) | Vision (`ViT-S/8`, 400 ep, `BN`) | 22 / 22 (`core+crops+patch500`) | Pre-release + Public `5157d12`/`3c5445e` | Full 8/8 non-contrastive losses + `random-init` on imbalanced long-tail images (`Spherical log-SWD` `79.11%` Macro-F1; `MMSE-LW` `79.48%`, `Log-Det SNR` `79.80%`, `Shared Gauss` `79.09%` all with `0` drawdowns on 50-ep telemetry and `0` spikes) |
-| [**`imagenette-ln-and-small-batch`**](experiments/imagenette-ln-and-small-batch/summary.md) | Vision (`ViT-S/8`, `LN`, `B=256/32`) | 14 / 14 (`core+crops+patch500`) | Public `776ff80` | Real-image `LayerNorm` & small-batch singularity (`B=32`, `B·V−1=127 < D=256`): `MMSE-LW` leads `LN B=256` (`85.56%`, `Shared Gauss` crashes `-19.2 pp` to `71.51%`) and `LN B=32` (`86.11%` vs. unshrunk `49.78%`); `CC-PR exact_b1` `84.41%` vs. `inv_d` `23.95%` (`-60.5 pp`, `100%` clip) |
-| [**`text-warm-bn-ln`**](experiments/text-warm-bn-ln/summary.md) | Text (BERT) | 28 | [Dataset v2](text/dataset-v2.md) | How sensitive is short pretrained training to projector normalization? |
-| [**`text-warm-controls-and-sweeps`**](experiments/text-warm-controls-and-sweeps/summary.md) | Text (BERT) | 30 | [Dataset v2](text/dataset-v2.md) | How do the masked-language control and regularization sweeps compare? |
-| [**`text-scratch-20k-ln`**](experiments/text-scratch-20k-ln/summary.md) | Text (BERT) | 36 | [Dataset v2](text/dataset-v2.md) | How do corpus composition and twin placement affect the two spherical objectives? |
-| [**`text-paramfree-sweep`**](experiments/text-paramfree-sweep/summary.md) | Text (BERT) | 10 | [Dataset v2](text/dataset-v2.md) | How do fixed objectives perform with a pretrained encoder? |
-| [**`text-ccpr-floor`**](experiments/text-ccpr-floor/summary.md) | Text (BERT) | 6 | [Dataset v2](text/dataset-v2.md) | How sensitive is CC-PR to its denominator floor? |
-| [**`text-angular-mmd-vs-wristband`**](experiments/text-angular-mmd-vs-wristband/summary.md) | Text (BERT) | 6 | [Dataset v2](text/dataset-v2.md) | How does Angular Log-MMD compare with its reference? |
-| [**`text-scratch-b32-singularity`**](experiments/text-scratch-b32-singularity/summary.md) | Text (BERT) | 19 | [Dataset v2](text/dataset-v2.md) | What happens with a small batch and a wide projector? |
-| [**`text-ccpr-width-batch-scaling`**](experiments/text-ccpr-width-batch-scaling/summary.md) | Text (BERT) | 16 | [Dataset v2](text/dataset-v2.md) | How does the CC-PR floor interact with width and batch size? |
-| [**`text-spherical-p-flip`**](experiments/text-spherical-p-flip/summary.md) | Text (BERT) | 24 | [Dataset v2](text/dataset-v2.md) | Does the preferred exponent change with initialization and training recipe? |
+| [**`imagenette-400ep`**](experiments/imagenette-400ep/summary.md) | Vision (`ViT-S/8`, 400 ep, `BN`) | 26 / 26 (`core+crops+patch500`) | Pre-release + Public `5157d12`/`3c5445e`/`776ff80` | How do all 10 losses compare on balanced images? (`Shared Gaussianization` ties `SIGReg` zero-`λ`; 2-crop $C_w$ whitening lifts `CC-PR` `+6.6 pp` and `Log-Det SNR` `+5.3 pp` on k-NN) |
+| [**`galaxy10-400ep`**](experiments/galaxy10-400ep/summary.md) | Vision (`ViT-S/8`, 400 ep, `BN`) | 22 / 22 (`core+crops+patch500`) | Pre-release + Public `5157d12`/`3c5445e` | How do all 8 non-contrastive losses compare on imbalanced long-tail images? (`Spherical log-SWD` leads Macro-F1 at `79.1%`; `MMSE-LW`, `Log-Det SNR`, and `Shared Gaussianization` finish cleanly with zero drawdowns on 50-ep checks) |
+| [**`imagenette-ln-and-small-batch`**](experiments/imagenette-ln-and-small-batch/summary.md) | Vision (`ViT-S/8`, `LN`, `B=256/32`) | 14 / 14 (`core+crops+patch500`) | Public `776ff80` | How do losses survive `LayerNorm` and small-batch singularity (`B=32`) on images? (`MMSE-LW` leads both regimes; `Shared Gaussianization` drops `19.2 pp` under `LN`; `CC-PR exact_b1` rescues `inv_d` by `+60.5 pp` at `B=32`) |
+| [**`text-warm-bn-ln`**](experiments/text-warm-bn-ln/summary.md) | Text (BERT) | 28 | [Synthetic text](text/dataset.md) | How sensitive is short pretrained training to projector normalization? |
+| [**`text-warm-controls-and-sweeps`**](experiments/text-warm-controls-and-sweeps/summary.md) | Text (BERT) | 30 | [Synthetic text](text/dataset.md) | How do the masked-language control and regularization sweeps compare? |
+| [**`text-scratch-20k-ln`**](experiments/text-scratch-20k-ln/summary.md) | Text (BERT) | 36 | [Synthetic text](text/dataset.md) | How do corpus composition and twin placement affect the two spherical objectives? |
+| [**`text-paramfree-sweep`**](experiments/text-paramfree-sweep/summary.md) | Text (BERT) | 10 | [Synthetic text](text/dataset.md) | How do fixed objectives perform with a pretrained encoder? |
+| [**`text-ccpr-floor`**](experiments/text-ccpr-floor/summary.md) | Text (BERT) | 6 | [Synthetic text](text/dataset.md) | How sensitive is CC-PR to its denominator floor? |
+| [**`text-angular-mmd-vs-wristband`**](experiments/text-angular-mmd-vs-wristband/summary.md) | Text (BERT) | 6 | [Synthetic text](text/dataset.md) | How does Angular Log-MMD compare with its reference? |
+| [**`text-scratch-b32-singularity`**](experiments/text-scratch-b32-singularity/summary.md) | Text (BERT) | 19 | [Synthetic text](text/dataset.md) | What happens with a small batch and a wide projector? |
+| [**`text-ccpr-width-batch-scaling`**](experiments/text-ccpr-width-batch-scaling/summary.md) | Text (BERT) | 16 | [Synthetic text](text/dataset.md) | How does the CC-PR floor interact with width and batch size? |
+| [**`text-spherical-p-flip`**](experiments/text-spherical-p-flip/summary.md) | Text (BERT) | 24 | [Synthetic text](text/dataset.md) | Does the preferred exponent change with initialization and training recipe? |
 
-Use [Dataset v2](text/dataset-v2.md) for all text runs. The v1 corpus, anchors, weights and embedding banks have been removed. Earlier checkouts refer to retired files. The `fp32-v1` identifier in the vision catalog describes its extraction format and remains valid.
+Use the [synthetic text benchmark](text/dataset.md) for all text runs. Note that the text Hugging Face repositories, CLI flags (`--text-dataset`, `--text-dataset-test`), output keys (`text_dataset`, `text_evaluation`), and extraction manifests (`<run>/mixed`) were renamed from the earlier `-v2` names — offline caches populated under the old repository names must download once from the renamed repositories before running with `--offline`. The `fp32-v1` identifier in the vision catalog describes its extraction format and remains valid.
+
+### 1D Time-Series Benchmark
+
+The 72-run 1D time-series benchmark trains `ViT-XS` (`LN` projector `D = 64`, `B = 256`, `V = 3` views: 1 full + 2 masked local views with `n_global = 1` for anchor-configurable losses, `5,000` updates) across all 10 losses × 3 pretraining regimes — synthetic (CauKer + Aionoscope), real observability windows (BOOM), and 50/50 mixed — × seeds `42 / 43`, plus 12 anchor controls. Its configs, checkpoints, and per-run scores are not yet published in this repository, so these numbers cannot currently be replayed from here. Unless noted otherwise, time-series scores reported across this repository follow seed order `42 / 43`, use `50/50 mixed` pretraining with fixed final-layer mean pooling, and report 6-arm average clipping and `RankMe` telemetry under a shared fixed optimizer and `1.0` gradient clip. On 64-step forecasting of BOOM windows, fixed final-layer probes on all `60/60` masked multi-view encoders trailed last-value persistence (`13.13` vs. `14.92` best encoder MAE, with one heavy-tailed query accounting for `62.3%` of persistence error).
 
 ---
 
@@ -91,12 +95,12 @@ For new comparisons, use `python -m benchmarks.run text --preset global-anchors 
 
 For two global and six local crops the [coherence sum](../losses/_common.py) with $G=8$ gives global–global, mixed and local–local pairs weights $2/56$, $24/56$, $30/56$. With $G=2$ the weights become $2/14$, $12/14$, $0$. This removes direct local–local alignment. Whether it preserves useful differences in local meaning is an open question. See [`StableSSL.coherence_sum` and `StableSSL.mse_anchor`](../lean/StableSSL/Common.lean).
 
-**Recovering a run.** Keep `n_views`, `n_global_views` and `loss_kwargs` from training output or checkpoint metadata in `run.json` → `resolved_config`. The first two describe inputs. For the six configurable public losses, $G$ is `loss_kwargs.n_global`, falling back to `n_views` when omitted or null. The historical half-range SIGReg helper instead defaults to the first two, capped at $V$. The public full Wristband reference always uses all ordered pairs. A frozen replay cannot reconstruct missing training settings.
+**Recovering a run.** Keep `n_views`, `n_global_views` and `loss_kwargs` from training output or checkpoint metadata in `run.json` → `resolved_config`. The first two describe inputs. For the six configurable public losses, $G$ is `loss_kwargs.n_global`, falling back to `n_views` when omitted or null. The half-range SIGReg helper instead defaults to the first two, capped at $V$. The public full Wristband reference always uses all ordered pairs. A frozen replay cannot reconstruct missing training settings.
 
-**Historical exceptions.** The original training code and later public presets are distinct sources. A missing field on a pre-release run does not establish the public default.
+**Preset exceptions.** The initial training scripts and later public presets are distinct sources. A missing field on an archived run does not establish the public default.
 
-- The public [Angular comparison](experiments/text-angular-mmd-vs-wristband/summary.md), [CC-PR floor study](experiments/text-ccpr-floor/summary.md) and CC-PR arms of the [parameter-free sweep](experiments/text-paramfree-sweep/summary.md) at `76f7781` used $G=V=8$ by construction. The half-range reference used $G=2$.
-- The earlier warm-start and short from-scratch text studies used two global then six local views with $G=2$ for both mean targets and ordered coherence. That includes the original Angular and full Wristband diagnostics. The earlier Euclidean log-SIGReg variant used spherical coherence with a Euclidean regularizer. The [20k-step corpus study](experiments/text-scratch-20k-ln/summary.md) used two full-span global views and no locals, so $G=V=2$.
+- The public [Angular comparison](experiments/text-angular-mmd-vs-wristband/summary.md), [CC-PR floor study](experiments/text-ccpr-floor/summary.md) and CC-PR arms of the [parameter-free sweep](experiments/text-paramfree-sweep/summary.md) at `76f7781` used $G=V=8$ by construction. The half-range SIGReg reference used $G=2$.
+- The warm-start (`text-warm-bn-ln`, `text-warm-controls-and-sweeps`) suites used two global then six local views with $G=2$ for both mean targets and ordered coherence; `text-spherical-p-flip` used two global then six local views with $G=8$. The Euclidean log-SIGReg comparator used spherical coherence with a Euclidean regularizer. The [20k-step corpus study](experiments/text-scratch-20k-ln/summary.md) used two full-span global views and no locals, so $G=V=2$.
 - The original 400-epoch vision trainer used $G=V=4$ for SIGReg, VISReg and spherical objectives. The later public SIGReg presets and their published `resolved_config` entries specify $G=2$. Keep that distinction when comparing retraining with [ImageNette](experiments/imagenette-400ep/summary.md) or [Galaxy10](experiments/galaxy10-400ep/summary.md) checkpoint readouts. The other configurable image losses in those presets use all four.
 
 ### What changes with fewer anchors?
@@ -156,6 +160,7 @@ See [results and limitations](../docs/losses/visreg.md#four-crop-ablation).
 | **Tier 0 — Smoke (`verify`)** | End-to-end install, numerical & pipeline check | `< 2 min` (CPU) | `python -m benchmarks.run smoke` |
 | **Tier 1 — CPU Bank (`analyze`)** | Reproduce frozen linear, $C_w$ k-NN, pre-LN spikes & cross-modal R@10 | Seconds–minutes (**CPU, zero `torch`**) | `python -m benchmarks.examples.cpu_analysis --experiments text-paramfree-sweep` |
 | **Tier 2 — GPU Replay (`replay`)** | Re-extract or run full GPU forensics from pinned HF checkpoints | `~2–15 min` (1 GPU) | `python -m benchmarks.run vision --preset replay-imagenette-forensics --hf-checkpoint imagenette-400ep/logdet-snr-s42` |
+| **Tier 2b — Text Diagnostics** | Reproduce the 50-run [targeted text diagnostics](reference/text_diagnostics.csv) (`BN`/`LN` `L12` conflict, `CC-PR` `p`, `SG` views) | `~40 min` (1 H100) | `python -m benchmarks.examples.text_diagnostics --dataset "$DATASET" --output /tmp/text-diag` |
 | **Tier 3 — Full (`retrain`)** | Retrain Text presets (`15–30 min`) or full 400-epoch Vision (`~16.5 H100h`) | Minutes–hours (1 GPU) | `python -m benchmarks.run text --preset paramfree-sweep` |
 
 Pass `--dry-run` to any `benchmarks.run` command to inspect required downloads, estimated compute, and planned arms before starting.
@@ -168,7 +173,7 @@ Pass `--dry-run` to any `benchmarks.run` command to inspect required downloads, 
 
 ## 5. Adding a New Experiment or Extraction (Append-Only, Zero Merge Conflicts)
 
-For Dataset v2 use the [text workflow](text/dataset-v2.md). The following instructions apply to vision.
+For our synthetic text benchmark use the [text workflow](text/dataset.md). The following instructions apply to vision.
 
 1. Run training / canonical `fp32` batch extraction (`python -m benchmarks.extract vision --batch-manifest ...`, which scatters rows by explicit `row_idx` with `autocast=False` and `allow_tf32=False`).
 2. Publish safetensors to Hugging Face (single run or atomic batch via `--batch-manifest`):

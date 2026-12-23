@@ -2,9 +2,9 @@
 
 # `MMSE-LW` (Pillai-Trace SNR + Cluster Ledoit–Wolf Shrinkage)
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time series; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
-> **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
+> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_sensitivity.csv) before comparing losses.
 
 | Property | Value |
 | :--- | :--- |
@@ -18,7 +18,7 @@
 
 ## 1. TL;DR — When to Use (and When to Avoid)
 
-- **Best for:** A **single zero-sweep default** when iterating fast across architectures, normalizations (`BatchNorm` or `LayerNorm`), pretrained warm-starts, tokenized text, or small batches ($B \le 32$, even when $B \cdot V \le D$) — with zero `λ` tuning and `0.00%` gradient clipping on text.
+- **Best for:** A **single zero-sweep default** when iterating fast across architectures, normalizations (`BatchNorm` or `LayerNorm`), pretrained warm-starts, tokenized text, 1D time series (UCR classification and in-range sine-frequency regression; tested at `D = 64`), or small batches ($B \le 32$, even when $B \cdot V \le D$) — with zero `λ` tuning and `0.00%` gradient clipping on text.
 - **Avoid when:**
   - Projector width **`D ≥ 1024`** ($O(D^3)$ `fp64` Cholesky becomes expensive — use [`CC-PR`](cc-pr.md) or sliced losses).
   - You are optimizing **peak final accuracy on balanced from-scratch images** (`400`-epoch `ViT-S/8` trails `SIGReg` by `-2.00 pp` linear / `-3.52 pp` raw k-NN and develops pre-LN patch-norm outlier tails).
@@ -163,7 +163,7 @@ If $R$ has full row rank, $G^{-1}$ stays bounded as $\varepsilon\downarrow0$, so
 
 > **Lean** · [`StableSSL.Covariance.mmse_limit`](../../lean/StableSSL/Woodbury.lean) proves the full-row-rank limit. With shrinkage, [`StableSSL.Covariance.noise_posDef`](../../lean/StableSSL/Covariance.lean) proves that $\alpha_{\mathrm{LW}}\mu_W>0$ keeps the noise positive definite even at zero jitter. If $\mu_W=0$, full shrinkage alone cannot do this.
 
-At $B = 32, V = 8, D = 256$ ($BV - 1 = 255 < D$), unshrunk MMSE is numerically close to the limiting constant $225/256 = 0.878906$. In the [v2 comparison](../../benchmarks/experiments/text-scratch-b32-singularity/summary.md) with LN, recall was 0.98% without shrinkage and 65.72% with cluster shrinkage.
+At $B = 32, V = 8, D = 256$ ($BV - 1 = 255 < D$), unshrunk MMSE is numerically close to the limiting constant $225/256 = 0.878906$. In the [small-batch text comparison](../../benchmarks/experiments/text-scratch-b32-singularity/summary.md) with LN, recall was 0.98% without shrinkage and 65.72% with cluster shrinkage.
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
 - Replaced additive invariance + covariance penalties (`VICReg` / `Barlow Twins` / `CorInfoMax`) with a **single bounded dimensionless SNR ratio** — **removing balance weight `λ`**.
@@ -192,7 +192,7 @@ On 400-epoch `ImageNette` (`ViT-S/8`, backbone width `384`, projector `D = 256`,
 - **Pre-LN (`norm=False`) patch-norm spikes at `L9–L12`:** At `L12` pre-LN, `MMSE-LW` developed `>3×` patch-norm spikes (`4` and `159 / 3,925` images across two seeds, max `5.55×`, vs **`0 / 3,925`** in `SIGReg`, `Shared Gaussianization`, and `CC-PR`; `[CLS]` itself stayed normal at `1.07×`). Reading post-LN (`norm=True`) hid and reversed the sign (`1.045` vs `SIGReg` `1.078`). Trimming the top-5% spiked patches did not improve post-LN patch-mean accuracy (`-0.28 pp`).
 
 ### Text retrieval across styles
-For warm LN, 99.41% of technical descriptions retrieved the matching plain description at layer four and 98.05% at layer eight. The final layer reached 100%. This [text-only readout](../../benchmarks/reference/text_v2_runs.csv) can exploit common phrases.
+For warm LN, 99.41% of technical descriptions retrieved the matching plain description at layer four and 98.05% at layer eight. The final layer reached 100%. This [text-only readout](../../benchmarks/reference/text_runs.csv) can exploit common phrases.
 
 ---
 
@@ -204,7 +204,8 @@ For warm LN, 99.41% of technical descriptions retrieved the matching plain descr
 | **Scratch text** | LN, B=32, D=256 | 65.72% | The [unshrunk comparison](../../benchmarks/experiments/text-scratch-b32-singularity/summary.md) reached 0.98%. |
 | **Balanced Images (`ImageNette`, `BN`)** | `ViT-S/8`, `400 ep`, `D=256` | `89.02%` L2 · `89.50%` MLP · `85.35% → 86.80%` val-sel k-NN (`88.19%` hindsight) | Ahead at ep 100 (`+2.5 pp`) & `L3/L6`; trails `SIGReg` `-2.00 pp` at ep 400; `8.36 s/ep` (matches `SIGReg` `8.46 s/ep`). |
 | **Long-Tail Images (`Galaxy10`, `BN`)** | `ViT-S/8`, `400 ep`, `B=256` | **`79.48%`** L2 (`80.27 / 78.69`) · `77.04%` Macro-F1 · **`73.79%`** raw k-NN (`74.63%` $C_w$) | `0/2` pre-LN spikes, `0/2` drawdowns `> 10 pp` on 50-ep telemetry (`maxDD ≤ 1.07 pp`), `0.45%` clip; within `~1 pp` L2 of `Spherical log-SWD`. |
-| **Vision `LayerNorm` & Small Batch (`ImageNette`)** | `LN B=256` (`400 ep`) / `LN B=32` (`200 ep, lr=3.5e-4`) | **`85.56%`** L2 / **`86.37%`** raw k-NN (`B=256`) · **`86.11%`** L2 / **`87.13%`** raw k-NN (`B=32`, `0.00%` clip) | Clear #1 under Vision `LN` (`+2.5 pp` vs `SIGReg`, `+5.0 pp` vs `CC-PR`, `+14.1 pp` vs `Shared Gauss`); **`+36.33 pp`** over unshrunk MMSE at `B=32` (`49.78%` freeze below `random_init` `50.25%`). |
+| **Vision `LayerNorm` & Small Batch (`ImageNette`)** | `LN B=256` (`400 ep`) / `LN B=32` (`seed 42, 200 ep, lr=3.5e-4`) | **`85.56%`** L2 / **`86.37%`** raw k-NN (`B=256`) · **`86.11%`** L2 / **`87.13%`** raw k-NN (`B=32`, `0.00%` clip) | Clear #1 under Vision `LN` (`+2.5 pp` vs `SIGReg`, `+5.0 pp` vs `CC-PR`, `+14.1 pp` vs `Shared Gauss`); **`+36.33 pp`** over unshrunk MMSE at `B=32` (`49.78%`, indistinguishable from `random_init` `50.25%`). |
+| **Time Series (`LN`, mixed)** | `ViT-XS`, `D=64, B=256, V=3`, 5k steps, seeds `42/43` | UCR **`91.11 / 90.16%`** (real `86.74 / 87.05%`) · In-range Freq MAE **`5.81 / 4.63 Hz`** · Dev-selected spikes **`78.31 / 75.21`** (mean `57.93 / 57.28`; fixed `C=1` `max-abs` `76.73 / 75.75`) | Top UCR group (alongside `InfoNCE`, `Log-Det SNR`, `CC-PR`; gains over raw linear `88.01%` uncertain) & lowest 2-seed mean in-range frequency MAE (vs `random_init` `14.16 / 13.52 Hz`, `catch22` `26.52 Hz`); `+20.38 / +17.94 pp` spike lift via dev-selected `max-abs` + `C=10` (`+18.80 / +18.47 pp` at fixed `C=1`; `16.4%` 6-arm clip). |
 
 ---
 
@@ -214,7 +215,8 @@ For warm LN, 99.41% of technical descriptions retrieved the matching plain descr
 2. **Late image plateau & pre-LN patch spikes:** Plateaus from `L9 → L12` on 400-epoch balanced `BN` images (`-2.00 pp` behind `SIGReg`) and develops `>3×` pre-LN patch-norm tails (`4–159 / 3,925` images on `ImageNette` `BN`; `0/2` on `Galaxy10` `BN` and `ImageNette` `LN B=256`).
 3. **Late `alpha_lw` saturation on images:** Shrinkage climbs to `~0.999` by epoch 400 on `ImageNette`, turning $\widetilde{\Sigma}_W$ nearly isotropic.
 4. **Lexical overlap.** Even an untrained small encoder averaged 85.50% for technical-to-plain retrieval over two seeds. Include a lexical control.
-5. **Untested regimes:** Long-horizon (`10k+`) text, soft-prefix generative decoding, and wide $D \ge 1024$ remain `[Extrapolated]`.
+5. **Time-series negative slices:** Strong in-range sine-frequency regression does not generalize to all regression/noise tasks — `MMSE-LW` trailed `InfoNCE` on raw trend slope (`0.6245 / 0.6367` vs. `0.5815 / 0.5930`), rose to `73.70 / 87.69 Hz` on `>170 Hz` frequency extrapolation (worse than `catch22` by `+7.06 / +21.05 Hz`), and scored `54.51 / 60.39%` on 0 dB Gaussian-noise sine detection (below `random_init` `61.57 / 63.14%`).
+6. **Untested regimes:** Long-horizon (`10k+`) text, wide $D \ge 1024$, and `BN` / `B ≤ 32` / `D > 64` time series remain `[Extrapolated]`.
 
 ---
 

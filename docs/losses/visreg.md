@@ -2,9 +2,9 @@
 
 # `VISReg` (Variance–Invariance–Sketching Regularization)
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px `ImageNette`/`Galaxy10`, `BERT-base`/`BERT-small` text; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px `ImageNette`/`Galaxy10`, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time series; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
-> **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
+> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_sensitivity.csv) before comparing losses.
 
 | Property | Value |
 | :--- | :--- |
@@ -18,7 +18,7 @@
 
 ## 1. TL;DR — When to Use (and When to Avoid)
 
-- **Best for:** **Long-tail / imbalanced image pretraining** (`Galaxy10`, `ImageNet-LT`, medical/wild imagery) where clustering methods like `DINO` collapse (`5.1%` vs `35.1%` for `VISReg` on `ImageNet-LT`, `[Paper result]`), when you want peak linear probe accuracy (`80.92%` on `Galaxy10`, single-seed `82.58%`) and can monitor/tune `λ` and `(scale, shape, center)` weights.
+- **Best for:** **Long-tail / imbalanced image pretraining** (`Galaxy10`, `ImageNet-LT`, medical/wild imagery) where clustering methods like `DINO` collapse (`5.1%` vs `35.1%` for `VISReg` on `ImageNet-LT`, `[Paper result]`), when you want strong linear probe accuracy (`80.9%` on `Galaxy10`) and can monitor/tune `λ` and `(scale, shape, center)` weights.
 - **Avoid when:**
   - You need stable online probe accuracy. All eight image runs had [temporary drops above 10 pp](#online-probe-history).
   - The [warm comparison](../../benchmarks/experiments/text-warm-controls-and-sweeps/summary.md) cannot resolve small-batch behavior from scratch.
@@ -46,7 +46,6 @@ For each column, write $s^2=B^{-1}\sum_b (z_b-\mu)^2$ and $\sigma=\max(s,\delta)
 | **Upstream `altoslabs/visreg`** | `256` | `std.clamp_min(1e-6)` | Official repository (`visreg/losses/visreg.py`). |
 | **This package (`VISRegLoss`)** | `1024` | `std.clamp_min(1e-6)` | Matches official clamping & `stop_grad(σ)`. |
 | **Our image benchmark** | `4096` | `std.clamp_min(1e-6)` | `ViT-S/8`, `λ = 0.6`, presets `1:1:1` and `0.5:2:0.5`. |
-| **Our historical text benchmark** | `1024` | `sqrt(var + 1e-8)` with `(Z - μ)/(sg(σ) + 1e-5)` | Slightly smoothed denominator near zero variance; `λ ∈ [0.5, 0.85]`. |
 
 ### Why `stop_grad(σ)` Inside `SWD²` Is Mandatory
 Above the floor, the scale penalty has slope $2(s-1)$ with respect to $s$. Strictly below it the penalty is constant. This term alone cannot push a collapsed column off the floor.
@@ -84,7 +83,7 @@ Here $d$ freezes the denominator as in VISReg and $\ell$ differentiates through 
 
 ### Online probe history
 
-**[Tested]** We recovered all 400 epochs from the original training states. The public weights exclude training histories. The CSV includes the seven settings run on both datasets (two VISReg presets, SIGReg, two CC-PR floors, spherical log-SIGReg and spherical log-SWD). The ImageNette-only MMSE-LW, LogDet-SNR and Shared Gaussianization runs are outside this comparison. The [correct prediction counts](../../benchmarks/reference/online_correct.csv) cover 3,925 ImageNette and 1,774 Galaxy10 evaluation images per epoch. We checked all 21 printed epochs per run against the training logs. The probe learned from detached features. Its accuracy measures how well that classifier tracked the encoder.
+**[Tested]** We recovered all 400 epochs from the original training states. The public weights exclude training histories. The CSV includes the seven settings run on both datasets (two VISReg presets, SIGReg, two CC-PR floors, spherical log-SIGReg and spherical log-SWD). `MMSE-LW`, `LogDet-SNR`, and `Shared Gaussianization` are outside this *every-epoch* comparison (their `Galaxy10` runs logged 50-epoch checkpoint telemetry, where all had `0/2` drawdowns `> 10 pp`). The [correct prediction counts](../../benchmarks/reference/online_correct.csv) cover 3,925 ImageNette and 1,774 Galaxy10 evaluation images per epoch. We checked all 21 printed epochs per run against the training logs. The probe learned from detached features. Its accuracy measures how well that classifier tracked the encoder.
 
 For each run we took the largest drop from a running accuracy peak to a later trough, then found the first epoch after the trough at or above the peak. The first eight rows are VISReg. Values are online top-1 percentages with epochs in parentheses. Drops use unrounded values. `4:1` means scale, shape and center weights `0.5:2:0.5`.
 
@@ -145,7 +144,7 @@ for name in list(rows[0])[1:]:
 
 ### Frozen checkpoint gradients
 
-**[Tested]** The archive kept only epoch 400 weights. Its historical `reg_rad_frac` projects the combined regularizer gradient along each **sample**, across features. It cannot recover the [column projection](#column-gradients) of shape. The logged `ep_clamp_rate` belongs to Epps–Pulley and says nothing about the VISReg floor.
+**[Tested]** The archive kept only epoch 400 weights. Its logged `reg_rad_frac` projects the combined regularizer gradient along each **sample**, across features. It cannot recover the [column projection](#column-gradients) of shape. The logged `ep_clamp_rate` belongs to Epps–Pulley and says nothing about the VISReg floor.
 
 Run `python -m benchmarks.examples.visreg_gradients` with the `vision` dependency group. The [CPU analysis](../../benchmarks/examples/visreg_gradients.py) uses the eight pinned checkpoints and their `fp32-v1` training features. Each run uses 16 disjoint batches of 256 images, two stored crops per image (four in training) and projector batch statistics without buffer updates. Within each dataset, the sample order and the 4,096 slice directions per batch are shared across comparisons. No weights change. These batches probe the same eight models repeatedly.
 
@@ -170,7 +169,7 @@ The shape and scale gradients had negative cosine on all 128 batches at both the
 
 **[Tested]** On ImageNette, differentiating through the shape denominator (`live`) reduced the largest development-set drop in both pairs. Both still dipped. Keep `std.detach()` for the paper implementation. The [column projection](#column-gradients) explains the gradient change at fixed weights. Training also changes the effective balance with scale, clipping and AdamW history.
 
-We selected the two seeds from the historical shape-heavy setting. Each pair used ViT-S/8, 128 px, four global crops and anchors, `B=D=256`, 4,096 slices, `λ=0.6`, and weights `0.5:2:0.5`. We matched initialization, batches, augmentations and directions. Only the shape backward rule changed. This is a new experiment with a different split and RNG schedule, eager BF16 training and FP32 evaluation. The online LayerNorm + linear classifier trained on detached last-layer CLS features in both arms.
+We selected the two seeds from the published 400-epoch `ImageNette` shape-heavy setting. Each pair used ViT-S/8, 128 px, four global crops and anchors, `B=D=256`, 4,096 slices, `λ=0.6`, and weights `0.5:2:0.5`. We matched initialization, batches, augmentations and directions. Only the shape backward rule changed. This is a new experiment with a different split and RNG schedule, eager BF16 training and FP32 evaluation. The online LayerNorm + linear classifier trained on detached last-layer CLS features in both arms.
 
 We withheld 25 training images per class for monitoring. Drops use [all 400 epochs](../../benchmarks/reference/visreg_ablation.csv) on those 250 images. The three depths use the raw curve and every complete five-epoch median or mean window. Recovery is the first return to the raw peak. The final column uses the separate 3,925-image validation set once at epoch 400.
 
@@ -191,7 +190,7 @@ Within each steepest drop epoch of the full detached runs, we selected the large
 
 No column reached the floor in any full run. In the second detached **repeat**, columns first hit the floor at epoch 98, step 33, after the drop at epoch 92. Development-set projector variance was zero at epochs 99–101 while CLS variance remained positive. This late failure illustrates why monitoring the projector and backbone separately matters.
 
-[Reproduction and diagnostics](../../benchmarks/README.md#four-crop-visreg-ablation). The selected pairs motivate testing fresh seeds. They cannot identify the cause of the historical drops or establish a better default.
+[Reproduction and diagnostics](../../benchmarks/README.md#four-crop-visreg-ablation). The selected pairs motivate testing fresh seeds. They cannot identify the cause of the earlier 400-epoch `ImageNette` drops or establish a better default.
 
 ### Text Regimes
 - For warm BN, 128 objects and 1,000 steps, raising λ from 0.5 to 0.7 increased recall from 56.74% to 60.84%.
@@ -208,15 +207,15 @@ No column reached the floor in any full run. In the second detached **repeat**, 
 | **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `1:1:1`, `λ=0.6` | **`90.89 ± 0.05%`** L2 · **`90.14%`** raw `L12` k-NN | Matches `SIGReg` (`91.02%`); `4:1` averaged `88.89 ± 2.77%` with large seed variation. |
 | **Warm text** | BN, B=128, λ=0.7 | 60.84% | Masked language modeling alone reached 38.09%. |
 | **Warm text** | BN, B=32, λ=0.7 | 62.11% | The B=128 and B=32 runs processed different numbers of objects. |
+| **Time Series (`LN`, mixed)** | `ViT-XS`, `D=64, B=256, V=3`, 5k steps, seeds `42/43` | UCR `89.18 / 86.50%` · Freq MAE `6.39 / 5.85 Hz` · Spikes `59.35 / 60.63` | Strong on in-range frequency regression (#3 behind `MMSE-LW` and `Log-Det SNR`); trails `MMSE-LW`, `CC-PR`, and `InfoNCE` on UCR; `1.7%` 6-arm clip. |
 
 ---
 
 ## 5. Known Failure Modes & Limitations
 
 1. **Online probe dips:** Record every epoch. Compare the drop and recovery time with the training losses before diagnosing collapse.
-2. **Four coupled hyperparameters (`λ`, `scale`, `shape`, `center`):** Requires retuning across domains (`0.6` images vs `0.7–0.85` text).
-3. **Coverage.** The warm sweep does not measure scratch stability on Dataset v2.
-4. **Historical soft-prefix decoding.** Trailed `CC-PR LN` by `-5.84 pp` unseen-style F1 and `-14.33 pp` counterfactual accuracy.
+2. **Four coupled hyperparameters (`λ`, `scale`, `shape`, `center`):** Requires retuning across domains (`0.6` images vs `0.7–0.85` warm text).
+3. **Coverage.** The warm sweep does not measure scratch stability on our synthetic text benchmark.
 
 ---
 

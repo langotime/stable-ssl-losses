@@ -161,7 +161,7 @@ vision:
 
 text:
   global-anchors: &text_global_anchors
-    required_downloads: ["google-bert/bert-base-uncased", "langotime/stable-ssl-losses-text-v2"]
+    required_downloads: ["google-bert/bert-base-uncased", "langotime/stable-ssl-losses-text"]
     description: "Warm-start BERT-base, two global and six local crops. Use the first two views for alignment."
     runs:
       - name: "text-sigreg-g2-s42"
@@ -180,9 +180,9 @@ text:
   two-anchors: *text_global_anchors  # The text baseline already has two global crops.
 
   warm-bn-ln:
-    description: "Reproduce warm-start BERT-base BN vs LN normalization sensitivity (MMSE-LW invariant vs. historical SIGReg -15.6 pp)."
+    description: "Reproduce warm-start BERT-base BN vs LN normalization sensitivity (MMSE-LW invariant vs. half-range SIGReg -23.4 pp)."
     estimated_compute: "~5-10 min per arm on 1x GPU"
-    required_downloads: ["google-bert/bert-base-uncased (tokenizer and warm weights)", "langotime/stable-ssl-losses-text-v2"]
+    required_downloads: ["google-bert/bert-base-uncased (tokenizer and warm weights)", "langotime/stable-ssl-losses-text"]
     runs:
       - name: "text-warm-mmse-lw-bn-s42"
         kwargs: { model_mode: "warm_base", loss_name: "mmse_lw", proj_norm: "batch", batch_size: 128, steps: 1000, seed: 42 }
@@ -196,7 +196,7 @@ text:
   scratch-b32-singularity:
     description: "From-scratch BERT-small (lr=3e-4, 10% warmup, wd=0.05) small-batch singularity (B=32, V=8, D=256), CC-PR floors, Angular Log-MMD vs Wristband, and InfoNCE baselines."
     estimated_compute: "~25-30 min total on 1x H100"
-    required_downloads: ["google-bert/bert-base-uncased (tokenizer and warm weights)", "langotime/stable-ssl-losses-text-v2"]
+    required_downloads: ["google-bert/bert-base-uncased (tokenizer and warm weights)", "langotime/stable-ssl-losses-text"]
     runs:
       # Small-batch covariance singularity & core objectives (B=32, V=8, D=256, LN, 2000 steps)
       - name: "scratch-b32-mmse-lw-ln-s42"
@@ -244,7 +244,7 @@ text:
   ccpr-width-batch-scaling:
     description: "CC-PR width (D=64/256/1024) x batch-size (B=32/128/512) x norm (BN/LN) x floor (inv_d vs 0.01 vs exact_b1) scaling sweep on from-scratch BERT-small."
     estimated_compute: "~20-25 min total on 1x H100"
-    required_downloads: ["google-bert/bert-base-uncased (tokenizer and warm weights)", "langotime/stable-ssl-losses-text-v2"]
+    required_downloads: ["google-bert/bert-base-uncased (tokenizer and warm weights)", "langotime/stable-ssl-losses-text"]
     runs:
       # Width scaling at B=128 LN: inv_d stalls at D=1024 while 0.01 / exact_b1 stay healthy
       - name: "ln-d64-b128-inv-d-s42"
@@ -285,7 +285,7 @@ text:
   spherical-p-flip-warm:
     description: "Warm-start BERT-base BN B=128 sweep over p in {0.15, 0.25, 0.5} for Spherical log-SWD and Spherical log-SIGReg (2 seeds)."
     estimated_compute: "~25 min total on 1x H100"
-    required_downloads: ["google-bert/bert-base-uncased (tokenizer and warm weights)", "langotime/stable-ssl-losses-text-v2"]
+    required_downloads: ["google-bert/bert-base-uncased (tokenizer and warm weights)", "langotime/stable-ssl-losses-text"]
     runs:
       - name: "warm-swd-p0p15-s42"
         kwargs: { model_mode: "warm_base", loss_name: "spherical_log_swd", loss_kwargs: { p: 0.15, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1000, seed: 42 }
@@ -315,7 +315,7 @@ text:
   spherical-p-flip-scratch:
     description: "From-scratch BERT-small BN B=128 sweep over p in {0.15, 0.25, 0.5} for Spherical log-SWD and Spherical log-SIGReg (2 seeds, lr=3e-4)."
     estimated_compute: "~25 min total on 1x H100"
-    required_downloads: ["google-bert/bert-base-uncased (tokenizer and warm weights)", "langotime/stable-ssl-losses-text-v2"]
+    required_downloads: ["google-bert/bert-base-uncased (tokenizer and warm weights)", "langotime/stable-ssl-losses-text"]
     runs:
       - name: "scratch-swd-p0p15-s42"
         kwargs: { model_mode: "scratch_small", loss_name: "spherical_log_swd", loss_kwargs: { p: 0.15, log_eps: 0.01, num_slices: 1024 }, proj_norm: "batch", batch_size: 128, steps: 1500, lr: 0.0003, warmup_frac: 0.1, weight_decay: 0.05, seed: 42 }
@@ -345,7 +345,7 @@ text:
   paramfree-sweep:
     description: "Clean public sweep across parameter-free & Gaussian SSL losses on warm-start (B=128 BN/LN) and small-batch scratch singularity (B=32 LN)."
     estimated_compute: "~25-35 min total on 1x H100"
-    required_downloads: ["google-bert/bert-base-uncased (tokenizer and warm weights)", "langotime/stable-ssl-losses-text-v2"]
+    required_downloads: ["google-bert/bert-base-uncased (tokenizer and warm weights)", "langotime/stable-ssl-losses-text"]
     runs:
       # Warm-start BN vs LN (B=128, 1000 steps)
       - name: "warm-mmse-lw-bn-b128-s42"
@@ -385,7 +385,7 @@ text:
   ccpr-floor:
     description: "Compare CC-PR floor regimes (exact_b1, inv_min_bd, inv_sqrt_bd, const_tan_bd, inv_d, 0.01) across warm-start LN B=32 and scratch LN B=32."
     estimated_compute: "~20-30 min total on 1x H100"
-    required_downloads: ["google-bert/bert-base-uncased (tokenizer and warm weights)", "langotime/stable-ssl-losses-text-v2"]
+    required_downloads: ["google-bert/bert-base-uncased (tokenizer and warm weights)", "langotime/stable-ssl-losses-text"]
     runs:
       - name: "warm-ln-b32-inv-d-s42"
         kwargs: { model_mode: "warm_base", loss_name: "cc_pr", loss_kwargs: { p: 0.5, floor: "inv_d" }, proj_norm: "layer", batch_size: 32, steps: 1000, seed: 42 }
@@ -415,7 +415,7 @@ text:
   angular-mmd-vs-wristband:
     description: "Compare deterministic Angular Log-MMD (t=2/3) vs. 5-image radial+angular Wristband ablation and CC-PR across BN and LN."
     estimated_compute: "~20-25 min total on 1x H100"
-    required_downloads: ["google-bert/bert-base-uncased (tokenizer and warm weights)", "langotime/stable-ssl-losses-text-v2"]
+    required_downloads: ["google-bert/bert-base-uncased (tokenizer and warm weights)", "langotime/stable-ssl-losses-text"]
     runs:
       - name: "warm-ang-mmd-bn-b128-s42"
         kwargs: { model_mode: "warm_base", loss_name: "angular_log_mmd", proj_norm: "batch", batch_size: 128, steps: 1000, seed: 42 }

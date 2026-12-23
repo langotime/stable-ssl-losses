@@ -1,4 +1,4 @@
-"""Extract vision and Dataset v2 text embeddings.
+"""Extract vision and synthetic text benchmark embeddings.
 
 The vision path scatters by row index and uses full precision. The text CLI
 uses the same view order, pinned tokenizer, batching and mixed-precision CUDA
@@ -521,12 +521,12 @@ def _run_vision_batch(args: argparse.Namespace) -> int:
 def _run_text_batch(args: argparse.Namespace) -> int:
     from transformers import AutoTokenizer
 
-    from benchmarks.text.dataset_v2 import fetch_dataset, load_dataset, digest
+    from benchmarks.text.dataset import digest, fetch_dataset, load_dataset
     from benchmarks.text.model import load_text_encoder_safetensors
     from benchmarks.text.refresh import BERT, export, tokenize
 
     rows, _ = load_dataset(
-        args.dataset_v2 or fetch_dataset(cache_dir=args.cache_dir, offline=args.offline)
+        args.text_dataset or fetch_dataset(cache_dir=args.cache_dir, offline=args.offline)
     )
     tok = AutoTokenizer.from_pretrained(
         "google-bert/bert-base-uncased",
@@ -557,7 +557,7 @@ def _run_text_batch(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m benchmarks.extract",
-        description="Extract fp32 Vision banks or Dataset v2 Text banks with mixed precision on CUDA.",
+        description="Extract fp32 Vision banks or synthetic Text banks with mixed precision on CUDA.",
     )
     sub = parser.add_subparsers(dest="modality", required=True)
 
@@ -575,10 +575,10 @@ def main(argv: list[str] | None = None) -> int:
     pv.add_argument("--extract-commit", type=str, default=None)
 
     pt = sub.add_parser(
-        "text", help="Extract Dataset v2 text embeddings for fit, validation and test."
+        "text", help="Extract synthetic text embeddings for fit, validation and test."
     )
     pt.add_argument("--batch-manifest", type=Path, required=True)
-    pt.add_argument("--dataset-v2", type=Path)
+    pt.add_argument("--text-dataset", type=Path)
     pt.add_argument("--cache-dir", type=Path, default=None)
     pt.add_argument("--offline", action="store_true")
 

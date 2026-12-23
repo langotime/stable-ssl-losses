@@ -1,0 +1,20 @@
+{
+  "checkpoint_sha256": "88a9f2209eb9429033c0602665566bb7c0ab40136de12df00f81a991b01f215e",
+  "extract_code_commit": "0cb4df0a152f25c32b0fa3db0197ab57938ba735",
+  "precision": "bf16_inference_fp32_storage",
+  "autocast": true,
+  "split": {
+    "name": "synthetic-text"
+  },
+  "ordered_samples_sha256": {
+    "fit": "af0ed3924099baede2266d00054d2b96e5a247aebaa861ef042cbc9c9f2c5845",
+    "val": "fa7c68dd6a1612e185e074e3b45f244f3bc6406883f7787a2ae259895070da7f",
+    "test": "f089805e205f83dcd2cb937a5473e8594cbc7ead148498a29f544a277f5da618"
+  },
+  "repo_id": "langotime/stable-ssl-losses-text-embeddings",
+  "hf_revision": "df05720b6c4566dd4017dd84ce23968828929237",
+  "files": {
+    "core.safetensors": "9c0225f1ded35a89497a0fd3fcadac83753eda2f9eb1cda7902f87ecd51416a3"
+  },
+  "bank_path": "runs/text-scratch-b32-singularity/scratch-b32-ccpr-inv-sqrt-bd-ln-s42/core.safetensors"
+}

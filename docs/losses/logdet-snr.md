@@ -2,9 +2,9 @@
 
 # `Log-Det SNR` (Wilks' $\Lambda$ + Cluster Ledoit–Wolf Shrinkage)
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time series; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
-> **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
+> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_sensitivity.csv) before comparing losses.
 
 | Property | Value |
 | :--- | :--- |
@@ -102,16 +102,18 @@ Because unbounded log-det SNR rewards strong directions logarithmically without 
 | **Scratch text** | LN, B=32, D=256 | 66.80% | MMSE-LW reached 65.72%. |
 | **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `BN` | `89.12%` L2 · `89.58%` MLP · **`83.11% → 88.41%` val-sel k-NN** | **`+5.30 pp`** k-NN lift via whitening (overtakes `MMSE-LW`); `11.17%` clip; `8.27 s/ep`. |
 | **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `BN` | **`79.80%`** L2 (`79.71 / 79.88`) · **`77.75%`** Macro-F1 · `73.11% → 75.00%` $C_w$ k-NN | `0/2` pre-LN spikes, `0/2` drawdowns `> 10 pp` on 50-ep telemetry (`maxDD ≤ 0.79 pp`); `12.04%` / `2.58%` clip; within `~0.6 pp` L2 of `Spherical log-SWD`. |
+| **Time Series (`LN`, mixed)** | `ViT-XS`, `D=64, B=256, V=3`, 5k steps, seeds `42/43` | UCR `89.53 / 93.06%` (real `85.46 / 88.92%`) · In-range Freq MAE **`5.78 / 5.74 Hz`** (synth `4.96 / 4.98 Hz`) · Spikes `56.20 / 56.48` | Top UCR group & co-leader on in-range frequency regression (`100%` 6-arm clip); on the real-only OOD 256-sine diagnostic slice, projector variance concentrated almost entirely in one direction (`99.45% / 99.52%` top-eig share, `Proj RankMe 3.51 / 3.50` vs `BB 49.5 / 50.8`) while 1-NN stayed `93.0% / 91.4%` (real-input geometry not measured separately; healthy `Proj RankMe 34.4 / 33.1` on mixed). |
 
 ---
 
 ## 5. Known Failure Modes & Limitations
 
-1. **Higher gradient volatility than `MMSE-LW`:** Unbounded log-det coincided with `11.17%` gradient clipping on `ImageNette` (`12.04%` on `Galaxy10` s42) and a `3.4×` higher [squared radial fraction](../glossary.md#representation--gradient-diagnostics) (`0.19`).
+1. **Higher gradient volatility than `MMSE-LW`:** Unbounded log-det coincided with `11.17%` gradient clipping on `ImageNette` (`12.04%` on `Galaxy10` s42), `100%` 6-arm clipping under our 1D time-series benchmark's fixed optimizer/clip threshold, and a `3.4×` higher [squared radial fraction](../glossary.md#representation--gradient-diagnostics) (`0.19`).
 2. **Severe raw k-NN anisotropy:** Requires train-fitted z-scoring or $C_w$ whitening on frozen image features (`+5.30` to `+5.50 pp` on `ImageNette`; `+1.89 pp` on `Galaxy10`).
 3. **Heaviest pre-LN patch spikes on balanced images:** Up to `206 / 3,925` images `>3×` and `19` `>5×` (max `6.45×`) on `ImageNette` `L12` (note: `0 / 1,774` on `Galaxy10`).
-4. **`O(D³)` Cholesky scaling:** Fast at $D \le 512$ (`4.4–4.7 ms/step` on Text at $D=256$), prohibitive at $D \ge 1024$.
-5. **Untested regimes:** Long-horizon (`10k+`) text, soft-prefix decoding, and wide $D \ge 1024$ remain `[Extrapolated]`.
+4. **OOD projector directional concentration:** On real-only 1D time-series pretraining evaluated on an OOD 256-sine slice, projector variance concentrated almost entirely in one direction (`~99.5%` top-eigenvalue share, `Proj RankMe ≈ 3.5`) while backbone `RankMe` stayed `≈ 50` and 1-NN stayed `91–93%` (real-input geometry was not measured separately) — see [Silent Failure #7](../../README.md#5-silent-failures-that-can-invalidate-an-experiment-and-how-to-catch-them).
+5. **`O(D³)` Cholesky scaling:** Fast at $D \le 512$ (`4.4–4.7 ms/step` on Text at $D=256$), prohibitive at $D \ge 1024$.
+6. **Untested regimes:** Long-horizon (`10k+`) text, wide $D \ge 1024$, and `BN` / `B ≤ 32` / `D > 64` time series remain `[Extrapolated]`.
 
 ---
 

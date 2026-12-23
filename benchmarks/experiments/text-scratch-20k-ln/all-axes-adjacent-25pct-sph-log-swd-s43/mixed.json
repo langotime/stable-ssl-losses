@@ -1,0 +1,20 @@
+{
+  "checkpoint_sha256": "bd6abf903311016d03c3f02777a4cd271da03e51f82ab047a5fd9a122a300f88",
+  "extract_code_commit": "0cb4df0a152f25c32b0fa3db0197ab57938ba735",
+  "precision": "bf16_inference_fp32_storage",
+  "autocast": true,
+  "split": {
+    "name": "synthetic-text"
+  },
+  "ordered_samples_sha256": {
+    "fit": "af0ed3924099baede2266d00054d2b96e5a247aebaa861ef042cbc9c9f2c5845",
+    "val": "fa7c68dd6a1612e185e074e3b45f244f3bc6406883f7787a2ae259895070da7f",
+    "test": "f089805e205f83dcd2cb937a5473e8594cbc7ead148498a29f544a277f5da618"
+  },
+  "repo_id": "langotime/stable-ssl-losses-text-embeddings",
+  "hf_revision": "df05720b6c4566dd4017dd84ce23968828929237",
+  "files": {
+    "core.safetensors": "aa4bbaeb14eb94991692cc1c69ee0c3c2881e637d4bee2c16a4a09017ce769dc"
+  },
+  "bank_path": "runs/text-scratch-20k-ln/all-axes-adjacent-25pct-sph-log-swd-s43/core.safetensors"
+}
