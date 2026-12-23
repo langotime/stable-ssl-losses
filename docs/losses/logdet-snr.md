@@ -2,6 +2,8 @@
 
 # `Log-Det SNR` (Wilks' $\Lambda$ + Cluster Ledoit–Wolf Shrinkage)
 
+> [Tested] [Native time-series LeJEPA](../../benchmarks/timeseries/results/recipes/logdet_snr.md) · On the held-out sine diagnostic after BOOM training, the leading direction held over 99% of projector variance at both seeds. Check backbone and head separately. [Protocol and limits](../../benchmarks/timeseries/results/summary.md)
+
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
 | Property | Value |

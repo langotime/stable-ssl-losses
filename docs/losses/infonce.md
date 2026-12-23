@@ -2,7 +2,9 @@
 
 # `InfoNCE` / `SimCLR` (Multi-View NT-Xent Contrastive Baseline)
 
-> **Evidence scope:** Included as a faithful contrastive reference baseline. We did **not** run a matched from-scratch `InfoNCE` vs. non-contrastive training tournament here; Section 3 compares our `[Tested]` zero-pair non-contrastive encoders against an external pretrained contrastive reference (`bge-large-en-v1.5`).
+> [Tested] [Native time-series LeJEPA](../../benchmarks/timeseries/results/recipes/infonce.md) · Mixed pretraining improved rare-spike macro-F1 over synthetic-only pretraining at both seeds. Real-only remained competitive. Compare event-sensitive pooling before selecting a recipe. [Protocol and limits](../../benchmarks/timeseries/results/summary.md)
+
+> **Evidence scope:** The separate time-series study trains InfoNCE from scratch. Section 3 compares our `[Tested]` zero-pair non-contrastive encoders against an external pretrained contrastive reference (`bge-large-en-v1.5`).
 
 | Property | Value |
 | :--- | :--- |
@@ -121,7 +123,7 @@ This published limit concerns an expected loss. The finite-batch proofs above al
 
 ## 3. Empirical Reference Point (External Pretrained Contrastive `bge-large` vs. Non-Contrastive JEPA)
 
-> **Scope note:** We did **not** run a matched from-scratch `InfoNCE` vs. non-contrastive training tournament here. The numbers below compare our zero-pair-trained non-contrastive encoders (`110M` `BERT-base`, trained on unpaired views; downstream linear alignment / decoding probes use paired calibration data) against an external pretrained contrastive reference (`bge-large-en-v1.5`, `335M`, trained on large paired text corpora):
+> **Scope note:** The text reference comparison below predates the native time-series study. These numbers compare our zero-pair-trained non-contrastive encoders (`110M` `BERT-base`, trained on unpaired views; downstream linear alignment / decoding probes use paired calibration data) against an external pretrained contrastive reference (`bge-large-en-v1.5`, `335M`, trained on large paired text corpora):
 
 | Evaluation Axis | External Contrastive (`bge-large`) | Non-Contrastive JEPA (`MMSE-LW` / `CC-PR`) | Practical Takeaway |
 | :--- | :---: | :---: | :--- |

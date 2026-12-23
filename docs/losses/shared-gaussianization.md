@@ -2,6 +2,8 @@
 
 # `Shared Gaussianization`
 
+> [Tested] [Native time-series LeJEPA](../../benchmarks/timeseries/results/recipes/shared_gaussianization.md) · On held-out CauKer rows the mixed model and catch22 had similar forecast error. Graph independence is unknown. [Protocol and limits](../../benchmarks/timeseries/results/summary.md)
+
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text; not validated on long-tail images, ImageNet-1K, or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
 | Property | Value |

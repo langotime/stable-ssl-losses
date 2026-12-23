@@ -2,6 +2,8 @@
 
 # `Angular Log-MMD`
 
+> [Tested] [Native time-series LeJEPA](../../benchmarks/timeseries/results/recipes/angular_log_mmd.md) · Mixing reduced UCR accuracy vs real-only training under this LayerNorm recipe at both seeds. The difference weakened in the shorter exposure control. [Protocol and limits](../../benchmarks/timeseries/results/summary.md)
+
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`BERT-base`/`BERT-small` text; not yet benchmarked on images, `10k+` horizons, or ImageNet-1K/billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
 | Property | Value |

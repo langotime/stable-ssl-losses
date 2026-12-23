@@ -1,5 +1,7 @@
 # Reproducible Benchmarks & CPU Embedding Bank (`stable-ssl-losses`)
 
+[Tested] The [native time-series benchmark](timeseries/results/summary.md) covers all ten objectives and reports seed-specific [paired comparisons](timeseries/P0.md). Its artifacts are separate from the vision and text checkpoint catalog.
+
 See the [optional time-series pilot](timeseries/README.md) for native LeJEPA and LeNEPA training on synthetic or local windows.
 
 This directory contains the reproducible benchmark suites and lightweight **CPU Embedding Bank** backing [`README.md`](../README.md) and [`docs/losses/`](../docs/losses/).

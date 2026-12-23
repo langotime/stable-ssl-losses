@@ -1,5 +1,7 @@
 # Glossary & Benchmark Definitions
 
+[Tested] In [time-series P0](../benchmarks/timeseries/results/summary.md), the sample axis is the batch of windows. The fixed readout averages visible, non-CLS patch tokens at the last encoder layer. A mixture effect subtracts a pure-regime score from a mixed score within a training seed. Differences of these effects compare objectives on the same evaluation groups.
+
 The [time-series pilot](../benchmarks/timeseries/README.md) uses `T` for patches per series. Temporal spread uses those patches as the sample axis within each series.
 
 Shared definitions for metrics, probes, notation, and evaluation setups referenced across [`README.md`](../README.md), [`SKILL.md`](../SKILL.md), and [`docs/losses/`](losses/).

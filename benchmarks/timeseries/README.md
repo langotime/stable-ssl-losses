@@ -1,5 +1,7 @@
 # Time-series loss integration
 
+> [Tested] For the native LeJEPA study use the [P0 launcher](P0.md) and [72-run results](results/summary.md). The original pilot below has a separate protocol.
+
 [Adapted] [Extrapolated] This pilot runs the actual single-channel encoders from
 [LeNEPA](https://github.com/langotime/lenepa-milets-2026). The model repository
 owns data loading, training, checkpoints and frozen probes. This directory
@@ -30,7 +32,7 @@ uv run --no-sync python -m benchmarks.run timeseries --preset pilot \
 
 The time budget applies **per arm**. It is checked after each optimizer step.
 Setup, file hashing, baseline diagnostics, final save and evaluation cost extra.
-There is no measured H100 runtime or quality claim. Use `--resume` with the
+The P0 timings and comparisons apply only to the P0 launcher. Use `--resume` with the
 same directory and settings, increasing the cumulative seconds if needed.
 Keep checkpoints outside git and use a separate directory per seed and dataset.
 

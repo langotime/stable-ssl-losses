@@ -2,6 +2,8 @@
 
 # `Spherical log-SIGReg`
 
+> [Tested] [Native time-series LeJEPA](../../benchmarks/timeseries/results/recipes/spherical_log_sigreg.md) · Three anchors improved sine detection under correlated noise at 0 dB at both seeds. Other noise conditions differed. [Protocol and limits](../../benchmarks/timeseries/results/summary.md)
+
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
 | Property | Value |

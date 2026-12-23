@@ -2,6 +2,8 @@
 
 # `Spherical log-SWD`
 
+> [Tested] [Native time-series LeJEPA](../../benchmarks/timeseries/results/recipes/spherical_log_swd.md) · Three anchors reduced error on frequency extrapolation at both seeds. The exponent was fixed at 0.5. [Protocol and limits](../../benchmarks/timeseries/results/summary.md)
+
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
 | Property | Value |

@@ -1,11 +1,13 @@
 ---
 name: stable-ssl-losses
-description: Practical routing, implementation invariants, precision rules, and debugging triage for anti-collapse self-supervised learning (SSL / JEPA) losses across images and text. Use when selecting, implementing, porting, or debugging multi-view SSL objectives without wasting sweeps on loss hyperparameters.
+description: Practical routing, implementation invariants, precision rules, and debugging triage for anti-collapse self-supervised learning (SSL / JEPA) losses across images, text and time series. Use when selecting, implementing, porting, or debugging multi-view SSL objectives without wasting sweeps on loss hyperparameters.
 ---
 
 # `stable-ssl-losses` — Agent Routing Skill & Playbook
 
-For raw time series see the [LeJEPA and LeNEPA integration](benchmarks/timeseries/README.md) [Extrapolated]. For LeNEPA, use `spread(samples)` over time for each series and layer and score the shifted prediction separately.
+[Tested] For [native LeJEPA on time series](benchmarks/timeseries/results/summary.md) at batch 256 with a 64-dimensional LayerNorm-hidden projector, compare MMSE-LW for frequency and InfoNCE for mean-pooled rare events. Check event-sensitive pooling, raw inputs and persistence before inferring progress. The sign of the UCR mixture effect depended on the objective. Other batch sizes and normalizations are [Extrapolated].
+
+For the original pilot see the [LeJEPA and LeNEPA integration](benchmarks/timeseries/README.md) [Extrapolated]. For LeNEPA, use `spread(samples)` over time for each series and layer and score the shifted prediction separately.
 
 > **Core principle:** *Before concluding that a research idea failed, check whether the SSL objective changed what the encoder was learning.* Collapse prevention, semantic preservation, and downstream readout accessibility are three separate problems. In fast research, optimize **relative ranking reliability** first — you can always reclaim the last 2–3 pp later by specializing the loss once the design is settled.
 >
@@ -26,7 +28,7 @@ Do **not** guess per-loss math, floor formulas, or numerical edge cases from mem
 | **Balanced from-scratch images (`BN`, `B ≥ 256`)** | **`Shared Gaussianization`** `[Adapted]` (zero `λ`) | **`SIGReg`** (`λ=0.02`) `[Paper]` · **`VISReg`** (`1:1:1`, `λ=0.6`) `[Paper]` | [`docs/losses/shared-gaussianization.md`](docs/losses/shared-gaussianization.md) · [`sigreg.md`](docs/losses/sigreg.md) — `[Tested]`. [Check view agreement and rank separately](docs/losses/shared-gaussianization.md#diagnosing-view-disagreement-and-collapse). Keep the centroid unnormalized. On warm-start text with `LN`, prefer `MMSE-LW`. |
 | **Imbalanced / long-tail images or long warm-start `BN` (`10k+`)** | **`Spherical log-SWD`** (`p=0.5`, 0/4 drawdowns above 10 pp) `[Our formulation]` | **`VISReg`** (`0.5:2:0.5`, `λ=0.6`) `[Paper]` · **`Spherical log-SIGReg`** `[Our formulation]` | [`docs/losses/spherical-log-swd.md`](docs/losses/spherical-log-swd.md) · [`visreg.md`](docs/losses/visreg.md) · [`spherical-log-sigreg.md`](docs/losses/spherical-log-sigreg.md) — `[Tested]` (`ImageNet-LT` `[Paper result]`). Track [online probe drawdowns](docs/losses/visreg.md#online-probe-history) every epoch (8/8 `VISReg` runs exceeded 10 pp on raw curves, 3/8 with a five-epoch rolling median). Report recovery time alongside depth. Keep `std.detach()` for shape and check [column gradients](docs/losses/visreg.md#column-gradients) before attributing dips to it. Never lower `p < 0.5` on warm-start (`−3.4` to `−11.3 pp`). |
 | **Deterministic higher-order spread (`BN`, `B ≤ 256`)** | **`Angular Log-MMD`** (`t=2/3`) `[Our formulation]` | **`CC-PR`** (`inv_sqrt_bd`) `[Adapted]` | [Angular Log-MMD](docs/losses/angular-log-mmd.md#unit-rows-and-the-normalization-floor) — the distance identity requires unit rows. `[Tested]` on text (images `[Extrapolated]`). Avoid under `LN` (`−5.5` to `−11 pp`). |
-| **Clean negatives / high-cardinality instance retrieval** | **`InfoNCE` / `SimCLR`** `[Paper/Adapted]` | `SigLIP` (paired multimodal) | [`docs/losses/infonce.md`](docs/losses/infonce.md) — Reference baseline (not head-to-head trained from scratch here). Avoid on low-class-count benchmarks. |
+| **Clean negatives / high-cardinality instance retrieval** | **`InfoNCE` / `SimCLR`** `[Paper/Adapted]` | `SigLIP` (paired multimodal) | [`docs/losses/infonce.md`](docs/losses/infonce.md) — [Tested] in the native LeJEPA comparison. Avoid on low-class-count benchmarks. |
 | **No semantic-preserving augmentations** *(video, world models, raw TS)* | **`I-JEPA` / `V-JEPA` / `LeWorldModel` / `MAE`** `[Paper]` | Exploratory `MMSE-LW` / `CC-PR` only if views preserve semantics | `[Extrapolated]` for continuous waveforms. Validate the view contract before tuning any loss. |
 
 ---

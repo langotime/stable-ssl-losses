@@ -2,6 +2,8 @@
 
 # `VISReg` (Variance–Invariance–Sketching Regularization)
 
+> [Tested] [Native time-series LeJEPA](../../benchmarks/timeseries/results/recipes/visreg.md) · Three anchors helped on correlated noise but hurt on heteroscedastic noise at 0 dB at both seeds. [Protocol and limits](../../benchmarks/timeseries/results/summary.md)
+
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px `ImageNette`/`Galaxy10`, `BERT-base`/`BERT-small` text; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
 | Property | Value |
