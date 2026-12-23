@@ -1,0 +1,20 @@
+{
+  "checkpoint_sha256": "c79a6936d1c73907471546409e0c0df538a23d9eb2b949a47bc891f06bed6550",
+  "extract_code_commit": "0cb4df0a152f25c32b0fa3db0197ab57938ba735",
+  "precision": "bf16_inference_fp32_storage",
+  "autocast": true,
+  "split": {
+    "name": "synthetic-text"
+  },
+  "ordered_samples_sha256": {
+    "fit": "af0ed3924099baede2266d00054d2b96e5a247aebaa861ef042cbc9c9f2c5845",
+    "val": "fa7c68dd6a1612e185e074e3b45f244f3bc6406883f7787a2ae259895070da7f",
+    "test": "f089805e205f83dcd2cb937a5473e8594cbc7ead148498a29f544a277f5da618"
+  },
+  "repo_id": "langotime/stable-ssl-losses-text-embeddings",
+  "hf_revision": "df05720b6c4566dd4017dd84ce23968828929237",
+  "files": {
+    "core.safetensors": "51afbea4ce01ba17e20bc093ed2ead9da3ba50eaca52afc8a67e574734b51546"
+  },
+  "bank_path": "runs/text-warm-controls-and-sweeps/visreg-l0p5-bn-b128-s43/core.safetensors"
+}

@@ -187,8 +187,8 @@ def run_text_benchmark(
     warmup_frac: float | None = None,
     weight_decay: float | None = None,
     seed: int = 42,
-    dataset_v2: str | Path | None = None,
-    dataset_v2_test: bool = False,
+    text_dataset: str | Path | None = None,
+    text_dataset_test: bool = False,
     offline: bool = False,
     corpus_path: str | Path | None = None,
     anchor_npz_path: str | Path | None = None,
@@ -206,15 +206,15 @@ def run_text_benchmark(
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     amp_enabled = bool(use_bf16 and device.type == "cuda")
 
-    if dataset_v2_test and dataset_v2 is None:
-        raise ValueError("dataset_v2_test requires dataset_v2")
-    if dataset_v2 is not None:
+    if text_dataset_test and text_dataset is None:
+        raise ValueError("text_dataset_test requires text_dataset")
+    if text_dataset is not None:
         if smoke or corpus_path is not None or anchor_npz_path is not None:
-            raise ValueError("Dataset v2 requires isolated inputs")
-        from .dataset_v2 import MANIFEST_SHA256, load_dataset
-        from .paired_v2 import controls, evaluate
+            raise ValueError("Pinned text dataset requires isolated inputs")
+        from .dataset import MANIFEST_SHA256, load_dataset
+        from .paired import controls, evaluate
 
-        groups, anchors = load_dataset(Path(dataset_v2))
+        groups, anchors = load_dataset(Path(text_dataset))
     tokenized_train: list[list[list[int]]] | None = None
     if smoke:
         n_views = min(n_views, 4)
@@ -236,15 +236,15 @@ def run_text_benchmark(
         eval_rows = _make_synthetic_smoke_corpus(n_items=32, n_views=2, seed=seed + 99)
         tokenizer = None
     else:
-        if corpus_path is None and dataset_v2 is None:
+        if corpus_path is None and text_dataset is None:
             raise ValueError(
-                "Supply dataset_v2 or a local corpus_path for non-smoke text training."
+                "Supply text_dataset or a local corpus_path for non-smoke text training."
             )
         from transformers import AutoTokenizer
 
         cfg = TextModelConfig(
             mode=model_mode,
-            init_revision="86b5e0934494bd15c9632b12f734a8a67f723594" if dataset_v2 is not None else None,
+            init_revision="86b5e0934494bd15c9632b12f734a8a67f723594" if text_dataset is not None else None,
             local_files_only=offline,
             proj_hidden_dim=proj_hidden_dim,
             proj_out_dim=proj_out_dim,
@@ -256,13 +256,17 @@ def run_text_benchmark(
         tokenizer = AutoTokenizer.from_pretrained(
             cfg.init_from, revision=cfg.init_revision, local_files_only=offline,
         )
-        if dataset_v2 is not None:
+        if text_dataset is not None:
             rows = [{"views": r["views"]} for r in groups["ssl"]]
-            eval_rows = groups["test" if dataset_v2_test else "val"]
+            eval_rows = groups["test" if text_dataset_test else "val"]
         else:
             all_rows = _load_multiview_jsonl_or_parquet(Path(corpus_path))
-            if any(r.get("dataset_version") == "track-b-v2" for r in all_rows):
-                raise ValueError("Use --dataset-v2 for a joint bundle")
+            from benchmarks.text.dataset import PUBLISHED_DATASET_VERSION
+
+            if any(
+                r.get("dataset_version") == PUBLISHED_DATASET_VERSION for r in all_rows
+            ):
+                raise ValueError("Use --text-dataset for a joint bundle")
             eval_rows = all_rows[-512:]
             rows = all_rows[:-512]
         # Pre-tokenize corpus once for fast multi-view span cropping + [MASK]
@@ -312,25 +316,25 @@ def run_text_benchmark(
     step0_b = _encode_texts(
         encoder, eval_b, tokenizer=tokenizer, device=device, max_length=cfg.max_length, use_bf16=amp_enabled
     )
-    if dataset_v2 is None:
+    if text_dataset is None:
         out["baseline_step0"] = evaluate_pure_text(step0_a, step0_b, texts_a=eval_a, texts_b=eval_b)
     else:
-        out["dataset_v2"] = {"manifest": MANIFEST_SHA256, "train_groups": len(rows), "baseline_split": "test" if dataset_v2_test else "val"}
+        out["text_dataset"] = {"manifest": MANIFEST_SHA256, "train_groups": len(rows), "baseline_split": "test" if text_dataset_test else "val"}
         out["baseline_step0"] = controls(rows, eval_rows, step0_a, step0_b)
 
-        def score_v2() -> dict:
+        def score_text() -> dict:
             def encode(texts: list[str]) -> np.ndarray:
                 return _encode_texts(
                     encoder, texts, tokenizer=tokenizer, device=device,
                     max_length=cfg.max_length, use_bf16=amp_enabled,
                 )
-            return evaluate(groups, anchors, encode, test=dataset_v2_test)
+            return evaluate(groups, anchors, encode, test=text_dataset_test)
 
 
-    provenance = {"dataset_v2": out["dataset_v2"]} if dataset_v2 is not None else {}
+    provenance = {"text_dataset": out["text_dataset"]} if text_dataset is not None else {}
     if loss_name == "step0":
-        if dataset_v2 is not None:
-            out["evaluation_v2"] = score_v2()
+        if text_dataset is not None:
+            out["text_evaluation"] = score_text()
         if save_checkpoint_dir is not None:
             save_text_encoder_safetensors(encoder, save_checkpoint_dir, metadata={"loss_name": loss_name, "seed": seed, **provenance})
         return out
@@ -442,8 +446,8 @@ def run_text_benchmark(
             },
         )
 
-    if dataset_v2 is not None:
-        out["evaluation_v2"] = score_v2()
+    if text_dataset is not None:
+        out["text_evaluation"] = score_text()
         return out
 
     emb_a = _encode_texts(

@@ -2,9 +2,9 @@
 
 # `SIGReg` (LeJEPA — Sketched Isotropic Gaussian Regularizer)
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time-series P0, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time series, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
-> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
+> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
 
 | Property | Value |
 | :--- | :--- |
@@ -18,7 +18,7 @@
 
 ## 1. TL;DR — When to Use (and When to Avoid)
 
-- **Best for:** **Peak accuracy on balanced from-scratch images** (`ViT` / CNN, `BatchNorm`, large batch $B \ge 256$) — highest observed frozen linear (`91.02%`), MLP (`91.63%`), and $C_w$-whitened k-NN (`90.82%` val-selected / `91.08%` hindsight-best), and `0 / 3,925` pre-LN patch-norm spikes at the official minimal-example default `λ = 0.02`.
+- **Best for:** **Peak accuracy on balanced from-scratch images** (`ViT` / CNN, `BatchNorm`, large batch $B \ge 256$) — highest observed frozen linear (`91.0%`), MLP (`91.6%`), and $C_w$-whitened k-NN (`90.8%`), with zero pre-LN patch-norm spikes at the official default `λ = 0.02`.
 - **Avoid when:**
   - **LayerNorm projectors.** Check clipping and compare against a BN run under the same recipe.
   - **Varying batch sizes without retuning `λ`** (the `B` multiplier shifts effective `λ` linearly with batch size and triggers zero-norm collapse at small `B`).
@@ -135,7 +135,7 @@ The [warm normalization comparison](../../benchmarks/experiments/text-paramfree-
 | **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `λ=0.02`, `BN` | `80.33%` L2 · `78.56%` Macro-F1 · `72.80%` k-NN | Both runs had [online drawdowns above 10 pp](visreg.md#online-probe-history) before recovering. Final `PR_c = 7.8`. |
 | **Warm text** | B=128, half-range | 61.33% BN / 37.89% LN | MMSE-LW reached 73.83% / 73.24%. |
 | **Scratch text** | B=32, LN, half-range | 38.28% | MMSE-LW reached 65.72%. |
-| **Time Series (P0, `LN`, mixed)** | `ViT-XS`, `D=64, B=256, V=3`, 5k steps, seeds `42/43` | UCR `86.45 / 87.43%` · Freq MAE `6.79 / 6.43 Hz` · Spikes `57.81 / 58.93` | Competitive on in-range frequency regression (behind `MMSE-LW` `5.81 / 4.63 Hz` and `Log-Det SNR` `5.78 / 5.74 Hz`), but trails on UCR (`MMSE-LW` `91.11 / 90.16%`); `28.3%` 6-arm clip. |
+| **Time Series (`LN`, mixed)** | `ViT-XS`, `D=64, B=256, V=3`, 5k steps, seeds `42/43` | UCR `86.45 / 87.43%` · Freq MAE `6.79 / 6.43 Hz` · Spikes `57.81 / 58.93` | Competitive on in-range frequency regression (behind `MMSE-LW` `5.81 / 4.63 Hz` and `Log-Det SNR` `5.78 / 5.74 Hz`), but trails on UCR (`MMSE-LW` `91.11 / 90.16%`); `28.3%` 6-arm clip. |
 
 ---
 

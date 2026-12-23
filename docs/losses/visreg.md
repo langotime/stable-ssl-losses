@@ -2,9 +2,9 @@
 
 # `VISReg` (Variance–Invariance–Sketching Regularization)
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px `ImageNette`/`Galaxy10`, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time-series P0; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px `ImageNette`/`Galaxy10`, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time series; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
-> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
+> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
 
 | Property | Value |
 | :--- | :--- |
@@ -18,7 +18,7 @@
 
 ## 1. TL;DR — When to Use (and When to Avoid)
 
-- **Best for:** **Long-tail / imbalanced image pretraining** (`Galaxy10`, `ImageNet-LT`, medical/wild imagery) where clustering methods like `DINO` collapse (`5.1%` vs `35.1%` for `VISReg` on `ImageNet-LT`, `[Paper result]`), when you want peak linear probe accuracy (`80.92%` on `Galaxy10`, single-seed `82.58%`) and can monitor/tune `λ` and `(scale, shape, center)` weights.
+- **Best for:** **Long-tail / imbalanced image pretraining** (`Galaxy10`, `ImageNet-LT`, medical/wild imagery) where clustering methods like `DINO` collapse (`5.1%` vs `35.1%` for `VISReg` on `ImageNet-LT`, `[Paper result]`), when you want strong linear probe accuracy (`80.9%` on `Galaxy10`) and can monitor/tune `λ` and `(scale, shape, center)` weights.
 - **Avoid when:**
   - You need stable online probe accuracy. All eight image runs had [temporary drops above 10 pp](#online-probe-history).
   - The [warm comparison](../../benchmarks/experiments/text-warm-controls-and-sweeps/summary.md) cannot resolve small-batch behavior from scratch.
@@ -208,7 +208,7 @@ No column reached the floor in any full run. In the second detached **repeat**, 
 | **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `1:1:1`, `λ=0.6` | **`90.89 ± 0.05%`** L2 · **`90.14%`** raw `L12` k-NN | Matches `SIGReg` (`91.02%`); `4:1` averaged `88.89 ± 2.77%` with large seed variation. |
 | **Warm text** | BN, B=128, λ=0.7 | 60.84% | Masked language modeling alone reached 38.09%. |
 | **Warm text** | BN, B=32, λ=0.7 | 62.11% | The B=128 and B=32 runs processed different numbers of objects. |
-| **Time Series (P0, `LN`, mixed)** | `ViT-XS`, `D=64, B=256, V=3`, 5k steps, seeds `42/43` | UCR `89.18 / 86.50%` · Freq MAE `6.39 / 5.85 Hz` · Spikes `59.35 / 60.63` | Strong on in-range frequency regression (#3 behind `MMSE-LW` and `Log-Det SNR`); trails `MMSE-LW`, `CC-PR`, and `InfoNCE` on UCR; `1.7%` 6-arm clip. |
+| **Time Series (`LN`, mixed)** | `ViT-XS`, `D=64, B=256, V=3`, 5k steps, seeds `42/43` | UCR `89.18 / 86.50%` · Freq MAE `6.39 / 5.85 Hz` · Spikes `59.35 / 60.63` | Strong on in-range frequency regression (#3 behind `MMSE-LW` and `Log-Det SNR`); trails `MMSE-LW`, `CC-PR`, and `InfoNCE` on UCR; `1.7%` 6-arm clip. |
 
 ---
 

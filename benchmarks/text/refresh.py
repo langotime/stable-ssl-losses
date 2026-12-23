@@ -1,4 +1,4 @@
-"""Resumable Dataset v2 matrix runner. The training stream contains no signal data."""
+"""Resumable synthetic text matrix runner. The training stream contains no signal data."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from benchmarks.common.runtime import seed_everything
 from losses import SphericalLogSIGRegLoss, build_loss
 from losses._common import spherical_positive_coherence
 
-from .dataset_v2 import MANIFEST_SHA256, digest, load_dataset
+from .dataset import MANIFEST_SHA256, digest, load_dataset
 from .model import (
     FullWristbandRefLoss,
     HistoricalHalfRangeSIGRegLoss,
@@ -29,7 +29,7 @@ from .model import (
 from .train_and_eval import _sample_cropped_token_views
 
 BERT = "86b5e0934494bd15c9632b12f734a8a67f723594"
-MATRIX = Path(__file__).parents[1] / "configs/text_v2.json"
+MATRIX = Path(__file__).parents[1] / "configs/text.json"
 
 
 class LegacyEP(SphericalLogSIGRegLoss):

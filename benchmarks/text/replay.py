@@ -1,4 +1,4 @@
-"""Torch-free replay of the complete v2 text bank, with paired block inference."""
+"""Torch-free replay of the complete synthetic text bank, with paired block inference."""
 
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ from safetensors import safe_open
 
 from benchmarks.common.runtime import compute_rankme_and_pr
 
-from .dataset_v2 import MANIFEST_SHA256, digest
-from .paired_v2 import evaluate, recall
+from .dataset import MANIFEST_SHA256, digest
+from .paired import evaluate, recall
 
 
 def score(

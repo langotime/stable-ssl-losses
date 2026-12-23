@@ -2,11 +2,11 @@
 
 # `Spherical log-SIGReg`
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time-series P0; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time series; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
-> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
+> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
 
-> **[Tested] Synthetic text benchmark results.** For short scratch BatchNorm runs, compare `p = 0.25` and `0.50` on validation. Their ordering depends on the ridge penalty grid. Include an untrained encoder and TF-IDF under the same grid. Spherical log-SWD led spherical log-SIGReg in all nine long scratch recipes. On the base corpus its gain over training-free controls remained unclear on the wider grid. [Results, uncertainty and coverage](../../benchmarks/text/results-v2.md)
+> **[Tested] Synthetic text benchmark results.** For short scratch BatchNorm runs, compare `p = 0.25` and `0.50` on validation. Their ordering depends on the ridge penalty grid. Include an untrained encoder and TF-IDF under the same grid. Spherical log-SWD led spherical log-SIGReg in all nine long scratch recipes. On the base corpus its gain over training-free controls remained unclear on the wider grid. [Results, uncertainty and coverage](../../benchmarks/text/results.md)
 
 | Property | Value |
 | :--- | :--- |
@@ -90,7 +90,7 @@ On the [base corpus](../../benchmarks/experiments/text-scratch-20k-ln/summary.md
 | **Warm text** | BN, B=32, 1,000 steps | 64.26% | The Euclidean log variant reached 61.52%. |
 | **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `p=0.5` | `89.67%` L2 · **`88.20%`** raw k-NN · `90.00%` SGD | `-1.35 pp` L2 vs `SIGReg`; `+1.63 pp` raw k-NN vs `Spherical log-SWD`; `0/2` online probe drawdowns > 10 pp. |
 | **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `p=0.5` | **`80.55%`** L2 · `78.93%` Macro-F1 · `73.25%` k-NN | Matches `SIGReg` / `VISReg` within CI; highest observed online probe (`79.14%`); `0/2` online probe drawdowns > 10 pp. |
-| **Time Series (P0, `LN`, mixed)** | `ViT-XS`, `D=64, B=256, V=3`, 5k steps, seeds `42/43` | UCR `87.50 / 87.75%` · Freq MAE `8.81 / 9.53 Hz` · Spikes `51.95 / 51.57` | Trails `MMSE-LW` (`91.11 / 90.16%`, `5.81 / 4.63 Hz`) on UCR and in-range frequency regression; below `catch22` (`53.48`) on mean-pooled spikes; `100%` 6-arm clip. |
+| **Time Series (`LN`, mixed)** | `ViT-XS`, `D=64, B=256, V=3`, 5k steps, seeds `42/43` | UCR `87.50 / 87.75%` · Freq MAE `8.81 / 9.53 Hz` · Spikes `51.95 / 51.57` | Trails `MMSE-LW` (`91.11 / 90.16%`, `5.81 / 4.63 Hz`) on UCR and in-range frequency regression; below `catch22` (`53.48`) on mean-pooled spikes; `100%` 6-arm clip. |
 | **Scratch text** | LN, 20,000 steps, base | 22.17% across two seeds | 22.31% on the extended grid. |
 
 ---
@@ -101,7 +101,7 @@ On the [base corpus](../../benchmarks/experiments/text-scratch-20k-ln/summary.md
 2. **Normalization.** Check gradient alignment and clipping when switching projectors.
 3. **Exponent selection.** The short scratch difference between p=0.50 and p=0.25 changed sign on the wider validation grid.
 4. **Small batches.** Historical clamp rates do not predict retrieval on the current text gallery.
-5. **Sensitivity to `log_eps`.** The warm BN runs at B=128 scored 68.55% with 0.01 and 69.43% with 0.004 in the [single-seed sweep](../../benchmarks/reference/text_v2_runs.csv).
+5. **Sensitivity to `log_eps`.** The warm BN runs at B=128 scored 68.55% with 0.01 and 69.43% with 0.004 in the [single-seed sweep](../../benchmarks/reference/text_runs.csv).
 
 ---
 

@@ -127,13 +127,13 @@ class EmbeddingHandle:
             verify_sha256(path, expected_sha, require_sha256=True)
         else:
             hf_path = f"{self.ref}/{filename}"
-            if self.split_name == "track-b-v2":
+            if self.split_name == "synthetic-text":
                 hf_path = self.extraction["bank_path"]
                 if (
                     hf_path != f"runs/{self.ref.rsplit('/', 1)[0]}/core.safetensors"
                     or filename != "core.safetensors"
                 ):
-                    raise ValueError("Unexpected v2 bank path")
+                    raise ValueError("Unexpected text bank path")
             path = ensure_hf_file(
                 self.extraction["repo_id"],
                 hf_path,
@@ -200,7 +200,7 @@ class EmbeddingHandle:
 def _text_order(
     cache_dir: str | Path | None, offline: bool
 ) -> tuple[tuple[str, str], ...]:
-    from benchmarks.text.dataset_v2 import fetch_dataset, load_dataset
+    from benchmarks.text.dataset import fetch_dataset, load_dataset
 
     rows, _ = load_dataset(
         fetch_dataset(cache_dir=Path(cache_dir) if cache_dir else None, offline=offline)
@@ -260,13 +260,13 @@ def _load_one(
 
     # Load canonical local split & verify decompressed ordered_samples_sha256
     split_name = ext_rec["split"]["name"]
-    if split_name == "track-b-v2":
-        from benchmarks.text.dataset_v2 import MANIFEST_SHA256
+    if split_name == "synthetic-text":
+        from benchmarks.text.dataset import MANIFEST_SHA256
 
         if run_rec["base_manifest"] != MANIFEST_SHA256 or set(
             ext_rec["ordered_samples_sha256"]
         ) != {"fit", "val", "test"}:
-            raise ValueError("Incomplete v2 split provenance")
+            raise ValueError("Incomplete text split provenance")
         split_rows = [
             {"split": s, "id": key} for s, key in _text_order(cache_dir, offline)
         ]

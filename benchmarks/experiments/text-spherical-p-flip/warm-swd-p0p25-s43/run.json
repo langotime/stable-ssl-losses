@@ -33,7 +33,7 @@
   "base_manifest": "dedd873ca06b3005c91b58fed6f9fc8703d29179f92d0d04cd124045e63e748c",
   "supplement_sha256": null,
   "checkpoint": {
-    "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+    "repo_id": "langotime/stable-ssl-losses-text-checkpoints",
     "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
     "step": 1000,
     "path": "runs/text-spherical-p-flip/warm-swd-p0p25-s43/step-1000/model.safetensors",
@@ -42,7 +42,7 @@
   },
   "intermediate_checkpoints": [
     {
-      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints",
       "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
       "step": 0,
       "path": "runs/text-spherical-p-flip/warm-swd-p0p25-s43/step-0/model.safetensors",
@@ -50,7 +50,7 @@
       "config_sha256": "3bde2cb6205b656a75782f8929f3a39301080d772d657e545bd455233a2d2911"
     },
     {
-      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints",
       "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
       "step": 25,
       "path": "runs/text-spherical-p-flip/warm-swd-p0p25-s43/step-25/model.safetensors",
@@ -58,7 +58,7 @@
       "config_sha256": "d405037a02aa9ef7d11b2ade4bb8985f6b9f58c1677687ff401221f59d43d015"
     },
     {
-      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints",
       "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
       "step": 62,
       "path": "runs/text-spherical-p-flip/warm-swd-p0p25-s43/step-62/model.safetensors",
@@ -66,7 +66,7 @@
       "config_sha256": "0befae911592669c6609800a890e8caace3b0ee3e96fea762b91f42d6d7bbbd6"
     },
     {
-      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints",
       "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
       "step": 125,
       "path": "runs/text-spherical-p-flip/warm-swd-p0p25-s43/step-125/model.safetensors",
@@ -74,7 +74,7 @@
       "config_sha256": "90238e1f3914f225b5c4766100cc5c8678037f19014f7d4bbeff052e65fb5b31"
     },
     {
-      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints",
       "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
       "step": 250,
       "path": "runs/text-spherical-p-flip/warm-swd-p0p25-s43/step-250/model.safetensors",
@@ -82,7 +82,7 @@
       "config_sha256": "d279fe7f70304fd8173b0b07b1de19d317e02ffe0d03d643db6243d1b3abe9a8"
     },
     {
-      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints",
       "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
       "step": 500,
       "path": "runs/text-spherical-p-flip/warm-swd-p0p25-s43/step-500/model.safetensors",
@@ -90,7 +90,7 @@
       "config_sha256": "a78664e690959a794b7aae6680256d11f841ace8924b816ae44733795934c53e"
     },
     {
-      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints",
       "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
       "step": 750,
       "path": "runs/text-spherical-p-flip/warm-swd-p0p25-s43/step-750/model.safetensors",

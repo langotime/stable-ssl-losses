@@ -1,0 +1,20 @@
+{
+  "checkpoint_sha256": "ecfeb795c0e4c1dc4366fe2c73fc8711f7317c7a5d165cb551478004f3f68596",
+  "extract_code_commit": "0cb4df0a152f25c32b0fa3db0197ab57938ba735",
+  "precision": "bf16_inference_fp32_storage",
+  "autocast": true,
+  "split": {
+    "name": "synthetic-text"
+  },
+  "ordered_samples_sha256": {
+    "fit": "af0ed3924099baede2266d00054d2b96e5a247aebaa861ef042cbc9c9f2c5845",
+    "val": "fa7c68dd6a1612e185e074e3b45f244f3bc6406883f7787a2ae259895070da7f",
+    "test": "f089805e205f83dcd2cb937a5473e8594cbc7ead148498a29f544a277f5da618"
+  },
+  "repo_id": "langotime/stable-ssl-losses-text-embeddings",
+  "hf_revision": "df05720b6c4566dd4017dd84ce23968828929237",
+  "files": {
+    "core.safetensors": "d19c5e7911471bc09443dae674bc4930919c0e472d49e144e8bd5e10ef11e854"
+  },
+  "bank_path": "runs/text-scratch-b32-singularity/scratch-b32-sigreg-hist-ln-s42/core.safetensors"
+}
