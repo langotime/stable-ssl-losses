@@ -4,7 +4,7 @@
 
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px `ImageNette`/`Galaxy10`, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time-series P0; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
-> **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
+> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
 
 | Property | Value |
 | :--- | :--- |
@@ -46,7 +46,7 @@ For each column, write $s^2=B^{-1}\sum_b (z_b-\mu)^2$ and $\sigma=\max(s,\delta)
 | **Upstream `altoslabs/visreg`** | `256` | `std.clamp_min(1e-6)` | Official repository (`visreg/losses/visreg.py`). |
 | **This package (`VISRegLoss`)** | `1024` | `std.clamp_min(1e-6)` | Matches official clamping & `stop_grad(σ)`. |
 | **Our image benchmark** | `4096` | `std.clamp_min(1e-6)` | `ViT-S/8`, `λ = 0.6`, presets `1:1:1` and `0.5:2:0.5`. |
-| **Our historical text benchmark** | `1024` | `sqrt(var + 1e-8)` with `(Z - μ)/(sg(σ) + 1e-5)` | Slightly smoothed denominator near zero variance; `λ ∈ [0.5, 0.85]`. |
+| **Earlier text studies (not the current benchmark)** | `1024` | `sqrt(var + 1e-8)` with `(Z - μ)/(sg(σ) + 1e-5)` | Slightly smoothed denominator near zero variance; `λ ∈ [0.5, 0.85]`. |
 
 ### Why `stop_grad(σ)` Inside `SWD²` Is Mandatory
 Above the floor, the scale penalty has slope $2(s-1)$ with respect to $s$. Strictly below it the penalty is constant. This term alone cannot push a collapsed column off the floor.
@@ -216,7 +216,7 @@ No column reached the floor in any full run. In the second detached **repeat**, 
 
 1. **Online probe dips:** Record every epoch. Compare the drop and recovery time with the training losses before diagnosing collapse.
 2. **Four coupled hyperparameters (`λ`, `scale`, `shape`, `center`):** Requires retuning across domains (`0.6` images vs `0.7–0.85` text).
-3. **Coverage.** The warm sweep does not measure scratch stability on Dataset v2.
+3. **Coverage.** The warm sweep does not measure scratch stability on our synthetic text benchmark.
 4. **Historical soft-prefix decoding.** Trailed `CC-PR LN` by `-5.84 pp` unseen-style F1 and `-14.33 pp` counterfactual accuracy.
 
 ---

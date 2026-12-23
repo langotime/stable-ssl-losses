@@ -4,7 +4,7 @@ This directory contains the reproducible benchmark suites and lightweight **CPU 
 
 The core library (`losses/`) stays strictly **PyTorch-only** (`pip install stable-ssl-losses`). All benchmark and analysis dependencies live in **PEP 735 `[dependency-groups]`** inside the single root [`pyproject.toml`](../pyproject.toml) (never shipped in the PyPI wheel), and no large datasets or checkpoints are committed to Git.
 
-For new synthetic Track B text experiments use [Dataset v2](text/dataset-v2.md) for the joint training and evaluation split, offline verification and usage. The [v2 analysis](text/results-v2.md) covers all 175 active text runs and six extra controls. [Checkpoints](https://huggingface.co/langotime/stable-ssl-losses-text-checkpoints-v2/tree/e6c7df3386ec51da812ad7c10278af65491cc11c) · [Embedding banks](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings-v2/tree/df05720b6c4566dd4017dd84ce23968828929237) · [All 181 records](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings-v2/blob/df05720b6c4566dd4017dd84ce23968828929237/manifest.json).
+For new synthetic time-series–description text experiments use our [synthetic text benchmark](text/dataset-v2.md) for the joint training and evaluation split, offline verification and usage. The [text benchmark analysis](text/results-v2.md) covers all 175 active text runs and six extra controls. [Checkpoints](https://huggingface.co/langotime/stable-ssl-losses-text-checkpoints-v2/tree/e6c7df3386ec51da812ad7c10278af65491cc11c) · [Embedding banks](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings-v2/tree/df05720b6c4566dd4017dd84ce23968828929237) · [All 181 records](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings-v2/blob/df05720b6c4566dd4017dd84ce23968828929237/manifest.json).
 
 ---
 
@@ -61,17 +61,17 @@ The catalog contains 62 vision runs and 175 text runs. The text release also inc
 | [**`imagenette-400ep`**](experiments/imagenette-400ep/summary.md) | Vision (`ViT-S/8`, 400 ep, `BN`) | 26 / 26 (`core+crops+patch500`) | Pre-release + Public `5157d12`/`3c5445e`/`776ff80` | Full 10/10 losses + `random-init` on balanced images (`Shared Gaussianization` ties `SIGReg` zero-`λ`; `InfoNCE` `88.17%`, `Angular Log-MMD` `87.70%`; 2-crop $C_w$ lifts `CC-PR` `+6.64 pp` & `Log-Det SNR` `+5.30 pp` on 2-seed val-selected `last4`, or `+6.75 / +5.17 pp` on seed-42 `L12`) |
 | [**`galaxy10-400ep`**](experiments/galaxy10-400ep/summary.md) | Vision (`ViT-S/8`, 400 ep, `BN`) | 22 / 22 (`core+crops+patch500`) | Pre-release + Public `5157d12`/`3c5445e` | Full 8/8 non-contrastive losses + `random-init` on imbalanced long-tail images (`Spherical log-SWD` `79.11%` Macro-F1; `MMSE-LW` `79.48%`, `Log-Det SNR` `79.80%`, `Shared Gauss` `79.09%` all with `0` drawdowns on 50-ep telemetry and `0` spikes) |
 | [**`imagenette-ln-and-small-batch`**](experiments/imagenette-ln-and-small-batch/summary.md) | Vision (`ViT-S/8`, `LN`, `B=256/32`) | 14 / 14 (`core+crops+patch500`) | Public `776ff80` | Real-image `LayerNorm` & small-batch singularity (`B=32`, `B·V−1=127 < D=256`): `MMSE-LW` leads `LN B=256` (`85.56%`, `Shared Gauss` crashes `-19.2 pp` to `71.51%`) and `LN B=32` (`86.11%` vs. unshrunk `49.78%`); `CC-PR exact_b1` `84.41%` vs. `inv_d` `23.95%` (`-60.5 pp`, `100%` clip) |
-| [**`text-warm-bn-ln`**](experiments/text-warm-bn-ln/summary.md) | Text (BERT) | 28 | [Dataset v2](text/dataset-v2.md) | How sensitive is short pretrained training to projector normalization? |
-| [**`text-warm-controls-and-sweeps`**](experiments/text-warm-controls-and-sweeps/summary.md) | Text (BERT) | 30 | [Dataset v2](text/dataset-v2.md) | How do the masked-language control and regularization sweeps compare? |
-| [**`text-scratch-20k-ln`**](experiments/text-scratch-20k-ln/summary.md) | Text (BERT) | 36 | [Dataset v2](text/dataset-v2.md) | How do corpus composition and twin placement affect the two spherical objectives? |
-| [**`text-paramfree-sweep`**](experiments/text-paramfree-sweep/summary.md) | Text (BERT) | 10 | [Dataset v2](text/dataset-v2.md) | How do fixed objectives perform with a pretrained encoder? |
-| [**`text-ccpr-floor`**](experiments/text-ccpr-floor/summary.md) | Text (BERT) | 6 | [Dataset v2](text/dataset-v2.md) | How sensitive is CC-PR to its denominator floor? |
-| [**`text-angular-mmd-vs-wristband`**](experiments/text-angular-mmd-vs-wristband/summary.md) | Text (BERT) | 6 | [Dataset v2](text/dataset-v2.md) | How does Angular Log-MMD compare with its reference? |
-| [**`text-scratch-b32-singularity`**](experiments/text-scratch-b32-singularity/summary.md) | Text (BERT) | 19 | [Dataset v2](text/dataset-v2.md) | What happens with a small batch and a wide projector? |
-| [**`text-ccpr-width-batch-scaling`**](experiments/text-ccpr-width-batch-scaling/summary.md) | Text (BERT) | 16 | [Dataset v2](text/dataset-v2.md) | How does the CC-PR floor interact with width and batch size? |
-| [**`text-spherical-p-flip`**](experiments/text-spherical-p-flip/summary.md) | Text (BERT) | 24 | [Dataset v2](text/dataset-v2.md) | Does the preferred exponent change with initialization and training recipe? |
+| [**`text-warm-bn-ln`**](experiments/text-warm-bn-ln/summary.md) | Text (BERT) | 28 | [Synthetic text](text/dataset-v2.md) | How sensitive is short pretrained training to projector normalization? |
+| [**`text-warm-controls-and-sweeps`**](experiments/text-warm-controls-and-sweeps/summary.md) | Text (BERT) | 30 | [Synthetic text](text/dataset-v2.md) | How do the masked-language control and regularization sweeps compare? |
+| [**`text-scratch-20k-ln`**](experiments/text-scratch-20k-ln/summary.md) | Text (BERT) | 36 | [Synthetic text](text/dataset-v2.md) | How do corpus composition and twin placement affect the two spherical objectives? |
+| [**`text-paramfree-sweep`**](experiments/text-paramfree-sweep/summary.md) | Text (BERT) | 10 | [Synthetic text](text/dataset-v2.md) | How do fixed objectives perform with a pretrained encoder? |
+| [**`text-ccpr-floor`**](experiments/text-ccpr-floor/summary.md) | Text (BERT) | 6 | [Synthetic text](text/dataset-v2.md) | How sensitive is CC-PR to its denominator floor? |
+| [**`text-angular-mmd-vs-wristband`**](experiments/text-angular-mmd-vs-wristband/summary.md) | Text (BERT) | 6 | [Synthetic text](text/dataset-v2.md) | How does Angular Log-MMD compare with its reference? |
+| [**`text-scratch-b32-singularity`**](experiments/text-scratch-b32-singularity/summary.md) | Text (BERT) | 19 | [Synthetic text](text/dataset-v2.md) | What happens with a small batch and a wide projector? |
+| [**`text-ccpr-width-batch-scaling`**](experiments/text-ccpr-width-batch-scaling/summary.md) | Text (BERT) | 16 | [Synthetic text](text/dataset-v2.md) | How does the CC-PR floor interact with width and batch size? |
+| [**`text-spherical-p-flip`**](experiments/text-spherical-p-flip/summary.md) | Text (BERT) | 24 | [Synthetic text](text/dataset-v2.md) | Does the preferred exponent change with initialization and training recipe? |
 
-Use [Dataset v2](text/dataset-v2.md) for all text runs. The v1 corpus, anchors, weights and embedding banks have been removed. Earlier checkouts refer to retired files. The `fp32-v1` identifier in the vision catalog describes its extraction format and remains valid.
+Use the [synthetic text benchmark](text/dataset-v2.md) for all text runs; earlier text artifacts have been removed, so older checkouts may point to files that no longer exist. The `fp32-v1` identifier in the vision catalog describes its extraction format and remains valid.
 
 ### Time-Series Companion Study (P0)
 
@@ -172,7 +172,7 @@ Pass `--dry-run` to any `benchmarks.run` command to inspect required downloads, 
 
 ## 5. Adding a New Experiment or Extraction (Append-Only, Zero Merge Conflicts)
 
-For Dataset v2 use the [text workflow](text/dataset-v2.md). The following instructions apply to vision.
+For our synthetic text benchmark use the [text workflow](text/dataset-v2.md). The following instructions apply to vision.
 
 1. Run training / canonical `fp32` batch extraction (`python -m benchmarks.extract vision --batch-manifest ...`, which scatters rows by explicit `row_idx` with `autocast=False` and `allow_tf32=False`).
 2. Publish safetensors to Hugging Face (single run or atomic batch via `--batch-manifest`):

@@ -7,9 +7,9 @@ description: Practical routing, implementation invariants, precision rules, and 
 
 > **Core principle:** *Before concluding that a research idea failed, check whether the SSL objective changed what the encoder was learning.* Collapse prevention, semantic preservation, and downstream readout accessibility are three separate problems. In fast research, optimize **relative ranking reliability** first — you can always reclaim the last 2–3 pp later by specializing the loss once the design is settled.
 >
-> **Experimental scope:** First-hand defaults come from small- and medium-scale benchmarks (`ViT-S/8` 128px `ImageNette`/`Galaxy10`, `BERT-base` warm-start & `BERT-small` from-scratch text on Dataset v2, and `ViT-XS` 512-sample time-series P0) — **not** validated at `ImageNet-1K/22K` or billion-parameter scale. Treat `< 2 pp` gaps conservatively.
+> **Experimental scope:** First-hand defaults come from small- and medium-scale benchmarks (`ViT-S/8` 128px `ImageNette`/`Galaxy10`, `BERT-base` warm-start & `BERT-small` from-scratch on our synthetic text benchmark, and `ViT-XS` 512-sample time-series P0) — **not** validated at `ImageNet-1K/22K` or billion-parameter scale. Treat `< 2 pp` gaps conservatively.
 
-> **[Tested] Dataset v2 text results.** For short scratch BatchNorm runs, compare `p = 0.25` and `0.50` on validation. For spherical log-SIGReg their mean ordering changes with the ridge penalty grid. Include an untrained encoder and TF-IDF under the same grid. Spherical log-SWD led spherical log-SIGReg in all nine long scratch recipes. On the base corpus its gain over training-free controls remained unclear on the wider grid. [Results, uncertainty and coverage](benchmarks/text/results-v2.md)
+> **[Tested] Synthetic text benchmark results.** For short scratch BatchNorm runs, compare `p = 0.25` and `0.50` on validation. For spherical log-SIGReg their mean ordering changes with the ridge penalty grid. Include an untrained encoder and TF-IDF under the same grid. Spherical log-SWD led spherical log-SIGReg in all nine long scratch recipes. On the base corpus its gain over training-free controls remained unclear on the wider grid. [Results, uncertainty and coverage](benchmarks/text/results-v2.md)
 
 ## Progressive Disclosure — Read Only the Deep-Dive Page You Need
 
@@ -58,7 +58,7 @@ Treat metrics as **investigation prompts**, not universal cutoffs (`tan_r` is un
 2. **Pre-LN residual-stream & separate projector-vs-backbone checks:** Inspect ViT patch-norm `max/p50` **before** final `LayerNorm` (`norm=False`; post-LN masks and reverses outlier ratios), and log `RankMe` + top-eigenvector variance share **separately** for backbone and projector on both in-domain and OOD slices (a 1D-concentrated projector can hide behind `91–93%` 1-NN, and a low-rank projector does not by itself imply backbone collapse).
 3. **Causal LLM pooling & online probe dips:** Check for pre-RMSNorm token-0 attention sinks (train-fitted `z_std` is safe both pre- and post-RMSNorm). Never declare representation collapse from a single raw detached online probe dip alone — check recovery duration, rolling medians, and training loss (`VISReg`/`SIGReg` dips all recovered).
 4. **Always run `random_init` + cross-register + lexical/classical + intermediate-layer dev checks on an unclipped readout grid:** Catches lexical traps on short from-scratch text, late-layer plateaus on images, heavy-tail target/penalty inversions, and Ridge/probe boundary artifacts (every readout evaluates representation + fitted map together — expand `α`/`C` until validation optima are interior, flag boundary hits, and run a target-permutation check on fitted maps).
-5. **Other comparisons.** See the [evidence for alternative objectives](README.md#71-tested-alternatives-and-controls) and the [paired v2 results](benchmarks/text/results-v2.md). The effect of twin placement varied by seed.
+5. **Other comparisons.** See the [evidence for alternative objectives](README.md#71-tested-alternatives-and-controls) and the [paired text benchmark results](benchmarks/text/results-v2.md). The effect of twin placement varied by seed.
 
 ---
 

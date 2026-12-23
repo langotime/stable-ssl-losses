@@ -4,7 +4,7 @@
 
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px `ImageNette` & `Galaxy10 DECaLS`, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time-series P0; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
-> **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
+> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
 
 | Property | Value |
 | :--- | :--- |
@@ -110,9 +110,9 @@ Compute $Q=\frac1B\sum_b\|\bar u_b\|^2$ before drawing radii. The returned `cent
 
 ### What the text runs establish
 
-In the [warm sweep](../../benchmarks/experiments/text-paramfree-sweep/summary.md), Shared Gaussianization trailed MMSE-LW under both normalizations (`54.00% BN / 43.36% LN`), and in [Dataset v2 warm `LN`](../../benchmarks/reference/text_v2_runs.csv) the projector decoupled sharply from the backbone (`BB RankMe = 219.98` vs `Proj RankMe = 11.26`; see [Silent Failure #7](../../README.md#5-seven-silent-failures-that-can-invalidate-an-experiment-and-how-to-catch-them)). The [Dataset v2 scratch comparison](../../benchmarks/experiments/text-scratch-b32-singularity/summary.md) used `LN` and 32 objects, where recall was close to chance (`1.17%` on the original grid; `0.98%` unshrunk MMSE).
+In the [warm sweep](../../benchmarks/experiments/text-paramfree-sweep/summary.md), Shared Gaussianization trailed MMSE-LW under both normalizations (`54.00% BN / 43.36% LN`), and in [warm `LN` text](../../benchmarks/reference/text_v2_runs.csv) the projector decoupled sharply from the backbone (`BB RankMe = 219.98` vs `Proj RankMe = 11.26`; see [Silent Failure #7](../../README.md#5-seven-silent-failures-that-can-invalidate-an-experiment-and-how-to-catch-them)). The [scratch text comparison](../../benchmarks/experiments/text-scratch-b32-singularity/summary.md) used `LN` and 32 objects, where recall was close to chance (`1.17%` on the original grid; `0.98%` unshrunk MMSE).
 
-- **Historical v1 two-seed diagnostics** *(internal, retired v1 artifacts, 11,041 filtered rows; separate from Dataset v2)*: on scratch `LN B=32`, projector rank fell from `8.7` (step 100) to `1.54 / 1.62` (step 500) even as all-view `Q` **rose** from `0.275` to `0.381` and pooled encoder gradient norm `dh` dropped `~350×` (`0.00594 → 0.0000168`). Switching to `8 global` views did not prevent the rank drop (`1.49 / 1.72` at step 500), whereas `2 global` views retained projector rank `15.6`.
+- **Historical two-seed diagnostics** *(internal, retired artifacts, 11,041 filtered rows; separate from the current text benchmark)*: on scratch `LN B=32`, projector rank fell from `8.7` (step 100) to `1.54 / 1.62` (step 500) even as all-view `Q` **rose** from `0.275` to `0.381` and pooled encoder gradient norm `dh` dropped `~350×` (`0.00594 → 0.0000168`). Switching to `8 global` views did not prevent the rank drop (`1.49 / 1.72` at step 500), whereas `2 global` views retained projector rank `15.6`.
 
 **[Extrapolated]** Radial-gradient attenuation near low-rank or short-centroid regimes, local-crop disagreement, or view-specific noise exploitation (as discussed by Zhao et al.) remain candidate mechanisms; neither the population theorem nor these diagnostics establish a single universal cause across modalities.
 
@@ -134,7 +134,7 @@ In the [warm sweep](../../benchmarks/experiments/text-paramfree-sweep/summary.md
 
 1. **Normalization sensitivity.** Switching `BN → LN` dropped `ImageNette` (`B=256`) by **`-19.24 pp` L2 (`90.75% → 71.51%`)**. Warm text recall also fell with LN at B=128.
 2. **Early epochs lag `MMSE-LW`:** At epoch 100 on `ImageNette` (`BN`), trails `MMSE-LW` by `-3.05 pp` (`83.7%` vs `86.8%`) before overtaking by epoch 200–400; similarly ramps slower on `Galaxy10` (`70.5%` vs `75.0%` at ep 50).
-3. **Evidence gaps:** Two-versus-eight view behavior has only been probed in historical v1 scratch diagnostics (not yet replicated on Dataset v2), and `10k+`-step horizons remain `[Extrapolated]`.
+3. **Evidence gaps:** Two-versus-eight view behavior has only been probed in historical scratch diagnostics (not yet replicated on the current text benchmark), and `10k+`-step horizons remain `[Extrapolated]`.
 
 ---
 

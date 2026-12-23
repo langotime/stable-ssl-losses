@@ -4,7 +4,7 @@
 
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time-series P0, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
-> **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
+> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
 
 | Property | Value |
 | :--- | :--- |
@@ -95,13 +95,13 @@ Because small differences in quadrature range, slice count, and view anchoring s
 | **This package (`SIGRegLoss`)** | `[-3, 3]` (`33`-knot equiv.) | `1024` | All views (`None`) | Default `lamb=0.02` on `[-3, 3]`. |
 | **Original vision training and new `global-anchors` preset** | `[-3, 3]` (`33`-knot equiv.) | `4096` | `4` | All four global crops, `ViT-S/8`, `λ = 0.02`, `B = 256`. |
 | **Published vision presets and `two-anchors` ablation** | `[-3, 3]` (`33`-knot equiv.) | `4096` | `2` | First two of four global crops. See [training provenance](../../benchmarks/README.md#crop-generation-and-loss-anchors). |
-| **Our historical text benchmark** | **`[0, 3]` half-range** | `1024` | `2` | **`0.5×` regularizer scale** vs. `[-3, 3]`: reported `λ = 0.50` / `0.25` correspond to `λ = 0.333` / `0.143` on `[-3, 3]`. |
+| **Half-range text recipe (earlier studies and current warm/scratch runs)** | **`[0, 3]` half-range** | `1024` | `2` | **`0.5×` regularizer scale** vs. `[-3, 3]`: reported `λ = 0.50` / `0.25` correspond to `λ = 0.333` / `0.143` on `[-3, 3]`. |
 
 ### Three Critical Implementation & Scaling Pitfalls
 1. **The hidden factor-of-2 quadrature trap (`[-3, 3]` vs. `[0, 3]`):** Integrating symmetrically over `[-3, 3]` (`2*dt` interior weights, `dt` endpoints) is **exactly `2×`** integrating only `[0, 3]` (`dt` interior, `0.5*dt` endpoints). For identical anchors and slices, set $\lambda_{\rm sym}=\lambda_{\rm half}/(2-\lambda_{\rm half})$ to preserve relative weights. The whole loss then scales by $2/(2-\lambda_{\rm half})$, which also scales gradients. See [`StableSSL.SIGReg.weight_conversion`](../../lean/StableSSL/SIGReg.lean) for $0\le\lambda_{\rm half}\le1$.
 2. **Batch-size `B`-scaling shifts optimal `λ` (`16×` batch shift):** Because `SIGReg` multiplies the biased V-statistic $|\hat{\varphi} - \phi|^2$ by `B`, changing `B = 32 → 128 → 512` sweeps effective regularization along a sharp non-monotonic curve:
-   - With 32 objects and LN the v2 scratch run clipped every step. The historical gradient diagnostics used different settings.
-   - Removing `B`-scaling + debiasing (`Fixed-Scale SIGReg`, `B_ref = 128` + U-stat) stabilized `16×` batch swings (`2.5 pp` spread vs zero-norm collapse) in historical diagnostics; on Dataset v2 warm `BN` (`B=32/128`), two-seed extended-grid means reached `66.1–67.1%` (`λ = 0.1–0.25`), **but** still required tuning `λ` and trailed warm `MMSE-LW` (`73.8%`).
+   - With 32 objects and LN the scratch text run clipped every step. The historical gradient diagnostics used different settings.
+   - Removing `B`-scaling + debiasing (`Fixed-Scale SIGReg`, `B_ref = 128` + U-stat) stabilized `16×` batch swings (`2.5 pp` spread vs zero-norm collapse) in historical diagnostics; in the current text benchmark, warm `BN` runs (`B=32/128`) reached two-seed extended-grid means of `66.1–67.1%` (`λ = 0.1–0.25`), **but** still required tuning `λ` and trailed warm `MMSE-LW` (`73.8%`).
 3. **Active radial pull (`reg_rad_frac`):** `SIGReg` puts `61%–74%` of regularizer gradient into radial length at epoch 1 (`15.3%–23.7%` at epoch 400). This helps from-scratch `BatchNorm` image encoders lock into a clean Gaussian shell, while coinciding with strong conflict under `LayerNorm` and pretrained warm-starts.
 
 ---

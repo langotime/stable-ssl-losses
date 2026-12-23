@@ -1,4 +1,4 @@
-# Track B Dataset v2
+# Synthetic Text Benchmark
 
 Use this joint release for new synthetic time-series and language experiments. The release is distributed separately from Git. Download the [pinned base release](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-v2/tree/1433a92c623a9dbdcee64042d7e7b496a4e2728d) and keep the manifest intact. Never pass the mixed groups file to a trainer.
 
@@ -29,7 +29,7 @@ Each code has five fields. A dash means absence, or clean/light Gaussian backgro
 
 Luna paraphrases English feature lists without a split label. Haiku sees shuffled batches of completed captions and a common tag vocabulary, without the expected labels. Each retained caption must decode exactly, and its lowercase letters and digits must form a globally unique sequence. A second, conservative lexical check looks for conflicting or missing evidence, including reversal order, frequency and event signs. Within a class, lowercase English word sequences must differ by more than one insertion, deletion or substitution. Across classes, changing one word can legitimately change the label. Shared phrases and multiword near-duplicates remain possible. Deduplication is joint across splits, so a previously accepted wording can cause a later one to be regenerated. No group is dropped. During the additional screen existing slots were visited in test, validation, fit and SSL order. Replacements and outstanding slots were generated with additional syntax cues using the same factors and requested styles. The per-view `additional_style_cue` flag identifies that generation phase. The audit separates repairs of previously accepted text from first completions. This phase can be unevenly represented across strata, so check for style effects before interpreting differences. Filtering favors explicit, easy-to-decode language. Full verifier coverage does not establish error-free semantics, independent human review, or recoverability from every signal.
 
-## Release 2.0 checks
+## Release checks
 
 Pinned manifest SHA-256 is `dedd873ca06b3005c91b58fed6f9fc8703d29179f92d0d04cd124045e63e748c`.
 
@@ -43,7 +43,7 @@ Pinned manifest SHA-256 is `dedd873ca06b3005c91b58fed6f9fc8703d29179f92d0d04cd12
 
 Use the full 1,024-row gallery within one split. Apply scope masks to query scores only. Every class has one candidate, so equal class weighting agrees with row weighting. Chance is 1/1,024 at rank one and 10/1,024 at rank ten. Report familiar, novel and pooled results. For uncertainty, resample matched blocks together across methods and report seed variation. Report zero paired neural examples, 2,000 fit pairs per map, 1,024 validation rows, zero calibration pairs unless separately used, and 1,024 final rows. Alternate styles and anchors reuse the same signal IDs.
 
-Only new training from the declared initialization on the v2 SSL split supports these exposure claims. Historical mixtures, counterfactual corpora and extra data require their own overlap checks. Avoid comparing a v2 score directly to historical v1 scores as an estimate of leakage.
+Only new training from the declared initialization on this SSL split supports these exposure claims. Historical mixtures, counterfactual corpora and extra data require their own overlap checks. Do not treat differences from earlier studies' scores as an estimate of leakage.
 
 ## Run a new benchmark
 
@@ -62,7 +62,7 @@ python -m benchmarks.run text --preset global-anchors --arm text-sigreg-g2-s42 \
   --dataset-v2 "$DATASET" --output validation.json --save-checkpoint-dir checkpoints/v2
 ```
 
-Add `--dataset-v2-test` only for a final run with selected settings. The runner trains a fresh model on each invocation. Keep output paths distinct. Without an explicit path the CLI fetches the pinned v2 base. Custom local corpora require `--corpus-path`. Keep custom corpus and anchor arguments separate from Dataset v2. Six source captions support sampling eight augmented views by cycling a shuffled caption order, including the preset's two global crops.
+Add `--dataset-v2-test` only for a final run with selected settings. The runner trains a fresh model on each invocation. Keep output paths distinct. Without an explicit path the CLI fetches the pinned base release. Custom local corpora require `--corpus-path`. Keep custom corpus and anchor arguments separate from the pinned text release. Six source captions support sampling eight augmented views by cycling a shuffled caption order, including the preset's two global crops.
 
 The [evaluation module](paired_v2.py) uses the technical and plain requests. The third view is available for a separate diagnostic. It records the matched untrained text control, training-only TF-IDF, representation geometry, technical-to-plain retrieval, and separate text-to-anchor maps. For each map use L2-normalized rows and an intercept. Choose the first ridge penalty maximizing validation CSLS recall at ten among 0.1, 1, 10, 100 and 1,000. CSLS uses the ten nearest neighbors on each side of the current gallery, so scores depend on the query batch. Raw cosine is a sensitivity check with the same map. Per-query credits follow group order for paired resampling.
 
@@ -132,7 +132,7 @@ For a fresh extraction use `python -m benchmarks.extract text --batch-manifest i
 
 ### Replay a finished local run on CPU
 
-The [rebuild results](results-v2.md) list SHA-256 digests for each bank and final model. The following example uses the directory written by the training command above. It does not load weights or require PyTorch. For the v2 archive set `TRAIN_REVISION` to `0cb4df0a152f25c32b0fa3db0197ab57938ba735`. For a new local run use the revision supplied when training. Keep the full per-query credits for matched comparisons.
+The [benchmark results](results-v2.md) list SHA-256 digests for each bank and final model. The following example uses the directory written by the training command above. It does not load weights or require PyTorch. For the published archive set `TRAIN_REVISION` to `0cb4df0a152f25c32b0fa3db0197ab57938ba735`. For a new local run use the revision supplied when training. Keep the full per-query credits for matched comparisons.
 
 ```bash
 export DATASET OUT

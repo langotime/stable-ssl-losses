@@ -4,7 +4,7 @@
 
 > **Evidence scope:** Included as a faithful contrastive reference baseline. Directly benchmarked here on `ImageNette` (`ViT-S/8`, `400 ep`, `BN, B=256`, `τ = 0.1`, 2 seeds), on our public Text suite (`warm` & `from-scratch`, `BN` & `LN`, `B=128/32`), and on 1D Time-Series P0 (`ViT-XS`, `LN, B=256, V=3, D=64, τ=0.1`, 5k steps, 2 seeds). Section 3 links the earlier external comparison.
 >
-> **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
+> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
 
 | Property | Value |
 | :--- | :--- |
@@ -133,7 +133,7 @@ This published limit concerns an expected loss. The finite-batch proofs above al
 
 ### External Pretrained Contrastive `bge-large` vs. Non-Contrastive JEPA
 
-The earlier external comparison used a different gallery and protocol. The external model has no matched Dataset v2 result.
+The earlier external comparison used a different gallery and protocol. The external model has no matched result on our synthetic text benchmark.
 
 ---
 

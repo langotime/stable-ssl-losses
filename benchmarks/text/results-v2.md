@@ -1,8 +1,8 @@
-# Text benchmarks on Dataset v2.0
+# Synthetic Text Benchmark Results
 
 **Completed training and CPU replay · 175 of 175 active runs** · [Base release and split contract](dataset-v2.md) · [Resolved training configurations](../configs/text_v2.json) · [Scores per run](../reference/text_v2_runs.csv) · [Paired comparisons](../reference/text_v2_paired.csv)
 
-[Tested] We retrained all 139 short runs across eight studies and all 36 long runs in the ninth. Six extra step-zero controls are listed separately. The 16 superseded runs stay retired. All downloadable text artifacts now use Dataset v2. The [current catalog](../README.md) uses Dataset v2.
+[Tested] We ran all 139 short runs across eight studies and all 36 long runs in the ninth. Six extra step-zero controls are listed separately. The 16 superseded runs stay retired. All downloadable text artifacts and the text entries in the [current catalog](../README.md) use this pinned synthetic text benchmark.
 
 [Checkpoints](https://huggingface.co/langotime/stable-ssl-losses-text-checkpoints-v2/tree/e6c7df3386ec51da812ad7c10278af65491cc11c) · [Embedding banks](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings-v2/tree/df05720b6c4566dd4017dd84ce23968828929237) · [All 181 records](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings-v2/blob/df05720b6c4566dd4017dd84ce23968828929237/manifest.json)
 

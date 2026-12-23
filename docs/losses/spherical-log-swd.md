@@ -4,9 +4,9 @@
 
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time-series P0, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
-> **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
+> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
 
-> **[Tested] Dataset v2 text results.** For short scratch BatchNorm runs, compare `p = 0.25` and `0.50` on validation. The size of the difference depends on the ridge penalty grid. Include an untrained encoder and TF-IDF under the same grid. Spherical log-SWD led spherical log-SIGReg in all nine long scratch recipes. On the base corpus its gain over training-free controls remained unclear on the wider grid. [Results, uncertainty and coverage](../../benchmarks/text/results-v2.md)
+> **[Tested] Synthetic text benchmark results.** For short scratch BatchNorm runs, compare `p = 0.25` and `0.50` on validation. The size of the difference depends on the ridge penalty grid. Include an untrained encoder and TF-IDF under the same grid. Spherical log-SWD led spherical log-SIGReg in all nine long scratch recipes. On the base corpus its gain over training-free controls remained unclear on the wider grid. [Results, uncertainty and coverage](../../benchmarks/text/results-v2.md)
 
 | Property | Value |
 | :--- | :--- |
@@ -91,7 +91,7 @@ On the [base corpus](../../benchmarks/experiments/text-scratch-20k-ln/summary.md
 Even with zero radial regularizer gradient, $\frac{\partial \hat{z}}{\partial z} = \frac{I - \hat{z}\hat{z}^\top}{\|z\|}$ means angular step size under plain SGD scales as $\approx \eta / \|z\|^2$. On `ImageNette`, `Spherical log-SWD` drifted to projector norm **`30.31`** (`35.84` on `Galaxy10`) vs `5.51` for `CC-PR (f=0.01)` — a **`5.5×`** norm ratio (**`~30×`** idealized SGD angular step-size difference at identical nominal LR).
 
 ### Archived gradient and schedule diagnostics
-- In a separate historical study under `LayerNorm` on warm-start text, `Spherical log-SWD` transmitted high raw Layer-12 reg/inv gradient ratios (**`4.8–9.1×`**) through the projector Jacobian. That study found worse retrieval when relaxing the clipping limit. The v2 comparisons did not vary this limit.
+- In a separate historical study under `LayerNorm` on warm-start text, `Spherical log-SWD` transmitted high raw Layer-12 reg/inv gradient ratios (**`4.8–9.1×`**) through the projector Jacobian. That study found worse retrieval when relaxing the clipping limit. The current text comparisons did not vary this limit.
 - Increasing random slices $M: 1024 \to 4096$ cut Monte Carlo gradient noise-to-signal ratio from `1.10–1.29` down to `0.28–0.32`.
 - In closed-loop vs. open-loop weight-controller ablations, replaying another seed's recorded decaying weight trajectory **open-loop** captured **`93–95%`** of the controller's gain (`+0.18 pp` from live per-batch feedback), indicating that a decaying schedule matters far more than online gradient-ratio feedback.
 

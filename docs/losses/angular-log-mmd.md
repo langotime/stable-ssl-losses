@@ -4,7 +4,7 @@
 
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px `ImageNette`, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time-series P0; not yet benchmarked on `Galaxy10`, `10k+` horizons, or ImageNet-1K/billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
-> **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
+> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
 
 | Property | Value |
 | :--- | :--- |
@@ -20,7 +20,7 @@
 
 - **Best for:** Moderate **`BatchNorm`** batches ($B \le 256$) where you want **deterministic, slice-free higher-order angular uniformity** with zero random projections and zero Monte Carlo gradient noise (strong on warm-start `BN` text at `B = 32–128`).
 - **Avoid when:**
-  - **`LayerNorm` projectors** — in Dataset v2 warm text, drops `-9.4 pp` at `B=128` (`59.47%` vs `68.85%`) and `-20.6 pp` at `B=32` (`48.93%` vs `69.53%`) behind [`CC-PR`](cc-pr.md) (`exact_b1`), and compresses projector rank (historical projector `RankMe = 26–84` vs `157–182`).
+  - **`LayerNorm` projectors** — in warm-start text, drops `-9.4 pp` at `B=128` (`59.47%` vs `68.85%`) and `-20.6 pp` at `B=32` (`48.93%` vs `69.53%`) behind [`CC-PR`](cc-pr.md) (`exact_b1`), and compresses projector rank (historical projector `RankMe = 26–84` vs `157–182`).
   - **Large batches ($B \ge 512$)** — quadratic $O(V B^2 D)$ pairwise cost grows fast (switch to `CC-PR` or sliced [`Spherical log-SWD`](spherical-log-swd.md)).
   - **Long-tail images or long-horizon (`10k+`) runs** — `[Extrapolated]` (`Galaxy10` and `10k+` horizons not yet benchmarked).
 
@@ -182,7 +182,7 @@ Estimated Monte Carlo standard errors of the ratios were at most 0.006 (paired d
 
 #### What the historical text ratios measured [Tested]
 
-These gradient ratios come from an earlier two-seed study. Both training and diagnostics used **two anchors**, the first two global crops followed by six local crops, $D=256$, $\kappa=4/3$, $p=0.5$ and $\varepsilon=0.01$. The public [single-seed benchmark](../../benchmarks/experiments/text-angular-mmd-vs-wristband/summary.md) is a different series. Its [v2 configuration](../../benchmarks/configs/text_v2.json) explicitly uses eight loss anchors with two global crops. Its training loop does not record `tan_r`.
+These gradient ratios come from an earlier two-seed study. Both training and diagnostics used **two anchors**, the first two global crops followed by six local crops, $D=256$, $\kappa=4/3$, $p=0.5$ and $\varepsilon=0.01$. The public [single-seed benchmark](../../benchmarks/experiments/text-angular-mmd-vs-wristband/summary.md) is a different series. Its [published configuration](../../benchmarks/configs/text_v2.json) explicitly uses eight loss anchors with two global crops. Its training loop does not record `tan_r`.
 
 The original diagnostic detached the raw projector output $z$ of the **last training batch** before the final optimizer update, converted it to float32 and differentiated the two log terms separately **with respect to $z$**. It normalized rows inside the graph, re-normalizing in float64 for the kernel, then removed each radial component along $u=z/\|z\|$. For lengths $l_{vi}=\|z_{vi}\|$ above the floor and inactive clamps, the resulting statistic is
 
@@ -228,7 +228,7 @@ The diagonal contributes $1/B$ and the uniform reference subtracts $1/D$. For th
 > **Lean** · [`StableSSL.Angular.quadratic`](../../lean/StableSSL/Angular.lean) proves the polynomial identity after factoring out $e^{-\kappa}$, for $B\ge2$ and unit rows. It gives no bound on the omitted higher degrees.
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
-- **Dropped the radial Wristband branch completely:** In our historical five-image truncated reflected-kernel radial+angular re-implementation of Parakhin et al. (`arXiv:2605.08749`) with radial $W_2$ and diagonal KL, **radial gradients took `99.2%–99.9%` of gradient norm** (`total_grad_ratio = 14.5×–69.4×`). The [v2 sweep](../../benchmarks/experiments/text-angular-mmd-vs-wristband/summary.md) compares these implementations at B=128. The difference cannot isolate the role of radial gradients or establish performance for the original paper’s recipe.
+- **Dropped the radial Wristband branch completely:** In our historical five-image truncated reflected-kernel radial+angular re-implementation of Parakhin et al. (`arXiv:2605.08749`) with radial $W_2$ and diagonal KL, **radial gradients took `99.2%–99.9%` of gradient norm** (`total_grad_ratio = 14.5×–69.4×`). The [text sweep](../../benchmarks/experiments/text-angular-mmd-vs-wristband/summary.md) compares these implementations at B=128. The difference cannot isolate the role of radial gradients or establish performance for the original paper’s recipe.
 - **Exact `_0F_1` baseline + log-coupling:** Eliminated Monte Carlo baseline calibration, random projection slice counts (`M`), and additive `λ` tuning.
 
 ---
@@ -271,7 +271,7 @@ With `BatchNorm1d` in the projector's hidden layers (stabilizing hidden-layer ce
 
 1. **Normalization.** Check hidden-layer normalization in the intended training recipe. Warm text `LN` runs trailed `BN` at both batch sizes tested.
 2. **Time-Series P0 mixed-vs-real reversal.** On P0 (which tested `LN` only, with no `BN` arm), `Angular Log-MMD` was the only recipe with negative mixed-vs-real UCR deltas at both seeds at 5k steps (`-2.38 / -1.77 pp`; exposure-matched 2.5k CIs include 0; `100%` 6-arm clip). Because P0 held normalization fixed, the cause is unresolved.
-3. **Coverage.** The v2 scratch comparison uses 128 objects. The warm batch-size comparison need not carry over to scratch.
+3. **Coverage.** The scratch text comparison uses 128 objects. The warm batch-size comparison need not carry over to scratch.
 4. **Quadratic batch scaling $O(V B^2 D)$:** Fast for $B \le 256$; for $B \ge 512$, switch to `CC-PR` or sliced `Spherical log-SWD` (or spectral Neumann expansions).
 5. **Untested regimes:** Long-tail images (`Galaxy10`) and `10k+` horizons remain `[Extrapolated]`.
 

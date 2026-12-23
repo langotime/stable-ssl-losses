@@ -4,9 +4,9 @@
 
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time-series P0; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
-> **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
+> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
 
-> **[Tested] Dataset v2 text results.** For short scratch BatchNorm runs, compare `p = 0.25` and `0.50` on validation. Their ordering depends on the ridge penalty grid. Include an untrained encoder and TF-IDF under the same grid. Spherical log-SWD led spherical log-SIGReg in all nine long scratch recipes. On the base corpus its gain over training-free controls remained unclear on the wider grid. [Results, uncertainty and coverage](../../benchmarks/text/results-v2.md)
+> **[Tested] Synthetic text benchmark results.** For short scratch BatchNorm runs, compare `p = 0.25` and `0.50` on validation. Their ordering depends on the ridge penalty grid. Include an untrained encoder and TF-IDF under the same grid. Spherical log-SWD led spherical log-SIGReg in all nine long scratch recipes. On the base corpus its gain over training-free controls remained unclear on the wider grid. [Results, uncertainty and coverage](../../benchmarks/text/results-v2.md)
 
 | Property | Value |
 | :--- | :--- |
@@ -22,7 +22,7 @@
 
 - **Best for:** **Imbalanced or balanced images** where you want zero-`λ` stability (`0/4` online probe drawdowns above 10 pp across both image datasets; `0/16` across spherical runs) **plus stronger raw cosine k-NN** than `Spherical log-SWD` (`88.20%` vs `86.57%` on `ImageNette`).
 - **Avoid when:**
-  - In the long v2 scratch LN series, SWD scored above SIGReg across both seeds and all nine recipes.
+  - In the long scratch LN text series, SWD scored above SIGReg across both seeds and all nine recipes.
   - Treat the small-batch BN clamp diagnostics below as historical observations.
   - **Lowering `p` on `LayerNorm` scratch runs** (`p = 0.15` collapses completely with `tan_r = 20–29`).
 
@@ -69,7 +69,7 @@ The $\sqrt D$ scaling [sets the directional second moment](spherical-log-swd.md#
 ## 3. Mechanistic & Layer-by-Layer Behavior
 
 ### Historical gradient measurements
-A separate matched-pressure study compared projector normalizations. Its gradient measurements predate Dataset v2.
+A separate matched-pressure study compared projector normalizations. Its gradient measurements predate the current synthetic text benchmark.
 - **Jacobian amplification (`~2.6×` matched-`tan_r` / `~3.5×` unguided):** Raw Layer-12 reg/inv gradient ratios stayed healthy under `BN` (**`1.35–1.57`**) but jumped to **`3.29–4.40`** (matched `tan_r`) and **`4.56–5.73`** (unguided) under `LayerNorm`.
 - **Gradient conflict flips sign:** Define the Layer-12 invariance descent indicator $S_{\text{inv}} = 1 + \rho c$, where $\rho = \|\nabla_{\text{reg}}\|/\|\nabla_{\text{inv}}\|$ and $c = \cos(\nabla_{\text{reg}}, \nabla_{\text{inv}})$. Under `BN`, $S_{\text{inv}}$ was cleanly positive (**`+0.34 to +0.55`**), meaning the combined raw gradient locally *decreased* invariance loss — but turned **negative under `LN` (`-1.54 to -0.14`)**, meaning combined raw updates locally *worsened* view agreement at Layer 12.
 - **MC slice variance is only part of the story:** Raising slices $M: 256 \to 1024 \to 4096$ cut gradient NSR from `6.86–7.42 → 1.69–1.87 → 0.42–0.47`.
@@ -97,10 +97,10 @@ On the [base corpus](../../benchmarks/experiments/text-scratch-20k-ln/summary.md
 
 ## 5. Known Failure Modes & Limitations
 
-1. **Clamping.** Zero-clamping can silence the regularizer. The v2 scores do not isolate the contribution of this mechanism.
+1. **Clamping.** Zero-clamping can silence the regularizer. The text benchmark scores do not isolate the contribution of this mechanism.
 2. **Normalization.** Check gradient alignment and clipping when switching projectors.
 3. **Exponent selection.** The short scratch difference between p=0.50 and p=0.25 changed sign on the wider validation grid.
-4. **Small batches.** Historical clamp rates do not predict retrieval on the v2 gallery.
+4. **Small batches.** Historical clamp rates do not predict retrieval on the current text gallery.
 5. **Sensitivity to `log_eps`.** The warm BN runs at B=128 scored 68.55% with 0.01 and 69.43% with 0.004 in the [single-seed sweep](../../benchmarks/reference/text_v2_runs.csv).
 
 ---

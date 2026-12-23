@@ -4,7 +4,7 @@
 
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time-series P0, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
-> **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
+> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
 
 | Property | Value |
 | :--- | :--- |
@@ -103,7 +103,7 @@ For unit rows this matches Sharpe's (2026) full participation-ratio objective up
 ## 3. Mechanistic & Layer-by-Layer Behavior
 
 ### Backbone Layer-12 Gradient Health (`LayerNorm` Friendly)
-In the earlier gradient study, under `LayerNorm`, sliced Gaussian/spherical losses amplify regularizer gradients `3.3–9.0×` through the MLP projector Jacobian and flip the Layer-12 invariance descent indicator $S_{\text{inv}} = 1 + \rho c$ negative. By contrast, `CC-PR` under `LayerNorm` keeps raw Layer-12 regularizer-to-invariance ratios around **`1.36–1.53`** with positive local invariance descent (**`S_inv = +0.06 to +0.18`**). In the v2 warm comparison `exact_b1` reached 71.78% with BN and 68.85% with LN.
+In the earlier gradient study, under `LayerNorm`, sliced Gaussian/spherical losses amplify regularizer gradients `3.3–9.0×` through the MLP projector Jacobian and flip the Layer-12 invariance descent indicator $S_{\text{inv}} = 1 + \rho c$ negative. By contrast, `CC-PR` under `LayerNorm` keeps raw Layer-12 regularizer-to-invariance ratios around **`1.36–1.53`** with positive local invariance descent (**`S_inv = +0.06 to +0.18`**). In our warm text comparison `exact_b1` reached 71.78% with BN and 68.85% with LN.
 
 ### Why Raw Image k-NN Lags — and Why Whitening Fixes It
 On 400-epoch `ImageNette` (`ViT-S/8`, `B=D=256`), `CC-PR` finished close on linear probes (`89.68%` `1/D`, `89.04%` `0.01` vs `91.02%` `SIGReg`) yet looked much worse on raw cosine k-NN (`82.47%` / `80.64%` vs `88.87%` `SIGReg`), accompanied by stronger backbone directional uniformity (`-0.697` / `-0.982` vs `-0.52` `SIGReg`), higher backbone `RankMe` (`224.5` / `257.8` vs `175–193`), and smaller L12 mean-cone concentration (`0.78–0.88` vs `0.92` `SIGReg`).
