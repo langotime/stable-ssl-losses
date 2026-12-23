@@ -1,6 +1,6 @@
 # Track B Dataset v2
 
-Use this joint release for new synthetic time-series and language experiments. The release is distributed separately from Git. Downloading the historical text-eval-v1 files or rescoring their embeddings cannot reproduce it. Download the [pinned base release](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-v2/tree/1433a92c623a9dbdcee64042d7e7b496a4e2728d) and keep the manifest intact. Never pass the mixed groups file to a trainer.
+Use this joint release for new synthetic time-series and language experiments. The release is distributed separately from Git. Download the [pinned base release](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-v2/tree/1433a92c623a9dbdcee64042d7e7b496a4e2728d) and keep the manifest intact. Never pass the mixed groups file to a trainer.
 
 ## What the split measures
 
@@ -43,7 +43,7 @@ Pinned manifest SHA-256 is `dedd873ca06b3005c91b58fed6f9fc8703d29179f92d0d04cd12
 
 Use the full 1,024-row gallery within one split. Apply scope masks to query scores only. Every class has one candidate, so equal class weighting agrees with row weighting. Chance is 1/1,024 at rank one and 10/1,024 at rank ten. Report familiar, novel and pooled results. For uncertainty, resample matched blocks together across methods and report seed variation. Report zero paired neural examples, 2,000 fit pairs per map, 1,024 validation rows, zero calibration pairs unless separately used, and 1,024 final rows. Alternate styles and anchors reuse the same signal IDs.
 
-A checkpoint trained on v1 can be evaluated for migration diagnostics. Only new training from the declared initialization on the v2 SSL split supports these exposure claims. Historical mixtures, counterfactual corpora and extra data require their own overlap checks. Avoid comparing a v2 score directly to historical v1 scores as an estimate of leakage.
+Only new training from the declared initialization on the v2 SSL split supports these exposure claims. Historical mixtures, counterfactual corpora and extra data require their own overlap checks. Avoid comparing a v2 score directly to historical v1 scores as an estimate of leakage.
 
 ## Run a new benchmark
 
@@ -70,7 +70,7 @@ With one target per row, if b candidates are strictly better and t tie with the 
 
 ## Rebuilding the text matrix
 
-The [resolved matrix](../configs/text_v2.json) maps the 175 active text configurations in the archive at `776ff80` to fresh training. The 16 superseded scratch runs stay retired. These are reconstructions on a different distribution. Each encoder starts from random initialization or the pinned Google BERT weights. No historical SSL weights are used. Replaying these results does not identify the effect of historical contamination.
+The [resolved matrix](../configs/text_v2.json) maps the 175 active text configurations to fresh training. The 16 superseded scratch runs stay retired. These are reconstructions on a different distribution. Each encoder starts from random initialization or the pinned Google BERT weights. No historical SSL weights are used. Replaying these results does not identify the effect of historical contamination.
 
 Run a subset with a separate output directory per worker, the exact revision used to build the worker and a local snapshot of Google BERT. A restart must reuse the same inputs and paths.
 

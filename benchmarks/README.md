@@ -71,7 +71,7 @@ The catalog contains 62 vision runs and 175 text runs. The text release also inc
 | [**`text-ccpr-width-batch-scaling`**](experiments/text-ccpr-width-batch-scaling/summary.md) | Text (BERT) | 16 | [Dataset v2](text/dataset-v2.md) | How does the CC-PR floor interact with width and batch size? |
 | [**`text-spherical-p-flip`**](experiments/text-spherical-p-flip/summary.md) | Text (BERT) | 24 | [Dataset v2](text/dataset-v2.md) | Does the preferred exponent change with initialization and training recipe? |
 
-For historical reproduction use the [v1 checkout](https://github.com/langotime/stable-ssl-losses/tree/776ff801804fd5f3159a0956c924f293eb5ca9ad/benchmarks), including the 16 previously retired configurations. Old text scores used different galleries and cannot be pooled with these results. The v1 files on the Hub remain pinned from that checkout.
+Use [Dataset v2](text/dataset-v2.md) for all text runs. The v1 corpus, anchors, weights and embedding banks have been removed. Earlier checkouts refer to retired files. The `fp32-v1` identifier in the vision catalog describes its extraction format and remains valid.
 
 ---
 

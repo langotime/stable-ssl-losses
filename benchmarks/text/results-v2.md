@@ -2,7 +2,7 @@
 
 **Completed training and CPU replay · 175 of 175 active runs** · [Base release and split contract](dataset-v2.md) · [Resolved training configurations](../configs/text_v2.json) · [Scores per run](../reference/text_v2_runs.csv) · [Paired comparisons](../reference/text_v2_paired.csv)
 
-[Tested] We retrained all 139 short runs across eight studies and all 36 long runs in the ninth. Six extra step-zero controls are listed separately. The 16 superseded runs stay retired. The [v1 archive](https://github.com/langotime/stable-ssl-losses/tree/776ff80/benchmarks) remains available. The [current catalog](../README.md) uses Dataset v2.
+[Tested] We retrained all 139 short runs across eight studies and all 36 long runs in the ninth. Six extra step-zero controls are listed separately. The 16 superseded runs stay retired. All downloadable text artifacts now use Dataset v2. The [current catalog](../README.md) uses Dataset v2.
 
 [Checkpoints](https://huggingface.co/langotime/stable-ssl-losses-text-checkpoints-v2/tree/e6c7df3386ec51da812ad7c10278af65491cc11c) · [Embedding banks](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings-v2/tree/df05720b6c4566dd4017dd84ce23968828929237) · [All 181 records](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings-v2/blob/df05720b6c4566dd4017dd84ce23968828929237/manifest.json)
 
@@ -84,7 +84,7 @@ The extended grid is a post hoc sensitivity check, added after the interim test 
 
 ## Does the preferred exponent depend on the training recipe?
 
-[Tested] In the separate short BatchNorm sweep at batch size 128, changing the exponent from 0.25 to 0.50 improved technical-to-Mantis recall for the warm recipe and reduced it for the scratch recipe. Both seeds agreed within each comparison. Under this grid the result retains the direction of the [historical comparison](https://github.com/langotime/stable-ssl-losses/blob/776ff801804fd5f3159a0956c924f293eb5ca9ad/benchmarks/experiments/text-spherical-p-flip/summary.md) for this task. It does not establish the same rule for other schedules, modalities or longer runs.
+[Tested] In the separate short BatchNorm sweep at batch size 128, changing the exponent from 0.25 to 0.50 improved technical-to-Mantis recall for the warm recipe and reduced it for the scratch recipe. Both seeds agreed within each comparison. Under this grid the result retains the direction of the historical comparison for this task. It does not establish the same rule for other schedules, modalities or longer runs.
 
 | Spherical loss and recipe | p = 0.50 | p = 0.25 | Difference in points [95% interval] | Seeds 42, 43 |
 |---|---:|---:|---:|---:|
