@@ -109,7 +109,7 @@ For step zero run with a fresh output directory and `--control initial` or `--co
 
 ### Replay a finished run on CPU
 
-The [interim rebuild results](results-v2.md) list SHA-256 digests for each bank and final model. The following example uses the directory written by the training command above. It does not load weights or require PyTorch. For the interim archive set `TRAIN_REVISION` to `0cb4df0a152f25c32b0fa3db0197ab57938ba735`. For a new local run use the revision supplied when training. Keep the full per-query credits for matched comparisons.
+The [rebuild results](results-v2.md) list SHA-256 digests for each bank and final model. The following example uses the directory written by the training command above. It does not load weights or require PyTorch. For the v2 archive set `TRAIN_REVISION` to `0cb4df0a152f25c32b0fa3db0197ab57938ba735`. For a new local run use the revision supplied when training. Keep the full per-query credits for matched comparisons.
 
 ```bash
 export DATASET OUT
