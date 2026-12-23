@@ -336,3 +336,75 @@ These are implications of the target geometry and suggestions for checks [Extrap
 **Candidate mechanisms [Extrapolated].** Changing normalization changes the directions suppressed by the Jacobian and whether other examples affect each gradient. SIGReg combines a scale target with an agreement term, so their alignment can change across the head. The [observed negative gradient alignment and clipping](losses/sigreg.md#layernorm-gradient-conflict-on-text--1561-pp) are consistent with this mechanism. Joint scale invariance removes one source of pressure for covariance ratios. It does not imply BN/LN equivalence. The one-seed Shared Gaussianization result is evidence against a universal explanation based solely on direct radial gradients. The replay does not report training-time floor activity. The historical comparison also mixes two global anchors for SIGReg with uniform pooling over eight views for MMSE-LW. No single mechanism is identified by these runs.
 
 **Open questions.** Do these effects persist with matched anchors, optimizers, compute and batch composition? Can subspaces estimated from training augmentations predict held-out semantic retention? Does local curvature predict escape in finite stochastic training? Which anti-collapse objectives induce matching output geometry on unseen corresponding states? The present guarantees answer none of these population or optimization questions.
+
+## Desired gradients at the deployed layer
+
+**Working hypothesis [Extrapolated].** A direction can be stable across augmentations, useful for a semantic distinction, or easy to change through the encoder weights. These properties can disagree. A stable writing style may be irrelevant for distinguishing trends. An important event may disappear under cropping. Even a correct signal can lie outside the encoder's locally reachable changes. Measure each separately, then check whether a head redirects learning toward useful changes. This hypothesis gives no universal width, depth or normalization.
+
+### Which training gradient helps the deployed encoder?
+
+**[Our formulation]** Fix the task and readout first. Consider the same two inputs $x=\pm1$ and predictor $\theta x$, with labels $sx$ for either sign $s=\pm1$. The mean half-squared error is $R_s(\theta)=(\theta-s)^2/2$. Starting at zero, the slope of $R_s(-t v)$ at $t=0$ is $sv$. Over $|v|\le1$ the unique optimal training gradient is $-s$. No rule seeing only these unlabeled inputs can strictly improve both tasks to first order.
+
+**A local target.** Choose a differentiable risk $R$ on independent examples at the deployed layer. Write $g=\nabla_\theta R$ for its **parameter gradient**. On the training batch let $J$ be the Jacobian of the encoder features with respect to the same parameters, and let $v$ be the gradient of the training loss with respect to these features, including backpropagation through the head. Hold the linear map $P$ fixed across candidate gradients. With step size $\eta>0$,
+
+$$
+\Delta\theta=-\eta P J^\top v,\qquad
+-g^\top\Delta\theta=\eta v^\top q,\qquad
+q=JP^\top g.
+$$
+
+The middle expression is the predicted risk reduction. Moving both maps across the inner product gives the transpose on $P$, even when $P$ is asymmetric. For $\|v\|\le1$ the maximum prediction is $\eta\|q\|$. If $q\ne0$ only $v=q/\|q\|$ attains it. If $q=0$ every feasible gradient ties. This budget controls the **feature gradient**. Parameter motion may have very different scales across directions, and the head and loss may never realize the optimum.
+
+**Reachable changes.** For a vector of measurements with parameter Jacobian $A$, the derivative of the measurements with respect to step size at zero is $Tv$, where $T=-APJ^\top$. For a desired velocity $b$, let $\Pi$ project orthogonally onto the range of $T$. The residual $r=b-\Pi b$ is orthogonal to every achievable velocity. Over unrestricted $v$, the minimum of $\|b-Tv\|$ is $\|r\|$, with exact fit precisely when $r=0$. A norm budget or a restricted family of heads can make the minimum larger.
+
+**Actual steps.** AdamW can change its scaling with $v$. For any optimizer, use the full applied displacement $d_i=\theta_{i+1}-\theta_i$, including momentum and decay. Evaluate the same risk throughout, holding non-parameter buffers fixed. For $L_i \ge 0$ compute
+
+$$
+S=\sum_i -\nabla R(\theta_i)^\top d_i,\qquad
+B=\frac12\sum_i L_i\|d_i\|^2,\qquad
+\left|R(\theta_0)-R(\theta_n)-S\right|\le B.
+$$
+
+The bound requires a gradient at every point of every step segment with $\|\nabla R(\theta_i+t d_i)-\nabla R(\theta_i)\|\le L_i t\|d_i\|$ for $0\le t\le1$. Subtract the linear term along each segment. The remaining slope has magnitude at most $L_i t\|d_i\|^2$. Comparison with the two quadratics $\pm L_i t^2\|d_i\|^2/2$ gives the single-step error. Summing the errors gives $B$.
+
+If $S<-B$, risk increased. For runs $X,Y$, the final advantage $R(Y_n)-R(X_n)$ differs from $R(Y_0)-R(X_0)+S_X-S_Y$ by at most $B_X+B_Y$. If this predicted advantage exceeds the combined bound, $X$ finishes with lower risk. A positive score alone can fail even for $R(\theta)=\theta^2/2$ on a step from $1$ to $-2$. Sparse checkpoints permit a separate calculation along the straight chords between them. They cannot recover the intervening step scores or certify smoothness. Using a recorded displacement makes this a retrospective check.
+
+[Lean proofs](../lean/StableSSL/Projectors/Desired.lean) · `opposite_tasks`, `score`, `risk_slope`, `unit_ball`, `measurement_slope`, `attainable`, `finite_step`, `trajectory`, `deterioration`, `advantage`, `preserves_advantage`. [CPU checks](../tests/test_desired_gradients.py)
+
+
+### Which gradients can MMSE-LW produce?
+
+**[Our formulation]** Suppose two sentences are paraphrases but the batch treats them as different objects. Can a shared affine projector make [MMSE-LW](losses/mmse-lw.md) pull their centroids together? For a direct descent step on independently adjustable encoder features, the answer is **no**. No pair of object centroids gets closer. For views of the same object the change is nonpositive. Either effect can vanish.
+
+Use rows $z_{vb}$, residuals $E_{vb}=z_{vb}-\bar z_b$ and centered centroids $C_b=\bar z_b-\bar z$. Stack these as $E,C$. For $B,V\ge 2$ and $D\ge 1$ define
+
+$$
+W=\frac{E^\top E}{B(V-1)},\quad S=\frac{C^\top C}{B},\quad
+\mu=\frac{\mathrm{tr}(W)}{D},\quad
+N=(1-\alpha)W+[\alpha\mu+j\max(\mu,f)+a]I.
+$$
+
+Take the cluster shrinkage estimate $\alpha$ from the current projected batch and **hold it fixed in backward**. Fix the selected Cholesky attempt with relative jitter $j>0$, floor $f>0$ and offset $a\ge 0$. Keep $\mu$ differentiable. Set $r=j$ above the floor and $r=0$ below. We exclude $\mu=f$ and changes of numerical branch. Finite differences that recompute $\alpha$ can give another slope.
+
+For $R=(N+S)^{-1}$ the loss is $L=\mathrm{tr}(RN)/D$. Differentiating the solve gives $dL=\mathrm{tr}(G\,dW)+\mathrm{tr}(H\,dS)$ with
+
+$$
+A=\frac{RSR}{D},\qquad
+G=(1-\alpha)A+(\alpha+r)\frac{\mathrm{tr}(A)}{D}I,\qquad
+H=-\frac{RNR}{D}.
+$$
+
+The gradients sum to zero across the batch. Each row shares the same two matrices.
+
+$$
+\nabla_{z_{vb}}L=\frac{2E_{vb}G}{B(V-1)}+\frac{2C_b H}{BV},\qquad
+G\succeq 0,\quad H\preceq 0.
+$$
+
+For $Z=XP+c$, the gradient on $X$ has the same form using residuals and centroids of $X$ and weights $PGP^\top,PHP^\top$. These inherit the signs. Subtracting two gradients within an object cancels the centroid term. Averaging gradients over views cancels the residual term. For either feature difference $x$ and corresponding gradient difference $g$, the slope of $\|x-tg\|^2/2$ at zero is $-g\cdot x$. This gives the two distance signs above.
+
+These are necessary constraints. The projected batch determines both weights jointly. For centroid differences even a finite direct step of size $t\ge0$ preserves noncontraction because $\|x-tg\|^2-\|x\|^2=-2t g^\top x+t^2\|g\|^2\ge0$. Within one object a large step may overshoot. The input-side signs need not survive a nonlinear head, shared encoder parameter updates or an optimizer such as AdamW. The proof uses real arithmetic and leaves floating-point errors and retry selection to the implementation.
+
+[Lean proofs](../lean/StableSSL/Projectors/MMSEGradient.lean) · `stopped_lw_slope`, `gradient_sum`, `weight_signs`, `affine_slope`, `affine_family`, `view_sign`, `centroid_sign`, `gap_slope`, `finite_gap`, `centroid_step`.
+
+[CPU checks against PyTorch backward](../tests/test_mmse_gradient.py)

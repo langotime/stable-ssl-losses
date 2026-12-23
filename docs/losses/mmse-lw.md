@@ -250,3 +250,5 @@ loss.backward()
   - Late-epoch balanced-image plateau vs. early lead → compare against `SharedGaussianizationLoss` or `SIGRegLoss` (`BN`, large batch).
 
 </details>
+
+See [the gradient derivation and its limits](../projector-theory.md#which-gradients-can-mmse-lw-produce) for the detached cluster coefficient, differentiable target and distance signs under a shared affine projector.

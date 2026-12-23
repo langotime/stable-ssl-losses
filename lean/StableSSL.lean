@@ -27,3 +27,5 @@ public import StableSSL.Projectors.Pullback
 public import StableSSL.Projectors.MLP
 public import StableSSL.Projectors.RatioTrace
 public import StableSSL.Projectors.Losses
+public import StableSSL.Projectors.Desired
+public import StableSSL.Projectors.MMSEGradient
