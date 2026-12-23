@@ -56,7 +56,7 @@ Treat metrics as **investigation prompts**, not universal cutoffs (`tan_r` is un
 1. **Before blaming an encoder on frozen image k-NN:** Test train-fitted `z_std` and 2-crop augmentation-noise whitening $C_w$ (recovers `+5.30 pp` on `Log-Det SNR` and `+6.64 pp` on `CC-PR`).
 2. **Pre-LN residual-stream check:** Inspect ViT patch-norm `max/p50` **before** final `LayerNorm` (`norm=False`); post-LN masks and reverses outlier ratios.
 3. **Causal LLM pooling:** Check for pre-RMSNorm token-0 attention sinks (train-fitted `z_std` is safe both pre- and post-RMSNorm).
-4. **Always run `random_init` + cross-register + intermediate-layer dev checks:** Catches lexical traps on short from-scratch text and late-layer plateaus on images.
+4. **Always run `random_init` + cross-register + lexical/classical + intermediate-layer dev checks on an unclipped readout grid:** Catches lexical traps on short from-scratch text, late-layer plateaus on images, and Ridge/probe boundary artifacts (every readout evaluates representation + fitted map together — expand `α`/`C` until validation optima are interior, flag boundary hits, and run a target-permutation check on fitted maps).
 5. **Known dead ends to avoid re-inventing:** Our 5-image truncated-kernel `Full Wristband` (`>99%` radial grad), `Euclidean log-SIGReg`, `Reduced-p CC-PR` (`p < 0.5`), `JEPA + MLM`, and same-batch counterfactual twin sampling (see [`README.md`](README.md#7-alternatives-we-tested-where-they-struggled-and-what-remains-unresolved) for details).
 
 ---
