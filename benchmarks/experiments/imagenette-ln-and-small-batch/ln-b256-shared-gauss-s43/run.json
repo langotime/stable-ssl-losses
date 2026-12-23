@@ -1,0 +1,94 @@
+{
+  "train_code_commit": "776ff801804fd5f3159a0956c924f293eb5ca9ad",
+  "seed": 43,
+  "resolved_config": {
+    "dataset": "imagenette2-160",
+    "arch": "vit_small_patch8_224",
+    "img_size": 128,
+    "proj_dim": 256,
+    "proj_hidden_dim": 2048,
+    "proj_norm": "layer",
+    "epochs": 400,
+    "batch_size": 256,
+    "n_views": 4,
+    "lr": 0.001,
+    "weight_decay": 0.05,
+    "warmup_epochs": 5,
+    "loss": "shared_gaussianization",
+    "loss_kwargs": {
+      "num_slices": 1024
+    },
+    "save_checkpoint_epochs": [
+      10,
+      25,
+      50,
+      100,
+      200,
+      300,
+      400
+    ]
+  },
+  "checkpoint": {
+    "repo_id": "langotime/stable-ssl-losses-vision-checkpoints",
+    "hf_revision": "feaddb1c2f6ac26fe21691e6266bda0aa514ff28",
+    "path": "imagenette-ln-and-small-batch/ln-b256-shared-gauss-s43/model.safetensors",
+    "checkpoint_sha256": "7dd7330adfc70e3b4a802a7db964aac7ad27424dc79d41851b2eac556a762496",
+    "size_bytes": 107956216
+  },
+  "intermediate_checkpoints": [
+    {
+      "epoch": 10,
+      "step": 360,
+      "repo_id": "langotime/stable-ssl-losses-vision-checkpoints",
+      "hf_revision": "feaddb1c2f6ac26fe21691e6266bda0aa514ff28",
+      "path": "imagenette-ln-and-small-batch/ln-b256-shared-gauss-s43/trajectory/ep0010/model.safetensors",
+      "checkpoint_sha256": "fdf7071abde0aa0c8aac2900d041a25020fe7414bfaed2209946ac7a2e0b59f9",
+      "size_bytes": 107956216
+    },
+    {
+      "epoch": 25,
+      "step": 900,
+      "repo_id": "langotime/stable-ssl-losses-vision-checkpoints",
+      "hf_revision": "feaddb1c2f6ac26fe21691e6266bda0aa514ff28",
+      "path": "imagenette-ln-and-small-batch/ln-b256-shared-gauss-s43/trajectory/ep0025/model.safetensors",
+      "checkpoint_sha256": "3b5b9fc2201f57d49a0dff9bbddf42715f50c93a8b72cf15554d8909f7a90307",
+      "size_bytes": 107956216
+    },
+    {
+      "epoch": 50,
+      "step": 1800,
+      "repo_id": "langotime/stable-ssl-losses-vision-checkpoints",
+      "hf_revision": "feaddb1c2f6ac26fe21691e6266bda0aa514ff28",
+      "path": "imagenette-ln-and-small-batch/ln-b256-shared-gauss-s43/trajectory/ep0050/model.safetensors",
+      "checkpoint_sha256": "7cbe6615d6b2902820df9a54474195f987e7db2df7515b58505fde1cfe7c7d6f",
+      "size_bytes": 107956216
+    },
+    {
+      "epoch": 100,
+      "step": 3600,
+      "repo_id": "langotime/stable-ssl-losses-vision-checkpoints",
+      "hf_revision": "feaddb1c2f6ac26fe21691e6266bda0aa514ff28",
+      "path": "imagenette-ln-and-small-batch/ln-b256-shared-gauss-s43/trajectory/ep0100/model.safetensors",
+      "checkpoint_sha256": "ac19641fa77e9bd22b1002690564e886a7dad998dd00bd1a85674b1a5753cac9",
+      "size_bytes": 107956216
+    },
+    {
+      "epoch": 200,
+      "step": 7200,
+      "repo_id": "langotime/stable-ssl-losses-vision-checkpoints",
+      "hf_revision": "feaddb1c2f6ac26fe21691e6266bda0aa514ff28",
+      "path": "imagenette-ln-and-small-batch/ln-b256-shared-gauss-s43/trajectory/ep0200/model.safetensors",
+      "checkpoint_sha256": "f18fb1209cdb352cd34b27d4ed2abb56bc52b9d3883e3928797bc4a73a1408c9",
+      "size_bytes": 107956216
+    },
+    {
+      "epoch": 300,
+      "step": 10800,
+      "repo_id": "langotime/stable-ssl-losses-vision-checkpoints",
+      "hf_revision": "feaddb1c2f6ac26fe21691e6266bda0aa514ff28",
+      "path": "imagenette-ln-and-small-batch/ln-b256-shared-gauss-s43/trajectory/ep0300/model.safetensors",
+      "checkpoint_sha256": "7ad90c3fbee5589d449b40c99ccf3fca9f6857056b43c41f068533d8ba76b1f4",
+      "size_bytes": 107956216
+    }
+  ]
+}

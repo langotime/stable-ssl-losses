@@ -1,0 +1,21 @@
+{
+  "extract_code_commit": "5157d1231342fcbb560a2cc3be6952363275aeae",
+  "checkpoint_sha256": "609f048e53a3c3b85f6484f246be1d17d02f9b0ad638a509818429b595c220e0",
+  "precision": "fp32_notf32",
+  "autocast": false,
+  "crop_seed": 1729,
+  "split": {
+    "name": "imagenette-v2"
+  },
+  "ordered_samples_sha256": {
+    "train": "f3f6f60179d7819630973f6f8d698fd91bc4e0dc0a1d0d40eb074fc457b99850",
+    "val": "61fb9993d81496592fae2b4626a7dd18c28d2f64687ac03742e1a907edd39dc0"
+  },
+  "files": {
+    "core.safetensors": "69f7ac0e34f18cb31f6b569d486e19b076e9efe67594e607a69b0b6a2f47ecf9",
+    "crops.safetensors": "619848e0d4fcdaf3a0976d6cbc3c0f3c8fdb533fbe5f5c394652136f297d93fe",
+    "patch500.safetensors": "80034a321e75ccd485821e507819c1bc66c55440abe762ce58b08647d2a3c1e0"
+  },
+  "repo_id": "langotime/stable-ssl-losses-embeddings",
+  "hf_revision": "56be9f45b5385266c8ecb009fabb6786391d8ff0"
+}

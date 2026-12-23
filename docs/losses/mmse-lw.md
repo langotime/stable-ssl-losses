@@ -200,17 +200,19 @@ On 400-epoch `ImageNette` (`ViT-S/8`, backbone width `384`, projector `D = 256`,
 | :--- | :--- | :--- | :--- |
 | **Warm-Start Text (`BN` / `LN`)** | `B=128, V=8, D=256` | **`39.27%` (`BN`) / `39.36%` (`LN`)** (`0.00%` clip) | `+0.08 pp` BN–LN gap (vs `-15.61 pp` `SIGReg`); edges `bge-large` (`38.35%`) on canonical retrieval. |
 | **From-Scratch Text Singularity (`LN`)** | `B=32, V=8, D=256` | **`16.37%`** canonical (`0.00%` clip, `0` retries) | **`+13.20 pp`** over unshrunk MMSE (`3.17%`), above `CC-PR exact_b1` (`14.06%`) & `SIGReg` (`5.36%`). |
-| **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `D=256` | `89.02%` L2 · `89.50%` MLP · `85.35% → 86.80%` val-sel k-NN (`88.19%` hindsight) | Ahead at ep 100 (`+2.5 pp`) & `L3/L6`; trails `SIGReg` `-2.00 pp` at ep 400; `8.36 s/ep` (matches `SIGReg` `8.46 s/ep`). |
+| **Balanced Images (`ImageNette`, `BN`)** | `ViT-S/8`, `400 ep`, `D=256` | `89.02%` L2 · `89.50%` MLP · `85.35% → 86.80%` val-sel k-NN (`88.19%` hindsight) | Ahead at ep 100 (`+2.5 pp`) & `L3/L6`; trails `SIGReg` `-2.00 pp` at ep 400; `8.36 s/ep` (matches `SIGReg` `8.46 s/ep`). |
+| **Long-Tail Images (`Galaxy10`, `BN`)** | `ViT-S/8`, `400 ep`, `B=256` | **`79.48%`** L2 (`80.27 / 78.69`) · `77.04%` Macro-F1 · **`73.79%`** raw k-NN (`74.63%` $C_w$) | `0/2` pre-LN spikes, `0/2` drawdowns `> 10 pp` on 50-ep telemetry (`maxDD ≤ 1.07 pp`), `0.45%` clip; within `~1 pp` L2 of `Spherical log-SWD`. |
+| **Vision `LayerNorm` & Small Batch (`ImageNette`)** | `LN B=256` (`400 ep`) / `LN B=32` (`200 ep, lr=3.5e-4`) | **`85.56%`** L2 / **`86.37%`** raw k-NN (`B=256`) · **`86.11%`** L2 / **`87.13%`** raw k-NN (`B=32`, `0.00%` clip) | Clear #1 under Vision `LN` (`+2.5 pp` vs `SIGReg`, `+5.0 pp` vs `CC-PR`, `+14.1 pp` vs `Shared Gauss`); **`+36.33 pp`** over unshrunk MMSE at `B=32` (`49.78%` freeze below `random_init` `50.25%`). |
 
 ---
 
 ## 5. Known Failure Modes & Limitations
 
 1. **`O(D³)` Cholesky scaling:** Practical at $D = 256$ (live 400-ep `ViT-S/8` wall-clock `8.36 s/ep` matches `SIGReg` `8.46 s/ep`; text loss step overhead `~4.5 ms/step`, though an unamortized single-step image pilot measured `39 ms/step` at `B=256, V=4`), but prohibitive for wide projectors $D \ge 1024$.
-2. **Late image plateau & pre-LN patch spikes:** Plateaus from `L9 → L12` on 400-epoch balanced images (`-2.00 pp` behind `SIGReg`) and develops `>3×` pre-LN patch-norm tails (`4–159 / 3,925` images).
+2. **Late image plateau & pre-LN patch spikes:** Plateaus from `L9 → L12` on 400-epoch balanced `BN` images (`-2.00 pp` behind `SIGReg`) and develops `>3×` pre-LN patch-norm tails (`4–159 / 3,925` images on `ImageNette` `BN`; `0/2` on `Galaxy10` `BN` and `ImageNette` `LN B=256`).
 3. **Late `alpha_lw` saturation on images:** Shrinkage climbs to `~0.999` by epoch 400 on `ImageNette`, turning $\widetilde{\Sigma}_W$ nearly isotropic.
 4. **Same-style text lexical trap:** On `small LN B=32` same-style retrieval, untrained `BERT-small` (`27.4%`) exceeds all short scratch runs (`MMSE-LW` `18.8%`); always evaluate cross-style/canonical (`MMSE-LW` `16.4%` vs `random_init` `5.8%`).
-5. **Untested regimes:** Long-horizon (`10k+`) text, long-tail images (`Galaxy10` / `ImageNet-LT`), soft-prefix generative decoding, and wide $D \ge 1024$ remain `[Extrapolated]`.
+5. **Untested regimes:** Long-horizon (`10k+`) text, soft-prefix generative decoding, and wide $D \ge 1024$ remain `[Extrapolated]`.
 
 ---
 

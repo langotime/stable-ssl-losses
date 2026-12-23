@@ -2,7 +2,7 @@
 
 # `Angular Log-MMD`
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`BERT-base`/`BERT-small` text; not yet benchmarked on images, `10k+` horizons, or ImageNet-1K/billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px `ImageNette`, `BERT-base`/`BERT-small` text; not yet benchmarked on `Galaxy10`, `10k+` horizons, or ImageNet-1K/billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
 | Property | Value |
 | :--- | :--- |
@@ -20,7 +20,7 @@
 - **Avoid when:**
   - **`LayerNorm` projectors** — consistently drops `-5.5` to `-11.0 pp` behind [`CC-PR`](cc-pr.md) and compresses projector rank (projector `RankMe = 26–84` vs `157–182`).
   - **Large batches ($B \ge 512$)** — quadratic $O(V B^2 D)$ pairwise cost grows fast (switch to `CC-PR` or sliced [`Spherical log-SWD`](spherical-log-swd.md)).
-  - **Images or long-horizon (`10k+`) runs** — `[Extrapolated]` (not yet benchmarked on images or `10k+` steps).
+  - **Long-tail images or long-horizon (`10k+`) runs** — `[Extrapolated]` (`Galaxy10` and `10k+` horizons not yet benchmarked).
 
 ---
 
@@ -259,6 +259,7 @@ With `BatchNorm1d` in the projector's hidden layers (stabilizing hidden-layer ce
 | **Warm-Start Text (`BN`, `B=128`)** | `D=256`, `p=0.5` | **`38.64%`** canonical R@10 (`tan_r = 1.68`) | **`+1.30 pp`** vs `Spherical log-SWD`, `+5.34 pp` vs `VISReg`, `+9.18 pp` vs `SIGReg`; ties `CC-PR BN` on canonical (trails `-2.4 pp` on multi-style). |
 | **Warm-Start Text (`BN`, `B=32`)** | `D=256`, `p=0.5` | **`35.76%`** canonical · `54.33%` multi-style | **`+2.26 pp`** vs `Spherical log-SWD`, `+4.35 pp` vs `VISReg`; ties `CC-PR BN inv_sqrt`. |
 | **From-Scratch Text (`BN`, `B=128`)** | `1.5k` steps | **`14.10%`** canonical R@10 (`tan_r = 1.71`) | **`+7.05 pp`** vs `Spherical log-SWD (p=0.5)`, ties `SIGReg` & `CC-PR BN`. |
+| **Balanced Images (`ImageNette`, `BN`)** | `ViT-S/8`, `400 ep`, `B=256, n_global=4` (2 seeds) | `87.70%` L2 (`87.44 / 87.95`) · **`86.72%`** raw k-NN · **`88.49%`** z-std k-NN (`3.3%` clip) | Stronger raw k-NN than `CC-PR` (`82.47%`), `Log-Det SNR` (`83.11%`), and `MMSE-LW` (`85.35%`); trails `SIGReg` (`91.02%`) by `-3.32 pp` L2 (`0 / 15` pre-LN spikes). |
 | **Warm-Start / From-Scratch Text (`LN`)** | `B=32–128` | `30.8% / 24.6%` warm · `9.1% / 7.7%` scratch | **`-5.55` to `-11.00 pp`** behind `CC-PR LN`; avoid with `LayerNorm`. |
 
 ---
@@ -268,7 +269,7 @@ With `BatchNorm1d` in the projector's hidden layers (stabilizing hidden-layer ce
 1. **Avoid under `LayerNorm`:** Loses `5.5–11.0 pp` vs `CC-PR LN` with compressed projector `RankMe` (`26–84`).
 2. **Weak on from-scratch `BN` small batch (`B = 32`):** Scores `7.03%` canonical R@10 — avoids total collapse unlike `CC-PR BN 1/D` (`3.87%`), yet trails `VISReg` (`-3.74 pp`), `CC-PR BN inv_min` (`-1.82 pp`), and `Spherical log-SWD` (`-1.45 pp`).
 3. **Quadratic batch scaling $O(V B^2 D)$:** Fast for $B \le 256$; for $B \ge 512$, switch to `CC-PR` or sliced `Spherical log-SWD` (or spectral Neumann expansions).
-4. **Untested regimes:** Images (`ImageNette`/`Galaxy10`) and `10k+` horizons remain `[Extrapolated]`.
+4. **Untested regimes:** Long-tail images (`Galaxy10`) and `10k+` horizons remain `[Extrapolated]`.
 
 ---
 

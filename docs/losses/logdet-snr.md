@@ -98,17 +98,18 @@ Because unbounded log-det SNR rewards strong directions logarithmically without 
 | :--- | :--- | :--- | :--- |
 | **Warm-Start Text (`BN` / `LN`)** | `B=128, V=8, D=256` | **`39.99%` (`BN`)** / `38.13%` (`LN`) canonical · **`54.17%` (`LN`)** multi-style | Highest observed warm `BN` canonical (within `< 2 pp` of `MMSE-LW`) & warm `LN` multi-style; `0.00%` clip. |
 | **From-Scratch Text Singularity (`LN`)** | `B=32, V=8, D=256` | `14.13%` canonical (`0.00%` clip) | `+8.77 pp` vs `SIGReg`; `-2.25 pp` vs `MMSE-LW`. |
-| **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep` | `89.12%` L2 · `89.58%` MLP · **`83.11% → 88.41%` val-sel k-NN** | **`+5.30 pp`** k-NN lift via whitening (overtakes `MMSE-LW`); `11.17%` clip; `8.27 s/ep`. |
+| **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `BN` | `89.12%` L2 · `89.58%` MLP · **`83.11% → 88.41%` val-sel k-NN** | **`+5.30 pp`** k-NN lift via whitening (overtakes `MMSE-LW`); `11.17%` clip; `8.27 s/ep`. |
+| **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `BN` | **`79.80%`** L2 (`79.71 / 79.88`) · **`77.75%`** Macro-F1 · `73.11% → 75.00%` $C_w$ k-NN | `0/2` pre-LN spikes, `0/2` drawdowns `> 10 pp` on 50-ep telemetry (`maxDD ≤ 0.79 pp`); `12.04%` / `2.58%` clip; within `~0.6 pp` L2 of `Spherical log-SWD`. |
 
 ---
 
 ## 5. Known Failure Modes & Limitations
 
-1. **Higher gradient volatility than `MMSE-LW`:** Unbounded log-det coincided with `11.17%` gradient clipping on images and a `3.4×` higher [squared radial fraction](../glossary.md#representation--gradient-diagnostics) (`0.19`).
-2. **Severe raw k-NN anisotropy:** Requires train-fitted z-scoring or $C_w$ whitening on frozen image features (`+5.30` to `+5.50 pp`).
-3. **Heaviest pre-LN patch spikes:** Up to `206 / 3,925` images `>3×` and `19` `>5×` (max `6.45×`) on `ViT-S/8` `L12`.
+1. **Higher gradient volatility than `MMSE-LW`:** Unbounded log-det coincided with `11.17%` gradient clipping on `ImageNette` (`12.04%` on `Galaxy10` s42) and a `3.4×` higher [squared radial fraction](../glossary.md#representation--gradient-diagnostics) (`0.19`).
+2. **Severe raw k-NN anisotropy:** Requires train-fitted z-scoring or $C_w$ whitening on frozen image features (`+5.30` to `+5.50 pp` on `ImageNette`; `+1.89 pp` on `Galaxy10`).
+3. **Heaviest pre-LN patch spikes on balanced images:** Up to `206 / 3,925` images `>3×` and `19` `>5×` (max `6.45×`) on `ImageNette` `L12` (note: `0 / 1,774` on `Galaxy10`).
 4. **`O(D³)` Cholesky scaling:** Fast at $D \le 512$ (`4.4–4.7 ms/step` on Text at $D=256$), prohibitive at $D \ge 1024$.
-5. **Untested regimes:** Long-horizon (`10k+`) text, long-tail images, soft-prefix decoding, and wide $D \ge 1024$ remain `[Extrapolated]`.
+5. **Untested regimes:** Long-horizon (`10k+`) text, soft-prefix decoding, and wide $D \ge 1024$ remain `[Extrapolated]`.
 
 ---
 

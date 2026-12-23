@@ -2,7 +2,7 @@
 
 # `InfoNCE` / `SimCLR` (Multi-View NT-Xent Contrastive Baseline)
 
-> **Evidence scope:** Included as a faithful contrastive reference baseline. We did **not** run a matched from-scratch `InfoNCE` vs. non-contrastive training tournament here; Section 3 compares our `[Tested]` zero-pair non-contrastive encoders against an external pretrained contrastive reference (`bge-large-en-v1.5`).
+> **Evidence scope:** Included as a faithful contrastive reference baseline. Directly benchmarked here on `ImageNette` (`ViT-S/8`, `400 ep`, `BN, B=256`, `τ = 0.1`, 2 seeds) and on our public Text suite (`warm` & `from-scratch`, `BN` & `LN`, `B=128/32`); Section 3 also compares zero-pair non-contrastive encoders against an external pretrained contrastive reference (`bge-large-en-v1.5`).
 
 | Property | Value |
 | :--- | :--- |
@@ -119,9 +119,18 @@ This published limit concerns an expected loss. The finite-batch proofs above al
 
 ---
 
-## 3. Empirical Reference Point (External Pretrained Contrastive `bge-large` vs. Non-Contrastive JEPA)
+## 3. Empirical Reference Points (Direct Vision/Text Benchmarks & External `bge-large`)
 
-> **Scope note:** We did **not** run a matched from-scratch `InfoNCE` vs. non-contrastive training tournament here. The numbers below compare our zero-pair-trained non-contrastive encoders (`110M` `BERT-base`, trained on unpaired views; downstream linear alignment / decoding probes use paired calibration data) against an external pretrained contrastive reference (`bge-large-en-v1.5`, `335M`, trained on large paired text corpora):
+### Direct Matched Runs (`ImageNette` & Text Embedding Bank)
+
+| Regime | Setup | Observed Result | Comparison |
+| :--- | :--- | :--- | :--- |
+| **Balanced Images (`ImageNette`, `BN`)** | `ViT-S/8`, `400 ep`, `B=256, V=4, τ=0.1` (2 seeds) | **`88.17%`** L2 (`87.54 / 88.79`) · `85.26%` raw k-NN · `88.17%` $C_w$ k-NN · `0` spikes | Trails non-contrastive leaders (`SIGReg 91.02%`, `Shared Gauss 90.75%`) by `~2.6–2.9 pp` — consistent with false-negative collisions on 10 classes; high gradient clip (`50.9–63.0%`). |
+| **Public Text Bank (`warm` & `scratch`)** | `BERT-base/small`, `τ=0.1`, `split_a` R@10 | Warm `BN`: `92.68%`, Warm `LN`: `77.34%` · Scratch `BN B=128`: `83.59%`, Scratch `LN B=32`: `43.36%` | Strong on warm `BN`, drops `-15.3 pp` under warm `LN` and `-46.9 pp` behind `MMSE-LW` (`90.23%`) at scratch `LN B=32` ([summary](../../benchmarks/experiments/text-scratch-b32-singularity/summary.md)). |
+
+### External Pretrained Contrastive `bge-large` vs. Non-Contrastive JEPA
+
+> **Scope note:** The numbers below compare our zero-pair-trained non-contrastive encoders (`110M` `BERT-base`, trained on unpaired views; downstream linear alignment / decoding probes use paired calibration data) against an external pretrained contrastive reference (`bge-large-en-v1.5`, `335M`, trained on large paired text corpora):
 
 | Evaluation Axis | External Contrastive (`bge-large`) | Non-Contrastive JEPA (`MMSE-LW` / `CC-PR`) | Practical Takeaway |
 | :--- | :---: | :---: | :--- |

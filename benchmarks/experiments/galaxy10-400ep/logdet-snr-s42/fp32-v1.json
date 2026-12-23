@@ -1,0 +1,21 @@
+{
+  "extract_code_commit": "3c5445ec41a295078c812d1a52fd72a15a056086",
+  "checkpoint_sha256": "e7227e846c5c0f59a02bca7c9852e128310653723b6eee1b97f57cc7862ea5aa",
+  "precision": "fp32_notf32",
+  "autocast": false,
+  "crop_seed": 1729,
+  "split": {
+    "name": "galaxy10-decals"
+  },
+  "ordered_samples_sha256": {
+    "train": "814e8e7ad50af33597363f28d073ac1dd638f22d8b798d668343430a9aa58ede",
+    "test": "f14e2c5c6805d020d0da2d528d36acd5a0de3f3f3ba453a2404fde060c5cdbe4"
+  },
+  "files": {
+    "core.safetensors": "344b11a3473ffe5cfea428ab69ddfb37e56e2def752b65397d83f88668828eff",
+    "crops.safetensors": "b1899f30dfa4de31d67d597a4e5e2cdff724224d18cf7a4738babf3918a98086",
+    "patch500.safetensors": "87e778c34ba94b7d2b1f3db9d7699395ce78226a9a4dae64f95b32df939586d0"
+  },
+  "repo_id": "langotime/stable-ssl-losses-embeddings",
+  "hf_revision": "201ef9a248c30ce041072561c0decf8cbf386885"
+}

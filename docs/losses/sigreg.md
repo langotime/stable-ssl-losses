@@ -128,7 +128,8 @@ On warm-start `BERT-base` (`B=128`, historical `[0, 3]` `λ=0.5`, equivalent to 
 
 | Regime | Setup | Observed Result | Comparison |
 | :--- | :--- | :--- | :--- |
-| **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `λ=0.02`, `BN` | **`91.02%`** L2 · **`91.63%`** MLP · **`90.82%`** whitened k-NN | Highest observed balanced images (within 0.3 pp of `Shared Gaussianization` and `VISReg 1:1:1`); 1/2 runs had an [online drawdown above 10 pp](visreg.md#online-probe-history) and `0/3,925` images had spikes. |
+| **Balanced Images (`ImageNette`, `BN`)** | `ViT-S/8`, `400 ep`, `λ=0.02`, `BN` | **`91.02%`** L2 · **`91.63%`** MLP · **`90.82%`** whitened k-NN | Highest observed balanced images (within 0.3 pp of `Shared Gaussianization` and `VISReg 1:1:1`); 1/2 runs had an [online drawdown above 10 pp](visreg.md#online-probe-history) and `0/3,925` images had spikes. |
+| **Vision `LayerNorm` & Small Batch (`ImageNette`)** | `LN B=256` (`400 ep`) / `LN B=32` (`200 ep`), `λ=0.02, n_global=4` | `83.07%` L2 / `81.21%` raw k-NN (`B=256`) · `80.43%` L2 / `75.80%` raw k-NN (`B=32`, `PR_c = 7.1`) | **`-7.95 pp`** L2 drop vs `BN` at `B=256` (`-2.5 pp` L2 / `-5.2 pp` raw k-NN vs `MMSE-LW LN`); trails `MMSE-LW` by `-5.7 pp` L2 / `-11.3 pp` raw k-NN at `LN B=32`. |
 | **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `λ=0.02`, `BN` | `80.33%` L2 · `78.56%` Macro-F1 · `72.80%` k-NN | Both runs had [online drawdowns above 10 pp](visreg.md#online-probe-history) before recovering. Final `PR_c = 7.8`. |
 | **Warm-Start Text (`BN` vs `LN`)** | `B=128`, `[0, 3]` `λ=0.5` (`0.333` on `[-3, 3]`) | `28.89%` (`BN`) → **`13.28%` (`LN`)** | `-15.61 pp` `LN` drop, `100%` clipping. |
 | **From-Scratch Text (`10k`, `BN`)** | `B=128`, `[0, 3]` `λ=0.25` (`0.143` on `[-3, 3]`) | `12.43%` canonical R@10 | Trails untuned `CC-PR LN` (`13.64%`, `-1.20 pp`). |

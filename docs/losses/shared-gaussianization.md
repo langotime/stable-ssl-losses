@@ -2,7 +2,7 @@
 
 # `Shared Gaussianization`
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text; not validated on long-tail images, ImageNet-1K, or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px `ImageNette` & `Galaxy10 DECaLS`, `BERT-base`/`BERT-small` text; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 
 | Property | Value |
 | :--- | :--- |
@@ -118,16 +118,18 @@ The public warm-start sweep used one seed and eight views. With `BN`, Shared Gau
 
 | Regime | Setup | Observed Result | Comparison |
 | :--- | :--- | :--- | :--- |
-| **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `BN`, `B=256` | **`90.75%`** L2 · **`90.88%`** SGD · **`89.27%`** raw `last4` k-NN · `91.18%` MLP | Statistically ties `SIGReg (λ=0.02)` (`-0.27 pp`) with **zero `λ`**; ties `VISReg 1:1:1` on `last4` raw k-NN; `0/3,925` spikes; `0.06%` clip. |
-| **Warm-start text** | `BERT-base`, `B=128, V=8`, 1,000 steps | With `BN`, pure-text R@10 reached **77.05%** vs **68.95%** for `MMSE-LW`. With `LN`, it fell to **26.66%** vs **69.14%**. | [All three readouts and projector ranks](../../benchmarks/experiments/text-paramfree-sweep/summary.md) |
+| **Balanced Images (`ImageNette`, `BN`)** | `ViT-S/8`, `400 ep`, `BN`, `B=256` | **`90.75%`** L2 · **`90.88%`** SGD · **`89.27%`** raw `last4` k-NN · `91.18%` MLP | Statistically ties `SIGReg (λ=0.02)` (`-0.27 pp`) with **zero `λ`**; ties `VISReg 1:1:1` on `last4` raw k-NN; `0/3,925` spikes; `0.06%` clip. |
+| **Long-Tail Images (`Galaxy10`, `BN`)** | `ViT-S/8`, `400 ep`, `BN`, `B=256` | `79.09%` L2 (`78.35 / 79.82`) · `76.38%` Macro-F1 · `71.57%` raw k-NN (`72.75%` $C_w$) | `0/2` pre-LN spikes, `0.04%` clip, `0/2` drawdowns on 50-ep telemetry; trails `Spherical log-SWD` by `~1.3 pp` L2 / `2.7 pp` Macro-F1. |
+| **Vision `LayerNorm` & Small Batch (`ImageNette`)** | `LN B=256` (`400 ep`) / `LN B=32` (`200 ep`) | **`71.51%`** L2 / `65.75%` k-NN (`B=256`) · **`59.59%`** L2 / `51.46%` k-NN (`B=32`) | **`-19.24 pp` L2 / `-23.52 pp` k-NN drop** vs `BN` at `B=256`; **`-26.52 pp`** behind `MMSE-LW` at `LN B=32`. |
+| **Warm-start & From-Scratch Text** | `BERT-base` (`B=128`) / `BERT-small` (`LN B=32`, `lr=3e-4`) | Warm pure-text `77.05%` (`BN`) → `26.66%` (`LN`); warm `split_a` `58.40%` → `13.57%`; scratch `LN B=32` `0.98%` | Collapses under `LayerNorm` & small batches across both text and vision ([warm sweep](../../benchmarks/experiments/text-paramfree-sweep/summary.md), [scratch singularity](../../benchmarks/experiments/text-scratch-b32-singularity/summary.md)). |
 
 ---
 
 ## 5. Known Failure Modes & Limitations
 
-1. **Projector normalization** — On warm-start text, switching from `BN` to `LN` coincided with a drop in `split_a` R@10 from **58.40% to 13.57%**. The runs do not isolate the effect of local crops or batch size.
-2. **Early epochs lag `MMSE-LW`:** At epoch 100 on `ImageNette`, trails `MMSE-LW` by `-3.05 pp` (`83.7%` vs `86.8%`) before overtaking by epoch 200–400.
-3. **Evidence gaps** — Small-batch from-scratch text, two versus eight text views, long-tail images and `10k+` steps remain `[Extrapolated]`.
+1. **Requires `BatchNorm` + large batch across BOTH modalities:** Switching `BN → LN` dropped `ImageNette` (`B=256`) by **`-19.24 pp` L2 (`90.75% → 71.51%`)** and warm-start text `split_a` by `-44.8 pp` (`58.40% → 13.57%`). At `LN B=32`, it drops to `59.59%` on `ImageNette` and collapses to chance (`0.98%`) on from-scratch text.
+2. **Early epochs lag `MMSE-LW`:** At epoch 100 on `ImageNette` (`BN`), trails `MMSE-LW` by `-3.05 pp` (`83.7%` vs `86.8%`) before overtaking by epoch 200–400; similarly ramps slower on `Galaxy10` (`70.5%` vs `75.0%` at ep 50).
+3. **Evidence gaps:** Two versus eight text views and `10k+`-step horizons remain `[Extrapolated]`.
 
 ---
 
