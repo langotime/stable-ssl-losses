@@ -72,6 +72,7 @@ def evaluate(
     encode: Callable[[list[str]], np.ndarray],
     *,
     test: bool = False,
+    sensitivity: bool = False,
 ) -> dict:
     """Fit technical and plain-language maps separately, tuning only on validation."""
     split = "test" if test else "val"
@@ -97,13 +98,32 @@ def evaluate(
         y = {s: _l2_normalize(arrays[s + "_" + anchor]) for s in x}
         for i, style in enumerate(("technical", "plain")):
             best = -1.0
-            for alpha in (0.1, 1.0, 10.0, 100.0, 1000.0):
-                reg = Ridge(alpha=alpha, fit_intercept=True).fit(x["fit"][i], y["fit"])
+            grid = (0.1, 1.0, 10.0, 100.0, 1000.0)
+            # Keep the published order and the earlier fit at exact validation ties.
+            extend = sensitivity and style == "technical" and anchor == "mantis"
+            if extend:
+                grid += (0.01, 0.001, 0.0001, 0.00001, 0.000001)
+            for alpha in grid:
+                reg = Ridge(alpha=alpha, fit_intercept=True, solver="cholesky").fit(
+                    x["fit"][i], y["fit"]
+                )
                 score = recall(reg.predict(x["val"][i]), y["val"], val_scopes)[
                     "r_at_10"
                 ]
                 if score > best:
                     best, model = score, reg
+                if alpha == 1000.0:
+                    primary_model, primary_best = model, best
+            if extend:
+                result["technical_to_mantis_extended"] = {
+                    "alpha": model.alpha,
+                    "val_r_at_10": best,
+                    "boundary": model.alpha in (0.000001, 1000.0),
+                    **recall(
+                        model.predict(x[split][i]), y[split], scopes, details=True
+                    ),
+                }
+            model, best = primary_model, primary_best
             pred = model.predict(x[split][i])
             result[style + "_to_" + anchor] = {
                 "alpha": model.alpha,

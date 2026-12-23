@@ -2,7 +2,7 @@
 """Zero-PyTorch CPU analysis reproducing headline Vision & Text SSL findings via benchmarks.bank.
 
 Requires ONLY lightweight CPU dependencies (``pip install --group analysis`` — zero PyTorch):
-    python benchmarks/examples/cpu_analysis.py --experiments imagenette-400ep galaxy10-400ep text-paramfree-sweep
+    python -m benchmarks.examples.cpu_analysis --experiments imagenette-400ep galaxy10-400ep text-paramfree-sweep
 """
 
 from __future__ import annotations
@@ -13,16 +13,14 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from sklearn.linear_model import LogisticRegression, Ridge
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, f1_score
 from sklearn.preprocessing import StandardScaler
 
 from benchmarks.bank import list_extractions, list_runs, load
-from benchmarks.common.artifacts import ensure_hf_file, load_manifest
 from benchmarks.common.runtime import compute_rankme_and_pr
-
-MANIFEST_PATH = Path(__file__).resolve().parents[1] / "manifests" / "artifacts.json"
-
+from benchmarks.text.dataset_v2 import fetch_dataset, load_dataset
+from benchmarks.text.replay import score
 
 def _l2_normalize(x: np.ndarray, eps: float = 1e-8) -> np.ndarray:
     x64 = np.asarray(x, dtype=np.float64)
@@ -62,41 +60,6 @@ def _ledoit_wolf_cw_whitener(h1: np.ndarray, h2: np.ndarray) -> tuple[np.ndarray
     w_mat = (evecs * inv_sqrt[None, :]) @ evecs.T
     mean_tr = 0.5 * (np.asarray(h1, dtype=np.float64).mean(axis=0) + np.asarray(h2, dtype=np.float64).mean(axis=0))
     return mean_tr, w_mat
-
-
-def _csls_r10(queries: np.ndarray, gallery: np.ndarray, *, csls_k: int = 10, top_k: int = 10) -> float:
-    q = _l2_normalize(queries)
-    g = _l2_normalize(gallery)
-    n = q.shape[0]
-    sims = q @ g.T
-    k_csls = min(csls_k, n)
-    r_q = np.partition(sims, kth=n - k_csls, axis=1)[:, -k_csls:].mean(axis=1, keepdims=True)
-    r_g = np.partition(sims, kth=n - k_csls, axis=0)[-k_csls:, :].mean(axis=0, keepdims=True)
-    csls = 2.0 * sims - r_q - r_g
-    k_eff = min(top_k, n)
-    topk = np.argpartition(-csls, kth=k_eff - 1, axis=1)[:, :k_eff]
-    return float((topk == np.arange(n)[:, None]).any(axis=1).mean())
-
-
-def _crossmodal_ridge_r10(
-    x_fit: np.ndarray,
-    y_fit: np.ndarray,
-    x_val: np.ndarray,
-    y_val: np.ndarray,
-    x_test: np.ndarray,
-    y_test: np.ndarray,
-) -> float:
-    xf, yf = _l2_normalize(x_fit), _l2_normalize(y_fit)
-    xv, yv = _l2_normalize(x_val), _l2_normalize(y_val)
-    xt, yt = _l2_normalize(x_test), _l2_normalize(y_test)
-    best_a, best_s = 10.0, -1.0
-    for a in (0.1, 1.0, 10.0, 100.0, 1000.0):
-        reg = Ridge(alpha=a, fit_intercept=True).fit(xf, yf)
-        sc = _csls_r10(reg.predict(xv), yv)
-        if sc > best_s:
-            best_s, best_a = sc, a
-    reg = Ridge(alpha=best_a, fit_intercept=True).fit(xf, yf)
-    return _csls_r10(reg.predict(xt), yt)
 
 
 def analyze_vision_run(
@@ -185,70 +148,37 @@ def analyze_vision_run(
     return out
 
 
-def _load_frozen_anchors(cache_dir: Path | None = None) -> tuple[dict[str, np.ndarray], dict[str, np.ndarray]]:
-    m = load_manifest(MANIFEST_PATH)["text_datasets"]["frozen_anchors"]
-    pa = ensure_hf_file(
-        m["repo_id"],
-        "ts_anchors_split_a.npz",
-        repo_type="dataset",
-        revision=m["revision"],
-        expected_sha256=m["file_sha256"]["ts_anchors_split_a.npz"],
-        cache_dir=cache_dir,
-        require_sha256=True,
-        anonymous=True,
-    )
-    pb = ensure_hf_file(
-        m["repo_id"],
-        "ts_anchors_split_b.npz",
-        repo_type="dataset",
-        revision=m["revision"],
-        expected_sha256=m["file_sha256"]["ts_anchors_split_b.npz"],
-        cache_dir=cache_dir,
-        require_sha256=True,
-        anonymous=True,
-    )
-    da = np.load(pa, allow_pickle=False)
-    db = np.load(pb, allow_pickle=False)
-    return {k: da[k] for k in da.files if "anchors" in k}, {k: db[k] for k in db.files if "anchors" in k}
-
-
 def analyze_text_run(
     run_ref: str,
     *,
-    anchors_a: dict[str, np.ndarray],
-    anchors_b: dict[str, np.ndarray],
+    rows: dict,
+    anchors: dict,
     cache_dir: Path | None = None,
 ) -> dict[str, Any]:
     h = load(run_ref, cache_dir=cache_dir)
-    r10_a_canon = _crossmodal_ridge_r10(
-        h["split_a_fit/cls_last"],
-        anchors_a["fit_anchors"],
-        h["split_a_val/cls_last"],
-        anchors_a["val_anchors"],
-        h["split_a_test_canonical/cls_last"],
-        anchors_a["test_anchors"],
+    if h.split_name != "track-b-v2" or any(
+        h.ids(s) != [q["key"] for q in rows[s]] for s in ("fit", "val", "test")
+    ):
+        raise ValueError("Incorrect text evaluation rows")
+    config = h.run["resolved_config"]
+    result = score(
+        rows,
+        anchors,
+        {k: h[k] for k in h.keys()},
+        projector=None if config["loss_name"] == "mlm_only" else config["proj_out_dim"],
+        width=384 if config["model_mode"] == "scratch_small" else 768,
+        sensitivity=True,
     )
-    r10_b_canon = _crossmodal_ridge_r10(
-        h["split_b_fit/cls_last"],
-        anchors_b["fit_anchors"],
-        h["split_b_val/cls_last"],
-        anchors_b["val_anchors"],
-        h["split_b_test_canonical/cls_last"],
-        anchors_b["test_anchors"],
-    )
-    pure_text_cross = _csls_r10(h["split_a_test_seen/cls_last"], h["split_a_test_unseen_lex/cls_last"])
-    geom_bb = compute_rankme_and_pr(h["split_a_test_canonical/cls_last"])
-    has_proj = "split_a_test_canonical/proj_z" in h.keys()
-    proj_rankme = (
-        round(compute_rankme_and_pr(h["split_a_test_canonical/proj_z"])["rankme"], 1) if has_proj else None
-    )
+    extended = result["technical_to_mantis_extended"]
     return {
         "run_ref": run_ref,
-        "crossmodal_r10_split_a": round(r10_a_canon, 4),
-        "crossmodal_r10_split_b": round(r10_b_canon, 4),
-        "pure_text_cross_reg_r10": round(pure_text_cross, 4),
-        "bb_rankme": round(geom_bb["rankme"], 1),
-        "proj_rankme": proj_rankme,
+        "dataset": h.split_name,
+        "extended_r10": extended["r_at_10"],
+        "extended_alpha": extended["alpha"],
+        "extended_boundary": bool(extended["boundary"]),
+        "technical_to_mantis_r10": result["technical_to_mantis"]["r_at_10"],
+        "technical_to_plain_r10": result["technical_to_plain"]["r_at_10"],
+        "bb_rankme": result["geometry"]["rankme"],
     }
 
 
@@ -274,8 +204,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"No published extractions matched (total runs in catalog: {len(list_runs())}).")
         return 0
 
-    anchors_a: dict[str, np.ndarray] | None = None
-    anchors_b: dict[str, np.ndarray] | None = None
+    text_data = None
     results: dict[str, list[dict[str, Any]]] = {}
 
     for exp_id in sorted(by_exp):
@@ -284,8 +213,8 @@ def main(argv: list[str] | None = None) -> int:
             refs = refs[: int(args.max_runs_per_exp)]
         exp_rows: list[dict[str, Any]] = []
         is_vision = exp_id.startswith(("imagenette", "galaxy10"))
-        if not is_vision and anchors_a is None:
-            anchors_a, anchors_b = _load_frozen_anchors(cache_dir=args.cache_dir)
+        if not is_vision and text_data is None:
+            text_data = load_dataset(fetch_dataset(cache_dir=args.cache_dir))
 
         for r in refs:
             if is_vision:
@@ -296,8 +225,10 @@ def main(argv: list[str] | None = None) -> int:
                     cache_dir=args.cache_dir,
                 )
             else:
-                assert anchors_a is not None and anchors_b is not None
-                row = analyze_text_run(r, anchors_a=anchors_a, anchors_b=anchors_b, cache_dir=args.cache_dir)
+                assert text_data is not None
+                row = analyze_text_run(
+                    r, rows=text_data[0], anchors=text_data[1], cache_dir=args.cache_dir
+                )
             exp_rows.append(row)
             print(json.dumps(row), flush=True)
         results[exp_id] = exp_rows

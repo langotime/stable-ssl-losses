@@ -2,7 +2,9 @@
 
 # `InfoNCE` / `SimCLR` (Multi-View NT-Xent Contrastive Baseline)
 
-> **Evidence scope:** Included as a faithful contrastive reference baseline. Directly benchmarked here on `ImageNette` (`ViT-S/8`, `400 ep`, `BN, B=256`, `τ = 0.1`, 2 seeds) and on our public Text suite (`warm` & `from-scratch`, `BN` & `LN`, `B=128/32`); Section 3 also compares zero-pair non-contrastive encoders against an external pretrained contrastive reference (`bge-large-en-v1.5`).
+> **Evidence scope:** Included as a faithful contrastive reference baseline. Directly benchmarked here on `ImageNette` (`ViT-S/8`, `400 ep`, `BN, B=256`, `τ = 0.1`, 2 seeds) and on our public Text suite (`warm` & `from-scratch`, `BN` & `LN`, `B=128/32`). Section 3 links the earlier external comparison.
+>
+> **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate [historical studies](https://github.com/langotime/stable-ssl-losses/tree/776ff80/docs/losses) cover gradient diagnostics and decoding.
 
 | Property | Value |
 | :--- | :--- |
@@ -126,18 +128,11 @@ This published limit concerns an expected loss. The finite-batch proofs above al
 | Regime | Setup | Observed Result | Comparison |
 | :--- | :--- | :--- | :--- |
 | **Balanced Images (`ImageNette`, `BN`)** | `ViT-S/8`, `400 ep`, `B=256, V=4, τ=0.1` (2 seeds) | **`88.17%`** L2 (`87.54 / 88.79`) · `85.26%` raw k-NN · `88.17%` $C_w$ k-NN · `0` spikes | Trails non-contrastive leaders (`SIGReg 91.02%`, `Shared Gauss 90.75%`) by `~2.6–2.9 pp` — consistent with false-negative collisions on 10 classes; high gradient clip (`50.9–63.0%`). |
-| **Public Text Bank (`warm` & `scratch`)** | `BERT-base/small`, `τ=0.1`, `split_a` R@10 | Warm `BN`: `92.68%`, Warm `LN`: `77.34%` · Scratch `BN B=128`: `83.59%`, Scratch `LN B=32`: `43.36%` | Strong on warm `BN`, drops `-15.3 pp` under warm `LN` and `-46.9 pp` behind `MMSE-LW` (`90.23%`) at scratch `LN B=32` ([summary](../../benchmarks/experiments/text-scratch-b32-singularity/summary.md)). |
+| **Text** | Warm B=128 / scratch LN B=32 | Warm 62.11% BN / 63.09% LN, scratch 27.15% | [Scratch BN](../../benchmarks/reference/text_v2_runs.csv) reached 65.23% at B=128 with a different training budget. |
 
 ### External Pretrained Contrastive `bge-large` vs. Non-Contrastive JEPA
 
-> **Scope note:** The numbers below compare our zero-pair-trained non-contrastive encoders (`110M` `BERT-base`, trained on unpaired views; downstream linear alignment / decoding probes use paired calibration data) against an external pretrained contrastive reference (`bge-large-en-v1.5`, `335M`, trained on large paired text corpora):
-
-| Evaluation Axis | External Contrastive (`bge-large`) | Non-Contrastive JEPA (`MMSE-LW` / `CC-PR`) | Practical Takeaway |
-| :--- | :---: | :---: | :--- |
-| **Instance-level / multi-style retrieval (R@10)** | `56.20%` | `53.45%` (`MMSE-LW LN`) · **`56.38%`** (`CC-PR BN`) | Both paradigms reach ~`56%` here; `CC-PR BN` matches `bge-large` while `MMSE-LW LN` trails by `-2.75 pp`. |
-| **Canonical cross-style retrieval (R@10)** | `38.35%` | **`39.36%`** (`MMSE-LW LN`) · **`39.99%`** (`Log-Det SNR BN`) | Non-contrastive multi-view SSL matches or edges a `3×` larger generic contrastive encoder on canonical factor invariance. |
-| **Intrinsic counterfactual & structure F1** | `46.0%` CF · `52.7%` Struct F1 | **`99.9–100%`** CF · **`89–91%`** Struct F1 | Domain-matched view invariance aligns semantic axes much more cleanly than generic contrastive corpora. |
-| **Soft-prefix generative decoding (`Qwen3-4B-Base`)** | `37.24%` F1 · **`30.53%`** CF | **`44.64%`** F1 · `26.67%` CF (`CC-PR LN`) | `CC-PR LN` led unseen-style F1 (`+7.39 pp`) while `bge-large` retained higher strict CF (`+3.87 pp`). |
+The [earlier external comparison](https://github.com/langotime/stable-ssl-losses/blob/776ff80/docs/losses/infonce.md) used a different gallery and protocol. The external model has no matched Dataset v2 result.
 
 ---
 

@@ -3,6 +3,8 @@
 # `VISReg` (Variance–Invariance–Sketching Regularization)
 
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px `ImageNette`/`Galaxy10`, `BERT-base`/`BERT-small` text; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+>
+> **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate [historical studies](https://github.com/langotime/stable-ssl-losses/tree/776ff80/docs/losses) cover gradient diagnostics and decoding.
 
 | Property | Value |
 | :--- | :--- |
@@ -18,8 +20,8 @@
 
 - **Best for:** **Long-tail / imbalanced image pretraining** (`Galaxy10`, `ImageNet-LT`, medical/wild imagery) where clustering methods like `DINO` collapse (`5.1%` vs `35.1%` for `VISReg` on `ImageNet-LT`, `[Paper result]`), when you want peak linear probe accuracy (`80.92%` on `Galaxy10`, single-seed `82.58%`) and can monitor/tune `λ` and `(scale, shape, center)` weights.
 - **Avoid when:**
-  - You need stable online probe accuracy. All eight image runs had [temporary drops above 10 pp](#online-probe-history). Warm-start text also had wide seed variance (`6.35 pp` spread vs `0.13 pp` for `Spherical log-SIGReg`).
-  - **Small-batch from-scratch text (`B = 32`)** — suffered `tan_r` explosion (`71,379`) at `λ = 0.5`.
+  - You need stable online probe accuracy. All eight image runs had [temporary drops above 10 pp](#online-probe-history).
+  - The [warm comparison](../../benchmarks/experiments/text-warm-controls-and-sweeps/summary.md) cannot resolve small-batch behavior from scratch.
 
 ---
 
@@ -165,8 +167,8 @@ The table reports medians over 16 batches per run. The script also counts column
 The shape and scale gradients had negative cosine on all 128 batches at both the output and the projector parameters. No sampled column hit the floor (minimum $s\approx 0.608$ across 65,536 columns). A negative cosine occurred for both short and long recoveries. It describes opposing components at the final weights and is insufficient to diagnose instability. **Keep `detach` to reproduce VISReg.** Removing it substantially changes the projector gradient in this replay. This comparison cannot tell us which variant trains better. These final snapshots cannot establish what caused earlier dips or rule out near-zero variance then.
 
 ### Text Regimes
-- **Warm-start Text (`10k`, `BN`, `λ=0.85`):** Starts slowly (`34.07%` at 1k, `36.78%` at 5k), climbs to `38.30%` at 10k, **but with `6.35 pp` seed spread (`35.12%`–`41.47%`)** vs `0.13 pp` for `Spherical log-SIGReg`, and carries `49–58%` radial regularizer gradient.
-- **From-Scratch Text (`10k`, `BN`, `B=128`):** Reaches `12.71%` canonical R@10 (note: this run used **`BatchNorm`**, not `LayerNorm`), slightly ahead of `SIGReg BN` (`12.43%`) and behind `CC-PR LN` (`13.64%`). At `B = 32` with `λ = 0.5`, one seed suffered severe explosion (`tan_r = 71,379`).
+- For warm BN, 128 objects and 1,000 steps, raising λ from 0.5 to 0.7 increased recall from 56.74% to 60.84%.
+- With 32 objects the corresponding scores were 59.08% and 62.11%. This comparison covers one seed.
 
 ---
 
@@ -177,8 +179,8 @@ The shape and scale gradients had negative cosine on all 128 batches at both the
 | **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `4:1`, `λ=0.6` | **`80.92 ± 2.35%`** L2 (`82.58%` peak) · `78.94%` F1 | Highest observed linear top-1 mean (within `< 2 pp` of spherical losses); all four Galaxy10 probes dipped by over 10 pp; trails `Spherical log-SWD` on k-NN (`72.4%` vs `73.5%`). |
 | **Long-Tail (`ImageNet-LT`)** | `ViT-S/8`, `400 ep`, `4:1` `[Paper result]` | **`35.14%`** (`32.11%` `1:1:1`) | Above `SIGReg` (`32.0%`), `VICReg` (`33.1%`), and `DINO` (`5.1%` collapse). |
 | **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `1:1:1`, `λ=0.6` | **`90.89 ± 0.05%`** L2 · **`90.14%`** raw `L12` k-NN | Matches `SIGReg` (`91.02%`); `4:1` averaged `88.89 ± 2.77%` with large seed variation. |
-| **Warm-Start Text (`10k`, `BN`)** | `B=128`, `λ=0.85` | `38.30%` (`35.12%–41.47%` spread) | High seed variance (`6.35 pp`) and weak soft-prefix generative decoding (`38.80%` F1 vs `44.64%` `CC-PR`). |
-| **From-Scratch Text (`10k`, `BN`)** | `B=128`, dev-tuned `λ` | `12.71%` canonical R@10 | Slightly above `SIGReg BN` (`12.43%`), below `CC-PR LN` (`13.64%`). |
+| **Warm text** | BN, B=128, λ=0.7 | 60.84% | Masked language modeling alone reached 38.09%. |
+| **Warm text** | BN, B=32, λ=0.7 | 62.11% | The B=128 and B=32 runs processed different numbers of objects. |
 
 ---
 
@@ -186,8 +188,8 @@ The shape and scale gradients had negative cosine on all 128 batches at both the
 
 1. **Online probe dips:** Record every epoch. Compare the drop and recovery time with the training losses before diagnosing collapse.
 2. **Four coupled hyperparameters (`λ`, `scale`, `shape`, `center`):** Requires retuning across domains (`0.6` images vs `0.7–0.85` text).
-3. **Small-batch instability on from-scratch text:** `tan_r` blow-up (`71,379`) on from-scratch text at `B = 32`, `λ = 0.5`.
-4. **Weak soft-prefix generative decoding:** Trailed `CC-PR LN` by `-5.84 pp` unseen-style F1 and `-14.33 pp` counterfactual accuracy.
+3. **Coverage.** The warm sweep does not measure scratch stability on Dataset v2.
+4. **Historical soft-prefix decoding.** Trailed `CC-PR LN` by `-5.84 pp` unseen-style F1 and `-14.33 pp` counterfactual accuracy.
 
 ---
 

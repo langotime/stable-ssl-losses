@@ -3,6 +3,8 @@
 # `Log-Det SNR` (Wilks' $\Lambda$ + Cluster Ledoit–Wolf Shrinkage)
 
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+>
+> **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate [historical studies](https://github.com/langotime/stable-ssl-losses/tree/776ff80/docs/losses) cover gradient diagnostics and decoding.
 
 | Property | Value |
 | :--- | :--- |
@@ -16,7 +18,7 @@
 
 ## 1. TL;DR — When to Use (and When to Avoid)
 
-- **Best for:** Zero-sweep covariance-SNR training when you want **stronger pressure on already-high-SNR directions** (highest observed mean on warm-start `BN` canonical text retrieval `39.99%` and warm `LN` multi-style retrieval `54.17%`), or when your downstream pipeline applies **train-fitted feature standardization / 2-crop $C_w$ whitening** for frozen k-NN (`+5.30 pp` lift on images, overtaking `MMSE-LW`).
+- **Best for:** Zero-sweep covariance-SNR training when you want **stronger pressure on already-high-SNR directions**, or when your downstream pipeline applies **train-fitted feature standardization / 2-crop $C_w$ whitening** for frozen k-NN (`+5.30 pp` lift on images, overtaking `MMSE-LW`).
 - **Avoid when:**
   - You want the lowest-clipping general default (`MMSE-LW` had `0.005%` image clipping vs `11.17%` here, lower seed variance, and fewer extreme pre-LN patch spikes).
   - You use **unstandardized raw cosine k-NN** on frozen images without post-processing (`83.11%` raw vs `88.41–88.88%` whitened).
@@ -87,8 +89,8 @@ Because unbounded log-det SNR rewards strong directions logarithmically without 
 - **Heaviest pre-LN patch-norm outlier tail:** At `L12` pre-LN (`norm=False`), `Log-Det SNR` produced `6` and **`206 / 3,925`** (`5.25%`) images with `>3×` spikes and **`19` images `>5×`** (max `6.45×`, vs `0 / 3,925` in `SIGReg`, `Shared Gaussianization`, and `CC-PR`). Post-LN (`norm=True`) masked and reversed this (`1.040` vs `SIGReg` `1.078`). Unlike `MMSE-LW`, trimming the top-5% spiked patches gave a small positive gain on post-LN patch-mean (`+0.29 pp` over random 5% trimming).
 
 ### Text Regimes
-- **Warm-start Text (`B=128`):** **`0.00%` clipping** and positive L12 invariance alignment (`raw +0.10 to +0.38`). Achieved the **highest observed mean on canonical `BN` retrieval (`39.99%`, within `< 2 pp` of `MMSE-LW 39.27%`)** and **warm `LN` multi-style retrieval (`54.17%`)**, though with a slightly larger `BN → LN` shift (`-1.86 pp` canonical, `+3.40 pp` multi-style) and wider `BN` seed spread (`4.19 pp` on multi-style) than `MMSE-LW`.
-- **Small-batch singularity (`B=32, V=8, D=256`):** Survives cleanly (`14.13%` canonical, `0.00%` clip, `0` Cholesky retries), trailing `MMSE-LW` (`16.37%`) by `-2.25 pp`.
+- In the [warm comparison](../../benchmarks/experiments/text-paramfree-sweep/summary.md) switching from BN to LN moved recall from 71.78% to 72.95%.
+- With [32 objects and eight views](../../benchmarks/experiments/text-scratch-b32-singularity/summary.md), both covariance losses avoided clipping. The difference of 1.08 points uses one seed.
 
 ---
 
@@ -96,8 +98,8 @@ Because unbounded log-det SNR rewards strong directions logarithmically without 
 
 | Regime | Setup | Observed Result | Comparison |
 | :--- | :--- | :--- | :--- |
-| **Warm-Start Text (`BN` / `LN`)** | `B=128, V=8, D=256` | **`39.99%` (`BN`)** / `38.13%` (`LN`) canonical · **`54.17%` (`LN`)** multi-style | Highest observed warm `BN` canonical (within `< 2 pp` of `MMSE-LW`) & warm `LN` multi-style; `0.00%` clip. |
-| **From-Scratch Text Singularity (`LN`)** | `B=32, V=8, D=256` | `14.13%` canonical (`0.00%` clip) | `+8.77 pp` vs `SIGReg`; `-2.25 pp` vs `MMSE-LW`. |
+| **Warm text** | B=128, D=256 | 71.78% BN / 72.95% LN | MMSE-LW reached 73.83% / 73.24%. |
+| **Scratch text** | LN, B=32, D=256 | 66.80% | MMSE-LW reached 65.72%. |
 | **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `BN` | `89.12%` L2 · `89.58%` MLP · **`83.11% → 88.41%` val-sel k-NN** | **`+5.30 pp`** k-NN lift via whitening (overtakes `MMSE-LW`); `11.17%` clip; `8.27 s/ep`. |
 | **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `BN` | **`79.80%`** L2 (`79.71 / 79.88`) · **`77.75%`** Macro-F1 · `73.11% → 75.00%` $C_w$ k-NN | `0/2` pre-LN spikes, `0/2` drawdowns `> 10 pp` on 50-ep telemetry (`maxDD ≤ 0.79 pp`); `12.04%` / `2.58%` clip; within `~0.6 pp` L2 of `Spherical log-SWD`. |
 

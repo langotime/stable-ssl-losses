@@ -119,3 +119,162 @@ def test_training_receives_only_ssl(monkeypatch: pytest.MonkeyPatch) -> None:
     result = runner.run_text_benchmark(loss_name="step0", dataset_v2=".", offline=True)
     assert result["dataset_v2"]["train_groups"] == 520
     assert result["evaluation_v2"]["split"] == "val"
+
+
+def test_default_cli_selects_v2_validation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from benchmarks import run
+    from benchmarks.text import dataset_v2, train_and_eval
+
+    seen = []
+
+    def stub(**kwargs):
+        seen.append(kwargs)
+        return {}
+
+    monkeypatch.setattr(train_and_eval, "run_text_benchmark", stub)
+    monkeypatch.setattr(
+        dataset_v2,
+        "fetch_dataset",
+        lambda *, cache_dir, offline: tmp_path if offline else None,
+    )
+    args = [
+        "text",
+        "--preset",
+        "global-anchors",
+        "--arm",
+        "text-sigreg-g2-s42",
+        "--offline",
+    ]
+    assert run.main(args) == 0
+    assert seen[0]["dataset_v2"] == tmp_path and not seen[0]["dataset_v2_test"]
+    assert run.main(args + ["--dataset-v2-test"]) == 0
+    assert seen[1]["dataset_v2_test"]
+    assert run.main(args + ["--corpus-path", str(tmp_path)]) == 0
+    assert seen[2]["offline"] and "dataset_v2" not in seen[2]
+    with pytest.raises(ValueError):
+        run.main(args + ["--dataset-v2", str(tmp_path), "--corpus-path", str(tmp_path)])
+
+
+def test_validation_tie_prefers_original_penalty() -> None:
+    import numpy as np
+    from benchmarks.text.paired_v2 import evaluate
+
+    rows = {
+        s: [
+            {"views": [str(i), str(i)], "scope": "novel" if i % 2 else "familiar"}
+            for i in range(24)
+        ]
+        for s in ("fit", "val")
+    }
+    x = np.eye(24)
+    anchors = {s + "_" + k: x for s in rows for k in ("mantis", "fft")}
+    result = evaluate(rows, anchors, lambda texts: x, sensitivity=True)
+    assert result["split"] == "val"
+    assert (
+        result["technical_to_mantis_extended"]["alpha"]
+        == result["technical_to_mantis"]["alpha"]
+        == 0.1
+    )
+    assert not result["technical_to_mantis_extended"]["boundary"]
+
+
+def test_extract_and_replay_v2_offline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Exercise the text CLI, bank schema and both grids without network or CUDA."""
+    import json
+
+    import numpy as np
+    import torch
+    from safetensors.numpy import load_file
+
+    transformers = pytest.importorskip("transformers")
+    from benchmarks import extract
+    from benchmarks.examples import cpu_analysis
+    from benchmarks.text import dataset_v2, model, refresh
+
+    rows = {
+        s: [
+            dict(
+                key=f"{s}-{i}",
+                views=[f"{s}-{i}-{v}" for v in range(3)],
+                scope="novel" if i % 2 else "familiar",
+            )
+            for i in range(16)
+        ]
+        for s in ("fit", "val", "test")
+    }
+    anchors = {
+        f"{s}_{anchor}": np.eye(16) for s in rows for anchor in ("mantis", "fft")
+    }
+
+    class Encoder(torch.nn.Module):
+        depth = 12
+        projector = None
+
+        def extract_layers(self, x, mask, layer_indices):
+            assert layer_indices == (3, 7, 11)
+            return [
+                torch.nn.functional.one_hot(x[:, 1], 384).float() for _ in layer_indices
+            ]
+
+    def tokenizer(name, **kwargs):
+        assert kwargs["local_files_only"] and kwargs["revision"] == refresh.BERT
+        return lambda texts, **kw: {
+            "input_ids": [[int(t.split("-")[1]) + 1] for t in texts]
+        }
+
+    monkeypatch.setattr(transformers.AutoTokenizer, "from_pretrained", tokenizer)
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    monkeypatch.setattr(dataset_v2, "load_dataset", lambda path: (rows, anchors))
+    monkeypatch.setattr(
+        model, "load_text_encoder_safetensors", lambda folder, device: Encoder()
+    )
+
+    out = tmp_path / "output"
+    manifest = tmp_path / "items.json"
+    args = [
+        "text",
+        "--offline",
+        "--batch-manifest",
+        str(manifest),
+        "--dataset-v2",
+        str(tmp_path),
+    ]
+    weights = tmp_path / "model.safetensors"
+    config = tmp_path / "config.json"
+    weights.write_bytes(b"fixture")
+    config.write_text("{}")
+    item = dict(
+        checkpoint_dir=str(tmp_path),
+        output_dir=str(out),
+        checkpoint_sha256=dataset_v2.digest(weights),
+        config_sha256="0" * 64,
+    )
+    manifest.write_text(json.dumps([item]))
+    with pytest.raises(ValueError, match="Wrong encoder or config"):
+        extract.main(args)
+    assert not out.exists()
+    item["config_sha256"] = dataset_v2.digest(config)
+    manifest.write_text(json.dumps([item]))
+    assert extract.main(args) == 0
+
+    class Handle(dict):
+        split_name = "track-b-v2"
+        run = {
+            "resolved_config": {"model_mode": "scratch_small", "loss_name": "mlm_only"}
+        }
+
+        def ids(self, s):
+            return [f"{s}-{i}" for i in range(16)]
+
+    bank = Handle(load_file(out / "core.safetensors"))
+    monkeypatch.setattr(cpu_analysis, "load", lambda ref, cache_dir: bank)
+    result = cpu_analysis.analyze_text_run("fixture", rows=rows, anchors=anchors)
+    assert result["technical_to_plain_r10"] == 1
+    assert result["technical_to_mantis_r10"] == result["extended_r10"] == 1
+    rows["test"].reverse()
+    with pytest.raises(ValueError, match="Incorrect text evaluation rows"):
+        cpu_analysis.analyze_text_run("fixture", rows=rows, anchors=anchors)

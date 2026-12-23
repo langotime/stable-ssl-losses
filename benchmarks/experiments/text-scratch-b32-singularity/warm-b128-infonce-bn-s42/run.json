@@ -1,5 +1,5 @@
 {
-  "train_code_commit": "f6256087bdbdabe9a511282d9854598ca2c005c0",
+  "train_code_commit": "0cb4df0a152f25c32b0fa3db0197ab57938ba735",
   "seed": 42,
   "resolved_config": {
     "batch_size": 128,
@@ -7,7 +7,9 @@
       "temperature": 0.1
     },
     "loss_name": "infonce",
+    "mask_ratio": 0.15,
     "model_mode": "warm_base",
+    "n_global_views": 2,
     "n_views": 8,
     "optimizer": {
       "backbone_lr": 5e-05,
@@ -15,19 +17,82 @@
       "warmup_frac": 0.05,
       "weight_decay": 0.01
     },
+    "origin": "f6256087bdbdabe9a511282d9854598ca2c005c0",
     "pooling": "cls",
     "proj_hidden_dim": 2048,
     "proj_layers": 3,
     "proj_norm": "batch",
     "proj_out_dim": 256,
+    "schedule": "cosine_floor",
     "seed": 42,
     "steps": 1000
   },
+  "base_manifest": "dedd873ca06b3005c91b58fed6f9fc8703d29179f92d0d04cd124045e63e748c",
+  "supplement_sha256": null,
   "checkpoint": {
-    "repo_id": "langotime/stable-ssl-losses-text-checkpoints",
-    "hf_revision": "9e56e07c60bbc8039929ca83f2e9c86260223180",
-    "path": "text-scratch-b32-singularity-warm-b128-infonce-bn-s42/model.safetensors",
-    "checkpoint_sha256": "dccd881de4c59476c0e37b95ba9feb865f09b6c317f630dc02aa5b8851245938",
-    "size_bytes": 460824184
-  }
+    "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+    "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+    "step": 1000,
+    "path": "runs/text-scratch-b32-singularity/warm-b128-infonce-bn-s42/step-1000/model.safetensors",
+    "checkpoint_sha256": "94f16cba437ef77d3042db9b01e934f5d2580a92637e6eb12ad40e170be1bc06",
+    "config_sha256": "bcb109892756907cbfef124b6e8f5006278d59fd9db18135fb70512d903612d6"
+  },
+  "intermediate_checkpoints": [
+    {
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+      "step": 0,
+      "path": "runs/text-scratch-b32-singularity/warm-b128-infonce-bn-s42/step-0/model.safetensors",
+      "checkpoint_sha256": "edb279d95318dde3e13297f603e6e58254c53baca140798d2b0d0964d2df0d23",
+      "config_sha256": "7ed4cfc07b27c8efa4a92e720491daa99b02d4fec926e2de53335af20f7f4efc"
+    },
+    {
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+      "step": 25,
+      "path": "runs/text-scratch-b32-singularity/warm-b128-infonce-bn-s42/step-25/model.safetensors",
+      "checkpoint_sha256": "761154132c828a8004be05b2e1f057d5986519237932360d3796b499108415cd",
+      "config_sha256": "65eb7a6ffe8d844fde636160ecb0c80caf3328fadc358c89553b6e22e5eb11f7"
+    },
+    {
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+      "step": 62,
+      "path": "runs/text-scratch-b32-singularity/warm-b128-infonce-bn-s42/step-62/model.safetensors",
+      "checkpoint_sha256": "0c9e12cce660f5a418f62f312920dbdf058364615b5e02eee59306e149b1d951",
+      "config_sha256": "8f6d59eff6abdb84dd8099d08487bc245fe5068525b88f359352b7da30a58fe8"
+    },
+    {
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+      "step": 125,
+      "path": "runs/text-scratch-b32-singularity/warm-b128-infonce-bn-s42/step-125/model.safetensors",
+      "checkpoint_sha256": "3fd2fd6bb0d25c0cb8d6a981d6bc174b85ded6622831bff028f1ec2a1340ad52",
+      "config_sha256": "d631c0b4139e2f5802e41c5a9a72be1d985a89be4fab42a53148e355c7b6b356"
+    },
+    {
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+      "step": 250,
+      "path": "runs/text-scratch-b32-singularity/warm-b128-infonce-bn-s42/step-250/model.safetensors",
+      "checkpoint_sha256": "b87e5cace46af293f9041e3f74258416eafa22406d5bcd3c68ef89a89c59e6b3",
+      "config_sha256": "3de77768cc8e81eeb847676f9f9672de955375b7edd3229896774bdb7c862895"
+    },
+    {
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+      "step": 500,
+      "path": "runs/text-scratch-b32-singularity/warm-b128-infonce-bn-s42/step-500/model.safetensors",
+      "checkpoint_sha256": "73607a0f74e37b011f1b262179275e736669ff10e63bc13915537571b4fd6339",
+      "config_sha256": "523454e6ae57b620087adf9fcdded11c7211600f2f4900cb8539ac84afe2959a"
+    },
+    {
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+      "step": 750,
+      "path": "runs/text-scratch-b32-singularity/warm-b128-infonce-bn-s42/step-750/model.safetensors",
+      "checkpoint_sha256": "d46cf64eefd5138b0970eff4dfa8b1ac1fb6ee6216ffb933e05831d7198917cb",
+      "config_sha256": "3fe51ccbbc9244cb0dbed113182726339f1b6a3e2ad650ec48d700ce4d7f3f57"
+    }
+  ]
 }

@@ -3,6 +3,8 @@
 # `SIGReg` (LeJEPA — Sketched Isotropic Gaussian Regularizer)
 
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+>
+> **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate [historical studies](https://github.com/langotime/stable-ssl-losses/tree/776ff80/docs/losses) cover gradient diagnostics and decoding.
 
 | Property | Value |
 | :--- | :--- |
@@ -18,7 +20,7 @@
 
 - **Best for:** **Peak accuracy on balanced from-scratch images** (`ViT` / CNN, `BatchNorm`, large batch $B \ge 256$) — highest observed frozen linear (`91.02%`), MLP (`91.63%`), and $C_w$-whitened k-NN (`90.82%` val-selected / `91.08%` hindsight-best), and `0 / 3,925` pre-LN patch-norm spikes at the official minimal-example default `λ = 0.02`.
 - **Avoid when:**
-  - **`LayerNorm` projectors** (suffers severe Layer-12 gradient conflict: `-15.61 pp` drop and `100%` clipping on warm-start text).
+  - **LayerNorm projectors.** Check clipping and compare against a BN run under the same recipe.
   - **Varying batch sizes without retuning `λ`** (the `B` multiplier shifts effective `λ` linearly with batch size and triggers zero-norm collapse at small `B`).
   - **Fast zero-sweep iteration across domains** (start with [`MMSE-LW`](mmse-lw.md), [`CC-PR`](cc-pr.md), or [`Shared Gaussianization`](shared-gaussianization.md) first).
 
@@ -98,7 +100,7 @@ Because small differences in quadrature range, slice count, and view anchoring s
 ### Three Critical Implementation & Scaling Pitfalls
 1. **The hidden factor-of-2 quadrature trap (`[-3, 3]` vs. `[0, 3]`):** Integrating symmetrically over `[-3, 3]` (`2*dt` interior weights, `dt` endpoints) is **exactly `2×`** integrating only `[0, 3]` (`dt` interior, `0.5*dt` endpoints). For identical anchors and slices, set $\lambda_{\rm sym}=\lambda_{\rm half}/(2-\lambda_{\rm half})$ to preserve relative weights. The whole loss then scales by $2/(2-\lambda_{\rm half})$, which also scales gradients. See [`StableSSL.SIGReg.weight_conversion`](../../lean/StableSSL/SIGReg.lean) for $0\le\lambda_{\rm half}\le1$.
 2. **Batch-size `B`-scaling shifts optimal `λ` (`16×` batch shift):** Because `SIGReg` multiplies the biased V-statistic $|\hat{\varphi} - \phi|^2$ by `B`, changing `B = 32 → 128 → 512` sweeps effective regularization along a sharp non-monotonic curve:
-   - At `B = 32` on from-scratch text, `SIGReg` hits **zero-norm projector collapse** (`pNorm = 0.01`, leaving the backbone near `random_init`), and warm-start text drops `-18.43 pp` (`34.36% → 15.93%`) — matching the [near-zero local-minimum threshold](#near-zero-collapse-basin) above.
+   - With 32 objects and LN the v2 scratch run clipped every step. The historical gradient diagnostics used different settings.
    - Removing `B`-scaling + debiasing (`Fixed-Scale SIGReg`, `B_ref = 128` + U-stat) stabilized `16×` batch swings (`2.5 pp` spread vs zero-norm collapse), **but** did not restore competitive accuracy and still required tuning `λ`.
 3. **Active radial pull (`reg_rad_frac`):** `SIGReg` puts `61%–74%` of regularizer gradient into radial length at epoch 1 (`15.3%–23.7%` at epoch 400). This helps from-scratch `BatchNorm` image encoders lock into a clean Gaussian shell, while coinciding with strong conflict under `LayerNorm` and pretrained warm-starts.
 
@@ -116,8 +118,8 @@ Because small differences in quadrature range, slice count, and view anchoring s
 - **Why coarse object probes favor `SIGReg`:** Keeps a compact, clean top-layer spectrum (`L12 PR_c = 35.6`, `proj RankMe = 64.3`, `tan_r = 0.592`, `M_2` eval/train `1.02×`, `clip = 0.24%`) and **`0 / 3,925` pre-LN (`norm=False`) patch-norm spikes `>3×`** (`max/p50 = 1.350`).
 - **2-crop $C_w$ whitening lifts k-NN to match the linear probe:** `last4` k-NN rises from `88.87%` raw → **`90.82%`** val-selected (`cw_whiten_pca_256`, `+1.95 pp`) → **`91.08%`** hindsight-best (`cw_whiten_full`); `L12` reaches `91.10%`.
 
-### `LayerNorm` Gradient Conflict on Text (`-15.61 pp`)
-On warm-start `BERT-base` (`B=128`, historical `[0, 3]` `λ=0.5`, equivalent to `0.333` on `[-3, 3]`), swapping `BatchNorm → LayerNorm` plunged canonical retrieval **`28.89% → 13.28%` (`-15.61 pp`)** and multi-style **`52.99% → 30.21%` (`-22.78 pp`)** with **`100%` gradient clipping** (`58.3%` on `BN`). At backbone Layer 12, the raw gradient cosine against view invariance flipped **negative** (`-0.301 / -0.197`; AdamW cosine `-0.023 / -0.027`), locally *worsening* view agreement. *(Disclosed caveat: `SIGReg` anchored to 2 global views while `MMSE-LW` pooled all 8 views uniformly.)*
+### Normalization in the text sweep
+The [warm normalization comparison](../../benchmarks/experiments/text-paramfree-sweep/summary.md) used BERT-base, 128 objects and the historical half-range rule. Recall fell from 61.33% with BN to 37.89% with LN. Every LN step clipped gradients. The comparison does not isolate the mechanism.
 
 ### Small-$\Delta$ Dead Zone on Minimal-Pair Text Twins
 - On **minimal-pair text twins** at `λ = 0.02`, near-identical twins sat in Epps–Pulley's small-$\Delta$ dead zone (`twin_sigreg_grad_share = 0.6%` vs `5.3%` unrelated batchmate); raising `λ` to `0.10` widened separation, though seed-to-seed twin stability remained fragile.
@@ -131,15 +133,15 @@ On warm-start `BERT-base` (`B=128`, historical `[0, 3]` `λ=0.5`, equivalent to 
 | **Balanced Images (`ImageNette`, `BN`)** | `ViT-S/8`, `400 ep`, `λ=0.02`, `BN` | **`91.02%`** L2 · **`91.63%`** MLP · **`90.82%`** whitened k-NN | Highest observed balanced images (within 0.3 pp of `Shared Gaussianization` and `VISReg 1:1:1`); 1/2 runs had an [online drawdown above 10 pp](visreg.md#online-probe-history) and `0/3,925` images had spikes. |
 | **Vision `LayerNorm` & Small Batch (`ImageNette`)** | `LN B=256` (`400 ep`) / `LN B=32` (`200 ep`), `λ=0.02, n_global=4` | `83.07%` L2 / `81.21%` raw k-NN (`B=256`) · `80.43%` L2 / `75.80%` raw k-NN (`B=32`, `PR_c = 7.1`) | **`-7.95 pp`** L2 drop vs `BN` at `B=256` (`-2.5 pp` L2 / `-5.2 pp` raw k-NN vs `MMSE-LW LN`); trails `MMSE-LW` by `-5.7 pp` L2 / `-11.3 pp` raw k-NN at `LN B=32`. |
 | **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `λ=0.02`, `BN` | `80.33%` L2 · `78.56%` Macro-F1 · `72.80%` k-NN | Both runs had [online drawdowns above 10 pp](visreg.md#online-probe-history) before recovering. Final `PR_c = 7.8`. |
-| **Warm-Start Text (`BN` vs `LN`)** | `B=128`, `[0, 3]` `λ=0.5` (`0.333` on `[-3, 3]`) | `28.89%` (`BN`) → **`13.28%` (`LN`)** | `-15.61 pp` `LN` drop, `100%` clipping. |
-| **From-Scratch Text (`10k`, `BN`)** | `B=128`, `[0, 3]` `λ=0.25` (`0.143` on `[-3, 3]`) | `12.43%` canonical R@10 | Trails untuned `CC-PR LN` (`13.64%`, `-1.20 pp`). |
+| **Warm text** | B=128, half-range | 61.33% BN / 37.89% LN | MMSE-LW reached 73.83% / 73.24%. |
+| **Scratch text** | B=32, LN, half-range | 38.28% | MMSE-LW reached 65.72%. |
 
 ---
 
 ## 5. Known Failure Modes & Limitations
 
 1. **Must retune `λ` across batch sizes, domains, and quadrature ranges (`[-3, 3]` vs `[0, 3]`).**
-2. **Fails under `LayerNorm`** (`-15.6 pp` warm text, `100%` clip, negative Layer-12 invariance alignment) and **collapses norms to zero at small `B = 32`** (`pNorm = 0.01`).
+2. **Gradient clipping.** The half-range text runs with LN clipped at every step in the warm normalization and scratch small-batch comparisons.
 3. **Compact spectrum on imbalanced domains:** Low `PR_c` (`35.6` `ImageNette`, `7.8` `Galaxy10`) aligns strongly with coarse balanced object classes, but trails `Spherical log-SWD` on `Galaxy10` Macro-F1 and k-NN.
 4. **Trails `CC-PR LN` on soft-prefix generative decoding** (`40.81%` vs `44.64%` unseen-style F1; `17.0%` vs `26.7%` CF).
 

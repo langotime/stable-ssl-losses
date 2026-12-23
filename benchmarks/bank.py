@@ -9,6 +9,7 @@ order, and reads requested tensors lazily via local ``safetensors`` mmap.
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -126,6 +127,13 @@ class EmbeddingHandle:
             verify_sha256(path, expected_sha, require_sha256=True)
         else:
             hf_path = f"{self.ref}/{filename}"
+            if self.split_name == "track-b-v2":
+                hf_path = self.extraction["bank_path"]
+                if (
+                    hf_path != f"runs/{self.ref.rsplit('/', 1)[0]}/core.safetensors"
+                    or filename != "core.safetensors"
+                ):
+                    raise ValueError("Unexpected v2 bank path")
             path = ensure_hf_file(
                 self.extraction["repo_id"],
                 hf_path,
@@ -188,6 +196,18 @@ class EmbeddingHandle:
         return [str(r["id"]) for r in self.split_rows(split)]
 
 
+@lru_cache(maxsize=2)
+def _text_order(
+    cache_dir: str | Path | None, offline: bool
+) -> tuple[tuple[str, str], ...]:
+    from benchmarks.text.dataset_v2 import fetch_dataset, load_dataset
+
+    rows, _ = load_dataset(
+        fetch_dataset(cache_dir=Path(cache_dir) if cache_dir else None, offline=offline)
+    )
+    return tuple((s, r["key"]) for s in ("fit", "val", "test") for r in rows[s])
+
+
 def _load_one(
     ref: str,
     *,
@@ -240,10 +260,21 @@ def _load_one(
 
     # Load canonical local split & verify decompressed ordered_samples_sha256
     split_name = ext_rec["split"]["name"]
-    split_path = splits_root / f"{split_name}.jsonl.gz"
-    if not split_path.is_file():
-        raise FileNotFoundError(f"Split manifest not found: {split_path}")
-    split_rows = load_split_jsonl_gz(split_path)
+    if split_name == "track-b-v2":
+        from benchmarks.text.dataset_v2 import MANIFEST_SHA256
+
+        if run_rec["base_manifest"] != MANIFEST_SHA256 or set(
+            ext_rec["ordered_samples_sha256"]
+        ) != {"fit", "val", "test"}:
+            raise ValueError("Incomplete v2 split provenance")
+        split_rows = [
+            {"split": s, "id": key} for s, key in _text_order(cache_dir, offline)
+        ]
+    else:
+        split_path = splits_root / f"{split_name}.jsonl.gz"
+        if not split_path.is_file():
+            raise FileNotFoundError(f"Split manifest not found: {split_path}")
+        split_rows = load_split_jsonl_gz(split_path)
     for split_key, expected_digest in ext_rec["ordered_samples_sha256"].items():
         if split_key == "patch500":
             continue

@@ -1,0 +1,20 @@
+{
+  "checkpoint_sha256": "821242911ef10909d184fd2e9265e88bf51a2d1c9dd644dedb72a2748ccdfbc3",
+  "extract_code_commit": "0cb4df0a152f25c32b0fa3db0197ab57938ba735",
+  "precision": "bf16_inference_fp32_storage",
+  "autocast": true,
+  "split": {
+    "name": "track-b-v2"
+  },
+  "ordered_samples_sha256": {
+    "fit": "af0ed3924099baede2266d00054d2b96e5a247aebaa861ef042cbc9c9f2c5845",
+    "val": "fa7c68dd6a1612e185e074e3b45f244f3bc6406883f7787a2ae259895070da7f",
+    "test": "f089805e205f83dcd2cb937a5473e8594cbc7ead148498a29f544a277f5da618"
+  },
+  "repo_id": "langotime/stable-ssl-losses-text-embeddings-v2",
+  "hf_revision": "df05720b6c4566dd4017dd84ce23968828929237",
+  "files": {
+    "core.safetensors": "53d1e4d15f46f34ec5b4cfe65e0c4440404fad8a3d958d8934e0f9491d7db3fc"
+  },
+  "bank_path": "runs/text-scratch-b32-singularity/scratch-b128-ang-mmd-ln-s42/core.safetensors"
+}

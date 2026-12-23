@@ -1,28 +1,102 @@
 {
-  "train_code_commit": "private-pre-release",
+  "train_code_commit": "0cb4df0a152f25c32b0fa3db0197ab57938ba735",
   "seed": 42,
   "resolved_config": {
     "batch_size": 32,
     "init_from": "google-bert/bert-base-uncased",
-    "loss": "euclidean_log_sigreg",
     "loss_kwargs": {
       "log_eps": 0.01,
+      "n_global": 2,
       "num_slices": 1024,
       "p": 0.5
     },
+    "loss_name": "euclidean_log_sigreg",
+    "mask_ratio": 0.15,
     "model_mode": "warm_base",
+    "n_global_views": 2,
     "n_views": 8,
+    "optimizer": {
+      "backbone_lr": 3e-05,
+      "lr": 0.0003,
+      "warmup_frac": 0.1,
+      "weight_decay": 0.05
+    },
+    "origin": "private-pre-release",
     "pooling": "cls",
     "proj_hidden_dim": 2048,
     "proj_layers": 3,
     "proj_norm": "batch",
-    "proj_out_dim": 256
+    "proj_out_dim": 256,
+    "schedule": "cosine_zero",
+    "seed": 42,
+    "steps": 1000
   },
+  "base_manifest": "dedd873ca06b3005c91b58fed6f9fc8703d29179f92d0d04cd124045e63e748c",
+  "supplement_sha256": null,
   "checkpoint": {
-    "repo_id": "langotime/stable-ssl-losses-text-checkpoints",
-    "hf_revision": "6cf07360e242a41bc32578dac9c83bcf7492cda1",
-    "path": "text-warm-controls-and-sweeps-euclid-log-sigreg-bn-b32-s42/model.safetensors",
-    "checkpoint_sha256": "b4d79e044a30d88b6a5ba43aece659aa64a6bb0b3e88163f9e93e72a975177fe",
-    "size_bytes": 460824184
-  }
+    "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+    "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+    "step": 1000,
+    "path": "runs/text-warm-controls-and-sweeps/euclid-log-sigreg-bn-b32-s42/step-1000/model.safetensors",
+    "checkpoint_sha256": "d3e8876dcca713c19e87a1026507fa5f714e8a4071df567dfb218db6924be2dc",
+    "config_sha256": "3a40a1c2399a6a8e181fe56347a0273bf0e86dc0cbf854e076d8604330c7c0a5"
+  },
+  "intermediate_checkpoints": [
+    {
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+      "step": 0,
+      "path": "runs/text-warm-controls-and-sweeps/euclid-log-sigreg-bn-b32-s42/step-0/model.safetensors",
+      "checkpoint_sha256": "edb279d95318dde3e13297f603e6e58254c53baca140798d2b0d0964d2df0d23",
+      "config_sha256": "b1d4ef067705b7e6d73fc87b136dfb48568f9718b2f5c6bbc6e854d4162d92cb"
+    },
+    {
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+      "step": 25,
+      "path": "runs/text-warm-controls-and-sweeps/euclid-log-sigreg-bn-b32-s42/step-25/model.safetensors",
+      "checkpoint_sha256": "9b87c7dd38f01e2daf651fc7d7ecc50de3e6e3a56e919f658fa29c2ad51849a9",
+      "config_sha256": "eb5f83bb3eabc2e28d916f3c22948021c37f0e6f61d967aa5c2b8d713a2a912e"
+    },
+    {
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+      "step": 62,
+      "path": "runs/text-warm-controls-and-sweeps/euclid-log-sigreg-bn-b32-s42/step-62/model.safetensors",
+      "checkpoint_sha256": "422b890b890eb3ce6adf6e812282759f6e8e2c92377af6657adb00ed0cf5cac0",
+      "config_sha256": "870f6249a8bcc25b82b15d0870f458cdc33fab40673751b0514f90e3084322c9"
+    },
+    {
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+      "step": 125,
+      "path": "runs/text-warm-controls-and-sweeps/euclid-log-sigreg-bn-b32-s42/step-125/model.safetensors",
+      "checkpoint_sha256": "a204f098da0d3ac35986b28acbd5aa53574298d4e6768fd642483f416b49d175",
+      "config_sha256": "f5250a7db9ef27475061a02bbad77dacd1b75f5a5ee9ffebf09a8712a6c657c6"
+    },
+    {
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+      "step": 250,
+      "path": "runs/text-warm-controls-and-sweeps/euclid-log-sigreg-bn-b32-s42/step-250/model.safetensors",
+      "checkpoint_sha256": "9af5724b0ce47d24e31134eeb9e2f1b21b0c614cf5fc93db878884c56a91b6fa",
+      "config_sha256": "38e44f8ac383814dc71e09259d60977f24537fbd8b890f88958d704be47495a0"
+    },
+    {
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+      "step": 500,
+      "path": "runs/text-warm-controls-and-sweeps/euclid-log-sigreg-bn-b32-s42/step-500/model.safetensors",
+      "checkpoint_sha256": "21d504dbebdcdd9581b5b339494c3313bcbd2abe4fcb7b2264e34f292b424d83",
+      "config_sha256": "6cfcc4968e5e4beed23a057340b4254298aa9e91f95e4b3f386fcfb8e7b3bd00"
+    },
+    {
+      "repo_id": "langotime/stable-ssl-losses-text-checkpoints-v2",
+      "hf_revision": "e6c7df3386ec51da812ad7c10278af65491cc11c",
+      "step": 750,
+      "path": "runs/text-warm-controls-and-sweeps/euclid-log-sigreg-bn-b32-s42/step-750/model.safetensors",
+      "checkpoint_sha256": "8cad08a6be5db273a4ad623cc38828fcbb76b11667768cd111295de61ac191fb",
+      "config_sha256": "d348f164678f958d36e935bc435d2bcf411be907c39f5678dbb87bfc920dab73"
+    }
+  ]
 }

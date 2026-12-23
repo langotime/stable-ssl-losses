@@ -154,3 +154,32 @@ def load_dataset(
                 raise ValueError("Training file disagrees with group manifest")
     validate(rows, arrays)
     return rows, arrays
+
+
+def fetch_dataset(*, cache_dir: Path | None = None, offline: bool = False) -> Path:
+    """Fetch the pinned public snapshot. Check the manifest before trusting file hashes."""
+    from benchmarks.common.artifacts import ensure_hf_file
+
+    ref = json.loads(
+        (Path(__file__).parents[1] / "manifests/artifacts.json").read_text()
+    )["text_datasets"]["v2"]
+    if ref["manifest_sha256"] != MANIFEST_SHA256:
+        raise ValueError("Inconsistent Dataset v2 manifest pin")
+
+    def fetch(name: str, sha: str) -> Path:
+        return ensure_hf_file(
+            ref["repo_id"],
+            name,
+            revision=ref["revision"],
+            expected_sha256=sha,
+            cache_dir=cache_dir,
+            offline=offline,
+            require_sha256=True,
+        )
+
+    manifest = fetch("manifest.json", MANIFEST_SHA256)
+    files = json.loads(manifest.read_text())["files"]
+    for name in ("groups.jsonl", "anchors.npz", "audit.json", "training/ssl.jsonl"):
+        if fetch(name, files[name]) != manifest.parent / name:
+            raise ValueError("Inconsistent base snapshot")
+    return manifest.parent

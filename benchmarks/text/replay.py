@@ -22,6 +22,7 @@ def score(
     *,
     projector: int | None,
     width: int,
+    sensitivity: bool = False,
 ) -> dict:
     """Use one candidate per group. No layer or query scope is selected on test."""
     fields = {"layer4": width, "layer8": width, "layer12": width}
@@ -52,7 +53,11 @@ def score(
     if len(captions) != 6:
         raise ValueError("Duplicate view")
     result = evaluate(
-        rows, anchors, lambda texts: bank[captions[tuple(texts)]], test=True
+        rows,
+        anchors,
+        lambda texts: bank[captions[tuple(texts)]],
+        test=True,
+        sensitivity=sensitivity,
     )
     scopes = [r["scope"] for r in rows["test"]]
     for field in fields:

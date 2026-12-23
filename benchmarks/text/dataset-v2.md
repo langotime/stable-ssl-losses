@@ -55,14 +55,14 @@ export DATASET
 python -c 'import os,pathlib; from benchmarks.text.dataset_v2 import load_dataset; rows,_=load_dataset(pathlib.Path(os.environ["DATASET"])); print({k:len(v) for k,v in rows.items()})'
 ```
 
-Train and score validation with an existing preset. BERT-base initialization and tokenization are pinned to the release revision. Use `--offline` when it is cached locally.
+Train and score validation with an existing preset. BERT-base initialization and tokenization are pinned to the release revision. For both training and extraction, `--cache-dir` selects the dataset cache. Set `HF_HOME` for the BERT model and tokenizer before priming their cache. Use `--offline` once all inputs are cached.
 
 ```bash
 python -m benchmarks.run text --preset global-anchors --arm text-sigreg-g2-s42 \
   --dataset-v2 "$DATASET" --output validation.json --save-checkpoint-dir checkpoints/v2
 ```
 
-Add `--dataset-v2-test` only for a final run with selected settings. The runner trains a fresh model on each invocation. Keep output paths distinct. The default historical route is unchanged. Do not combine the new flag with v1 corpus or anchor arguments. Six source captions support sampling eight augmented views by cycling a shuffled caption order, including the preset's two global crops.
+Add `--dataset-v2-test` only for a final run with selected settings. The runner trains a fresh model on each invocation. Keep output paths distinct. Without an explicit path the CLI fetches the pinned v2 base. Custom local corpora require `--corpus-path`. Keep custom corpus and anchor arguments separate from Dataset v2. Six source captions support sampling eight augmented views by cycling a shuffled caption order, including the preset's two global crops.
 
 The [evaluation module](paired_v2.py) uses the technical and plain requests. The third view is available for a separate diagnostic. It records the matched untrained text control, training-only TF-IDF, representation geometry, technical-to-plain retrieval, and separate text-to-anchor maps. For each map use L2-normalized rows and an intercept. Choose the first ridge penalty maximizing validation CSLS recall at ten among 0.1, 1, 10, 100 and 1,000. CSLS uses the ten nearest neighbors on each side of the current gallery, so scores depend on the query batch. Raw cosine is a sensitivity check with the same map. Per-query credits follow group order for paired resampling.
 
@@ -75,6 +75,7 @@ The [resolved matrix](../configs/text_v2.json) maps the 175 active text configur
 Run a subset with a separate output directory per worker, the exact revision used to build the worker and a local snapshot of Google BERT. A restart must reuse the same inputs and paths.
 
 ```bash
+export OUT="${OUT:-./text-v2-output}"
 python -m benchmarks.text.refresh --dataset "$DATASET" --revision "$(git rev-parse HEAD)" \
   --output "$OUT" text-angular-mmd-vs-wristband/warm-ang-mmd-bn-b128-s42
 ```
@@ -107,7 +108,29 @@ For step zero run with a fresh output directory and `--control initial` or `--co
 - Each two-step twin window draws the same primary rows and secondary pairs across placement variants. Each batch receives 32 or 64 secondary rows. Within-batch placement takes half the pairs at each step. Adjacent placement takes one member of every pair at each step. Caption choices and masks follow the member across placements. Dropout can differ. Singletons and generic examples come from separate pools. The supplemental pools have two styles versus six in the base corpus, and the distributions of classes and backgrounds vary across pools. Restrict comparisons accordingly.
 - The sampler and learning rate are deterministic functions of config and step. The worker writes atomic private recovery files and separate sanitized snapshots. Use one writer per output. Resume only trusted local training state. Each final bank stores float32 values from mixed-precision inference for three separate views per split, including blocks 4, 8, 12 and the projection when present. Labels, anchors and held-out texts never enter the optimizer.
 
-### Replay a finished run on CPU
+### Replay the public release on CPU
+
+[Checkpoints](https://huggingface.co/langotime/stable-ssl-losses-text-checkpoints-v2/tree/e6c7df3386ec51da812ad7c10278af65491cc11c) · [Embedding banks](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings-v2/tree/df05720b6c4566dd4017dd84ce23968828929237) · [All 181 records](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings-v2/blob/df05720b6c4566dd4017dd84ce23968828929237/manifest.json)
+
+The model and dataset repositories share the same manifest. The [release pins](../manifests/artifacts.json) bind both full revisions and the manifest SHA-256. The public bank loader downloads the pinned base for group order. A text bank has a separate tensor for each split, view and layer. View 0 is technical, 1 plain and 2 concise. The shared `ordered_group_ids_sha256` field in the release manifest hashes ordered group keys as UTF-8 with one newline per key. The catalog separately checks the standard indexed sample digest over the same keys. Controls are available under `controls/` in that manifest.
+
+```bash
+python -m benchmarks.examples.cpu_analysis --experiments text-scratch-20k-ln --max-runs-per-exp 1
+```
+
+```python
+from benchmarks.bank import load
+
+h = load("text-scratch-20k-ln/base-20k-sph-log-swd-s42")
+assert h.split_name == "track-b-v2"
+assert h["test.0.layer12"].shape == (len(h.ids("test")), 384)
+```
+
+The CPU example reports the original grid, the extended technical-to-Mantis score, the chosen penalty and a boundary flag. Both grids use validation only for selection. The training CLI keeps the original grid for compatibility. For sensitivity see [the validation curves](../reference/text_v2_sensitivity.csv). Set `STABLE_SSL_CACHE_DIR` to select a cache and pass `offline=True` to `load` once the files are cached. The base archive combines all splits. Only SSL views enter training. Validation is the default evaluation target and test scoring requires an explicit choice in the training CLI.
+
+For a fresh extraction use `python -m benchmarks.extract text --batch-manifest items.json`. Each list entry supplies `checkpoint_dir`, a new `output_dir`, `checkpoint_sha256` and `config_sha256` from the pinned checkpoint. Use the matching files under the same step directory. CUDA follows the original mixed-precision export. CPU extraction uses full precision and need not reproduce the published bank bytes.
+
+### Replay a finished local run on CPU
 
 The [rebuild results](results-v2.md) list SHA-256 digests for each bank and final model. The following example uses the directory written by the training command above. It does not load weights or require PyTorch. For the v2 archive set `TRAIN_REVISION` to `0cb4df0a152f25c32b0fa3db0197ab57938ba735`. For a new local run use the revision supplied when training. Keep the full per-query credits for matched comparisons.
 

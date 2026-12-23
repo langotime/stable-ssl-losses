@@ -53,9 +53,9 @@ def test_committed_experiment_manifests_valid() -> None:
     runs = list_runs(include_retracted=True)
     active_runs = list_runs(include_retracted=False)
     exts = list_extractions(include_retracted=True)
-    assert len(runs) >= 253, f"Expected >= 253 migrated runs across 12 experiments, found {len(runs)}"
+    assert len(runs) >= 237
     assert len(active_runs) >= 237, f"Expected >= 237 active runs across 12 experiments, found {len(active_runs)}"
-    assert len(exts) >= 253, f"Expected >= 253 published extractions across 12 experiments, found {len(exts)}"
+    assert len(exts) >= 237
 
     exp_dirs = sorted(p for p in EXPERIMENTS_ROOT.iterdir() if p.is_dir())
     assert len(exp_dirs) >= 12, f"Expected >= 12 experiment directories, found {len(exp_dirs)}"
@@ -256,13 +256,6 @@ def test_canonical_split_manifests_present() -> None:
     expected = {
         "imagenette-v2.jsonl.gz": {"train": 9469, "val": 3925},
         "galaxy10-decals.jsonl.gz": {"train": 15962, "test": 1774},
-        "text-eval-v1.jsonl.gz": {
-            "split_a_fit": 2000,
-            "split_a_val": 1024,
-            "split_a_test_canonical": 1024,
-            "split_b_fit": 2000,
-            "split_b_test_canonical": 1024,
-        },
     }
     for fname, counts in expected.items():
         rows = load_split_jsonl_gz(SPLITS_ROOT / fname)
@@ -399,3 +392,64 @@ def test_extract_text_embeddings_and_safetensors_roundtrip(tmp_path: Path) -> No
         assert all(not k.endswith("/proj_z") for k in fnp.keys())
         assert "split_a_fit/cls_last" in fnp.keys()
         assert "split_a_test_canonical/cls_last" in fnp.keys()
+
+
+
+def test_text_catalog_matches_v2_matrix() -> None:
+    import csv
+    from benchmarks.text.dataset_v2 import MANIFEST_SHA256
+
+    root = EXPERIMENTS_ROOT.parent
+    matrix = json.loads((root / "configs/text_v2.json").read_text())
+    info = json.loads((root / "manifests/artifacts.json").read_text())["text_datasets"]
+    assert set(info) == {"v2"}
+    pins = info["v2"]
+    assert pins["manifest_sha256"] == MANIFEST_SHA256
+    assert is_full_sha256(pins["release"]["manifest"])
+    revisions = pins["release"]["revisions"]
+    for pin in (pins["revision"], pins["supplemental_revision"], *revisions.values()):
+        assert is_full_commit_sha(pin) and len(set(pin)) > 1
+    with (root / "reference/text_v2_runs.csv").open() as stream:
+        rows = list(csv.DictReader(stream))
+    scores = {row["reference"]: row for row in rows}
+    assert len(rows) == len(scores) == 181
+    assert {k for k, row in scores.items() if not row["control"]} == set(matrix)
+    assert len(matrix) == 175
+    assert {
+        r for r in list_runs(include_retracted=True) if r.startswith("text-")
+    } == set(matrix)
+    for ref, c in matrix.items():
+        d = EXPERIMENTS_ROOT / ref
+        rec = json.loads((d / "run.json").read_text())
+        assert rec["resolved_config"] == c and rec["base_manifest"] == MANIFEST_SHA256
+        checkpoints = [*rec["intermediate_checkpoints"], rec["checkpoint"]]
+        assert len(checkpoints) == 8
+        assert [q["step"] for q in checkpoints] == [
+            int(c["steps"] * f) for f in (0, 0.025, 0.0625, 0.125, 0.25, 0.5, 0.75, 1)
+        ]
+        for item in checkpoints:
+            assert (
+                item["repo_id"] == pins["repos"]["model"]
+                and item["hf_revision"] == revisions["model"]
+            )
+            assert is_full_sha256(item["config_sha256"])
+            assert item["path"] == f"runs/{ref}/step-{item['step']}/model.safetensors"
+        assert list_extractions(ref) == [ref + "/mixed-v2"]
+        ext = json.loads((d / "mixed-v2.json").read_text())
+        assert ext["split"]["name"] == "track-b-v2"
+        assert (
+            ext["repo_id"] == pins["repos"]["dataset"]
+            and ext["hf_revision"] == revisions["dataset"]
+        )
+        assert ext["bank_path"] == "runs/" + ref + "/core.safetensors"
+        assert ext["files"] == {"core.safetensors": scores[ref]["bank_sha256"]}
+        assert ext["checkpoint_sha256"] == scores[ref]["weights_sha256"]
+        assert set(ext["ordered_samples_sha256"]) == {"fit", "val", "test"}
+
+
+def test_wrong_v2_order_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    import benchmarks.bank as bank
+
+    monkeypatch.setattr(bank, "_text_order", lambda *args: (("fit", "swapped"),))
+    with pytest.raises(RuntimeError, match="Row-order"):
+        bank.load("text-scratch-20k-ln/base-20k-sph-log-swd-s42", offline=True)

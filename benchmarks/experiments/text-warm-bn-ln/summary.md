@@ -1,32 +1,42 @@
-# Experiment: Warm-Start Text SSL Across `BN`/`LN` and Batch Size (`BERT-base`)
+# How sensitive is short pretrained training to projector normalization?
 
-- **Question:** How do spherical log-coupled losses (`CC-PR`, `Spherical log-SWD`, `Spherical log-SIGReg`) and Gaussian-matching objectives (`SIGReg`, `Fixed-Scale SIGReg`, `VISReg`, `Euclidean log-SIGReg`) behave when adapting pretrained `BERT-base` across projector normalization (`BatchNorm` vs. `LayerNorm`) and batch size (`B = 128` vs. `B = 32`)?
-- **Setup:** Pretrained `google-bert/bert-base-uncased` (`12L/768d`, `[CLS]` pooling, 3-layer MLP `[2048, 2048, 256]`), synthetic multi-view paraphrase corpus (`langotime/stable-ssl-losses-text`, `V = 8` views), 14 configurations × 2 seeds (`42`, `43`) = **28 sanitized checkpoints**.
-- **Artifacts:**
-  - Checkpoints (`"train_code_commit": "private-pre-release"`): 28 sanitized `safetensors` in `langotime/stable-ssl-losses-text-checkpoints` @ `21f8b6cfc88e893ccc57e571496b306b2af879a6`.
-  - CPU Embedding Bank (`fp32-v1`, `extract_code_commit`: `76f7781d`): all 28 runs published in `langotime/stable-ssl-losses-embeddings` (split `text-eval-v1`: 13 splits covering `split_a` and `split_b` fit/val/test/counterfactual).
+[Tested] Dataset v2 covers 28 runs in this series. Each directory contains training settings and pinned references to the eight weight snapshots and the final embedding bank. The [full report](../../text/results-v2.md) describes the untrained and lexical controls, paired comparisons and uncertainty.
 
-## Zero-PyTorch CPU Bank Replay (`2,000`-Pair Ridge Fit / `1,024` Test Gallery, Chance `0.98%`)
+## Retrieval by run
 
-| Seed-42 Run | `split_a` Canonical R@10 | `split_b` Canonical R@10 | Pure-Text Cross-Register R@10 | `BB RankMe` | `Proj RankMe` |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| `ccpr-invd-bn-b128-s42` | **94.63%** | **70.41%** | 67.97% | 168.8 | 203.1 |
-| `ccpr-invd-ln-b128-s42` | **94.63%** | 65.33% | 63.28% | 273.4 | 209.3 |
-| `sph-log-swd-bn-b128-s42` | **94.53%** | 69.24% | 67.77% | 158.6 | 113.3 |
-| `sph-log-sigreg-bn-b128-s42` | 87.01% | 68.95% | 70.02% | 138.7 | 108.9 |
-| `ccpr-0p01-ln-b32-s42` | **84.28%** | 62.40% | 42.48% | 288.4 | 177.6 |
-| `ccpr-invd-ln-b32-s42` *(over-reg `1/D`)* | 52.15% (`-32.1 pp`) | 51.17% | 28.42% | 339.0 | 189.7 |
-| `visreg-l0p85-bn-b128-s42` | 75.00% | 68.85% | 75.20% | 94.6 | 62.3 |
-| `euclid-log-sigreg-bn-b128-s42` | 58.69% (`-28.3 pp` vs. spherical) | 61.04% | 41.50% | 144.3 | 74.4 |
-| `sigreg-bn-b32-s42` | 49.51% | 61.13% | 52.73% | 54.7 | 16.2 |
+[Tested] Each number is the percentage of 1,024 technical descriptions that retrieve the matching MantisV2 signal among the top ten. Chance is 0.98%. The encoder trained on text only. Each map used 2,000 fit pairs and a separate 1,024 pairs to select the ridge penalty. The third column includes smaller penalties in a post hoc sensitivity check. Both columns use the same held-out gallery.
 
-## Zero-PyTorch CPU Replay
+| Run | Original grid | Extended grid | Extended penalty |
+|---|---:|---:|---:|
+| [`ccpr-0p01-ln-b128-s42`](ccpr-0p01-ln-b128-s42/run.json) | 70.51 | 70.51 | 0.1 |
+| [`ccpr-0p01-ln-b128-s43`](ccpr-0p01-ln-b128-s43/run.json) | 69.73 | 69.73 | 0.1 |
+| [`ccpr-0p01-ln-b32-s42`](ccpr-0p01-ln-b32-s42/run.json) | 65.82 | 65.82 | 0.1 |
+| [`ccpr-0p01-ln-b32-s43`](ccpr-0p01-ln-b32-s43/run.json) | 65.04 | 65.04 | 0.1 |
+| [`ccpr-invd-bn-b128-s42`](ccpr-invd-bn-b128-s42/run.json) | 70.31 | 70.31 | 0.1 |
+| [`ccpr-invd-bn-b128-s43`](ccpr-invd-bn-b128-s43/run.json) | 68.85 | 68.85 | 0.1 |
+| [`ccpr-invd-bn-b32-s42`](ccpr-invd-bn-b32-s42/run.json) | 65.33 | 65.33 | 0.1 |
+| [`ccpr-invd-bn-b32-s43`](ccpr-invd-bn-b32-s43/run.json) | 65.23 | 66.70 | 0.01 |
+| [`ccpr-invd-ln-b128-s42`](ccpr-invd-ln-b128-s42/run.json) | 67.48 | 67.48 | 0.1 |
+| [`ccpr-invd-ln-b128-s43`](ccpr-invd-ln-b128-s43/run.json) | 68.55 | 68.55 | 0.1 |
+| [`ccpr-invd-ln-b32-s42`](ccpr-invd-ln-b32-s42/run.json) | 59.86 | 59.86 | 0.1 |
+| [`ccpr-invd-ln-b32-s43`](ccpr-invd-ln-b32-s43/run.json) | 61.13 | 61.13 | 0.1 |
+| [`euclid-log-sigreg-bn-b128-s42`](euclid-log-sigreg-bn-b128-s42/run.json) | 64.55 | 64.55 | 0.1 |
+| [`euclid-log-sigreg-bn-b128-s43`](euclid-log-sigreg-bn-b128-s43/run.json) | 66.02 | 66.02 | 0.1 |
+| [`fixed-sigreg-l0p5-bn-b128-s42`](fixed-sigreg-l0p5-bn-b128-s42/run.json) | 63.09 | 63.09 | 0.1 |
+| [`fixed-sigreg-l0p5-bn-b128-s43`](fixed-sigreg-l0p5-bn-b128-s43/run.json) | 63.38 | 63.38 | 0.1 |
+| [`sigreg-bn-b32-s42`](sigreg-bn-b32-s42/run.json) | 64.65 | 65.72 | 0.01 |
+| [`sigreg-bn-b32-s43`](sigreg-bn-b32-s43/run.json) | 63.38 | 66.80 | 0.01 |
+| [`sph-log-sigreg-bn-b128-s42`](sph-log-sigreg-bn-b128-s42/run.json) | 68.55 | 69.43 | 0.01 |
+| [`sph-log-sigreg-bn-b128-s43`](sph-log-sigreg-bn-b128-s43/run.json) | 67.77 | 69.73 | 0.01 |
+| [`sph-log-sigreg-bn-b32-s42`](sph-log-sigreg-bn-b32-s42/run.json) | 64.26 | 66.70 | 0.01 |
+| [`sph-log-sigreg-bn-b32-s43`](sph-log-sigreg-bn-b32-s43/run.json) | 63.96 | 66.50 | 0.01 |
+| [`sph-log-swd-bn-b128-s42`](sph-log-swd-bn-b128-s42/run.json) | 69.14 | 69.14 | 0.1 |
+| [`sph-log-swd-bn-b128-s43`](sph-log-swd-bn-b128-s43/run.json) | 68.36 | 68.36 | 0.1 |
+| [`sph-log-swd-bn-b32-s42`](sph-log-swd-bn-b32-s42/run.json) | 62.50 | 65.82 | 0.01 |
+| [`sph-log-swd-bn-b32-s43`](sph-log-swd-bn-b32-s43/run.json) | 62.89 | 67.48 | 0.01 |
+| [`visreg-l0p85-bn-b128-s42`](visreg-l0p85-bn-b128-s42/run.json) | 62.01 | 66.31 | 0.01 |
+| [`visreg-l0p85-bn-b128-s43`](visreg-l0p85-bn-b128-s43/run.json) | 62.40 | 65.72 | 0.01 |
 
-```bash
-pip install --group analysis
-python benchmarks/examples/cpu_analysis.py --experiments text-warm-bn-ln
-```
+The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. The population and scoring changed from the [archived study](https://github.com/langotime/stable-ssl-losses/tree/776ff801804fd5f3159a0956c924f293eb5ca9ad/benchmarks/experiments/text-warm-bn-ln).
 
-## Limits
-- Cross-modal R@10 values above use the full `2,000`-pair Ridge fit (`1,024`-pair val selection, `1,024`-item test gallery) against the public frozen time-series anchors (`langotime/stable-ssl-losses-text-anchors`); absolute values differ from smaller-budget (`~300–782`-pair) alignment probes reported in `README.md`, while relative rankings align cleanly.
-- Trained on a domain-specific synthetic paraphrase corpus (Claude Haiku origin; see HF Dataset Card).
+[Split and replay instructions](../../text/dataset-v2.md) · [All retrieval routes](../../reference/text_v2_runs.csv) · [Validation curves](../../reference/text_v2_sensitivity.csv)

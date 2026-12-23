@@ -3,8 +3,10 @@
 # `Spherical log-SWD`
 
 > **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+>
+> **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate [historical studies](https://github.com/langotime/stable-ssl-losses/tree/776ff80/docs/losses) cover gradient diagnostics and decoding.
 
-> **[Tested] Dataset v2 text results.** For short scratch BatchNorm runs, compare `p = 0.25` and `0.50` on validation. Their ordering depends on the ridge penalty grid. Include an untrained encoder and TF-IDF under the same grid. Spherical log-SWD led spherical log-SIGReg in all nine long scratch recipes. On the base corpus its gain over training-free controls remained unclear on the wider grid. [Results, uncertainty and coverage](../../benchmarks/text/results-v2.md)
+> **[Tested] Dataset v2 text results.** For short scratch BatchNorm runs, compare `p = 0.25` and `0.50` on validation. The size of the difference depends on the ridge penalty grid. Include an untrained encoder and TF-IDF under the same grid. Spherical log-SWD led spherical log-SIGReg in all nine long scratch recipes. On the base corpus its gain over training-free controls remained unclear on the wider grid. [Results, uncertainty and coverage](../../benchmarks/text/results-v2.md)
 
 | Property | Value |
 | :--- | :--- |
@@ -18,7 +20,7 @@
 
 ## 1. TL;DR — When to Use (and When to Avoid)
 
-- **Best for:** **Imbalanced / long-tail images** when you want zero-`λ`, crash-free training (`0/4` image crashes; `0/16` across all spherical image runs; highest observed `Galaxy10` Macro-F1 and k-NN), and **long-horizon stability** (`10k` warm-start `BN` and `20k` from-scratch `LN` runs where `Spherical log-SIGReg` loses steam from zero-clamping).
+- **Best for:** **Imbalanced / long-tail images** when you want zero-`λ`, crash-free training (`0/4` image crashes; `0/16` across all spherical image runs; highest observed `Galaxy10` Macro-F1 and k-NN).
 - **Avoid when:**
   - You want peak linear top-1 & raw cosine k-NN on **balanced** from-scratch images (trails `SIGReg` / `Shared Gaussianization` by `~2 pp`).
   - You train from scratch with **`BatchNorm`** on text at default `p = 0.5` (also validate `p = 0.25` for this recipe), or on **warm-start `LayerNorm`** text (where `MMSE-LW` and `CC-PR` are stronger).
@@ -80,17 +82,17 @@ where $y_m = \mathrm{sort}(X w_m)$. For centered strictly increasing quantiles (
 ### High Tangential Pressure Driven by Raw `SWD²` Gradient Magnitude
 On 400-epoch images, `Spherical log-SWD` actually had the **lowest implied log-ratio weight** (`implied_lamb = 22.0` on `ImageNette`, `23.0` on `Galaxy10`, vs `46.8` for `Spherical log-SIGReg` and `64.1` for `CC-PR`), yet the **highest tangential gradient ratio** (`tan_r = 3.42` `ImageNette`, `3.83` `Galaxy10` — **`5.8×` `SIGReg`** and **`7.6×` `VISReg`**). Its strong spreading force comes directly from the raw `SWD²` gradient norm, keeping backbone rank high (`ImageNette` `BB RankMe = 233.0`, `PR_c = 64.3`; `Galaxy10` `BB RankMe = 143.5`, `PR_c = 30.4` vs `7.8–7.9` for `SIGReg` / `VISReg 1:1:1`) and preserving minority-class geometry.
 
-### Why It Outperforms `Spherical log-SIGReg` on Long `20k` Scratch `LN` Runs
-Across 9 corpus/batching families at `20,000` steps (`BERT-small`, `LayerNorm`, `p = 0.5`), `Spherical log-SWD` outperformed `Spherical log-SIGReg` on every register and stage (**`+4.24 pp`** decoder-free counterfactual accuracy, **`+5.63 pp`** Macro-F1; **`+4.71 pp`** soft-prefix generative CF accuracy, **`+5.52 pp`** F1, reaching `97.7–98.7%` of external contrastive `bge-large` with zero paired neural training of the encoder/decoder — downstream linear alignment uses paired calibration examples):
-- **~60% higher backbone effective rank at step 20k:** `BB RankMe = 62.4–70.0` vs `38.0–44.1` (`Spherical log-SIGReg`).
-- **`3–4×` stronger single-view push-apart gradient** (`+0.071..+0.087` vs `+0.021..+0.029`) and stronger uniformity (`-3.17..-3.20` vs `-2.76..-2.97`), consistent with `SWD²` having no per-view zero-clamping step.
+### Long scratch runs with LayerNorm
+On the [base corpus](../../benchmarks/experiments/text-scratch-20k-ln/summary.md), spherical log-SWD averaged 40.72% over two seeds versus 22.17% for spherical log-SIGReg. The wider grid gave 45.75% versus 22.31%. The untrained small encoder reached 47.51% and TF-IDF reached 46.78% on the wider grid. Differences from those two controls were unresolved.
+- SWD led SIGReg for both seeds in each of nine corpus and batching recipes, on both grids.
+- This ordering describes retrieval with a fitted linear map. It does not identify a mechanism.
 
 ### Projector Norm Drift & Effective Step-Size Scaling
 Even with zero radial regularizer gradient, $\frac{\partial \hat{z}}{\partial z} = \frac{I - \hat{z}\hat{z}^\top}{\|z\|}$ means angular step size under plain SGD scales as $\approx \eta / \|z\|^2$. On `ImageNette`, `Spherical log-SWD` drifted to projector norm **`30.31`** (`35.84` on `Galaxy10`) vs `5.51` for `CC-PR (f=0.01)` — a **`5.5×`** norm ratio (**`~30×`** idealized SGD angular step-size difference at identical nominal LR).
 
-### `LayerNorm` Amplification, Clipping & Open-Loop Schedules
-- Under `LayerNorm` on warm-start text, `Spherical log-SWD` transmits high raw Layer-12 reg/inv gradient ratios (**`4.8–9.1×`**) through the projector Jacobian; **gradient clipping (`1.0`) is essential** (relaxing clip to `100.0` cost **`-6.15 pp`**).
-- Increasing random slices $M: 1024 \to 4096$ cut Monte Carlo gradient noise-to-signal ratio from `1.10–1.29` down to `0.28–0.32` and lifted unguided warm `LN` retrieval from `26.24% → 29.15%`.
+### Archived gradient and schedule diagnostics
+- In a separate historical study under `LayerNorm` on warm-start text, `Spherical log-SWD` transmitted high raw Layer-12 reg/inv gradient ratios (**`4.8–9.1×`**) through the projector Jacobian. That study found worse retrieval when relaxing the clipping limit. The v2 comparisons did not vary this limit.
+- Increasing random slices $M: 1024 \to 4096$ cut Monte Carlo gradient noise-to-signal ratio from `1.10–1.29` down to `0.28–0.32`.
 - In closed-loop vs. open-loop weight-controller ablations, replaying another seed's recorded decaying weight trajectory **open-loop** captured **`93–95%`** of the controller's gain (`+0.18 pp` from live per-batch feedback), indicating that a decaying schedule matters far more than online gradient-ratio feedback.
 
 ---
@@ -101,18 +103,16 @@ Even with zero radial regularizer gradient, $\frac{\partial \hat{z}}{\partial z}
 | :--- | :--- | :--- | :--- |
 | **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `p=0.5` | **`79.11%` Macro-F1** · **`73.51%` k-NN** · `80.36%` L2 | Highest observed Macro-F1 & k-NN (`+1.18 pp` k-NN vs `VISReg 1:1:1`, within `< 2 pp` on L2); **`0/4` crashes** (`0/16` across spherical runs); highest at early layer `L3` (`68.66%`). |
 | **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `p=0.5` | `88.83%` L2 · `86.57%` raw k-NN (`88.4%` z-std) | `-2.19 pp` L2 vs `SIGReg`; `M_2` eval/train `1.07×`; `0` crashes. |
-| **Warm-Start Text (`10k`, `BN`)** | `B=128`, `p=0.5` | **`38.59%`** canonical R@10 (peak `39.89%` at 3k) | Highest observed at 10k (`+3.01 pp` vs `SIGReg`, tight stability vs `VISReg`). |
-| **From-Scratch Text (`20k`, `LN`)** | `B=128`, `p=0.5` | **`+4.24` to `+4.71 pp`** CF over `Spherical log-SIGReg` | `97.7–98.7%` of `bge-large` on generative counterfactual decoding (zero paired encoder/decoder training; paired linear alignment). |
-| **From-Scratch Text (`BN`, `B=128`)** | `p=0.5 → 0.25` | `7.05% → 13.64%` (`1k`) · `8.72% → 12.29%` (`10k`) | **`+6.59 pp`** rescue at `p=0.25` (matches tuned `SIGReg`/`VISReg` at 10k). |
+| **Warm text** | BN, B=128, p=0.50 | 68.75% across two seeds | The comparison with spherical log-SIGReg remained inconclusive. |
+| **Scratch text** | LN, 20,000 steps, base | 40.72% across two seeds | The wider grid gave 45.75%. |
+| **Scratch text** | BN, B=128, 1,500 steps | 55.57% at p=0.50 and 63.57% at 0.25 | Two-seed averages. |
 
 ---
 
 ## 5. Known Failure Modes & Limitations
 
-1. **Historical `p` comparison on `BatchNorm` text:**
-   - **From-scratch `BN`:** `p = 0.5` over-regularizes (`7.05%`, `tan_r = 3.50`); lowering `p → 0.25` lifts it `+6.59 pp` to `13.64%` (`RankMe 47 → 112`). Dropping further to `p = 0.15` under-regularizes (`10.94%`).
-   - **Warm-start `BN`:** The opposite sign — lowering `p: 0.5 → 0.25 → 0.15` degrades retrieval monotonically (`37.34% → 33.92% → 30.05%`, `-3.42` / `-7.29 pp`).
-2. **Weak on warm-start `LayerNorm` text:** Unguided warm `LN` retrieval stayed at `26.24%` (`M=1024`) to `29.15%` (`M=4096`) — roughly `10 pp` behind `MMSE-LW` (`39.36%`) and `CC-PR` (`36.67%`).
+1. **Exponent selection.** Compare the two exponents on validation. The short scratch BN comparison does not justify extrapolating to long LN runs.
+2. **Warm comparisons.** Report both seeds and both grids. The sign of the average difference from spherical log-SIGReg changed on the wider grid.
 3. **Trails `SIGReg` / `Shared Gaussianization` on balanced images:** `-2.19 pp` L2 and `-2.30 pp` raw k-NN on `ImageNette` at `p = 0.5` (coincides with high `tan_r = 3.42` and projector norm drift).
 4. **Slice count matters under `LN`:** Using too few projections (`M < 1024`) raises gradient variance; use `M = 1024–4096`.
 
@@ -145,8 +145,8 @@ loss.backward()
   - *Returned by `criterion(..., return_metrics=True)`:* `i_inv`, `swd2_mean`.
   - *External diagnostics to compute in trainer:* `tan_r`, backbone/projector `RankMe` & `PR_c`, projector norm `‖z‖`, and online Macro-F1 on imbalanced datasets.
 - **Conditional symptom → action triage:**
-  - From-scratch `BatchNorm` text stalls at `p = 0.5` → test `p = 0.25` (do not lower `p` on warm-start `BN` or `LN`).
-  - Warm-start `LayerNorm` text underperforms (`< 30%`) → switch to `MMSELWLoss` or `CCPRLoss`.
+  - Compare p=0.25 with p=0.50 on validation before extending a short run.
+  - Include an untrained backbone and a lexical control for scratch text.
   - High MC gradient variance under `LayerNorm` → raise `num_slices` from `1024` to `4096`.
 
 </details>

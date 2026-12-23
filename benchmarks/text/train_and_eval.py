@@ -238,7 +238,7 @@ def run_text_benchmark(
     else:
         if corpus_path is None and dataset_v2 is None:
             raise ValueError(
-                "corpus_path is required for non-smoke Text runs (fetch via benchmarks/manifests/artifacts.json)."
+                "Supply dataset_v2 or a local corpus_path for non-smoke text training."
             )
         from transformers import AutoTokenizer
 
