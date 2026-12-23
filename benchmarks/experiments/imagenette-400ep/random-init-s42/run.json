@@ -1,0 +1,28 @@
+{
+  "train_code_commit": "5157d1231342fcbb560a2cc3be6952363275aeae",
+  "seed": 42,
+  "resolved_config": {
+    "dataset": "imagenette2-160",
+    "arch": "vit_small_patch8_224",
+    "img_size": 128,
+    "proj_dim": 256,
+    "proj_hidden_dim": 2048,
+    "proj_norm": "batch",
+    "epochs": 0,
+    "batch_size": 256,
+    "n_views": 4,
+    "lr": 0.001,
+    "weight_decay": 0.05,
+    "warmup_epochs": 5,
+    "loss": "random_init",
+    "loss_kwargs": {},
+    "save_checkpoint_epochs": []
+  },
+  "checkpoint": {
+    "repo_id": "langotime/stable-ssl-losses-vision-checkpoints",
+    "hf_revision": "c10133eb834aa40aaca1f53ca61c8fca65596b8f",
+    "path": "imagenette-random-init-s42/model.safetensors",
+    "checkpoint_sha256": "609f048e53a3c3b85f6484f246be1d17d02f9b0ad638a509818429b595c220e0",
+    "size_bytes": 107989504
+  }
+}

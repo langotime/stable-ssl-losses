@@ -24,39 +24,40 @@ pip install -e . --group all-benchmarks  # Everything
 
 ---
 
-## 2. Analyzing 209 Active Published Models on a Laptop Without a GPU (`benchmarks/bank.py`)
+## 2. Analyzing 237 Active Published Models on a Laptop Without a GPU (`benchmarks/bank.py`)
 
 Every experiment lives in one self-contained folder under `benchmarks/experiments/<exp_id>/`:
 - `summary.md` — human report (question, setup, CPU replay numbers, limits)
-- `<run_id>/run.json` — immutable training config, code commit, seed, and pinned HF checkpoint (`repo_id`, 40-char `hf_revision`, `checkpoint_sha256`)
+- `<run_id>/run.json` — immutable training config, code commit, seed, pinned HF final checkpoint (`repo_id`, 40-char `hf_revision`, `checkpoint_sha256`), and optional `intermediate_checkpoints` trajectory schedule (`ep 10/25/50/100/200/300` or `ep 5/15/25/50/100/150`)
 - `<run_id>/fp32-v1.json` — immutable canonical IEEE `fp32` (`autocast=False`, `allow_tf32=False`, zero `BF16`) extraction manifest (`extract_code_commit`, `checkpoint_sha256`, `ordered_samples_sha256`, pinned HF `safetensors` + `file_sha256`)
 
 ```python
 from benchmarks.bank import list_runs, list_extractions, load
 
-print(len(list_runs()), len(list_extractions()))  # 209 active runs (225 incl. 16 retracted)
+print(len(list_runs()), len(list_extractions()))  # 237 active runs (253 incl. 16 retracted)
 a, b = load("imagenette-400ep/logdet-snr-s42", "imagenette-400ep/ccpr-invd-s42")
 X, Y, y = a["val/cls_l12_post_ln"], b["val/cls_l12_post_ln"], a.y("val")
 ```
 
-Run the ready-made **zero-PyTorch** CPU replay script across any published experiment:
+Run the ready-made **zero-PyTorch** CPU replay script (including `L3/L6/L9/L12` Vision layer sweeps) across any published experiment:
 
 ```bash
-python benchmarks/examples/cpu_analysis.py --experiments imagenette-400ep galaxy10-400ep text-paramfree-sweep
+python benchmarks/examples/cpu_analysis.py --experiments imagenette-400ep galaxy10-400ep imagenette-ln-and-small-batch
 ```
 
 `load()` enforces fail-closed checks automatically: full HF commit pinning (`token=False`), SHA-256 verification, `checkpoint_sha256` binding, decompressed canonical row-order verification across models, and retraction refusal.
 
 ---
 
-## 3. Published Experiments Catalog (11 Experiments, 209 Active / 225 Total Checkpoints & `fp32-v1` Extractions — 10/10 Losses)
+## 3. Published Experiments Catalog (12 Experiments, 237 Active / 253 Total Checkpoints & `fp32-v1` Extractions — 10/10 Losses)
 
-All checkpoints and canonical `fp32` embeddings are publicly hosted on Hugging Face Hub (`langotime/stable-ssl-losses-vision-checkpoints`, `langotime/stable-ssl-losses-text-checkpoints`, `langotime/stable-ssl-losses-embeddings`, `langotime/stable-ssl-losses-text`, `langotime/stable-ssl-losses-text-anchors`):
+All checkpoints (including sanitized trajectory checkpoints) and canonical `fp32` embeddings are publicly hosted on Hugging Face Hub (`langotime/stable-ssl-losses-vision-checkpoints`, `langotime/stable-ssl-losses-text-checkpoints`, `langotime/stable-ssl-losses-embeddings`, `langotime/stable-ssl-losses-text`, `langotime/stable-ssl-losses-text-anchors`):
 
 | Experiment (`benchmarks/experiments/`) | Modality & Backbone | Active / Total Runs | Training Provenance | Headline Question Answered |
 | :--- | :--- | :---: | :---: | :--- |
-| [**`imagenette-400ep`**](experiments/imagenette-400ep/summary.md) | Vision (`ViT-S/8`, 400 ep) | 20 / 20 (`core+crops+patch500`) | Pre-release | Balanced images (`Shared Gaussianization` ties `SIGReg` zero-`λ`; 2-crop $C_w$ lifts `CC-PR` `+6.75 pp` & `Log-Det SNR` `+5.17 pp`; pre-LN spikes) |
-| [**`galaxy10-400ep`**](experiments/galaxy10-400ep/summary.md) | Vision (`ViT-S/8`, 400 ep) | 14 / 14 (`core+crops+patch500`) | Pre-release | Imbalanced long-tail images (`Spherical log-SWD` `79.11%` Macro-F1 & [online drawdowns above 10 pp](../docs/losses/visreg.md#online-probe-history) in 0/2 `Spherical log-SWD`, 4/4 `VISReg` and 2/2 `SIGReg` runs) |
+| [**`imagenette-400ep`**](experiments/imagenette-400ep/summary.md) | Vision (`ViT-S/8`, 400 ep, `BN`) | 26 / 26 (`core+crops+patch500`) | Pre-release + Public `5157d12`/`3c5445e`/`776ff80` | Full 10/10 losses + `random-init` on balanced images (`Shared Gaussianization` ties `SIGReg` zero-`λ`; `InfoNCE` `88.17%`, `Angular Log-MMD` `87.70%`; 2-crop $C_w$ lifts `CC-PR` `+6.75 pp` & `Log-Det SNR` `+5.17 pp`) |
+| [**`galaxy10-400ep`**](experiments/galaxy10-400ep/summary.md) | Vision (`ViT-S/8`, 400 ep, `BN`) | 22 / 22 (`core+crops+patch500`) | Pre-release + Public `5157d12`/`3c5445e` | Full 8/8 non-contrastive losses + `random-init` on imbalanced long-tail images (`Spherical log-SWD` `79.11%` Macro-F1; `MMSE-LW` `79.48%`, `Log-Det SNR` `79.80%`, `Shared Gauss` `79.09%` all with `0` drawdowns on 50-ep telemetry and `0` spikes) |
+| [**`imagenette-ln-and-small-batch`**](experiments/imagenette-ln-and-small-batch/summary.md) | Vision (`ViT-S/8`, `LN`, `B=256/32`) | 14 / 14 (`core+crops+patch500`) | Public `776ff80` | Real-image `LayerNorm` & small-batch singularity (`B=32`, `B·V−1=127 < D=256`): `MMSE-LW` leads `LN B=256` (`85.56%`, `Shared Gauss` crashes `-19.2 pp` to `71.51%`) and `LN B=32` (`86.11%` vs. unshrunk `49.78%`); `CC-PR exact_b1` `84.41%` vs. `inv_d` `23.95%` (`-60.5 pp`, `100%` clip) |
 | [**`text-warm-bn-ln`**](experiments/text-warm-bn-ln/summary.md) | Text (`BERT-base` warm) | 28 / 28 (`text-eval-v1`) | Pre-release | `BN` vs. `LN` & `B = 128` vs. `32` across spherical & Gaussian losses (`CC-PR`, `Spherical log-SWD/SIGReg`, `VISReg`, `SIGReg`, `Euclidean log-SIGReg`) |
 | [**`text-warm-controls-and-sweeps`**](experiments/text-warm-controls-and-sweeps/summary.md) | Text (`BERT-base` warm) | 30 / 30 (`text-eval-v1`) | Pre-release | Pure `MLM-only` control (`2.59%`, projector-free), `VISReg` & `Fixed-Scale SIGReg` $\lambda$-sweeps (`B=128/32`), `log_eps=0.004`, `Euclidean log-SIGReg B=32` |
 | [**`text-scratch-20k-ln`**](experiments/text-scratch-20k-ln/summary.md) | Text (`BERT-small` 20k `LN`) | 36 / 36 (`text-eval-v1`) | Pre-release | 9 corpus/batching families × 2 seeds: `Spherical log-SWD` beats `Spherical log-SIGReg` consistently (`+3.7–9.5 pp` R@10, higher rank) |

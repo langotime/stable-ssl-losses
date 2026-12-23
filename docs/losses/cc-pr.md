@@ -124,7 +124,8 @@ At `floor="inv_d"` (`1/D`), `BatchNorm` slightly edged `LayerNorm` on embedding 
 | **Warm-start Text (`BN`, `B=128`)** | `floor="inv_sqrt_bd"` / `"exact_b1"` | **`39.01%`** / `37.34%` | Competitive with `MMSE-LW` (`39.27%`); `BN ≈ LN` at `exact_b1` (`0.67 pp` gap). |
 | **From-Scratch Text (`LN`, `10k` steps)** | `B=128`, `floor=0.01` | **`13.64%`** canonical R@10 | Highest observed mean (within `< 2 pp` of dev-tuned **`BN`** comparators `SIGReg 12.43%` & `VISReg 12.71%`). |
 | **Soft-Prefix Decoding** | Warm `LN`, `floor="inv_d"`, `Qwen3-4B-Base` | **`44.64%`** unseen-style F1 · `26.67%` CF | `+3.82 pp` F1 vs `SIGReg`, `+7.39 pp` F1 vs `bge-large` (`bge-large` higher CF `30.53%`). |
-| **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `floor="inv_d"` | `89.68%` L2 · `90.19%` MLP · `82.47% → 89.11%` val-sel k-NN | `-1.34 pp` L2 vs `SIGReg`; `+6.64 pp` k-NN lift via whitening; `0/3,925` spikes. |
+| **Balanced Images (`ImageNette`, `BN`)** | `ViT-S/8`, `400 ep`, `floor="inv_d"` | `89.68%` L2 · `90.19%` MLP · `82.47% → 89.11%` val-sel k-NN | `-1.34 pp` L2 vs `SIGReg`; `+6.64 pp` k-NN lift via whitening; `0/3,925` spikes. |
+| **Vision `LayerNorm` & Small Batch (`ImageNette`)** | `LN B=256` (`exact_b1`, 400 ep) · `LN B=32` (`exact_b1` vs `inv_d`, 200 ep) | `80.55%` L2 (`B=256`) · **`84.41%`** (`exact_b1`, `4.2%` clip) vs **`23.95%`** (`inv_d`, `100%` clip) at `B=32` | **`+60.46 pp` small-batch rescue on real images** (`inv_d` collapses far below `random_init` `50.25%`); #2 behind `MMSE-LW` (`86.11%`) at `LN B=32`. |
 | **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `floor="inv_d"` / `0.01` | `79.48%` (`1/D`) / `79.93%` (`0.01`) L2 | Trails `VISReg 4:1` (`-0.99` to `-1.44 pp`) and `Spherical log-SWD` Macro-F1. |
 
 ---
@@ -135,7 +136,7 @@ At `floor="inv_d"` (`1/D`), `BatchNorm` slightly edged `LayerNorm` on embedding 
 2. **Intrinsic small-batch scratch `BatchNorm` collapse:** At from-scratch `B = 32, D = 256`, `BatchNorm` collapses directionally even in `proj.train()` mode (train-mode batch participation ratio `9.0–9.8`, canonical retrieval `3.9–8.9%` across all floor modes). Switch to **`LayerNorm`** for small scratch batches.
 3. **2nd-order ceiling on fine geometry:** Because `M_2` constrains only 2nd moments, it trails higher-order Gaussian/spherical objectives on raw image k-NN (`-6.4 pp` before whitening) and long-tail Macro-F1 (`-1.5 pp` vs `Spherical log-SWD`).
 4. **Trajectory sensitivity at extreme `D/B`:** Near `(D=1024, B=32)`, a `0.7%` floor difference (`0.01000` vs `0.01007`) with identical `tan_r` (`1.45`) still produced a `4.17 pp` trajectory divergence on warm `LN`.
-5. **Untested / extrapolated regimes:** Batch-aware `1/(B-1)` (`exact_b1`) floor on images and wide `D ≥ 1024` images remain `[Extrapolated]`.
+5. **Untested / extrapolated regimes:** Wide `D ≥ 1024` images remain `[Extrapolated]`.
 
 ---
 

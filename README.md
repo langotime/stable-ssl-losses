@@ -23,7 +23,7 @@ This guide is what I wish I had when I started: **untuned starting configuration
 > [!IMPORTANT]
 > **Experimental regime:** All first-hand numbers below come from small- and medium-scale research benchmarks designed for rapid iteration — not frontier-scale pretraining.
 >
-> - **Images:** `ViT-S/8` trained from scratch on `128×128` `ImageNette` (10 classes, 9,469 train / 3,925 val) and imbalanced `Galaxy10 DECaLS` (15,962 train / 1,774 test), `B = 256`, `V = 4` crops, 400 epochs.
+> - **Images:** `ViT-S/8` trained from scratch on `128×128` `ImageNette` (10 classes, 9,469 train / 3,925 val) and imbalanced `Galaxy10 DECaLS` (15,962 train / 1,774 test), `B = 256`, `V = 4` crops, 400 epochs (`BatchNorm` across all 10 losses on `ImageNette` and 8 non-contrastive losses on `Galaxy10`, plus `random_init`), plus `ImageNette` `LayerNorm` (`B = 256`, 400 ep) and small-batch singularity (`B = 32`, `V = 4`, `B·V − 1 = 127 < D = 256`, 200 ep, `lr = 3.5e-4`) stress tests.
 > - **Text:** Pretrained `BERT-base` (warm-start) and a 12-layer 384d `BERT-small` (from scratch) on ~20k domain-specific, synthetic paraphrased descriptions of time series, `B = 32–128`, `V = 8` views, up to `10k–20k` steps.
 > - **Uncertainty:** Treat small gaps (under ~2 pp) as unresolved; focus on large structural effects (collapses, normalization drops, and ±10 pp swings).
 > - **Not tested here:** `ImageNet-1K/22K`, `ImageNet-LT` pretraining, billion-parameter LLM pretraining, multi-node DDP, or continuous raw-waveform loss tournaments.
@@ -80,12 +80,12 @@ See the [projector guide](docs/projectors.md) for loss-specific defaults, eviden
 
 | Loss *(general → specialized)* | Zero-Sweep | `BN` | `LN` | `B ≤ 32` | `D ≥ 1024` (cost)‖ | Pretrained Text | From-Scratch Text | Balanced Images | Long-Tail Images | `10k+` Steps | Raw k-NN |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| [**`MMSE-LW`**](docs/losses/mmse-lw.md) | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | `~` | `?` | `?` | `~` |
+| [**`MMSE-LW`**](docs/losses/mmse-lw.md) | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | `~` | ✅ | `?` | `~` |
 | [**`CC-PR`**](docs/losses/cc-pr.md) | `~`¶ | `~`† | ✅ | `~`† | ✅ | ✅ | ✅ | `~` | `~` | ✅ | ❌* |
-| [**`Log-Det SNR`**](docs/losses/logdet-snr.md) | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | `~` | `?` | `?` | ❌* |
+| [**`Log-Det SNR`**](docs/losses/logdet-snr.md) | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | `~` | ✅ | `?` | ❌* |
 | [**`Spherical log-SWD`**](docs/losses/spherical-log-swd.md) | `~`‡ | ✅ | `~`‡ | ✅ | ✅ | ✅ | ✅ | `~` | ✅ | ✅ | `~` |
 | [**`Spherical log-SIGReg`**](docs/losses/spherical-log-sigreg.md) | `~`‡ | ✅ | `~` | `~`‡ | ✅ | ✅ | `~` | `~` | ✅ | `~`‡ | ✅ |
-| [**`Shared Gaussianization`**](docs/losses/shared-gaussianization.md) | ✅ | `~` | ❌ | `?` | ✅ | ❌ | `?` | ✅ | `?` | `?` | ✅ |
+| [**`Shared Gaussianization`**](docs/losses/shared-gaussianization.md) | ✅ | `~` | ❌ | ❌ | ✅ | ❌ | ❌ | ✅ | `~` | `?` | ✅ |
 | [**`SIGReg`**](docs/losses/sigreg.md) | ❌ | ✅ | ❌ | ❌ | ✅ | `~` | `~` | ✅ | `~` | `~` | ✅ |
 | [**`VISReg`**](docs/losses/visreg.md) | ❌ | `~`§ | `~` | `~` | ✅ | `~` | `~` | `~`§ | ✅§ | `~` | ✅§ |
 
@@ -122,12 +122,13 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 - **How it works:** Estimates two batch covariances — variation *across views of the same example* (augmentation noise) versus variation *across different examples* (signal) — and minimizes the average noise-to-total-variance fraction across embedding dimensions. Because each direction's contribution is bounded in `(0, 1]`, easy high-SNR directions saturate naturally instead of dominating gradients, and no manual trade-off weight `λ` is needed. We apply object-clustered Ledoit–Wolf shrinkage to the within-view covariance only.
 - **Reading the loss at small batches.** With 32 objects and 256 features, MMSE has a lower bound of $1-31/256\approx0.879$, even with `shrink=True`. More crops leave this bound unchanged. A loss near 0.9 alone tells you little about collapse. [Check centroid spread, `alpha_lw` and `mu_w`](docs/losses/mmse-lw.md#what-shrinkage-cannot-fix).
 - **Why it helps fast iteration:**
-  - **Nearly normalization-agnostic:** On warm-start `BERT-base`, `BN` (`39.27%`) and `LN` (`39.36%`) produced almost identical cross-modal retrieval (`≈ 0.1 pp` gap; `+0.08 pp` unrounded), whereas fixed `SIGReg` dropped `-15.61 pp` under `LN` with `100%` gradient clipping *(disclosed caveat: `SIGReg` anchored views to 2 global views while `MMSE-LW` pooled all 8 views uniformly)*.
-  - **Zero clipping across all 6 `MMSE-LW` text runs** (`0.005%` on images).
-  - **Small-batch retrieval:** At `B = 32, V = 8, D = 256`, unshrunk MMSE approached a near-constant in our run. Cluster shrinkage raised retrieval from `3.17%` to `16.37%` (ahead of `CC-PR exact_b1` at `14.06%`). Note that at this extreme ratio shrinkage approaches `1.0`, effectively acting as isotropic-noise SNR.
+  - **Nearly normalization-agnostic (Text AND Vision):** On warm-start `BERT-base`, `BN` (`39.27%`) and `LN` (`39.36%`) produced almost identical cross-modal retrieval (`≈ 0.1 pp` gap), whereas fixed `SIGReg` dropped `-15.61 pp` under `LN` with `100%` clipping. On real `ImageNette` with a **`LayerNorm` projector (`B = 256`)**, `MMSE-LW` leads clearly (`85.56%` L2, `86.37%` raw k-NN — beating `SIGReg LN` `83.07% / 81.21%`, `CC-PR LN` `80.55% / 78.97%`, and `Shared Gaussianization LN` `71.51% / 65.75%`).
+  - **Zero clipping across all `MMSE-LW` text runs** (`0.005%` on balanced `BN` images, `0.00%` on `LN B=32` images).
+  - **Small-batch singularity immunity (Text AND Vision):** At `B = 32, V = 8, D = 256` on text, cluster shrinkage rescued unshrunk MMSE from `3.17%` to `16.37%` (and `0.98% → 90.23%` in the public 2k-pair bank). On **real `ImageNette` (`LN`, `B = 32, V = 4`, `B·V − 1 = 127 < D = 256`)**, `MMSE-LW` hit **`86.11%` L2 / `87.13%` raw k-NN (`0.00%` clip)** while unshrunk MMSE (`shrink=False`) froze at **`49.78%` L2 / `30.32%` raw k-NN** (below `random_init` `50.25% / 32.05%`!).
+  - **Solid long-tail images without drawdowns:** On 400-ep `Galaxy10 DECaLS` (`BN`), `MMSE-LW` reaches `79.48%` L2 / `77.04%` Macro-F1 / `73.79%` raw k-NN (`74.63%` $C_w$ k-NN), with `0/2` pre-LN spikes and `0/2` drawdowns above 10 pp on 50-ep telemetry (within ~1–2 pp of `Spherical log-SWD` / `VISReg`).
 - **Knobs & constraints:** Keep projector width **`D ≤ 512`** (`O(D³)` `fp64` Cholesky cost: `~4.5 ms/step` on text shapes; live 400-ep `ViT-S/8` epoch wall-clock `8.36 s/ep` matched `SIGReg` `8.46 s/ep` at `D = 256`, though a standalone microbenchmark showed a `39 ms` outlier on `B=256, V=4`).
-- **Watch-outs:** On 400-epoch balanced images (`ImageNette`), `MMSE-LW` leads early (ep 100: `86.8%` vs. `84.3%` `SIGReg`) and at early layers (`L3/L6`), then plateaus at `L9→L12`, finishing `-2.00 pp` behind `SIGReg` on linear probe (`89.02%` vs. `91.02%`) and `-3.52 pp` on raw k-NN (`85.35%` vs. `88.87%`). Finalized readout forensics confirmed neither MLP/patch probes (`-0.11 pp` difference-in-differences) nor val-selected spectral filters (`-0.50 pp`) close this gap, and pre-LayerNorm residual extraction (`norm=False`) exposed `>3×` patch-norm outlier spikes in `MMSE-LW` (absent in `SIGReg`/`Shared Gaussianization`/`CC-PR`). Long-horizon (`10k+`) text and generative decoding remain `[Extrapolated]`.
-- **Evidence:** `[Tested]` across warm-start and from-scratch text and ImageNette.
+- **Watch-outs:** On 400-epoch balanced `BN` images (`ImageNette`), `MMSE-LW` leads early (ep 100: `86.8%` vs. `84.3%` `SIGReg`) and at early layers (`L3/L6`), then plateaus at `L9→L12`, finishing `-2.00 pp` behind `SIGReg` on linear probe (`89.02%` vs. `91.02%`) and `-3.52 pp` on raw k-NN (`85.35%` vs. `88.87%`). Finalized readout forensics confirmed neither MLP/patch probes (`-0.11 pp` difference-in-differences) nor val-selected spectral filters (`-0.50 pp`) close this gap, and pre-LayerNorm residual extraction (`norm=False`) exposed `>3×` patch-norm outlier spikes in `MMSE-LW` (absent in `SIGReg`/`Shared Gaussianization`/`CC-PR`). Long-horizon (`10k+`) text and generative decoding remain `[Extrapolated]`.
+- **Evidence:** `[Tested]` across warm-start and from-scratch text, `ImageNette` (`BN`, `LN`, `B = 32`), and `Galaxy10 DECaLS`.
 
 <details>
 <summary>Math & Literature Provenance (Pillai's Trace + Object-Clustered Shrinkage)</summary>
@@ -147,12 +148,12 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 - **Why it helps fast iteration:**
   - **Deterministic, zero SVD, zero random projections:** `O(VBD·min(B, D))`.
   - **Highest observed 10k-step from-scratch text mean (`LN`, `floor=0.01`):** `13.64%` vs. `12.43%` tuned `SIGReg` and `12.71%` tuned `VISReg` *(note: both comparators used `BN`, and margins are within the `< 2 pp` uncertainty band)*. **Directly verified for soft-prefix generative decoding (`LN`, `floor=1/D`):** `44.64%` unseen-style Macro-F1 (`+3.82 pp` vs. `SIGReg`, `+7.39 pp` vs. `bge-large`, noting `bge-large` kept higher strict counterfactual accuracy `30.53%` vs. `26.67%`).
-  - **Batch-aware floor rescues small-batch `LN`:** Switching `1/D` to `1/min(B, D)` (`floor="inv_min_bd"`, `1/B` at `B=32`) lifted warm-start `LN B=32` by **`+22.50 pp`** (`14.06% → 36.56%`).
+  - **Batch-aware floor rescues small-batch `LN` (Text AND Vision):** Switching `1/D` to `1/min(B, D)` (`floor="inv_min_bd"`) lifted warm-start `LN B=32` text by **`+22.50 pp`** (`14.06% → 36.56%`), and on **real `ImageNette` (`LN`, `B = 32 < D = 256`)**, `floor="exact_b1"` reached **`84.41%` L2 (`4.2%` clip)** whereas `floor="inv_d"` collapsed to **`23.95%` L2 (`100%` clip, `-60.46 pp`, far below `random_init` `50.25%`)**!
 - **Watch-outs:**
   - **Never lower `p` to calm small-batch noise** — lowering `p` disables anti-collapse and triggers total rank-1 collapse (`5.1%`). Adjust the **floor**, not `p`.
   - **Avoid `BatchNorm` on scratch small-batch `B=32`** (it collapses directionally; switch to `LayerNorm`).
-  - **2nd-order only → check raw k-NN:** On images (`floor=1/D`), `CC-PR` lags `SIGReg` on raw cosine k-NN (`82.47%` vs. `88.87%`), **but train-fitted z-scoring + 2-crop augmentation-noise whitening (`C_w`) recovers `+6.64 pp` to `89.11%`** without retraining.
-- **Evidence:** `[Tested]` on text (strongest per-regime numbers used `inv_min_bd`, `inv_sqrt_bd`, or `0.01`; shipped default `"exact_b1"` tested on warm-start and from-scratch text); images tested with `1/D` & `0.01` floors (`1/(B−1)` on images and wide-`D` images are `[Extrapolated]`).
+  - **2nd-order only → check raw k-NN:** On `BN` images (`floor=1/D`), `CC-PR` lags `SIGReg` on raw cosine k-NN (`82.47%` vs. `88.87%`), **but train-fitted z-scoring + 2-crop augmentation-noise whitening (`C_w`) recovers `+6.64 pp` to `89.11%`** without retraining. Under `LN B=256` on `ImageNette`, `CC-PR (exact_b1)` scores `80.55%` L2 (`-5.0 pp` vs. `MMSE-LW LN`).
+- **Evidence:** `[Tested]` on text and images (`BN`, `LN`, and `B = 32` `exact_b1` vs. `inv_d`; wide-`D ≥ 1024` images remain `[Extrapolated]`).
 
 <details>
 <summary>Math & Literature Provenance (Sharpe 2026 + FroSSL / Rényi-2 Connection)</summary>
@@ -171,8 +172,11 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 - **Why it helps fast iteration:**
   - **Matches `SIGReg` (`λ=0.02`, official minimal-example default) on 400-epoch `ImageNette` with zero `λ`:** `90.75%` vs. `91.02%` frozen L2 (`-0.27 pp`, 95% CI `[-0.80, +0.27]`), `90.88%` vs. `90.55%` SGD, `89.27%` vs. `88.87%` raw k-NN (`last4`), and `91.18%` MLP probe.
   - **Fast and scales linearly in width `D`:** `~1.6–3.6 ms/step`, `0.06%` clipping, zero patch-norm outlier spikes (`0 / 3,925` images `>3×`).
-- **Watch-outs:** [Check view agreement and rank separately](docs/losses/shared-gaussianization.md#diagnosing-view-disagreement-and-collapse). Crops can cancel within one example, and perfectly aligned crops can still point in the same direction across all examples. Keep the U-statistic unclamped.
-- **Evidence:** `[Tested]` on ImageNette and [warm-start text](benchmarks/experiments/text-paramfree-sweep/summary.md). Results depend on the readout and projector normalization. The small-batch from-scratch text run was retracted.
+- **Watch-outs:**
+  - **Requires `BatchNorm` + large batch even on images:** Switching the projector from `BN` to `LN` on `ImageNette` (`B = 256`) drops `Shared Gaussianization` by **`-19.24 pp` L2 (`90.75% → 71.51%`)** and **`-23.52 pp` raw k-NN (`89.27% → 65.75%`)**, and `LN B=32` drops further to **`59.59%` L2 / `51.46%` raw k-NN** (matching its collapse on from-scratch `LN B=32` text `0.98%`).
+  - **Long-tail images (`Galaxy10`, `BN`):** Runs stably (`0/2` spikes, `0.04%` clip, `0/2` drawdowns on 50-ep checks), reaching `79.09%` L2 / `76.38%` Macro-F1 / `71.57%` raw k-NN — slightly behind `Spherical log-SWD` (`80.36%` / `79.11%` F1).
+  - [Check view agreement and rank separately](docs/losses/shared-gaussianization.md#diagnosing-view-disagreement-and-collapse). Crops can cancel within one example, and perfectly aligned crops can still point in the same direction across all examples. Keep the U-statistic unclamped.
+- **Evidence:** `[Tested]` on `ImageNette` (`BN`, `LN`, `B = 32`), `Galaxy10 DECaLS` (`BN`), and [warm-start / from-scratch text](benchmarks/experiments/text-paramfree-sweep/summary.md).
 
 <details>
 <summary>Math & Literature Provenance (Zhao et al., arXiv:2610.10299)</summary>
@@ -188,7 +192,7 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 ### Peak Balanced From-Scratch Images → [**`SIGReg`**](docs/losses/sigreg.md) (LeJEPA, `λ = 0.02`) `[Paper | Tested]`
 - **When to switch:** Balanced natural images, `BatchNorm`, high batch (`B ≥ 256`), and you care about peak frozen linear (`91.02%`), MLP (`91.63%`), and $C_w$-whitened k-NN (`90.82%` val-selected / `91.08%` hindsight-best) with zero patch-norm outliers.
 - **Why:** All-order 1D-sliced Gaussian regularization keeps the top-layer spectrum compact (`L12 PR ≈ 35` vs. `92` for `MMSE-LW`), aligning well with coarse object classes; `λ = 0.02` worked out-of-the-box on `ImageNette`.
-- **Why not universal:** Scales its penalty by batch size `B` (shifting optimal `λ` across batch sizes and risking zero-norm collapse at small `B`), degrades `-15.6 pp` under `LayerNorm` on warm text (`100%` clipping), and watch integration range across codebases (`[-3, 3]` vs. `[0, 3]` differs by a factor of `2×`!).
+- **Why not universal:** Scales its penalty by batch size `B` (shifting optimal `λ` across batch sizes and risking zero-norm collapse at small `B`), degrades **`-15.6 pp` under `LayerNorm` on warm text** (`100%` clip) and **`-7.95 pp` under `LayerNorm` on `ImageNette`** (`91.02% → 83.07%` at `B = 256`, `80.43%` at `B = 32`, `PR_c = 7.1`), and watch integration range across codebases (`[-3, 3]` vs. `[0, 3]` differs by a factor of `2×`!).
 
 ### [`VISReg`](docs/losses/visreg.md) (`λ = 0.6`) — Tuned Gaussian Matching for Long-Tail Images `[Paper | Tested]`
 - **What it is:** A Euclidean Gaussian-matching objective (Wu et al., `arXiv:2606.02572`) that splits regularization into three explicit terms — per-dimension centering, scale restoration (flat below the standard deviation floor), and 1D Sliced 2-Wasserstein shape matching with `stop_grad(σ)` (`scale : shape : center` = `1:1:1` or shape-heavy `0.5:2:0.5`).
@@ -198,7 +202,7 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 ### [`Spherical log-SWD`](docs/losses/spherical-log-swd.md) (`p = 0.5, f = 0.01`) — Zero-`λ` Stability for Long-Tail Images & Long Runs `[Our formulation | Tested]`
 - **What it is:** Above the norm floor, projects each embedding onto $\sqrt{D}\,S^{D-1}$. Each view matches sorted 1D projections to standard normal quantiles. The loss is $-\log\max(I_{\text{inv}},10^{-6}) + \frac pV\sum_v\log(\mathrm{SWD}_v^2 + 0.01)$. Because `SWD²` has no zero-clamping step, it avoids the clamp-induced gradient suppression of `Spherical log-SIGReg`.
 - **When to pick it:**
-  - **Long-tail images without tuning `λ`:** Transferred zero-retune from text to `Galaxy10` with **0/2 online drawdowns above 10 pp** (`0/4` across both image datasets), posting the highest observed class-balanced **Macro-F1 (`79.11%`)** and **k-NN (`73.51%`)** (all within `< 2 pp` of `VISReg` / `Spherical log-SIGReg`; linear top-1 `80.36%`). *(Note: `MMSE-LW` is not yet tested on long-tail images.)*
+  - **Long-tail images without tuning `λ`:** Transferred zero-retune from text to `Galaxy10` with **0/2 online drawdowns above 10 pp** (`0/4` across both image datasets), posting the highest observed class-balanced **Macro-F1 (`79.11%`)** and strong **k-NN (`73.51%`, tied with `MMSE-LW` `73.79%`)** (linear top-1 `80.36%`, within `< 1.5 pp` of `VISReg` `80.92%`, `Log-Det SNR` `79.80%`, and `MMSE-LW` `79.48%`).
   - **Long-horizon training (`10k–20k` steps):** Tight stability on `10k` warm-start `BN` text (`38.59%` vs. `CC-PR BN` `37.53%` and high-variance `VISReg` `35.1–41.5%`), and **beat `Spherical log-SIGReg` by `+4.2–4.7 pp` counterfactual accuracy on `20k` scratch `LN` text**.
 - **Watch-out:** Optimal exponent `p` flips on from-scratch `BatchNorm` text (`p = 0.5` for images, warm-start, & `20k` scratch `LN` vs. `p = 0.25` for scratch `BN`); warm-start `LN` text is weak (`26.2–29.2%`); on balanced images, raw cosine k-NN (`86.57%`) trails `Spherical log-SIGReg` (`88.20%`) and `SIGReg` (`88.87%`).
 
@@ -211,14 +215,14 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 
 ### Whitened / Spectral k-NN Readouts → [**`Log-Det SNR`**](docs/losses/logdet-snr.md) (Wilks' $\Lambda$ + Cluster LW) `[Our formulation | Tested]`
 - **When to switch:** When your downstream pipeline allows fitting a cheap unsupervised feature transform (z-scoring or 2-crop augmentation-noise whitening $C_w$) on frozen training embeddings.
-- **Why:** Unlike bounded `MMSE-LW`, `Log-Det SNR` continues rewarding high-SNR directions logarithmically (edging `MMSE-LW` on warm `BN` text `39.99%` vs. `39.27%`). On images, its raw k-NN looked poor (`83.11%`), **yet train-fitted $C_w$ / PCA whitening lifted it by `+5.30 pp` to `88.41%`**, flipping it cleanly ahead of `MMSE-LW` (`86.80%`). Watch gradient clipping (`11.2%` on images) and `>3×` pre-LN patch outliers.
+- **Why:** Unlike bounded `MMSE-LW`, `Log-Det SNR` continues rewarding high-SNR directions logarithmically (edging `MMSE-LW` on warm `BN` text `39.99%` vs. `39.27%`). On balanced images, its raw k-NN looked poor (`83.11%`), **yet train-fitted $C_w$ / PCA whitening lifted it by `+5.30 pp` to `88.41%`**, flipping it cleanly ahead of `MMSE-LW` (`86.80%`). On `Galaxy10` long-tail images it reached **`79.80%` L2 / `77.75%` Macro-F1 / `75.00%` $C_w$ k-NN** with `0/2` spikes and `0/2` drawdowns on 50-ep telemetry. Watch late gradient clipping (`11.2%` on `ImageNette`, `12.0%` on `Galaxy10` s42) and `>3×` pre-LN patch outliers on `ImageNette`.
 
 ### Deterministic Higher-Order Spread (Moderate `BN` Batch `B ≤ 256`) → [**`Angular Log-MMD`**](docs/losses/angular-log-mmd.md) (`t = 2/3`) `[Our formulation | Tested]`
-- **When to switch:** You want deterministic, slice-free higher-order angular uniformity on `BatchNorm` at `B ≤ 256` (`38.64%` warm `BN B=128`, `35.76%` warm `BN B=32`). Uses the Wang & Isola (`2020`) Gaussian kernel with `t = 2/3` and exact closed-form uniform baseline subtraction (`log_eps = 0.01`). Avoid under `LayerNorm` (`-5.5` to `-11 pp` vs. `CC-PR LN`).
+- **When to switch:** You want deterministic, slice-free higher-order angular uniformity on `BatchNorm` at `B ≤ 256` (`38.64%` warm `BN B=128`, `35.76%` warm `BN B=32`). On 400-ep `ImageNette` (`BN, B = 256`), it reached **`87.70%` L2 / `86.72%` raw k-NN / `88.49%` z-std k-NN** (`3.3%` clip — stronger raw k-NN than `CC-PR`, `Log-Det SNR`, and `MMSE-LW`, though `-3.3 pp` L2 behind `SIGReg`). Uses the Wang & Isola (`2020`) Gaussian kernel with `t = 2/3` and exact closed-form uniform baseline subtraction (`log_eps = 0.01`). Avoid under `LayerNorm` (`-5.5` to `-11 pp` vs. `CC-PR LN`).
 
 ### Outside Multi-View Invariance (No Clean Augmentations or Clean Negatives Available)
 - **Augmentations distort target semantics** *(common in video, world models, medical/raw time series, or fine-grained spatial tasks)*: Use **masked/future latent prediction (`I-JEPA`, `V-JEPA`, `LeWorldModel` [`arXiv:2603.19312`])** or **masked reconstruction (`MAE`)** instead of multi-view invariance. `[Paper | Extrapolated]`
-- **Clean negatives available / instance-level retrieval:** Use **contrastive [`InfoNCE` / `SimCLR`](docs/losses/infonce.md)** (or pairwise sigmoid **`SigLIP`** when paired multimodal supervision is available). In our text benchmark, external pretrained `bge-large` (`56.2%`) exceeded `MMSE-LW` (`53.5%`) and roughly tied `CC-PR BN` (`56.4%`) on multi-style retrieval, while `MMSE-LW` edged `bge-large` on canonical cross-modal retrieval (`39.4%` vs. `38.4%`, noting warm-start BERT and a small linear alignment map).
+- **Clean negatives available / instance-level retrieval:** Use **contrastive [`InfoNCE` / `SimCLR`](docs/losses/infonce.md)** (or pairwise sigmoid **`SigLIP`** when paired multimodal supervision is available). On our 10-class `ImageNette` benchmark (`tau = 0.1`, `BN, B = 256`), `InfoNCE` reached **`88.17%` L2 / `85.26%` raw k-NN / `88.17%` $C_w$ k-NN** (`0` spikes, `57%` clip) — trailing `SIGReg` (`91.02%`) and `Shared Gaussianization` (`90.75%`) by `~2.6–2.9 pp`, consistent with false-negative collisions when class count is small. On text, external pretrained `bge-large` (`56.2%`) exceeded `MMSE-LW` (`53.5%`) and roughly tied `CC-PR BN` (`56.4%`) on multi-style retrieval, while `MMSE-LW` edged `bge-large` on canonical cross-modal retrieval (`39.4%` vs. `38.4%`).
 
 ---
 

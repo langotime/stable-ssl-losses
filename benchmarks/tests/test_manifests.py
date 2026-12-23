@@ -53,12 +53,12 @@ def test_committed_experiment_manifests_valid() -> None:
     runs = list_runs(include_retracted=True)
     active_runs = list_runs(include_retracted=False)
     exts = list_extractions(include_retracted=True)
-    assert len(runs) >= 225, f"Expected >= 225 migrated runs across 11 experiments, found {len(runs)}"
-    assert len(active_runs) >= 209, f"Expected >= 209 active runs across 11 experiments, found {len(active_runs)}"
-    assert len(exts) >= 225, f"Expected >= 225 published extractions across 11 experiments, found {len(exts)}"
+    assert len(runs) >= 253, f"Expected >= 253 migrated runs across 12 experiments, found {len(runs)}"
+    assert len(active_runs) >= 237, f"Expected >= 237 active runs across 12 experiments, found {len(active_runs)}"
+    assert len(exts) >= 253, f"Expected >= 253 published extractions across 12 experiments, found {len(exts)}"
 
     exp_dirs = sorted(p for p in EXPERIMENTS_ROOT.iterdir() if p.is_dir())
-    assert len(exp_dirs) >= 11, f"Expected >= 11 experiment directories, found {len(exp_dirs)}"
+    assert len(exp_dirs) >= 12, f"Expected >= 12 experiment directories, found {len(exp_dirs)}"
     for exp_dir in exp_dirs:
         assert (exp_dir / "summary.md").is_file(), f"Missing summary.md in {exp_dir}"
 
@@ -70,6 +70,9 @@ def test_committed_experiment_manifests_valid() -> None:
         ckpt = run_rec["checkpoint"]
         assert is_full_commit_sha(ckpt["hf_revision"]), f"Unpinned HF revision in {run_ref}"
         assert is_full_sha256(ckpt["checkpoint_sha256"]), f"Invalid checkpoint SHA-256 in {run_ref}"
+        for irec in run_rec.get("intermediate_checkpoints", []):
+            assert is_full_commit_sha(irec["hf_revision"]), f"Unpinned intermediate HF revision in {run_ref}"
+            assert is_full_sha256(irec["checkpoint_sha256"]), f"Invalid intermediate SHA-256 in {run_ref}"
 
         for ext_path in sorted(p for p in run_dir.glob("*.json") if p.name != "run.json"):
             ext_rec = json.loads(ext_path.read_text())
