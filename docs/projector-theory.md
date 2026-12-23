@@ -321,3 +321,25 @@ $$
 Hence $e<\delta$ guarantees equal ranks even when eigenvectors rotate. For reconstruction the gap is measured on $2C-I$ under exact whitening. For the local slope use $G$. Without a positive gap, score regret still obeys $\mathrm{tr}(S(P-Q))\le e\|P-Q\|_F$. At the boundary, moving a single positive eigenvalue down to zero can already change rank. The bound is deterministic. Comparing independent estimates measures repeatability and supplies no confidence bound against an unknown population matrix.
 
 [Stability.lean](../lean/StableSSL/Projectors/Stability.lean) · `Frame.rank_distance`, `gap_bound`, `regret`, `stability`, `same_rank` · [CPU checks for all three results](../tests/test_projector_selection.py)
+
+## Can we predict early cosine stretch?
+
+**[Our formulation]** A steeper cosine scale can enlarge a positive gap against a random alternative while making a negative gap against a hard alternative worse. A common positive affine change preserves retrieval order. Use the following diagnostics on the encoder before the head.
+
+Let $C_t$ be the cross-view cosine matrix. Fit an intercept and slope on a fixed set of nonmatches, centering each vector of selected entries to obtain $x$ at initialization and $y_t$ later. Require $x$ and $y_t$ to have positive variance. Let $M_t$ be the mean matched score minus its fixed alternative, averaged across both directions, and let $s_t$ denote the population standard deviation of the selected entries. Define
+
+$$
+b_t=\frac{x^\top y_t}{x^\top x},\qquad
+R_t=\frac{M_t-b_t M_0}{s_t},\qquad
+\dot R_0=\frac{\dot M_0-M_0\dot b_0}{s_0}.
+$$
+
+**Proved.** In [Stretch.lean](../lean/StableSSL/Projectors/Stretch.lean), `excess` and `unique_min` give the least-squares optimum in centered moments. `reversed` gives opposite orderings for oppositely signed baseline gaps under pure stretch. `scale_invariant` removes common positive rescaling of the current gap, slope and spread. `first_variation` assumes differentiable scalar summaries along the parameter path. The derivative of the denominator drops out because the numerator starts at zero. A pure affine change gives zero residual. A zero mean residual can also hide cancelling changes.
+
+**[Extrapolated]** [The diagnostic](../benchmarks/text/stretch.py) differentiates $b$ and $R$ at frozen encoder evaluation settings, then takes their inner products with the predicted first displacement. With clipped training gradient $g$, learning rate $\eta$, weight decay $\lambda$ and fresh AdamW state, use $-\eta(g/(|g|+\epsilon)+\lambda\theta)$ coordinatewise. Compare with the negative gradient at equal pre-decay length and add the same decay. Multipliers 1, 3, 10 and 36 assume an unchanged direction and update per unit learning rate through eight linear warmup steps. Temporary forward evaluations on that line separate curvature from failure of that extrapolation. Lean makes no claim about optimizer trajectories, floating-point replay or semantic utility.
+
+Run `python -m benchmarks.text.stretch --archive A --pilot B --data DATA --out OUT` and then `python -m benchmarks.text.stretch_compare OUT` with the original training split, selector and matching archives. Use a fresh output directory per revision. Only the training-view slope is label-free. Its main support excludes diagonal, original nearest and random comparisons to match the earlier diagnostic. All off-diagonals are a sensitivity check. Development and transfer exclude the diagonal and four reciprocal one-factor alternatives from each fit. These alternatives inject task knowledge. Both synthetic panels use the same factor families with different phrasing and event timing. They test limited transfer within one generator.
+
+The two gradient gains include batch coupling in training. The spectral diagnostic averages four local Jacobians with normalization statistics held at their current batch values for BatchNorm. It omits cross-row derivatives. A polar replacement keeps the row space of the fixed linear head and sets its singular values to one. It is a first-step intervention only.
+
+[Comparison code](../benchmarks/text/stretch_compare.py) uses within-seed ordering, half credit for tied pairs, uniform choice across tied maxima and paired resampling of eight query blocks with the candidate pool and standardization fixed. These intervals condition on the specific models, alternatives and queries used for selection. Report new heads at step 32 separately from historical heads at 32 and 1000. No time-series pairs enter this diagnostic.

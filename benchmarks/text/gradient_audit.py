@@ -150,10 +150,12 @@ def drift(x: Tensor, last: Tensor | None) -> tuple[dict, Tensor]:
     ), gram
 
 
-def manifest(source: Path, cohort: str, early: bool, smoke: bool) -> list:
+def manifest(
+    source: Path, cohort: str, early: bool, smoke: bool, *, seeds=None
+) -> list:
     runs = []
     reference = None
-    for seed in [74] if smoke else TRAIN["seeds"]:
+    for seed in [74] if smoke else (seeds or TRAIN["seeds"]):
         tag = "identity.json" if cohort == "A" else f"identity-{seed}.json"
         identity = json.loads((source / tag).read_text())
         if reference is None:

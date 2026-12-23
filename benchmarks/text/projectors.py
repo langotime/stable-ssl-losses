@@ -499,8 +499,19 @@ class Study:
     def training_config(self, head):
         return TRAIN
 
-    def train(self, arm, seed, pilot=False, interrupt=None, *, stop_at=None):
+    def train(
+        self,
+        arm,
+        seed,
+        pilot=False,
+        interrupt=None,
+        *,
+        stop_at=None,
+        first_gradient=False,
+    ):
         root = self.out / ("pilots" if pilot else "runs") / f"{seed}-{arm}"
+        if first_gradient and (root.exists() or pilot or stop_at is not None):
+            raise ValueError("First gradients require a clean analysis directory")
         summary = root / "run.json"
         if stop_at is not None and not summary.exists():
             if pilot or not 0 < stop_at < self.steps:
@@ -577,7 +588,7 @@ class Study:
                 )
             )
 
-        if not start and not pilot:
+        if not start and not pilot and not first_gradient:
             snapshot(0)
         start_time = time.monotonic()
         # A phase boundary must never change the denominator of the LR schedule.
@@ -654,6 +665,8 @@ class Study:
                     parts.append(encode(pair))
             h = torch.cat(parts).detach().requires_grad_()
             y = head(h)
+            if first_gradient:
+                y.retain_grad()
             loss = criterion(y.reshape(8, self.batch, -1))
             loss.backward()
             after = (
@@ -678,6 +691,9 @@ class Study:
             gn = nn.utils.clip_grad_norm_(
                 net.parameters(), TRAIN["clip_grad"], error_if_nonfinite=True
             )
+            if first_gradient:
+                # Capture only the first backward pass, before any update or snapshot.
+                return net, optimizer, h, y.grad, loss.detach(), gn
             optimizer.step()
             step = it + 1
             trace.append([step, float(loss.detach()), float(gn), scale])

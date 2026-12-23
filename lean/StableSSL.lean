@@ -30,3 +30,4 @@ public import StableSSL.Projectors.Selection
 public import StableSSL.Projectors.Reconstruction
 public import StableSSL.Projectors.Utility
 public import StableSSL.Projectors.Stability
+public import StableSSL.Projectors.Stretch
