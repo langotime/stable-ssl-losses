@@ -4,8 +4,6 @@
 
 > **Before concluding that your research idea failed, check whether your SSL objective changed what the encoder was learning.**
 
-> **[Tested] Synthetic text benchmark results.** For short scratch BatchNorm runs, compare `p = 0.25` and `0.50` on validation. For spherical log-SIGReg their mean ordering changes with the ridge penalty grid. Include an untrained encoder and TF-IDF under the same grid. Spherical log-SWD led spherical log-SIGReg in all nine long scratch recipes. On the base corpus its gain over training-free controls remained unclear on the wider grid. [Results, uncertainty and coverage](benchmarks/text/results.md)
-
 I got tired of tuning self-supervised loss weights every time I changed the modality, batch size, normalization layer, or dataset while iterating fast on cross-modal Platonic reasoning.
 
 **Absolute vs. relative goals:**
