@@ -12,6 +12,22 @@ views → encoder → h → projector → z → SSL loss
 
 Both probes use the same checkpoint. **Training without the head requires a separate run.** A predictor, when present, estimates a target representation. [BYOL](https://arxiv.org/abs/2006.07733) uses both components. The random one-dimensional slices in SIGReg are a third operation inside the loss.
 
+## Three ways a projector changes the gradient
+
+Imagine a batch of sentences. Pick **one output coordinate of one sentence** and send a unit gradient back from it, with zero everywhere else. What can affect the signal that reaches the encoder? Keep the weights fixed and look at each operation in isolation. A linear layer mixes coordinates with the same weights for every sentence. These three operations add different dependencies.
+
+| Mechanism | What sets the response? | What to picture in a matrix of views × features |
+| --- | --- | --- |
+| **Elementwise activation** (ReLU or GELU) | The slope at the current feature value. ReLU passes the signal at positive inputs and blocks it at negative inputs. GELU varies the slope smoothly. | **One cell.** Two sentences can activate different hidden units. |
+| **LayerNorm (LN)** | The mean and variance of the features in this view. Changing another feature can change the gradient of the feature you picked. | **One row.** Even without an activation, LN can respond differently to different sentences. |
+| **BatchNorm (BN)** with current statistics | The mean and variance of this channel across the rows normalized together. A signal on one sentence can reach another. | **One column.** Other rows may include other views of the same sentence. |
+
+These mechanisms can act together. In a head with LN and GELU, both operations can make gradients input-dependent. Comparing that head with a linear head cannot tell you which mechanism helped. LN normalizes each row independently, so features can remain correlated across the batch. A frozen whitening transform uses the same matrix for every row.
+
+**To isolate the head**, differentiate the selected projector output directly with respect to its input features. A loss computed over the batch can couple examples on its own. For BN, keep the selected row fixed and change its neighbors. Repeat with fixed running statistics, which make BN affine. Check which statistics the layer actually uses, since evaluation with tracking disabled still uses the batch.
+
+See the [MLP example](projector-theory.md#when-must-the-head-respond-differently-to-different-inputs), [LN and BN proofs](projector-theory.md#how-ln-and-bn-constrain-the-gradients-of-an-mlp) and [CPU gradient checks](../tests/test_projector_pullback.py). These explain which effects are possible. Use held-out validation performance to choose a head for the deployed encoder.
+
 ## Start with a reproducible configuration
 
 Count linear layers when reporting depth. In `d → H → H → D`, the encoder supplies `d` features, the two hidden layers each have width `H`, and the loss receives `D` coordinates per view. Pass the raw final linear output to the loss in shape `(V, B, D)`. See the [notation and metrics](glossary.md).

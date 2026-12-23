@@ -6,7 +6,7 @@ Shared definitions for metrics, probes, notation, and evaluation setups referenc
 - **[`d, H, D` in a projector](projectors.md)** — encoder width, hidden width and output width. A head with widths `d → H → H → D` has three linear layers. A predictor estimates a target from an input representation and may coexist with the projector.
 - **`V, B, D`**: Number of augmented views per example (`V >= 2`), distinct objects per batch (`B >= 2`), and projector output width (`D >= 1`, or `D >= 2` for Angular Log-MMD). Use positive slice counts, finite positive temperatures and log floors, and finite nonnegative exponents. These are caller assumptions unless explicitly checked.
 - **`M` vs. `K`**: `M` = number of random 1D projection slices; `K` = number of quadrature knots (for symmetric Epps–Pulley on `[-3, 3]`, `17` nonnegative knots on `[0, 3]` are algebraically equivalent to a `33`-knot symmetric grid).
-- **`BN` / `LN`**: Normalization layer inside the **hidden layers** of the MLP projector (`BatchNorm1d` vs. `LayerNorm`). The final linear output of the projector has no normalization layer.
+- **`BN` / `LN`**: Normalization layer inside the **hidden layers** of the MLP projector (`BatchNorm1d` vs. `LayerNorm`). LN normalizes features within a view. BN with current statistics normalizes each channel across the rows in its group. See [how these axes affect gradients](projectors.md#three-ways-a-projector-changes-the-gradient). The final linear output of the projector has no normalization layer.
 
 ## Spherical log coupling
 

@@ -51,6 +51,14 @@ Across modalities, three engineering problems regularly decouple and move in opp
 
 Compute the SSL loss on the projector output and keep the encoder features available for evaluation. **Choose the head using the downstream performance of the features you will deploy.**
 
+**What can change the gradient on its way back to the encoder?** Hold the weights and the incoming gradient fixed. Think about [three mechanisms](docs/projectors.md#three-ways-a-projector-changes-the-gradient).
+
+- **Activation (ReLU or GELU)** uses the value of each hidden feature to set how much gradient passes through it.
+- **LayerNorm (LN)** links features within one view. The other features of the same sentence or image can change the response.
+- **BatchNorm (BN)** with current batch statistics links rows within each channel. Other examples and crops in the group can change the response. Fixed running statistics remove this interaction.
+
+**Choosing a configuration**
+
 - **Start with three linear layers.** `[Tested]` Our standard text and vision heads use two hidden layers of width 2048 and a raw output of width 256. Hidden normalization depends on the loss. For pretrained text, start with LayerNorm for MMSE-LW or BatchNorm for the historical SIGReg recipe. Our image baseline uses BatchNorm.
 - **Vary one dimension at a time.** `[Paper result]` [Garrido et al., Table S5](https://arxiv.org/pdf/2206.02574#page=26) found that widening VICReg's hidden layers helped even at a fixed 256-dimensional output. [LeNEPA, Table 5](https://arxiv.org/pdf/2607.00958#page=7) found a benefit from adding a head to time-series models, with no further gain from increasing its capacity.
 - **Select the readout separately.** `[Paper result]` [Bordes et al., Fig. 6](https://arxiv.org/pdf/2206.13378#page=9) found that changing how positive pairs were chosen could reverse the ranking of encoder and projector features. Both models trained with a projector.
