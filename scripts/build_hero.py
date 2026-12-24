@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate clean light and dark README hero figures (1280x640) contrasting:
-  - SoTA Pretraining: Absolute values.
+  - SoTA Pretraining: Absolute scores are important.
       MMSE-LW 89% -> Tuned SIGReg 91%
-  - Research: Relative values.
+  - Research: Relative changes are important.
       1. Change domain: MMSE-LW 89% -> 99.6% vs Fixed-λ SIGReg 91% -> 52%
       2. Change batch size: CC-PR (exact_b1) 96% -> 96% vs CC-PR (1/D) 68% -> 53%
       3. Change data mix: MMSE-LW 87% -> 91% (+3.7 pp) vs Angular Log-MMD 87% -> 85% (-2.1 pp)
@@ -347,14 +347,9 @@ def _change_card(
 def build_svg(theme: Theme, d: HeroData) -> str:
     w, h = 1280, 640
 
-    abs_x, abs_y, abs_w, abs_h = 48.0, 92.0, 356.0, 508.0
-    rel_x, rel_y, rel_w, rel_h = 424.0, 92.0, 808.0, 508.0
-
-    abs_bar_x = abs_x + 28.0
-    abs_bar_w = abs_w - 56.0
-    sig_w = abs_bar_w * (d.img_sigreg_bn / 100.0)
-    mmse_w = abs_bar_w * (d.img_mmse_bn / 100.0)
-    gap_pp = d.img_sigreg_bn - d.img_mmse_bn
+    # Left-to-right workflow: Research first (left), SoTA Pretraining second (right)
+    rel_x, rel_y, rel_w, rel_h = 48.0, 92.0, 808.0, 508.0
+    abs_x, abs_y, abs_w, abs_h = 876.0, 92.0, 356.0, 508.0
 
     card_x = rel_x + 20.0
     card_w = rel_w - 40.0
@@ -412,7 +407,12 @@ def build_svg(theme: Theme, d: HeroData) -> str:
         v_max=93.0,
     )
 
-    strip_y = abs_y + abs_h - 62.0
+    abs_card_x = abs_x + 20.0
+    abs_card_w = abs_w - 40.0
+    abs_card_y = abs_y + 92.0
+    abs_card_h = 3 * card_h + 2 * card_gap
+
+    strip_y = rel_y + rel_h - 62.0
     strip_h = 44.0
 
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}">
@@ -437,45 +437,39 @@ def build_svg(theme: Theme, d: HeroData) -> str:
   <rect x="20" y="18" width="{w - 40}" height="{h - 36}" rx="20" fill="{theme.frame_bg}" stroke="{theme.frame_border}" stroke-width="1.5"/>
 
   <!-- Main Title -->
-  <text x="48" y="66" font-size="33" font-weight="800" letter-spacing="-0.6" fill="{theme.title}">Chasing peak score, or testing an idea?</text>
+  <text x="48" y="66" font-size="33" font-weight="800" letter-spacing="-0.6" fill="{theme.title}">Testing an idea, or chasing peak score?</text>
 
-  <!-- LEFT PANEL: SoTA Pretraining -->
-  <rect x="{abs_x:.1f}" y="{abs_y:.1f}" width="{abs_w:.1f}" height="{abs_h:.1f}" rx="16" fill="{theme.abs_bg}" stroke="{theme.abs_border}" stroke-width="1.6"/>
-  <text x="{abs_x + 28:.1f}" y="{abs_y + 44:.1f}" font-size="26" font-weight="900" letter-spacing="-0.3" fill="{theme.abs_accent}">SoTA Pretraining</text>
-  <text x="{abs_x + 28:.1f}" y="{abs_y + 72:.1f}" font-size="17" font-weight="600" fill="{theme.muted}">Absolute values</text>
-
-  <!-- Giant ~2 pp callout -->
-  <text x="{abs_x + abs_w / 2:.1f}" y="{abs_y + 190:.1f}" text-anchor="middle" font-size="78" font-weight="900" letter-spacing="-2.0" fill="{theme.title}">~{round(gap_pp)} pp</text>
-  <text x="{abs_x + abs_w / 2:.1f}" y="{abs_y + 222:.1f}" text-anchor="middle" font-size="18" font-weight="600" fill="{theme.muted}">left on the table</text>
-
-  <!-- Two clean bars -->
-  <text x="{abs_bar_x:.1f}" y="{abs_y + 294:.1f}" font-size="16" font-weight="700" fill="{theme.label}">Tuned SIGReg</text>
-  <text x="{abs_bar_x + abs_bar_w:.1f}" y="{abs_y + 294:.1f}" text-anchor="end" font-size="18" font-weight="800" fill="{theme.abs_accent}">{round(d.img_sigreg_bn)}%</text>
-  <rect x="{abs_bar_x:.1f}" y="{abs_y + 306:.1f}" width="{abs_bar_w:.1f}" height="18" rx="6" fill="{theme.track}"/>
-  <rect x="{abs_bar_x:.1f}" y="{abs_y + 306:.1f}" width="{sig_w:.1f}" height="18" rx="6" fill="{theme.abs_accent}"/>
-
-  <text x="{abs_bar_x:.1f}" y="{abs_y + 362:.1f}" font-size="16" font-weight="700" fill="{theme.label}">MMSE-LW</text>
-  <text x="{abs_bar_x + abs_bar_w:.1f}" y="{abs_y + 362:.1f}" text-anchor="end" font-size="18" font-weight="800" fill="{theme.good}">{round(d.img_mmse_bn)}%</text>
-  <rect x="{abs_bar_x:.1f}" y="{abs_y + 374:.1f}" width="{abs_bar_w:.1f}" height="18" rx="6" fill="{theme.track}"/>
-  <rect x="{abs_bar_x:.1f}" y="{abs_y + 374:.1f}" width="{mmse_w:.1f}" height="18" rx="6" fill="{theme.good}"/>
-
-  <!-- Left Action Strip -->
-  <rect x="{abs_x + 20:.1f}" y="{strip_y:.1f}" width="{abs_w - 40:.1f}" height="{strip_h:.1f}" rx="10" fill="{theme.abs_strip_bg}"/>
-  <text x="{abs_x + abs_w / 2:.1f}" y="{strip_y + 28:.1f}" text-anchor="middle" font-size="16" font-weight="700" fill="{theme.abs_strip_fg}">Tune λ once the design is set</text>
-
-  <!-- RIGHT PANEL: Research -->
+  <!-- LEFT PANEL: Research -->
   <rect x="{rel_x:.1f}" y="{rel_y:.1f}" width="{rel_w:.1f}" height="{rel_h:.1f}" rx="16" fill="{theme.rel_bg}" stroke="{theme.rel_border}" stroke-width="2.0"/>
   <text x="{rel_x + 24:.1f}" y="{rel_y + 44:.1f}" font-size="26" font-weight="900" letter-spacing="-0.3" fill="{theme.good}">Research</text>
-  <text x="{rel_x + 24:.1f}" y="{rel_y + 72:.1f}" font-size="17" font-weight="600" fill="{theme.muted}">Relative values</text>
+  <text x="{rel_x + 24:.1f}" y="{rel_y + 72:.1f}" font-size="16.5" font-weight="600" fill="{theme.muted}">Relative changes are important</text>
 
   <!-- Three Clean Before -> After Cards -->
   {c1}
   {c2}
   {c3}
 
-  <!-- Right Action Strip -->
+  <!-- Left Action Strip -->
   <rect x="{rel_x + 20:.1f}" y="{strip_y:.1f}" width="{rel_w - 40:.1f}" height="{strip_h:.1f}" rx="10" fill="{theme.rel_strip_bg}"/>
   <text x="{rel_x + rel_w / 2:.1f}" y="{strip_y + 28:.1f}" text-anchor="middle" font-size="16.5" font-weight="700" fill="{theme.rel_strip_fg}">Zero-sweep defaults — no λ tuning</text>
+
+  <!-- RIGHT PANEL: SoTA Pretraining -->
+  <rect x="{abs_x:.1f}" y="{abs_y:.1f}" width="{abs_w:.1f}" height="{abs_h:.1f}" rx="16" fill="{theme.abs_bg}" stroke="{theme.abs_border}" stroke-width="1.6"/>
+  <text x="{abs_x + 28:.1f}" y="{abs_y + 44:.1f}" font-size="26" font-weight="900" letter-spacing="-0.3" fill="{theme.abs_accent}">SoTA Pretraining</text>
+  <text x="{abs_x + 28:.1f}" y="{abs_y + 72:.1f}" font-size="16.5" font-weight="600" fill="{theme.muted}">Absolute scores are important</text>
+
+  <!-- Clean centered card: MMSE-LW 89% -> Tuned SIGReg 91% -->
+  <rect x="{abs_card_x:.1f}" y="{abs_card_y:.1f}" width="{abs_card_w:.1f}" height="{abs_card_h:.1f}" rx="12" fill="{theme.card_bg}" stroke="{theme.card_border}" stroke-width="1.2"/>
+  <text x="{abs_card_x + abs_card_w / 2:.1f}" y="{abs_card_y + 136:.1f}" text-anchor="middle" font-size="19" font-weight="700" fill="{theme.muted}">MMSE-LW → Tuned SIGReg</text>
+  <text x="{abs_card_x + abs_card_w / 2:.1f}" y="{abs_card_y + 204:.1f}" text-anchor="middle" font-size="44" font-weight="900" letter-spacing="-1.0" fill="{theme.title}">
+    <tspan fill="{theme.good}">{round(d.img_mmse_bn)}%</tspan>
+    <tspan fill="{theme.muted}"> → </tspan>
+    <tspan fill="{theme.abs_accent}">{round(d.img_sigreg_bn)}%</tspan>
+  </text>
+
+  <!-- Right Action Strip -->
+  <rect x="{abs_x + 20:.1f}" y="{strip_y:.1f}" width="{abs_w - 40:.1f}" height="{strip_h:.1f}" rx="10" fill="{theme.abs_strip_bg}"/>
+  <text x="{abs_x + abs_w / 2:.1f}" y="{strip_y + 28:.1f}" text-anchor="middle" font-size="16" font-weight="700" fill="{theme.abs_strip_fg}">Tune λ once the design is set</text>
 </svg>
 """
 
