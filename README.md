@@ -57,7 +57,9 @@ Start with **`MMSE-LW` + its paired training projector** for almost everything w
 | Clean known negatives / instance-level retrieval | [**`InfoNCE`**](docs/losses/infonce.md) `[Paper / Adapted]` | `norm="none"` | Degrades when random negatives frequently share the same class. |
 | Augmentations distort target semantics *(forecasting, video, world models)* | Skip multi-view invariance → **`I-JEPA`**, **`V-JEPA`**, **`LeWorldModel`**, **`MAE`** `[Extrapolated]` | Predictive head | `[Tested]` `0/60` masked multi-view time-series encoders beat persistence on 64-step forecasting. |
 
-For the full decision tree, capability matrices, loss-family geometry diagram, and specialized objectives (`SIGReg`, `VISReg`, `Spherical log-SIGReg`, `Log-Det SNR`, `Angular Log-MMD`), see **[`docs/choosing-a-loss.md`](docs/choosing-a-loss.md)**.
+![SSL Anti-Collapse Loss Decision Tree](assets/ssl_loss_decision_tree.png)
+
+For capability matrices, the loss-family geometry diagram, and specialized objectives (`SIGReg`, `VISReg`, `Spherical log-SIGReg`, `Log-Det SNR`, `Angular Log-MMD`), see **[`docs/choosing-a-loss.md`](docs/choosing-a-loss.md)**.
 
 ### Choosing a training projector
 
