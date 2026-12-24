@@ -29,7 +29,7 @@
 
   <!-- Three Clean Before -> After Cards -->
   <rect x="68.0" y="184.0" width="716.0" height="104.0" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
-  <text x="94.0" y="213.0" font-size="19" font-weight="800" letter-spacing="-0.2" fill="#0F172A">1. Change domain<tspan dx="12" font-size="15.5" font-weight="600" fill="#475569">·  Images → Text</tspan></text>
+  <text x="94.0" y="213.0" font-size="19" font-weight="800" letter-spacing="-0.2" fill="#0F172A">1. Change domain<tspan dx="14" font-size="15.5" font-weight="600" fill="#475569">Images → Text</tspan></text>
   <text x="94.0" y="244.0" font-size="17" font-weight="700" fill="#0F172A">MMSE-LW</text>
   <text x="309.0" y="244.0" font-size="20" font-weight="800" fill="#0D9488">89% → 99.6%</text>
   <text x="499.0" y="243.5" font-size="15.5" font-weight="600" fill="#0D9488" fill-opacity="0.88">(stable)</text>
@@ -37,7 +37,7 @@
   <text x="309.0" y="274.0" font-size="20" font-weight="800" fill="#DC2626">91% → 52%</text>
   <text x="499.0" y="273.5" font-size="15.5" font-weight="600" fill="#DC2626" fill-opacity="0.88">(partial collapse)</text>
   <rect x="68.0" y="300.0" width="716.0" height="104.0" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
-  <text x="94.0" y="329.0" font-size="19" font-weight="800" letter-spacing="-0.2" fill="#0F172A">2. Change batch size<tspan dx="12" font-size="15.5" font-weight="600" fill="#475569">·  128 → 32</tspan></text>
+  <text x="94.0" y="329.0" font-size="19" font-weight="800" letter-spacing="-0.2" fill="#0F172A">2. Change batch size<tspan dx="14" font-size="15.5" font-weight="600" fill="#475569">128 → 32</tspan></text>
   <text x="94.0" y="360.0" font-size="17" font-weight="700" fill="#0F172A">CC-PR (exact_b1)</text>
   <text x="309.0" y="360.0" font-size="20" font-weight="800" fill="#0D9488">96% → 96%</text>
   <text x="499.0" y="359.5" font-size="15.5" font-weight="600" fill="#0D9488" fill-opacity="0.88">(stable)</text>
@@ -45,7 +45,7 @@
   <text x="309.0" y="390.0" font-size="20" font-weight="800" fill="#DC2626">68% → 53%</text>
   <text x="499.0" y="389.5" font-size="15.5" font-weight="600" fill="#DC2626" fill-opacity="0.88">(rank collapse)</text>
   <rect x="68.0" y="416.0" width="716.0" height="104.0" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
-  <text x="94.0" y="445.0" font-size="19" font-weight="800" letter-spacing="-0.2" fill="#0F172A">3. Change data mix<tspan dx="12" font-size="15.5" font-weight="600" fill="#475569">·  Real → Mixed</tspan></text>
+  <text x="94.0" y="445.0" font-size="19" font-weight="800" letter-spacing="-0.2" fill="#0F172A">3. Change data mix<tspan dx="14" font-size="15.5" font-weight="600" fill="#475569">Real → Mixed</tspan></text>
   <text x="94.0" y="476.0" font-size="17" font-weight="700" fill="#0F172A">MMSE-LW</text>
   <text x="309.0" y="476.0" font-size="20" font-weight="800" fill="#0D9488">+3.7 pp</text>
   <text x="499.0" y="475.5" font-size="15.5" font-weight="600" fill="#0D9488" fill-opacity="0.88">(helps)</text>

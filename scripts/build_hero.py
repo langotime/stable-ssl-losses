@@ -274,7 +274,7 @@ def _change_card(
             f'fill="{theme.card_bg}" stroke="{theme.card_border}" stroke-width="1.2"/>',
             f'<text x="{x + pad:.1f}" y="{y + 29:.1f}" font-size="19" font-weight="800" '
             f'letter-spacing="-0.2" fill="{theme.label}">{escape(title)}'
-            f'<tspan dx="12" font-size="15.5" font-weight="600" fill="{theme.muted}">·  {escape(tag)}</tspan></text>',
+            f'<tspan dx="14" font-size="15.5" font-weight="600" fill="{theme.muted}">{escape(tag)}</tspan></text>',
             r1,
             r2,
         ]
