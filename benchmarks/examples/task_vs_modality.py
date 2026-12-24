@@ -407,7 +407,7 @@ def _init_text_worker(cache_dir_str: str | None, offline: bool) -> None:
     low_idx = _select_low_label_fit_indices(parsed, n_target=250, seed=42)
     art = json.loads((REPO_ROOT / "benchmarks/manifests/artifacts.json").read_text())[
         "text_datasets"
-    ]["v2"]
+    ]["synthetic_text"]
     _TEXT_CTX.update(
         {
             "rows": rows,
@@ -668,7 +668,7 @@ def _run_text_controls(
     # 3. Multi-seed joint-row target-permutation check (5 seeds, rerunning full val C selection)
     art = json.loads((REPO_ROOT / "benchmarks/manifests/artifacts.json").read_text())[
         "text_datasets"
-    ]["v2"]
+    ]["synthetic_text"]
     man_path = ensure_hf_file(
         art["repos"]["dataset"],
         "manifest.json",
@@ -1651,7 +1651,7 @@ def build_summary_tables(
             ("clf_plain_l12_zstd_acc", "clf_plain_z__per_row_acc", "clf_plain__per_row_acc"),
             ("clf_low250_acc", "clf_low250_z__per_row_acc", "clf_low250__per_row_acc"),
             ("fret_tech_raw_map10", "fret_tech__raw__ap10", "fret__raw__ap10"),
-            ("fret_tech_cw_map10", "fret_tech__cw__ap10", None),
+            ("fret_tech_cw_map10", "fret_tech__cw__ap10", "fret__cw__ap10"),
             ("para_raw_cos_r1", "para__raw__cosine__sym_r1", "para__raw__cosine__sym_r1"),
             ("para_cw_cos_r1", "para__cw__cosine__sym_r1", "para__cw__cosine__sym_r1"),
             ("mantis_ext_r10", "mantis_ext_csls_at10", None),

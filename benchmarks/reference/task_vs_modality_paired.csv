@@ -341,6 +341,9 @@ text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),clf_low250_acc,
 text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),fret_tech_raw_map10,all,16.755,15.983,17.581,16.76,1024,256
 text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),fret_tech_raw_map10,familiar,18.714,17.766,19.701,18.71,512,256
 text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),fret_tech_raw_map10,novel,14.796,13.854,15.804,14.80,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),fret_tech_cw_map10,all,1.400,0.877,1.936,1.40,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),fret_tech_cw_map10,familiar,1.645,1.059,2.245,1.64,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),fret_tech_cw_map10,novel,1.154,0.574,1.757,1.15,512,256
 text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),para_raw_cos_r1,all,77.563,75.195,79.932,77.56,1024,256
 text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),para_raw_cos_r1,familiar,78.662,75.682,81.787,78.66,512,256
 text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),para_raw_cos_r1,novel,76.465,73.046,79.688,76.46,512,256
@@ -728,6 +731,9 @@ text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),clf_low250_acc,
 text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),fret_tech_raw_map10,all,12.812,12.067,13.552,12.84;12.78,1024,256
 text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),fret_tech_raw_map10,familiar,14.062,13.160,14.942,14.01;14.11,512,256
 text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),fret_tech_raw_map10,novel,11.561,10.613,12.500,11.67;11.45,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),fret_tech_cw_map10,all,-1.152,-1.682,-0.648,-1.25;-1.05,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),fret_tech_cw_map10,familiar,-1.892,-2.512,-1.285,-2.05;-1.74,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),fret_tech_cw_map10,novel,-0.412,-1.009,0.166,-0.45;-0.37,512,256
 text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),para_raw_cos_r1,all,34.253,31.298,37.207,34.89;33.62,1024,256
 text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),para_raw_cos_r1,familiar,36.230,32.227,40.236,37.84;34.62,512,256
 text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),para_raw_cos_r1,novel,32.275,28.174,36.230,31.93;32.62,512,256
