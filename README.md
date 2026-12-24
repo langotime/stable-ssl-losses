@@ -53,11 +53,11 @@ Across modalities, three engineering problems regularly decouple and move in opp
 
 Compute the SSL loss on the projector output and keep the encoder features available for evaluation. **Choose the head using the downstream performance of the features you will deploy.**
 
-- **Start with three linear layers.** `[Tested]` Our standard text and vision heads use two hidden layers of width 2048 and a raw output of width 256. Hidden normalization depends on the loss. For pretrained text, start with LayerNorm for MMSE-LW or BatchNorm for the historical SIGReg recipe. Our image baseline uses BatchNorm.
+- **Start with a matched head for your loss and depth.** `[Tested]` Our standard text and vision reference heads use two hidden layers of width 2048 and a raw output of width 256 (`BatchNorm1d` on images and `SIGReg`; on `MMSE-LW` text, `BatchNorm1d`, `none`, and `LayerNorm` all train cleanly—1-hidden `BN` or `none` beat 1-hidden `LN` on warm-start BERT-base, while 2-hidden `LN` reached peak warm-start text retrieval). Use [`losses.design_projector`](losses/projector_design.py) for a label-free starting heuristic.
 - **Vary one dimension at a time.** `[Paper result]` [Garrido et al., Table S5](https://arxiv.org/pdf/2206.02574#page=26) found that widening VICReg's hidden layers helped even at a fixed 256-dimensional output. [LeNEPA, Table 5](https://arxiv.org/pdf/2607.00958#page=7) found a benefit from adding a head to time-series models, with no further gain from increasing its capacity.
 - **Select the readout separately.** `[Paper result]` [Bordes et al., Fig. 6](https://arxiv.org/pdf/2206.13378#page=9) found that changing how positive pairs were chosen could reverse the ranking of encoder and projector features. Both models trained with a projector.
 
-See the [projector guide](docs/projectors.md) for loss-specific defaults, evidence on width and depth, and checks for a collapsing encoder behind a healthy head. The [projector theory chapter](docs/projector-theory.md) gives the conditions for removing a head, a sharp width and stability bound, the fixed-covariance MMSE optimum and checks of the gradient through the head for every loss.
+See the [projector guide](docs/projectors.md) for loss-specific defaults, the programmatic label-free [`losses.design_projector`](losses/projector_design.py) constructor, evidence on width and depth, and checks for a collapsing encoder behind a healthy head. The [projector theory chapter](docs/projector-theory.md) gives the conditions for removing a head, a sharp width and stability bound, the fixed-covariance MMSE optimum, closed-loop constructor laws ([`ConstructorLaws.lean`](lean/StableSSL/Projectors/ConstructorLaws.lean)), and checks of the gradient through the head for every loss.
 
 ---
 

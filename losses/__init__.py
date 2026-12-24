@@ -13,6 +13,12 @@ from torch import nn
 from .contrastive import InfoNCELoss
 from .covariance_snr import LogDetSNRLoss, MMSELWLoss
 from .gaussian import SharedGaussianizationLoss, SIGRegLoss, VISRegLoss
+from .projector_design import (
+    OrthonormalProjection,
+    ProjectorSpec,
+    build_projector,
+    design_projector,
+)
 from .spherical import (
     AngularLogMMDLoss,
     CCPRLoss,
@@ -51,11 +57,15 @@ __all__ = [
     "InfoNCELoss",
     "LogDetSNRLoss",
     "MMSELWLoss",
+    "OrthonormalProjection",
+    "ProjectorSpec",
     "SIGRegLoss",
     "SharedGaussianizationLoss",
     "SphericalLogSIGRegLoss",
     "SphericalLogSWDLoss",
     "VISRegLoss",
     "build_loss",
+    "build_projector",
+    "design_projector",
     "resolve_cc_floor",
 ]

@@ -18,10 +18,31 @@ Count linear layers when reporting depth. In `d → H → H → D`, the encoder 
 
 | Use case | Starting head | Decision |
 | --- | --- | --- |
-| Pretrained text, [MMSE-LW](losses/mmse-lw.md) | `768 → 2048 → 2048 → 256`, LayerNorm + GELU on hidden layers | `[Tested]` Both hidden norms worked well for this loss. LayerNorm avoids mixing examples in the head. |
-| Pretrained text, [SIGReg](losses/sigreg.md) | Same widths, BatchNorm1d + GELU | `[Tested]` Keep the historical loss scaling fixed when reproducing the normalization comparison below. |
-| Balanced images, [SIGReg](losses/sigreg.md) or [Shared Gaussianization](losses/shared-gaussianization.md) | `384 → 2048 → 2048 → 256`, BatchNorm1d + ReLU | `[Tested]` Matches the ViT-S/8 reference at 256 images and four crops per image. |
+| Pretrained text, [MMSE-LW](losses/mmse-lw.md), **in-modality** | `d → 2048 → 256`, `BatchNorm1d` + GELU (or `none` + GELU to avoid head-level batch mixing; `2`-hidden `LayerNorm` + GELU for peak) | `[Tested]` In 3-seed warm-start BERT-base factorizations (`#53`, `#54`), `BN + GELU` (`96.71%` val novel R@1) and unnormalized `none + GELU` (`96.39%`) both beat 1-hidden `LN + GELU` (`95.70%`), with `0%` gradient clipping; 2-hidden `LN + GELU` reached `97.30%` on `H` (`98.50%` on `Z`). In 2-seed generalization checks (`#55`), `BN + GELU` and `none + GELU` stayed collapse-free and beat `identity` on `BGE-large` (`+7.91 / +8.11 pp` val novel R@1) and hard 1-factor foils on from-scratch `384d` BERT (`+1.84 / +1.76 pp`, while `val novel` was ceiling-compressed near `98.2–98.8%`). |
+| Pretrained text, [MMSE-LW](losses/mmse-lw.md), **cross-modal PRH** | `wide_linear` (`d → H → D_out`, no norm/act, deploy `H`) for unwhitened `H` Procrustes / high `EncRM`; `1`-hidden `BN/none + GELU` (deploy `Z`) for pretrained Procrustes or `text→TS` Ridge | `[Tested]` On BERT-base (`#53`), nonlinear heads matched linear heads on `MantisV2` Ridge (`74.8–75.0%` vs `75.3%`), dropped unwhitened `H` Procrustes (`−3.0` to `−4.0 pp`), and lifted `Z` Procrustes (`71.3–71.4%`). In 2-seed generalization checks (`#55`), `wide_linear` again protected `H` Procrustes (`+5.66 pp` `BGE-large`, `+10.16 pp` from-scratch `384d`) and boosted scratch `TS→text` Ridge (`+3.33 pp`), **but** trailed nonlinear MLPs on `text→TS` Ridge (`−1.03 pp` `BGE`, `−2.83 pp` scratch) and beat `MLP head_Z` on from-scratch Procrustes (`70.90%` vs `68.21%`). |
+| Text, [SIGReg](losses/sigreg.md) | `d → H → D_out` (`D_out ≤ d/2`), `BatchNorm1d` + GELU, deploy `H` | `[Tested]` Matched all-view pooling (`n_global=None`, `#54`, `#55`): `BN` beat `LN` by `+10.45 pp` on MLM BERT-base (3 seeds) and `+37.79 pp` on from-scratch `384d` BERT (2 seeds; `DiD = +38.13 pp` vs `MMSE-LW`). On contrastively pretrained `BGE-large` (`#55`), `LN` still raised clipping `14×` (`3.0% → 42.0%`), but accuracy was mixed (`+1.37 pp` val novel, `−2.56 pp` fresh foils) and `MLP+LN` beat frozen `rand_orth` (`d=256`). Deploy `H` (`+4.59 / +4.93 pp` over `Z` on `MantisV2` Ridge across `BGE`/`scr384`). |
+| Balanced images, [SIGReg](losses/sigreg.md), [MMSE-LW](losses/mmse-lw.md), or [Shared Gaussianization](losses/shared-gaussianization.md) | `384 → 2048 → 2048 → 256`, BatchNorm1d + ReLU (reference) or compact `384 → 768 → 192`, BatchNorm1d + GELU | `[Tested]` On 100-epoch `ViT-S/8` `ImageNette` (2 seeds, `#55`, prior `BN` vs `LN` exposure disclosed), compact `BN+GELU` beat `identity` (`+2.66 pp` linear) and avoided full-width `SIGReg` collapse (`82.22%` vs collapsed `30.24%`), while the 4-factor wider/deeper 3-layer reference head (`2048→2048→256 BN+ReLU`) beat the compact head by `+1.35 pp` on `H` linear probe (`84.06%` vs `82.71%`). |
 | Time series with next-latent prediction | [LeNEPA](https://arxiv.org/pdf/2607.00958#page=4) uses BatchNorm, ReLU and a 64-dimensional output | `[Paper result]` This is a temporal prediction recipe. Check whether the views preserve timing and amplitude before borrowing an image recipe. |
+
+### Programmatic label-free starting heuristic (`design_projector`)
+
+Use `losses.design_projector` and `losses.build_projector` to construct a starting head directly from `(loss, d_encoder, batch_size, n_views, deployment_target, aligner, allow_batch_mixing)` without downstream oracle labels:
+
+```python
+from losses import build_projector, design_projector
+
+spec = design_projector(
+    "mmse_lw",
+    d_encoder=1024,
+    batch_size=128,
+    n_views=8,
+    deployment_target="cross_modal_prh",
+    aligner="ridge",
+)
+head = build_projector(spec)  # raw linear final output, no final LN/L2
+```
+
+`evidence_tier="tested"` is emitted **only** for the exact 3-seed warm-start BERT-base calibration tuple (`loss in {"mmse_lw", "sigreg"}`, `d_encoder=768`, `batch_size in {64, 128}`, `n_views=8`, default hidden width, no rank/energy cap override); all other widths (including `d_encoder=1024` above), overrides, from-scratch/vision regimes, and other losses in `LOSS_REGISTRY` are flagged `evidence_tier="extrapolated"`. See [Section 8 of projector theory](projector-theory.md#8-closed-loop-constructor-laws-and-ood-boundaries) and the [projector-constructor experiment archive](../benchmarks/experiments/projector-constructor/summary.md) for the proved constraints and 2-seed generalization boundaries.
 
 The [text model](../benchmarks/text/model.py) supports two or three linear layers and either hidden norm. Its `has_projector=False` option supports feature extraction through `encode_backbone()` and `extract_layers()`. The training forward pass requires a head. The [vision model](../benchmarks/vision/model.py) supports `proj_norm="batch"` and `proj_norm="layer"`. BatchNorm pools views and objects together in training. LayerNorm operates across hidden features of one view. Record the reduction axes and train/eval mode.
 
