@@ -19,6 +19,7 @@ dev = ["pytest>=8.0", "ruff>=0.6"]
 [dependency-groups]
 analysis = [
     "numpy>=1.26",
+    "scipy>=1.14",
     "safetensors>=0.4",
     "huggingface-hub>=0.27",
     "scikit-learn>=1.5",
