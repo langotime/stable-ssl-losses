@@ -29,7 +29,11 @@ from losses._common import (
     sliced_wasserstein_2,
     spherical_positive_coherence,
 )
-from losses.covariance_snr import _build_helmert_matrix
+from losses.covariance_snr import (
+    _build_helmert_matrix,
+    _cluster_lw_anova_cholesky,
+    _NoiseFraction,
+)
 from losses.spherical import (
     _spherical_gaussian_uniform_expectation,
     _unbiased_m2_per_view,
@@ -223,6 +227,207 @@ def test_covariance_ratios(criterion: type[torch.nn.Module], shrink: bool, b: in
     assert metrics["chol_retry_count"] == 0
     assert metrics["alpha_lw"].item() == pytest.approx(float(alpha))
     _check_value_and_grad(actual, expected.float(), views)
+
+
+@pytest.mark.parametrize(
+    ("b", "d", "signal", "shrink", "dependent"),
+    [
+        # Low-rank (B <= D) path, including B == D and unshrunk (BV - 1 > D)
+        (6, 10, 2.0, True, False),
+        (6, 10, 20.0, True, False),
+        (6, 10, 0.0, True, False),
+        (6, 10, 2.0, True, True),
+        (6, 10, 2.0, False, False),
+        (6, 6, 2.0, True, False),
+        # Large-batch (B > D) path
+        (12, 6, 2.0, True, False),
+        (12, 6, 1e4, True, False),
+        (12, 6, 1e6, True, False),
+        (12, 6, 0.0, True, False),
+        (12, 6, 2.0, True, True),
+        (12, 6, 2.0, False, True),
+    ],
+)
+def test_mmse_backward_matches_two_cholesky_autograd(
+    b: int, d: int, signal: float, shrink: bool, dependent: bool
+) -> None:
+    generator = torch.Generator().manual_seed(0)
+
+    def randn(*shape: int) -> torch.Tensor:
+        return torch.randn(*shape, generator=generator, dtype=torch.float64)
+
+    views = signal * randn(1, b, d) + randn(4, b, d)
+    if dependent:
+        r = d // 2
+        views[..., r:] = views[..., :r] @ randn(r, d - r)
+    views.requires_grad_()
+    l_w, _, _, l_t, _ = _cluster_lw_anova_cholesky(views, factor_noise=True, shrink=shrink)
+    expected = torch.linalg.solve_triangular(l_t, l_w, upper=False).square().sum() / d
+    want = torch.autograd.grad(expected, views)[0]
+    actual, metrics = MMSELWLoss(shrink=shrink)(views, return_metrics=True)
+    got = torch.autograd.grad(actual, views)[0]
+    assert metrics["chol_retry_count"] == 0
+    if dependent and not shrink:
+        assert torch.isfinite(got).all()
+        # Two-Cholesky loses ~1e-4 on rank-deficient unshrunk T (cond ~1e12).
+        assert actual.item() == pytest.approx(expected.item(), rel=1e-3)
+        assert (got - want).norm() <= 2e-2 * want.norm()
+    else:
+        assert actual.item() == pytest.approx(expected.item(), rel=1e-6)
+        assert (got - want).norm() <= 1e-8 * want.norm()
+
+
+@pytest.mark.parametrize("regime", ["high_snr", "near_collapse"])
+def test_mmse_backward_no_cancellation_extremes(regime: str) -> None:
+    """Verify _NoiseFraction avoids high-SNR and near-collapse cancellation."""
+    g = torch.Generator().manual_seed(7)
+    b, d = 8, 6  # Full-rank S_B (B > D)
+    noise_base = torch.randn(10, d, generator=g, dtype=torch.float64)
+    n_mat = noise_base.T @ noise_base / 10.0 + 0.1 * torch.eye(d, dtype=torch.float64)
+    c_raw = torch.randn(b, d, generator=g, dtype=torch.float64)
+    c_raw = c_raw - c_raw.mean(0, keepdim=True)
+    scale = 1e6 if regime == "high_snr" else 1e-6
+    c_mat = scale * c_raw
+    s_mat = (c_mat.T @ c_mat) / float(b)
+
+    l_t = torch.linalg.cholesky((n_mat + s_mat).detach())
+    n1, c1 = n_mat.clone().requires_grad_(), c_mat.clone().requires_grad_()
+    loss_nf = _NoiseFraction.apply(n1, c1, l_t)
+    gn_nf, gc_nf = torch.autograd.grad(loss_nf, (n1, c1))
+
+    n3, c3 = n_mat.clone().requires_grad_(), c_mat.clone().requires_grad_()
+    lw3 = torch.linalg.cholesky(n3)
+    lt3 = torch.linalg.cholesky(n3 + (c3.T @ c3) / float(b))
+    loss_two = torch.linalg.solve_triangular(lt3, lw3, upper=False).square().sum() / float(d)
+    gn_two, gc_two = torch.autograd.grad(loss_two, (n3, c3))
+
+    assert loss_nf.item() == pytest.approx(loss_two.item(), rel=1e-11, abs=0.0)
+    assert (gc_nf - gc_two).norm() <= 1e-11 * gc_two.norm()
+    if regime == "high_snr":
+        assert (gn_nf - gn_two).norm() <= 1e-11 * gn_two.norm()
+        # Rank-deficient high-SNR (B <= D): Pillai lower bound 1 - (B-1)/D holds tightly and grads are finite.
+        c_rd = 1e6 * torch.randn(5, 10, generator=g, dtype=torch.float64)
+        c_rd = c_rd - c_rd.mean(0, keepdim=True)
+        n_10 = torch.eye(10, dtype=torch.float64).requires_grad_()
+        c_rd_req = c_rd.clone().requires_grad_()
+        lt_10 = torch.linalg.cholesky((n_10 + (c_rd_req.T @ c_rd_req) / 5.0).detach())
+        loss_rd = _NoiseFraction.apply(n_10, c_rd_req, lt_10)
+        gn_rd, gc_rd = torch.autograd.grad(loss_rd, (n_10, c_rd_req))
+        assert loss_rd.item() >= 1.0 - 4.0 / 10.0 - 1e-14
+        assert loss_rd.item() == pytest.approx(0.6, abs=1e-10)
+        assert torch.isfinite(gn_rd).all() and torch.isfinite(gc_rd).all()
+    else:
+        # Exact diagonal near-collapse check (where two-Cholesky loses digits in dL/dN).
+        diag_n = torch.eye(d, dtype=torch.float64)
+        diag_c = 1e-7 * torch.eye(d, dtype=torch.float64)
+        diag_s = (diag_c.T @ diag_c) / float(d)
+        lt_diag = torch.linalg.cholesky(diag_n + diag_s)
+        dn_in, dc_in = diag_n.clone().requires_grad_(), diag_c.clone().requires_grad_()
+        gn_exact = torch.diag(torch.diagonal(diag_s) / ((1.0 + torch.diagonal(diag_s)).square() * d))
+        gn_nf_d = torch.autograd.grad(_NoiseFraction.apply(dn_in, dc_in, lt_diag), dn_in)[0]
+        assert (gn_nf_d - gn_exact).norm() <= 1e-14 * gn_exact.norm()
+
+
+def test_mmse_ill_conditioned_large_batch_regressions() -> None:
+    """Regressions for B > D ill-conditioned noise: upper bound at S_B=0 and near-null residual grad."""
+    # Case 1 (coincident centroids, B=3 > D=2, rank-1 anisotropic noise with default jitter):
+    # Loss must equal 1.0 exactly (never > 1.0) with zero gradient.
+    views_zero = torch.stack(
+        [torch.ones(3, 2, dtype=torch.float64), -torch.ones(3, 2, dtype=torch.float64)]
+    ).requires_grad_()
+    loss_zero, metrics_zero = MMSELWLoss()(views_zero, return_metrics=True)
+    grad_zero = torch.autograd.grad(loss_zero, views_zero)[0]
+    assert metrics_zero["chol_retry_count"] == 0
+    assert loss_zero.item() == 1.0
+    assert grad_zero.norm().item() == 0.0
+
+    # Case 2 (V=2, B=4 > D=2, rank-1 centroids + tiny orthogonal residual perturbation t=2^-20):
+    # Exact dL/dt is ~2.35e-19; squared-S_B dense solves blow up to ~-0.15.
+    y = torch.tensor([1.0, 6.0], dtype=torch.float64)
+    u = torch.tensor([-6.0, 1.0], dtype=torch.float64)
+    s = torch.tensor([1.0, -1.0, 1.0, -1.0], dtype=torch.float64)
+    t = torch.tensor(2.0**-20, dtype=torch.float64, requires_grad=True)
+    centers = torch.stack([y, -y, y, -y])
+    residuals = y.unsqueeze(0) + (s * t).unsqueeze(1) * u.unsqueeze(0)
+    loss_ill = MMSELWLoss()(torch.stack([centers + residuals, centers - residuals]))
+    dldt = torch.autograd.grad(loss_ill, t)[0].item()
+    assert abs(dldt) < 1e-12
+
+
+def test_mmse_second_derivatives_and_hvp() -> None:
+    generator = torch.Generator().manual_seed(1)
+    for b, d in [(4, 4), (7, 4)]:  # Both B <= D and B > D branches
+        noise = torch.randn(9, d, generator=generator, dtype=torch.float64).requires_grad_()
+        centroids = torch.randn(b, d, generator=generator, dtype=torch.float64).requires_grad_()
+
+        def nf(e: torch.Tensor, c: torch.Tensor) -> torch.Tensor:
+            n = e.T @ e
+            lt = torch.linalg.cholesky((n + c.T @ c / c.shape[0]).detach())
+            return _NoiseFraction.apply(n, c, lt)
+
+        assert torch.autograd.gradcheck(nf, (noise, centroids))
+        assert torch.autograd.gradgradcheck(nf, (noise, centroids))
+
+    # End-to-end Hessian-vector product match vs two-Cholesky for both B <= D and B > D.
+    g2 = torch.Generator().manual_seed(2)
+    for b, d in [(4, 6), (8, 4)]:
+        views = 2.0 * torch.randn(1, b, d, generator=g2, dtype=torch.float64) + torch.randn(
+            3, b, d, generator=g2, dtype=torch.float64
+        )
+        tangent = torch.randn_like(views)
+        v_ref = views.clone().requires_grad_()
+        l_w, _, _, l_t, _ = _cluster_lw_anova_cholesky(v_ref, factor_noise=True, shrink=True)
+        g_ref = torch.autograd.grad(
+            torch.linalg.solve_triangular(l_t, l_w, upper=False).square().sum() / float(d),
+            v_ref,
+            create_graph=True,
+        )[0]
+        hvp_ref = torch.autograd.grad((g_ref * tangent).sum(), v_ref)[0]
+
+        v_got = views.clone().requires_grad_()
+        g_got = torch.autograd.grad(MMSELWLoss()(v_got), v_got, create_graph=True)[0]
+        hvp_got = torch.autograd.grad((g_got * tangent).sum(), v_got)[0]
+        assert (hvp_got - hvp_ref).norm() <= 1e-8 * hvp_ref.norm()
+
+    # create_graph=True first-order accuracy on linearly dependent features without shrinkage.
+    g3 = torch.Generator().manual_seed(0)
+    views_dep = 2.0 * torch.randn(1, 12, 6, generator=g3, dtype=torch.float64) + torch.randn(
+        3, 12, 6, generator=g3, dtype=torch.float64
+    )
+    views_dep[..., 3:] = views_dep[..., :3] @ torch.randn(3, 3, generator=g3, dtype=torch.float64)
+    v_ref_d = views_dep.clone().requires_grad_()
+    l_w, _, _, l_t, _ = _cluster_lw_anova_cholesky(v_ref_d, factor_noise=True, shrink=False)
+    want = torch.autograd.grad(
+        torch.linalg.solve_triangular(l_t, l_w, upper=False).square().sum() / 6.0,
+        v_ref_d,
+        create_graph=True,
+    )[0]
+    v_got_d = views_dep.clone().requires_grad_()
+    got = torch.autograd.grad(MMSELWLoss(shrink=False)(v_got_d), v_got_d, create_graph=True)[0]
+    assert (got.detach() - want.detach()).norm() <= 2e-2 * want.detach().norm()
+
+
+def test_covariance_cholesky_retry_and_fallback() -> None:
+    """Verify positive chol_retry_count on near-singular unshrunk inputs for both losses."""
+    # Rank-deficient residuals + zero relative jitter force the fallback jitter branch.
+    views = torch.tensor([-1.0, 1.0], dtype=torch.float64)[:, None, None].expand(2, 4, 3).clone()
+    views[:, :, 1] = 0.0
+    views[:, :, 2] = 0.0
+    for criterion in (MMSELWLoss, LogDetSNRLoss):
+        v = views.clone().requires_grad_()
+        loss, metrics = criterion(shrink=False, chol_floor_rel=0.0, max_chol_retries=2)(v, return_metrics=True)
+        grad = torch.autograd.grad(loss, v)[0]
+        assert metrics["chol_retry_count"].item() == 3.0
+        assert torch.isfinite(loss) and torch.isfinite(grad).all()
+
+
+def test_mmse_pure_noise_baseline() -> None:
+    """Population pure noise approaches V/(V+1); default shrunk finite B <= D sits above it."""
+    g = torch.Generator().manual_seed(123)
+    z_pop = torch.randn(4, 2048, 16, generator=g)
+    assert MMSELWLoss()(z_pop).item() == pytest.approx(4.0 / 5.0, abs=0.01)
+    z_small = torch.randn(8, 32, 256, generator=g)
+    assert MMSELWLoss()(z_small).item() > 8.0 / 9.0 + 0.03
 
 
 @pytest.mark.parametrize("gain", [0, 1, 2])

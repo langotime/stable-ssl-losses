@@ -164,6 +164,7 @@ See [results and limitations](../docs/losses/visreg.md#four-crop-ablation).
 | **Tier 1 — CPU Bank (`analyze`)** | Reproduce frozen linear, $C_w$ k-NN, pre-LN spikes & cross-modal R@10 | Seconds–minutes (**CPU, zero `torch`**) | `python -m benchmarks.examples.cpu_analysis --experiments text-paramfree-sweep` |
 | **Tier 2 — GPU Replay (`replay`)** | Re-extract or run full GPU forensics from pinned HF checkpoints | `~2–15 min` (1 GPU) | `python -m benchmarks.run vision --preset replay-imagenette-forensics --hf-checkpoint imagenette-400ep/logdet-snr-s42` |
 | **Tier 2b — Text Diagnostics** | Reproduce the 50-run [targeted text diagnostics](reference/text_diagnostics.csv) (`BN`/`LN` `L12` conflict, `CC-PR` `p`, `SG` views) | `~40 min` (1 H100) | `python -m benchmarks.examples.text_diagnostics --dataset "$DATASET" --output /tmp/text-diag` |
+| **Tier 2c — Loss Timing** | Time `MMSE-LW` forward and backward by projector width against a two-Cholesky baseline and `timm` encoders | Minutes (1 GPU, `vision` group) | `python -m benchmarks.examples.mmse_timing --encoder vit_base_patch16_224` |
 | **Tier 3 — Full (`retrain`)** | Retrain Text presets (`15–30 min`) or full 400-epoch Vision (`~16.5 H100h`) | Minutes–hours (1 GPU) | `python -m benchmarks.run text --preset paramfree-sweep` |
 
 Pass `--dry-run` to any `benchmarks.run` command to inspect required downloads, estimated compute, and planned arms before starting.

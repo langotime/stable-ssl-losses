@@ -12,6 +12,7 @@ Classical & literature lineage:
   - Dorfer, Kelz & Widmer (ICLR 2016), DeepLDA
   - Ermolov et al. (2021), W-MSE (arXiv:2007.06346)
   - Ozsoy et al. (2022), CorInfoMax (arXiv:2209.07999)
+  - Wu et al. (2026), Fisher Contrastive Learning (arXiv:2610.40162)
 
 Precision & performance notes:
   - Runs strictly in ``float64`` with AMP autocast and ``torch.compile`` disabled
@@ -46,15 +47,13 @@ def _build_helmert_matrix(n: int, *, device: torch.device, dtype: torch.dtype) -
     return q
 
 
-def _cluster_lw_anova_cholesky(
+def _cluster_lw_covariances(
     views: torch.Tensor,
     *,
-    shrink: bool = True,
-    chol_floor_rel: float = 1e-12,
-    chol_floor_abs: float = 1e-30,
-    max_chol_retries: int = 8,
-) -> tuple[torch.Tensor, torch.Tensor, dict[str, torch.Tensor]]:
-    """Factor regularized noise N and total T = N + S_B for both losses.
+    shrink: bool,
+    chol_floor_abs: float,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, dict[str, torch.Tensor]]:
+    """Return shrunk noise before jitter, centered centroids C, S_B, jitter scale, and metrics.
 
     With W_b the per-object scatter and W its mean, the Gram shortcut computes
     sum_b ||W_b - W||_F² / (B (B - 1)). The denominator for shrinkage is
@@ -104,36 +103,132 @@ def _cluster_lw_anova_cholesky(
     eye_d = torch.eye(dim, device=z64.device, dtype=torch.float64)
     sigma_w_base = (1.0 - alpha_lw) * sigma_w + alpha_lw * mu_w * eye_d
     eps_scale = torch.clamp(mu_w, min=float(chol_floor_abs))
+    return sigma_w_base, c_bd, s_b, eps_scale, {
+        "mu_w": mu_w.detach().to(dtype=torch.float32),
+        "alpha_lw": alpha_lw.detach().to(dtype=torch.float32),
+    }
 
+
+def _cluster_lw_anova_cholesky(
+    views: torch.Tensor,
+    *,
+    factor_noise: bool = True,
+    shrink: bool = True,
+    chol_floor_rel: float = 1e-12,
+    chol_floor_abs: float = 1e-30,
+    max_chol_retries: int = 8,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, dict[str, torch.Tensor]]:
+    """Factor total T = N + S_B under the shared jitter schedule.
+
+    Returns ``(noise_or_lw, c_bd, s_b, l_t, metrics)``. With ``factor_noise=True``
+    the first entry is the differentiable Cholesky factor ``L_W`` (for Log-Det SNR).
+    Otherwise it is regularized ``N`` itself and ``L_T`` is detached because MMSE-LW
+    uses a closed-form backward.
+    """
+    sigma_w_base, c_bd, s_b, eps_scale, metrics = _cluster_lw_covariances(
+        views, shrink=shrink, chol_floor_abs=chol_floor_abs
+    )
+    eye_d = torch.eye(s_b.shape[0], device=s_b.device, dtype=s_b.dtype)
     jitter_rel = float(chol_floor_rel)
-    retry_count = 0
-    l_w: torch.Tensor | None = None
-    l_t: torch.Tensor | None = None
+    n_tries = int(max_chol_retries) + 1
 
-    for attempt in range(int(max_chol_retries) + 1):
-        sigma_w_cand = sigma_w_base + (jitter_rel * eps_scale) * eye_d
-        sigma_t_cand = sigma_w_cand + s_b
-        lw_cand, info_w = torch.linalg.cholesky_ex(sigma_w_cand)
-        lt_cand, info_t = torch.linalg.cholesky_ex(sigma_t_cand)
-        if int(info_w.item()) == 0 and int(info_t.item()) == 0:
-            l_w = lw_cand
-            l_t = lt_cand
-            retry_count = attempt
+    for attempt in range(n_tries + 1):
+        last = attempt == n_tries
+        eps = 1e-4 * eps_scale + 1e-6 if last else jitter_rel * eps_scale
+        noise = sigma_w_base + eps * eye_d
+        total = noise + s_b
+        # The last fallback raises if the matrix still cannot be factored.
+        l_t, info = torch.linalg.cholesky_ex(total if factor_noise else total.detach(), check_errors=last)
+        failed = info != 0
+        if factor_noise:
+            noise, info_w = torch.linalg.cholesky_ex(noise, check_errors=last)
+            failed = failed | (info_w != 0)
+        if not bool(failed.item()):
             break
         jitter_rel *= 10.0
 
-    if l_w is None or l_t is None:
-        sigma_w_cand = sigma_w_base + (1e-4 * eps_scale + 1e-6) * eye_d
-        sigma_t_cand = sigma_w_cand + s_b
-        l_w = torch.linalg.cholesky(sigma_w_cand)
-        l_t = torch.linalg.cholesky(sigma_t_cand)
-        retry_count = int(max_chol_retries) + 1
+    metrics["chol_retry_count"] = torch.tensor(float(attempt), device=s_b.device, dtype=torch.float32)
+    return noise, c_bd, s_b, l_t, metrics
 
-    return l_w, l_t, {
-        "mu_w": mu_w.detach().to(dtype=torch.float32),
-        "alpha_lw": alpha_lw.detach().to(dtype=torch.float32),
-        "chol_retry_count": torch.tensor(float(retry_count), device=z64.device, dtype=torch.float32),
-    }
+
+def _sym_cholesky(mat: torch.Tensor) -> torch.Tensor:
+    return torch.linalg.cholesky(0.5 * (mat + mat.mT))
+
+
+def _congruence_upper(l_t: torch.Tensor, inner: torch.Tensor) -> torch.Tensor:
+    """Compute ``L_T^{-T} inner L_T^{-1}`` via two upper-triangular solves."""
+    half = torch.linalg.solve_triangular(l_t.mT, inner, upper=True)
+    return torch.linalg.solve_triangular(l_t.mT, half.mT, upper=True)
+
+
+def _congruence_lower(l_t: torch.Tensor, inner: torch.Tensor) -> torch.Tensor:
+    """Compute ``L_T^{-1} inner L_T^{-T}`` via two lower-triangular solves."""
+    half = torch.linalg.solve_triangular(l_t, inner, upper=False)
+    return torch.linalg.solve_triangular(l_t, half.mT, upper=False)
+
+
+class _NoiseFraction(torch.autograd.Function):
+    """tr(T^-1 N) / D for T = N + (C^T C)/B = L_T L_T^T with one Cholesky factor.
+
+    Forward evaluates the Pillai identity ``1 - ||L_T^-1 C^T||_F^2 / (B D)``
+    (exact ``1.0`` when ``C = 0`` even for ill-conditioned ``N``), falling back
+    to the symmetric PSD trace ``tr(L_T^-1 N L_T^-T) / D`` only when the centered
+    rank floor ``1 - (B - 1) / D`` is below ``2e-3`` (or ``B > D``) and the Pillai
+    value drops below ``1e-3``.
+
+    Closed-form backward uses the un-squared centroid factor ``U = T^-1 C^T``:
+      - ``dL/dN = (U U^T) / (B D)`` (avoids ``I - F`` cancellation and roundoff
+        amplification from squared ``S_B``),
+      - ``dL/dC = -(2 / (B D)) (T^-1 N U)^T`` for ``B <= D`` (``O(B D^2)``, no
+        ``D x D`` factorization in first-order backward) or
+        ``(2 / B) C (-L_T^-T (L_T^-1 N L_T^-T) L_T^-1 / D)`` for ``B > D``.
+    Under ``create_graph=True``, ``L_T`` is refactored differentiably from the
+    symmetrized total covariance. Note: ``setup_context`` and ``jvp`` are not
+    implemented, so ``torch.func`` transforms and forward-mode AD are unsupported
+    on this path (reverse-mode and reverse-over-reverse are supported).
+    """
+
+    @staticmethod
+    def forward(ctx, noise: torch.Tensor, c_bd: torch.Tensor, l_t: torch.Tensor) -> torch.Tensor:
+        bsz, dim = c_bd.shape
+        y_db = torch.linalg.solve_triangular(l_t, c_bd.mT, upper=False)
+        pillai = 1.0 - (y_db * y_db).sum() / float(bsz * dim)
+        # Skip the host sync whenever the rank floor 1 - (B - 1) / D exceeds 2e-3.
+        can_be_tiny = (bsz > dim) or (float(dim - (bsz - 1)) < 2e-3 * float(dim))
+        if can_be_tiny and pillai.item() < 1e-3:
+            loss = _congruence_lower(l_t, noise).trace() / float(dim)
+        else:
+            loss = pillai
+        ctx.save_for_backward(noise, c_bd, l_t, y_db)
+        return loss
+
+    @staticmethod
+    def backward(ctx, grad: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, None]:
+        noise, c_bd, l_t, y_db = ctx.saved_tensors
+        bsz, dim = c_bd.shape
+        denom = float(bsz * dim)
+        if torch.is_grad_enabled():
+            s_b = (c_bd.mT @ c_bd) / float(bsz)
+            s_b = 0.5 * (s_b + s_b.mT)
+            l_t_diff = _sym_cholesky(noise + s_b)
+            u_db = torch.cholesky_solve(c_bd.mT, l_t_diff, upper=False)
+            grad_n = (u_db @ u_db.mT) / denom
+            if bsz <= dim:
+                w_db = torch.cholesky_solve(noise @ u_db, l_t_diff, upper=False)
+                grad_c = (-2.0 / denom) * w_db.mT
+            else:
+                grad_sb = -_congruence_upper(l_t_diff, _congruence_lower(l_t_diff, noise)) / float(dim)
+                grad_c = (2.0 / float(bsz)) * (c_bd @ grad_sb)
+        else:
+            u_db = torch.linalg.solve_triangular(l_t.mT, y_db, upper=True)
+            grad_n = (u_db @ u_db.mT) / denom
+            if bsz <= dim:
+                w_db = torch.cholesky_solve(noise @ u_db, l_t, upper=False)
+                grad_c = (-2.0 / denom) * w_db.mT
+            else:
+                grad_sb = -_congruence_upper(l_t, _congruence_lower(l_t, noise)) / float(dim)
+                grad_c = (2.0 / float(bsz)) * (c_bd @ grad_sb)
+        return grad * grad_n, grad * grad_c, None
 
 
 def _unshrunk_mmse_woodbury(
@@ -264,15 +359,15 @@ class MMSELWLoss(nn.Module):
                 )
                 return (loss, metrics) if return_metrics else loss
 
-            l_w, l_t, metrics = _cluster_lw_anova_cholesky(
+            noise, c_bd, _, l_t, metrics = _cluster_lw_anova_cholesky(
                 views,
+                factor_noise=False,
                 shrink=self.shrink,
                 chol_floor_rel=self.chol_floor_rel,
                 chol_floor_abs=self.chol_floor_abs,
                 max_chol_retries=self.max_chol_retries,
             )
-            solved = torch.linalg.solve_triangular(l_t, l_w, upper=False)
-            loss = ((solved * solved).sum() / float(dim)).to(dtype=torch.float32)
+            loss = _NoiseFraction.apply(noise, c_bd, l_t).to(dtype=torch.float32)
 
         return (loss, metrics) if return_metrics else loss
 
@@ -331,8 +426,9 @@ class LogDetSNRLoss(nn.Module):
         validate_views(views)
         dev_type = autocast_device_type(views)
         with torch.amp.autocast(device_type=dev_type, enabled=False):
-            l_w, l_t, metrics = _cluster_lw_anova_cholesky(
+            l_w, _, _, l_t, metrics = _cluster_lw_anova_cholesky(
                 views,
+                factor_noise=True,
                 shrink=self.shrink,
                 chol_floor_rel=self.chol_floor_rel,
                 chol_floor_abs=self.chol_floor_abs,
