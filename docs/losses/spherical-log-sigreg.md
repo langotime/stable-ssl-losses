@@ -16,6 +16,8 @@
 
 ---
 
+**Single-group spread.** `criterion.spread(samples)` takes one `(N, D)` tensor and returns the differentiable scalar `R` before weighting, logarithm, or view agreement. The [time-series LeNEPA example](../../benchmarks/timeseries/README.md) computes it separately over the tokens of each series and layer.
+
 ## 1. TL;DR — When to Use (and When to Avoid)
 
 - **Best for:** **Imbalanced or balanced images** where you want zero-`λ` stability (`0/4` online probe drawdowns above 10 pp across both image datasets; `0/16` across spherical runs) **plus stronger raw cosine k-NN** than `Spherical log-SWD` (`88.20%` vs `86.57%` on `ImageNette`).

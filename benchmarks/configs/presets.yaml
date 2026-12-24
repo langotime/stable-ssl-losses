@@ -437,3 +437,30 @@ text:
         kwargs: { model_mode: "scratch_small", loss_name: "full_wristband_ref", proj_norm: "batch", batch_size: 128, steps: 1500, seed: 42 }
       - name: "scratch-wristband-ln-b128-s42"
         kwargs: { model_mode: "scratch_small", loss_name: "full_wristband_ref", proj_norm: "layer", batch_size: 128, steps: 1500, seed: 42 }
+
+timeseries:
+  pilot:
+    description: "Single-channel ViT-XS loss integration. Compare losses within each recipe."
+    estimated_compute: "Up to 5000 steps or a soft 3000 training seconds per arm. H100 runtime unverified."
+    required_downloads: ["LeNEPA integration checkout on PYTHONPATH"]
+    runs:
+      - name: lejepa-sigreg
+        kwargs: {recipe: lejepa, loss_name: sigreg}
+      - name: lejepa-visreg
+        kwargs: {recipe: lejepa, loss_name: visreg}
+      - name: lejepa-spherical-sigreg
+        kwargs: {recipe: lejepa, loss_name: spherical_log_sigreg}
+      - name: lejepa-spherical-swd
+        kwargs: {recipe: lejepa, loss_name: spherical_log_swd}
+      - name: lenepa-sigreg
+        kwargs: {recipe: lenepa, loss_name: sigreg}
+      - name: lenepa-visreg
+        kwargs: {recipe: lenepa, loss_name: visreg}
+      - name: lenepa-spherical-sigreg-mse
+        kwargs: {recipe: lenepa, loss_name: spherical_log_sigreg, prediction: mse}
+      - name: lenepa-spherical-sigreg-logcos
+        kwargs: {recipe: lenepa, loss_name: spherical_log_sigreg, prediction: spherical}
+      - name: lenepa-spherical-swd-mse
+        kwargs: {recipe: lenepa, loss_name: spherical_log_swd, prediction: mse}
+      - name: lenepa-spherical-swd-logcos
+        kwargs: {recipe: lenepa, loss_name: spherical_log_swd, prediction: spherical}
