@@ -6,6 +6,9 @@ The core library (`losses/`) stays strictly **PyTorch-only** (`pip install stabl
 
 For new synthetic time-series–description text experiments use our [synthetic text benchmark](text/dataset.md) for the joint training and evaluation split, offline verification and usage. The [text benchmark analysis](text/results.md) covers all 175 active text runs and six extra controls. [Checkpoints](https://huggingface.co/langotime/stable-ssl-losses-text-checkpoints/tree/e6c7df3386ec51da812ad7c10278af65491cc11c) · [Embedding banks](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings/tree/df05720b6c4566dd4017dd84ce23968828929237) · [All 181 records](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings/blob/df05720b6c4566dd4017dd84ce23968828929237/manifest.json).
 
+> [!NOTE]
+> **Current scope:** All published runs in this release use **single-GPU (`1× GPU`)** setups across a limited set of models, datasets, and tasks (multi-GPU/DDP and frontier-scale regimes are not yet benchmarked). We welcome community contributions and extensions of this research, as well as donations of token credits and GPU time to run more experiments (see [Section 5](#5-adding-a-new-experiment-or-extraction-append-only-zero-merge-conflicts)).
+
 ---
 
 ## 1. Installation (One `pyproject.toml`, Zero-PyTorch Laptop Analysis)
@@ -181,6 +184,8 @@ For our synthetic text benchmark use the [text workflow](text/dataset.md). The f
    python -m benchmarks.publish /tmp/out_ext --run imagenette-400ep/logdet-snr-s42 --extract-id fp32-v1
    ```
 3. Add `benchmarks/experiments/<exp_id>/summary.md` and open a PR containing only new files.
+
+We welcome community contributions extending these benchmarks to new models, datasets, tasks, modalities, or multi-GPU/DDP setups, as well as donations of GPU time or API/token credits to run more experiments — reach out via [GitHub Issues](https://github.com/langotime/stable-ssl-losses/issues) or [`hello@langotime.ai`](mailto:hello@langotime.ai).
 
 ---
 

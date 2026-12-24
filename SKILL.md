@@ -7,7 +7,7 @@ description: Practical routing, implementation invariants, precision rules, and 
 
 > **Core principle:** *Before concluding that a research idea failed, check whether the SSL objective changed what the encoder was learning.* Collapse prevention, semantic preservation, and downstream readout accessibility are three separate problems. In fast research, optimize **relative ranking reliability** first — you can always reclaim the last 2–3 pp later by specializing the loss once the design is settled.
 >
-> **Experimental scope:** First-hand defaults come from small- and medium-scale benchmarks (`ViT-S/8` 128px `ImageNette`/`Galaxy10`, `BERT-base` warm-start & `BERT-small` from-scratch on our synthetic text benchmark, and `ViT-XS` 512-sample 1D time-series waveforms) — **not** validated at `ImageNet-1K/22K` or billion-parameter scale. Treat `< 2 pp` gaps conservatively.
+> **Experimental scope:** First-hand defaults come from **single-GPU (`1× GPU`)** small- and medium-scale benchmarks across a limited set of models, datasets, and tasks (`ViT-S/8` 128px `ImageNette`/`Galaxy10`, `BERT-base` warm-start & `BERT-small` from-scratch on our synthetic text benchmark, and `ViT-XS` 512-sample 1D time-series waveforms) — **not** validated on multi-GPU/DDP setups or at `ImageNet-1K/22K` or billion-parameter scale. Treat `< 2 pp` gaps conservatively.
 
 ## Progressive Disclosure — Read Only the Deep-Dive Page You Need
 

@@ -14,20 +14,21 @@ In our [warm text comparison](benchmarks/experiments/text-paramfree-sweep/summar
 
 This guide is what I wish I had when I started: **untuned starting configurations so the loss stops confounding fast experiments, concrete failure modes that can invalidate a conclusion, and cheap diagnostics to catch them early.**
 
-*(This is not a frontier pretraining leaderboard. If you are pretraining at ImageNet-1K/22K or billion-parameter scale, start from published large-scale recipes such as `LeJEPA` or `DINOv2` and use this guide as a debugging checklist.)*
+> [!NOTE]
+> **Current scope & community extensions:** This release covers **single-GPU (`1× GPU`) setups** and a **limited set of models, datasets, and tasks** — it is not a frontier pretraining leaderboard. If you are pretraining across multiple GPUs/nodes or at `ImageNet-1K/22K` / billion-parameter scale, start from published large-scale recipes such as `LeJEPA` or `DINOv2` and use this guide as a debugging checklist. We welcome **contributions and extensions of this research** (new models, datasets, tasks, modalities, or multi-GPU/DDP studies), as well as **donations of token credits and GPU time** to run more experiments — see [Section 9](#9-contributing-extensions-and-compute-support).
 
 ---
 
 ## Scope: What Was Tested (and What Was Not)
 
 > [!IMPORTANT]
-> **Experimental regime:** All first-hand numbers below come from small- and medium-scale research benchmarks designed for rapid iteration — not frontier-scale pretraining.
+> **Experimental regime:** All first-hand numbers below come from **single-GPU (`1× GPU`)** small- and medium-scale research benchmarks across a limited set of models, datasets, and tasks designed for rapid iteration — not multi-GPU/distributed or frontier-scale pretraining.
 >
 > - **Images:** `ViT-S/8` trained from scratch on `128×128` `ImageNette` and imbalanced `Galaxy10 DECaLS` (`B = 256`, `V = 4` crops, 400 epochs, `BatchNorm` across 10 losses on `ImageNette` and 8 non-contrastive losses on `Galaxy10`), plus `ImageNette` `LayerNorm` (`B = 256`, 2 seeds) and small-batch (`B = 32`, `B·V − 1 < D`, 200 ep, seed 42) stress tests.
 > - **Text:** Our synthetic time-series–description benchmark (20,000 training groups, six captions per group each prompted in a different style, plus four supplemental pools). We trained `BERT-base` from pretrained weights and a 12-layer `BERT-small` from scratch, evaluating technical-description to frozen `MantisV2` `Recall@10` via a fitted ridge map ([run table](benchmarks/reference/text_runs.csv), [extended-grid sensitivity](benchmarks/reference/text_sensitivity.csv)).
 > - **Time Series:** `ViT-XS` (`LayerNorm` projector `D = 64`, `B = 256`, `V = 3` masked views, 512-sample 1D waveforms, 5,000 updates across all 10 losses × 3 pretraining regimes × 2 seeds + 12 anchor controls = 72 runs; see [1D time-series benchmark](benchmarks/README.md#1d-time-series-benchmark)). Evaluated on 12 official UCR classification datasets, in-range sine-frequency regression, rare-spike detection, and 64-step forecasting.
 > - **Uncertainty:** [Paired intervals](benchmarks/text/results.md) describe query variation conditional on the fitted maps, encoders and gallery. Check individual seeds and the validation grid before interpreting a difference.
-> - **Not tested here:** `ImageNet-1K/22K`, `ImageNet-LT` pretraining, billion-parameter LLM pretraining, multi-node DDP, `BatchNorm` or small-batch (`B ≤ 32`) time-series sweeps, or final test-split predictive/autoregressive JEPA rankings.
+> - **Not tested here:** Multi-GPU / multi-node DDP (including `all_gather` loss statistics and `SyncBatchNorm`), `ImageNet-1K/22K`, `ImageNet-LT` pretraining, billion-parameter LLM pretraining, `BatchNorm` or small-batch (`B ≤ 32`) time-series sweeps, or final test-split predictive/autoregressive JEPA rankings.
 > - **Zero paired neural training.** Each text-benchmark ridge map uses 2,000 fit pairs, 1,024 validation pairs, zero calibration pairs and 1,024 separate test pairs.
 > - **"Zero-sweep"** means running a fixed objective configuration without tuning loss weights for the new experiment. View construction, architecture, normalization, optimizer recipe, and readout still matter.
 
@@ -350,5 +351,17 @@ pytest tests/
 ---
 
 The [benchmark guide](benchmarks/README.md) lists 12 experiments covering 62 vision and 175 text runs. Use the [CPU replay script](benchmarks/examples/cpu_analysis.py) to analyze the published banks without PyTorch. The [synthetic text benchmark](benchmarks/text/dataset.md) includes six additional text controls.
+
+---
+
+## 9. Contributing, Extensions, and Compute Support
+
+The current release evaluates **single-GPU (`1× GPU`) setups** and a **limited set of models, datasets, and tasks**. Many important regimes remain open — including multi-GPU/DDP training (`all_gather` vs. per-rank statistics and `SyncBatchNorm`), larger backbones and datasets, additional modalities (audio, video, graphs, multimodal), and predictive/world-model objectives.
+
+We welcome help expanding this research in two ways:
+- **Contributions & extensions:** Open an [issue](https://github.com/langotime/stable-ssl-losses/issues) or pull request to add new experiments (see the append-only workflow in [`benchmarks/README.md`](benchmarks/README.md#5-adding-a-new-experiment-or-extraction-append-only-zero-merge-conflicts)), evaluate more models, datasets, or tasks, test multi-GPU/DDP regimes, or contribute new losses and Lean proofs.
+- **Donations of GPU time & token credits:** Running controlled multi-seed sweeps, diagnostics, and formal checks across broader regimes is compute- and token-bound. If you or your organization can donate **GPU compute** or **API / token credits** to fund additional experiments, please reach out via [GitHub Issues](https://github.com/langotime/stable-ssl-losses/issues) or [`hello@langotime.ai`](mailto:hello@langotime.ai).
+
+---
 
 *Using an AI research or coding agent? Load **[`SKILL.md`](SKILL.md)** as a thin routing skill — it points agents directly to each loss's deep-dive page in [`docs/losses/`](docs/losses/) (each with a collapsible **Agent Implementation & Debugging Notes** checklist) and enforces per-loss precision and scientific-honesty guardrails.*
