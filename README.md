@@ -46,13 +46,7 @@ Here, **"zero-sweep"** means running a fixed `(loss, paired training projector)`
 
 ## Which Loss Should I Use?
 
-### Choosing a training projector
-
-**The training projector — including its hidden normalization (`BatchNorm1d`, `LayerNorm`, or `norm="none"`) — is part of the SSL loss harness, not a fixed property of your backbone.** A `LayerNorm` Transformer (`ViT`, `BERT`, etc.) can still train with a `BatchNorm1d` projector head; compute the SSL loss on the projector output `Z`, keep encoder features `H` for evaluation, and build both together with [`losses.design_projector`](losses/projector_design.py). Drop `BatchNorm1d` from the head (`allow_batch_mixing=False`) only when real systems or data constraints conflict with batch mixing (tiny per-GPU micro-batch, gradient accumulation, non-i.i.d. grouped batches, or strict `train == eval` on `Z`), or set `preserve_encoder_geometry=True` when rigid unwhitened `H` angles matter. See **[`docs/projectors.md`](docs/projectors.md)** and the Lean-verified **[`docs/projector-theory.md`](docs/projector-theory.md)**.
-
-### Starting recipes
-
-Start with **`MMSE-LW` + its paired projector** for almost everything when your views preserve target semantics. The same defaults cover **both classification and centered / $C_w$-whitened retrieval** ([cross-task study](benchmarks/task-vs-modality.md)):
+Start with **`MMSE-LW` + its paired training projector** for almost everything when your views preserve target semantics. The same defaults cover **both classification and centered / $C_w$-whitened retrieval** ([cross-task study](benchmarks/task-vs-modality.md)):
 
 | Goal / constraint | Start with | Paired head (`design_projector`) | Know this first |
 | :--- | :--- | :--- | :--- |
@@ -64,6 +58,10 @@ Start with **`MMSE-LW` + its paired projector** for almost everything when your 
 | Augmentations distort target semantics *(forecasting, video, world models)* | Skip multi-view invariance → **`I-JEPA`**, **`V-JEPA`**, **`LeWorldModel`**, **`MAE`** `[Extrapolated]` | Predictive head | `[Tested]` `0/60` masked multi-view time-series encoders beat persistence on 64-step forecasting. |
 
 For the full decision tree, capability matrices, loss-family geometry diagram, and specialized objectives (`SIGReg`, `VISReg`, `Spherical log-SIGReg`, `Log-Det SNR`, `Angular Log-MMD`), see **[`docs/choosing-a-loss.md`](docs/choosing-a-loss.md)**.
+
+### Choosing a training projector
+
+**The training projector — including its hidden normalization (`BatchNorm1d`, `LayerNorm`, or `norm="none"`) — is part of the SSL loss harness, not a fixed property of your backbone.** A `LayerNorm` Transformer (`ViT`, `BERT`, etc.) can still train with a `BatchNorm1d` projector head; compute the SSL loss on the projector output `Z`, keep encoder features `H` for evaluation, and build both together with [`losses.design_projector`](losses/projector_design.py). Drop `BatchNorm1d` from the head (`allow_batch_mixing=False`) only when real systems or data constraints conflict with batch mixing (tiny per-GPU micro-batch, gradient accumulation, non-i.i.d. grouped batches, or strict `train == eval` on `Z`), or set `preserve_encoder_geometry=True` when rigid unwhitened `H` angles matter. See **[`docs/projectors.md`](docs/projectors.md)** and the Lean-verified **[`docs/projector-theory.md`](docs/projector-theory.md)**.
 
 ---
 
