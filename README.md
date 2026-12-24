@@ -14,7 +14,7 @@
 <p align="center">
   <a href="#which-loss-should-i-use">Choose a Loss</a> ·
   <a href="#before-trusting-a-run">Diagnostics</a> ·
-  <a href="#open-artifacts--cpu-replay">🤗 HF Artifacts</a> ·
+  <a href="#open-artifacts--gpu-free-experiments">🤗 HF Artifacts</a> ·
   <a href="#verification-lean-4-proofs--ai-workflow">Lean 4 &amp; Verification</a> ·
   <a href="#included-losses--pytorch-api">Losses &amp; API</a> ·
   <a href="benchmarks/README.md">Benchmarks</a> ·
@@ -38,7 +38,7 @@ Changing a modality, batch size, or dataset routinely breaks tuned self-supervis
 - **Absolute (SoTA pretraining):** chases peak downstream scores — every last 1–2 percentage points matters, and sweeping a task-specific loss is worth the budget once the design is settled.
 - **Relative (fast research iteration):** compares architectures, data mixtures, views, and hypotheses. **Leaving ~2 pp on the table is fine** while exploring — you can specialize the objective later. What breaks research is an anti-collapse loss that silently collapses or flips which hypothesis looks better.
 
-Here, **"zero-sweep"** means running a fixed `(loss, paired training projector)` recipe without tuning loss weights for each new experiment. This repository pairs untuned starting recipes with PyTorch reference implementations, formal Lean 4 proofs over the reals, CPU-replayable Hugging Face embedding banks, and an AI-agent routing skill ([`SKILL.md`](SKILL.md)).
+Here, **"zero-sweep"** means running a fixed `(loss, paired training projector)` recipe without tuning loss weights for each new experiment. This repository pairs untuned starting recipes with PyTorch reference implementations, formal Lean 4 proofs over the reals, open Hugging Face embedding banks for testing new probes and hypotheses on CPU (no GPU or PyTorch required), and an AI-agent routing skill ([`SKILL.md`](SKILL.md)).
 
 **Experimental scope:** All first-hand benchmarks cover **single-GPU (`1× GPU`)** small- and medium-scale research setups across images, text, and 1D time series — not multi-GPU/DDP or frontier `ImageNet-1K/22K` / billion-parameter pretraining. For large-scale distributed pretraining, start from published recipes (`LeJEPA`, `DINOv2`) and use this repo as a diagnostic checklist.
 
@@ -81,7 +81,7 @@ Full evidence and failure-mode analyses live in **[`docs/diagnostics.md`](docs/d
 
 ---
 
-## Open Artifacts & CPU Replay
+## Open Artifacts & GPU-Free Experiments
 
 All checkpoints, extracted embedding banks, and synthetic datasets live in one **[Hugging Face Collection](https://huggingface.co/collections/langotime/stable-ssl-losses-6b2d12bc52236fbb1e51b77d)** with commit- and SHA-256-pinned manifests in [`benchmarks/`](benchmarks/README.md):
 
@@ -91,7 +91,7 @@ All checkpoints, extracted embedding banks, and synthetic datasets live in one *
 | **Text** | `BERT-base` warm-start & `BERT-small` scratch on synthetic TS–description benchmark (`Recall@10` to frozen `MantisV2`) | [Synthetic dataset](https://huggingface.co/datasets/langotime/stable-ssl-losses-text) · [Checkpoints](https://huggingface.co/langotime/stable-ssl-losses-text-checkpoints) · [Embeddings & projector study](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings) |
 | **1D Time Series** | `ViT-XS` (`LN` head, `D=64`, `V=3`, 72 runs) across UCR classification, frequency regression, rare spikes & forecasting | [Checkpoints](https://huggingface.co/langotime/stable-ssl-losses-timeseries-checkpoints) · [Embeddings (`timeseries-p0/`)](https://huggingface.co/datasets/langotime/stable-ssl-losses-embeddings/tree/main/timeseries-p0) · [Protocol](benchmarks/timeseries/P0.md) |
 
-Replay published tables on a laptop CPU with **zero PyTorch** (requires `pip >= 25.1` or `uv`):
+Test new probes, readouts, and hypotheses — or reproduce published tables — on a laptop CPU with **zero GPU and zero PyTorch** (requires `pip >= 25.1` or `uv`):
 
 ```bash
 pip install --group analysis
@@ -106,7 +106,7 @@ See [`benchmarks/README.md`](benchmarks/README.md) for GPU retraining presets, c
 
 - **Formal Lean 4 proofs over the reals ([`lean/`](lean/StableSSL.lean)):** Machine-checked in CI with `axiom-audit` (**zero `sorry`, zero project axioms**). Covers invariance/symmetry, lower bounds, rank boundaries, Helmert contrasts, quadrature, U-statistics, spherical log coupling, and closed-loop projector laws ([`ConstructorLaws.lean`](lean/StableSSL/Projectors/ConstructorLaws.lean) · [`docs/projector-theory.md`](docs/projector-theory.md)). Python users can skip Lean entirely.
 - **CPU verification suite (`tests/`):** Verifies tensor contracts, `bf16` autocast & module-cast safety, scale invariance, zero radial gradients, quadrature/slogdet references, and small-batch singularity rescue.
-- **Fail-closed artifact replay:** `benchmarks/bank.py` verifies exact HF commit SHAs, file SHA-256 digests, and canonical sample ordering automatically.
+- **Verified artifact loading:** `benchmarks/bank.py` checks exact HF commit SHAs, file SHA-256 digests, and canonical sample ordering fail-closed.
 - **AI-agent native & multi-family reviewed:** Load **[`SKILL.md`](SKILL.md)** in any coding or research agent for progressive routing into `docs/losses/` (each with an *Agent Implementation & Debugging Notes* checklist) and strict per-loss precision guardrails. Experiment designs, implementations, and verdicts are reviewed across distinct frontier model families (Anthropic, OpenAI, and Google) alongside tests and formal proofs.
 
 <details>
