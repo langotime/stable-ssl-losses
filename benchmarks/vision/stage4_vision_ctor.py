@@ -62,6 +62,7 @@ def stage4_vision_jobs(smoke: bool = False) -> list[dict[str, Any]]:
                 "ctor_kwargs": {
                     "loss": "mmse_lw", "d_encoder": d_enc, "batch_size": bsz, "n_views": 4,
                     "deployment_target": "in_modality", "allow_batch_mixing": True,
+                    "capacity": "compact",
                 },
             },
             {
@@ -71,6 +72,7 @@ def stage4_vision_jobs(smoke: bool = False) -> list[dict[str, Any]]:
                 "ctor_kwargs": {
                     "loss": "mmse_lw", "d_encoder": d_enc, "batch_size": bsz, "n_views": 4,
                     "deployment_target": "in_modality", "allow_batch_mixing": False,
+                    "capacity": "compact",
                 },
             },
             {
@@ -90,7 +92,7 @@ def stage4_vision_jobs(smoke: bool = False) -> list[dict[str, Any]]:
                 "head_kind": "ctor", "epochs": epochs, "batch": bsz,
                 "ctor_kwargs": {
                     "loss": "sigreg", "d_encoder": d_enc, "batch_size": bsz, "n_views": 4,
-                    "allow_batch_mixing": True,
+                    "allow_batch_mixing": True, "capacity": "compact",
                 },
             },
             {

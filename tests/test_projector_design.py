@@ -140,56 +140,105 @@ def test_build_projector_deterministic_seed_and_zero_global_rng_leak() -> None:
             assert not torch.allclose(p1, p3)
 
 
-def test_design_projector_sigreg_norm_and_privacy_fallback() -> None:
+def test_design_projector_sigreg_norm_and_no_batch_mixing_switch() -> None:
     spec_bn = design_projector("sigreg", d_encoder=768, batch_size=128, n_views=8, allow_batch_mixing=True)
     assert spec_bn.head_class == "mlp"
     assert spec_bn.norm == "batch"
     assert spec_bn.deploy_layer == "encoder_H"
     assert spec_bn.d_out == 256
+    assert spec_bn.hidden_dim == 2048
+    assert spec_bn.recommended_loss is None
     assert spec_bn.evidence_tier == "tested"
 
-    # Untested 1024d width must be flagged extrapolated!
+    # Untested 1024d width and B=64 MLP must be flagged extrapolated!
     spec_bge = design_projector("sigreg", d_encoder=1024, batch_size=128, n_views=8, allow_batch_mixing=True)
     assert spec_bge.evidence_tier == "extrapolated"
+    spec_b64 = design_projector("mmse_lw", d_encoder=768, batch_size=64, n_views=8)
+    assert spec_b64.evidence_tier == "extrapolated"
 
+    # Switch 1 for SIGReg & SharedGaussianization: advise switching loss to mmse_lw (and mark extrapolated)
     spec_no_bn = design_projector("sigreg", d_encoder=768, batch_size=128, n_views=8, allow_batch_mixing=False)
     assert spec_no_bn.head_class == "rand_orth"
     assert spec_no_bn.norm == "none"
-    assert any("mmse_lw" in w and "MLP+LN" in w for w in spec_no_bn.warnings)
+    assert spec_no_bn.recommended_loss == "mmse_lw"
+    assert spec_no_bn.evidence_tier == "extrapolated"
+    assert any("mmse_lw" in w and "BatchNorm" in w for w in spec_no_bn.warnings)
 
-
-def test_design_projector_mmse_in_modality_vs_prh_separation() -> None:
-    in_mod_priv = design_projector(
-        "mmse_lw", d_encoder=768, batch_size=128, n_views=8,
-        deployment_target="in_modality", allow_batch_mixing=False,
+    spec_sg_no_bn = design_projector(
+        "shared_gaussianization", d_encoder=768, batch_size=128, n_views=8, allow_batch_mixing=False
     )
-    assert in_mod_priv.head_class == "mlp"
-    assert in_mod_priv.norm == "none"
-    assert in_mod_priv.activation == "gelu"
-    assert in_mod_priv.deploy_layer == "encoder_H"
+    assert spec_sg_no_bn.norm == "none"
+    assert spec_sg_no_bn.recommended_loss == "mmse_lw"
+    assert spec_sg_no_bn.evidence_tier == "extrapolated"
+    assert any("mmse_lw" in w for w in spec_sg_no_bn.warnings)
+
+
+def test_design_projector_two_switches_and_capacity() -> None:
+    # Switch 1 (no batch mixing in head) under scale-invariant MMSE-LW -> norm="none"
+    no_bn = design_projector("mmse_lw", d_encoder=768, batch_size=128, n_views=8, allow_batch_mixing=False)
+    assert no_bn.head_class == "mlp"
+    assert no_bn.norm == "none"
+    assert no_bn.activation == "gelu"
+    assert no_bn.deploy_layer == "encoder_H"
+    assert no_bn.recommended_loss is None
+    assert no_bn.evidence_tier == "tested"
+
+    # Small batch B=32 doc example picks d_out=64 cleanly without self-warning on B*V-1<=d_out
+    small_nobn = design_projector("mmse_lw", d_encoder=768, batch_size=32, allow_batch_mixing=False)
+    assert small_nobn.d_out == 64
+    assert not any("4*(B-1)" in w for w in small_nobn.warnings)
+
+    # Switch 2 (preserve rigid encoder_H geometry) -> wide_linear
+    geom = design_projector("mmse_lw", d_encoder=768, batch_size=128, n_views=8, preserve_encoder_geometry=True)
+    assert geom.head_class == "wide_linear"
+    assert geom.norm == "none"
+    assert geom.activation == "none"
+    assert geom.deploy_layer == "encoder_H"
+    assert geom.evidence_tier == "tested"
+
+    # Procrustes alias -> wide_linear + H (matches docs!); Ridge alias -> default MLP + H
+    prh_proc = design_projector(
+        "mmse_lw", d_encoder=768, batch_size=128, n_views=8,
+        deployment_target="cross_modal_prh", aligner="procrustes",
+    )
+    assert prh_proc.head_class == "wide_linear"
+    assert prh_proc.deploy_layer == "encoder_H"
+    assert any("head_Z" in r for r in prh_proc.rationale)
 
     prh_ridge = design_projector(
         "mmse_lw", d_encoder=768, batch_size=128, n_views=8,
         deployment_target="cross_modal_prh", aligner="ridge",
     )
-    assert prh_ridge.head_class == "wide_linear"
-    assert prh_ridge.norm == "none"
-    assert prh_ridge.activation == "none"
+    assert prh_ridge.head_class == "mlp"
     assert prh_ridge.deploy_layer == "encoder_H"
 
     # wide_linear must stay overparameterized even for d_encoder > 2048
-    prh_big = design_projector(
-        "mmse_lw", d_encoder=4096, batch_size=128, n_views=8,
-        deployment_target="cross_modal_prh", aligner="ridge",
-    )
+    prh_big = design_projector("mmse_lw", d_encoder=4096, batch_size=128, n_views=8, preserve_encoder_geometry=True)
     assert prh_big.hidden_dim is not None and prh_big.hidden_dim >= 4096
 
-    prh_proc = design_projector(
-        "mmse_lw", d_encoder=768, batch_size=128, n_views=8,
-        deployment_target="cross_modal_prh", aligner="procrustes",
-    )
-    assert prh_proc.head_class == "mlp"
-    assert prh_proc.deploy_layer == "head_Z"
+    # prefer_depth_2=True tested ONLY for mmse_lw 2-hidden LN, ignored with warning on SIGReg
+    d2_mmse = design_projector("mmse_lw", d_encoder=768, batch_size=128, n_views=8, prefer_depth_2=True)
+    assert d2_mmse.n_hidden == 2 and d2_mmse.norm == "layer" and d2_mmse.evidence_tier == "tested"
+    d2_sigreg = design_projector("sigreg", d_encoder=768, batch_size=128, n_views=8, prefer_depth_2=True)
+    assert d2_sigreg.n_hidden == 1 and any("prefer_depth_2" in w for w in d2_sigreg.warnings)
+
+    # No arbitrary hidden-width cliff at d < 768 under capacity="standard" vs "compact"
+    std_384 = design_projector("mmse_lw", d_encoder=384, batch_size=256, n_views=4)
+    assert std_384.hidden_dim == 2048
+    assert std_384.d_out == 192
+    cmp_384 = design_projector("mmse_lw", d_encoder=384, batch_size=256, n_views=4, capacity="compact")
+    assert cmp_384.hidden_dim == 768
+    assert cmp_384.d_out == 192
+
+    # n_hidden=2 BN+GELU is extrapolated; n_hidden=3 rejected; ignored n_hidden on wide_linear warns
+    deep_vis = design_projector("mmse_lw", d_encoder=384, batch_size=256, n_views=4, n_hidden=2)
+    assert deep_vis.n_hidden == 2 and deep_vis.norm == "batch" and deep_vis.evidence_tier == "extrapolated"
+    wl_d2 = design_projector("mmse_lw", d_encoder=768, batch_size=128, n_views=8, preserve_encoder_geometry=True, n_hidden=2)
+    assert wl_d2.n_hidden == 1 and any("n_hidden=2 ignored" in w for w in wl_d2.warnings)
+    with pytest.raises(ValueError, match="n_hidden"):
+        design_projector("mmse_lw", d_encoder=768, batch_size=128, n_hidden=3)
+    with pytest.raises(ValueError, match="n_hidden"):
+        design_projector("mmse_lw", d_encoder=768, batch_size=128, n_hidden=1.9)  # type: ignore[arg-type]
 
 
 def test_design_projector_edge_cases_and_validation() -> None:

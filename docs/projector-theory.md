@@ -264,7 +264,7 @@ These are implications of the target geometry and suggestions for checks [Extrap
 
 ### Interpreting two measured normalization gaps
 
-[Tested] The [v2 normalization comparison](projectors.md#put-normalization-in-the-right-place) measures technical-to-Mantis recall at ten. In the single warm-start seed, switching from BN to LN moved the original-grid score from 73.83% to 73.24% for MMSE-LW and from 61.33% to 37.89% for half-range SIGReg.
+[Tested] The [v2 normalization comparison](../benchmarks/experiments/text-paramfree-sweep/summary.md) measures technical-to-Mantis recall at ten. In the single warm-start seed, switching from BN to LN moved the original-grid score from 73.83% to 73.24% for MMSE-LW and from 61.33% to 37.89% for half-range SIGReg.
 
 [Tested] In that [same sweep](../benchmarks/experiments/text-paramfree-sweep/summary.md), SIGReg encoder effective rank rose from 237.5 to 360.1 while projector rank fell from 95.7 to 30.6. Shared Gaussianization reached 54.00% with BN and 43.36% with LN. A larger encoder rank alone does not predict retrieval.
 

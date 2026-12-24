@@ -416,6 +416,7 @@ def stage4_ood_bge_jobs(
                 "ctor_kwargs": {
                     "loss": "mmse_lw", "d_encoder": d_enc, "batch_size": bsz, "n_views": 8,
                     "deployment_target": "cross_modal_prh", "aligner": "ridge",
+                    "preserve_encoder_geometry": True,
                 },
             },
             {
@@ -470,8 +471,8 @@ def stage4_scratch_text384_jobs(
 ) -> list[dict[str, Any]]:
     """Stage 4.2a blind regime shift: from-scratch 12L 384d BERT (random init, 2k steps, seeds 81, 82).
 
-    At d_encoder=384, `design_projector` chooses d_out=192, hidden_dim=768. Baseline MLP comparators
-    match hidden_dim=768 and d_out=192 to eliminate hidden-width confounds.
+    At d_encoder=384 with capacity="compact", `design_projector` chooses d_out=192, hidden_dim=768.
+    Baseline MLP comparators match hidden_dim=768 and d_out=192 to eliminate hidden-width confounds.
     """
     d_enc = 32 if smoke else 384
     d_out = 16 if smoke else 192
@@ -493,6 +494,7 @@ def stage4_scratch_text384_jobs(
                 "ctor_kwargs": {
                     "loss": "mmse_lw", "d_encoder": d_enc, "batch_size": bsz, "n_views": 8,
                     "deployment_target": "in_modality", "allow_batch_mixing": True,
+                    "capacity": "compact",
                 },
             },
             {
@@ -502,6 +504,7 @@ def stage4_scratch_text384_jobs(
                 "ctor_kwargs": {
                     "loss": "mmse_lw", "d_encoder": d_enc, "batch_size": bsz, "n_views": 8,
                     "deployment_target": "in_modality", "allow_batch_mixing": False,
+                    "capacity": "compact",
                 },
             },
             {
@@ -511,6 +514,7 @@ def stage4_scratch_text384_jobs(
                 "ctor_kwargs": {
                     "loss": "mmse_lw", "d_encoder": d_enc, "batch_size": bsz, "n_views": 8,
                     "deployment_target": "cross_modal_prh", "aligner": "ridge",
+                    "preserve_encoder_geometry": True, "capacity": "compact",
                 },
             },
             {
@@ -529,7 +533,7 @@ def stage4_scratch_text384_jobs(
                 "loss": "sigreg", "d_out": d_out, "head": "ctor",
                 "ctor_kwargs": {
                     "loss": "sigreg", "d_encoder": d_enc, "batch_size": bsz, "n_views": 8,
-                    "allow_batch_mixing": True,
+                    "allow_batch_mixing": True, "capacity": "compact",
                 },
             },
             {

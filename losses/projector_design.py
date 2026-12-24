@@ -1,32 +1,48 @@
-"""Empirical, label-free-at-inference SSL projector constructor & builder.
+"""Label-free SSL projector starting heuristic & PyTorch builder.
 
-Answers four practical design questions without downstream oracle labels:
-  1. Whether to use a training projector and which layer to deploy (``encoder_H`` vs ``head_Z``).
-  2. Output dimension ``d_out`` jointly with loss family, batch size ``B``, encoder width ``d_encoder``,
-     and (optionally) unlabeled encoder energy ``E[||h||^2]``.
-  3. Hidden normalization (``batch`` / ``layer`` / ``none``) jointly with the loss operator and
-     cross-example mixing constraints.
-  4. Head class (``rand_orth`` / ``wide_linear`` / ``mlp``) explicitly separating in-modality
-     retrieval from cross-modal Platonic Representation Hypothesis (PRH) alignment.
+Mental model — one starting default and two physical switches:
+  A training projector sits between the encoder's representation ``H`` and the SSL loss input ``Z``,
+  absorbing loss-specific geometric pressure while letting ``H`` serve downstream readouts.
 
-Mathematical foundations (mechanically checked in ``lean/StableSSL/Projectors/ConstructorLaws.lean``):
-  - ``mmse_batch_slope_bound``: centroid-expansion slope magnitude of MMSE (at fixed noise ``N``)
-    is at most ``min(D, B - 1) / (2D)`` regardless of SNR.
+  - **Starting default:** ``d_encoder -> H -> d_out`` with hidden ``BatchNorm1d + GELU``
+    (for covariance losses, fixed-target Gaussianizers, and ``shared_gaussianization``; spherical
+    and contrastive objectives that normalize inside the loss default to ``norm="none"``),
+    raw linear final output (no final LN/L2), ``d_out <= min(256, d_encoder // 2)``,
+    ``H = max(2048, 2 * d_encoder)``, and deploy ``encoder_H``.
+  - **Switch 1 — Batch mixing inside the head (``allow_batch_mixing``):**
+    Scale-invariant covariance losses (``mmse_lw``, ``logdet_snr``) work cleanly without head
+    normalization (``norm="none"``), avoiding small-batch ``BN`` noise, ``SyncBatchNorm``, and
+    ``train``/``eval`` head drift (note: the loss itself still computes batch statistics).
+    Fixed-target Gaussianizers (``sigreg``, ``visreg``) and ``shared_gaussianization`` rely
+    empirically on hidden ``BatchNorm1d``; when head-level batch mixing is disallowed, the
+    constructor warns and sets ``spec.recommended_loss = "mmse_lw"`` (advisory: re-run
+    ``design_projector("mmse_lw", ...)`` if switching losses).
+  - **Switch 2 — Geometry preservation (``preserve_encoder_geometry``):**
+    Nonlinear MLPs compress encoder effective rank to maximize view separation. Keep an MLP for
+    retrieval, linear probes, and Ridge readouts; set ``preserve_encoder_geometry=True`` under
+    covariance losses for a ``wide_linear`` head (``norm="none"``, ``activation="none"``) when
+    rigid unwhitened angles on ``encoder_H`` (e.g. unwhitened Procrustes) or higher encoder
+    effective rank matter most.
+
+Mathematical constraints (mechanically checked in ``lean/StableSSL/Projectors/ConstructorLaws.lean``):
+  - ``mmse_batch_slope_bound``: fixed-noise MMSE centroid-expansion slope magnitude is at most
+    ``min(D, B - 1) / (2D)`` regardless of SNR.
   - ``norm_budget_deficit``: for semi-orthogonal ``W`` (``W^T W = I_D``) and mean squared encoder
-    norm ``R^2 < D``, average coordinate (and expected uniform random slice) variance is at most
+    norm ``R^2 < D``, average coordinate (and expected uniform slice) variance is at most
     ``R^2 / D < 1``.
   - ``lw_shift_invariant`` / ``lw_alpha_orth_scale_invariant`` / ``lw_orth_scale_invariant``:
     shrunk + relative-jittered MMSE-LW is invariant to Euclidean similarities ``z -> a Q z + b``
-    above absolute numerical floors, whereas ``ln_nonconstant_fixed_point_vs_bn`` shows a
-    non-collapsed output LayerNorm fixed point where BatchNorm restores mean 0 and variance 1.
+    above absolute numerical floors, whereas ``ln_nonconstant_fixed_point_vs_bn`` constructs a
+    non-collapsed output LayerNorm fixed point where BatchNorm restores column mean 0 and var 1.
 
 Empirical status:
-  - ``evidence_tier="tested"`` is assigned ONLY to the exact warm-start BERT-base calibration
-    regime (``mmse_lw`` / ``sigreg``, ``d_encoder == 768``, ``batch_size in {64, 128}``,
-    ``n_views == 8``, with default hidden width and no rank/energy cap override).
-  - All other widths, batch sizes, view counts, from-scratch/vision regimes, overrides, or losses
-    are labeled ``evidence_tier="extrapolated"`` and should be treated as principled starting
-    heuristics rather than universally optimal recipes.
+  - ``evidence_tier="tested"`` is assigned ONLY when the **resolved** architecture matches one of
+    the exact 3-seed warm-start BERT-base factorial cells (``d_encoder == 768``,
+    ``batch_size == 128``, ``n_views == 8``, ``d_out == 256``, ``hidden_dim == 2048``,
+    ``deploy_layer == "encoder_H"``). Note: the API cannot distinguish warm-start BERT from a
+    from-scratch or vision encoder by dimensions alone.
+  - All other resolved recipes (other widths, batch sizes, depths, overrides, or losses) are
+    labeled ``evidence_tier="extrapolated"``.
 """
 
 from __future__ import annotations
@@ -38,6 +54,7 @@ from typing import Literal
 import torch
 from torch import Tensor, nn
 
+CapacityKind = Literal["standard", "compact"]
 DeploymentTarget = Literal["in_modality", "cross_modal_prh"]
 AlignerKind = Literal["cosine", "ridge", "procrustes"]
 HeadClass = Literal["identity", "rand_orth", "linear", "wide_linear", "mlp"]
@@ -46,6 +63,7 @@ ActivationKind = Literal["none", "gelu"]
 DeployLayer = Literal["encoder_H", "head_Z"]
 EvidenceTier = Literal["tested", "extrapolated"]
 
+_VALID_CAPACITIES = frozenset({"standard", "compact"})
 _VALID_TARGETS = frozenset({"in_modality", "cross_modal_prh"})
 _VALID_ALIGNERS = frozenset({"cosine", "ridge", "procrustes"})
 _COVARIANCE_LOSSES = frozenset({"mmse_lw", "logdet_snr"})
@@ -61,6 +79,17 @@ _SPHERICAL_OR_NORM_LOSSES = frozenset(
     }
 )
 _KNOWN_LOSSES = _COVARIANCE_LOSSES | _FIXED_GAUSSIAN_LOSSES | _SPHERICAL_OR_NORM_LOSSES
+
+# Exact 3-seed warm-start BERT-base factorial cells (d=768, B=128, V=8, H=2048, D=256, deploy=H).
+_TESTED_CELLS = frozenset(
+    {
+        ("mmse_lw", "mlp", 1, "batch", "gelu"),
+        ("mmse_lw", "mlp", 1, "none", "gelu"),
+        ("mmse_lw", "mlp", 2, "layer", "gelu"),
+        ("mmse_lw", "wide_linear", 1, "none", "none"),
+        ("sigreg", "mlp", 1, "batch", "gelu"),
+    }
+)
 
 
 class OrthonormalProjection(nn.Module):
@@ -124,6 +153,7 @@ class ProjectorSpec:
     norm_budget_ratio: float | None = None
     warnings: tuple[str, ...] = field(default_factory=tuple)
     rationale: tuple[str, ...] = field(default_factory=tuple)
+    recommended_loss: str | None = None
 
 
 def _round_nice_dim(raw: int, lo: int, hi: int) -> int:
@@ -142,52 +172,89 @@ def design_projector(
     d_encoder: int,
     batch_size: int,
     n_views: int = 2,
-    deployment_target: DeploymentTarget = "in_modality",
-    aligner: AlignerKind = "cosine",
+    allow_batch_mixing: bool = True,
+    preserve_encoder_geometry: bool = False,
+    capacity: CapacityKind = "standard",
+    n_hidden: int | None = None,
+    hidden_dim: int | None = None,
     encoder_has_final_ln: bool = True,
     encoder_mean_sq_norm: float | None = None,
     encoder_effective_rank: float | None = None,
-    allow_batch_mixing: bool = True,
-    hidden_dim: int | None = None,
+    deployment_target: DeploymentTarget = "in_modality",
+    aligner: AlignerKind = "cosine",
     prefer_depth_2: bool = False,
 ) -> ProjectorSpec:
-    """Design an SSL training projector strictly without downstream labels.
+    """Design a starting SSL training projector without downstream labels.
+
+    Starts from one default head (``d_encoder -> H -> d_out``, hidden ``BatchNorm1d + GELU`` for
+    covariance/Gaussianizer losses or ``norm="none"`` for internally-normalized spherical losses,
+    raw linear final output, ``d_out <= min(256, d_encoder // 2)``, deploy ``encoder_H``) and
+    applies two physical switches:
+
+    1. ``allow_batch_mixing=False``: disables ``BatchNorm1d`` inside the head. Scale-invariant
+       covariance losses switch cleanly to ``norm="none"``; fixed-target Gaussianizers and
+       ``shared_gaussianization`` warn and set ``recommended_loss="mmse_lw"`` (advisory: re-call
+       ``design_projector("mmse_lw", ...)`` after switching losses).
+    2. ``preserve_encoder_geometry=True`` (or legacy ``deployment_target="cross_modal_prh"``
+       with ``aligner="procrustes"``): uses an overparameterized ``wide_linear`` head
+       (``norm="none"``, ``activation="none"``) under covariance losses to preserve higher encoder
+       effective rank and protect rigid unwhitened ``encoder_H`` geometry.
 
     Args:
         loss: Canonical loss key from ``LOSS_REGISTRY`` (e.g. ``"mmse_lw"``, ``"sigreg"``).
         d_encoder: Backbone output feature dimension ``d``.
         batch_size: Distinct objects ``B`` per training step (not ``B * V``).
         n_views: Augmented views ``V`` per object (default 2).
-        deployment_target: ``"in_modality"`` (e.g. text->text retrieval) or
-            ``"cross_modal_prh"`` (e.g. frozen alignment to another modality).
-        aligner: Downstream readout geometry (``"cosine"``, ``"ridge"``, or ``"procrustes"``).
+        allow_batch_mixing: Set ``False`` when per-GPU batch size is small, gradient accumulation
+            or grouped/imbalanced batches make ``BatchNorm1d`` noisy, ``SyncBatchNorm`` is
+            undesirable, or identical ``train()``/``eval()`` head behavior is required.
+        preserve_encoder_geometry: Set ``True`` when rigid unwhitened angles on ``encoder_H``
+            (e.g. unwhitened Procrustes) or higher encoder effective rank are prioritized over
+            in-modality separation.
+        capacity: ``"standard"`` (default, ``H = max(2048, 2 * d_encoder)`` across all widths) or
+            ``"compact"`` (``H = max(256, 2 * d_encoder)``, lightweight head for small backbones).
+        n_hidden: Optional integer hidden-layer count (``1`` or ``2``) for trainable MLPs.
+        hidden_dim: Explicit hidden width override for ``wide_linear`` / ``mlp`` heads.
         encoder_has_final_ln: Whether the encoder ends with LayerNorm / RMSNorm.
-        encoder_mean_sq_norm: Optional unlabeled estimate of ``E[||h||_2^2]`` from a forward pass
-            (used to check ``norm_budget_deficit`` for unscaled frozen orthonormal heads).
+        encoder_mean_sq_norm: Optional unlabeled estimate of ``E[||h||_2^2]`` (used to check
+            ``norm_budget_deficit`` for unscaled frozen orthonormal heads).
         encoder_effective_rank: Optional unlabeled pretrained encoder RankMe estimate (do not pass
-            a collapsed random-init rank; used only as a soft upper cap when shrinking ``d_out``).
-        allow_batch_mixing: Set ``False`` if cross-example BatchNorm coupling is disallowed.
-        hidden_dim: Override hidden layer width for ``wide_linear`` / ``mlp`` heads.
-        prefer_depth_2: For ``mmse_lw`` in-modality, opt into the 2-hidden-layer LN+GELU recipe.
+            a collapsed random-init rank; used only as a soft upper cap on ``d_out``).
+        deployment_target: Legacy compatibility alias (``"in_modality"`` or ``"cross_modal_prh"``).
+            Prefer ``preserve_encoder_geometry`` directly.
+        aligner: Legacy compatibility readout hint (``"cosine"``, ``"ridge"``, or ``"procrustes"``).
+            With ``deployment_target="cross_modal_prh"``, ``"procrustes"`` enables
+            ``preserve_encoder_geometry`` (``wide_linear`` + ``encoder_H``), while ``"ridge"``
+            keeps the default MLP + ``encoder_H``.
+        prefer_depth_2: Legacy compatibility alias for the 2-hidden ``LayerNorm + GELU``
+            covariance-loss recipe (ignored with a warning for non-covariance losses).
     """
     loss_key = loss.strip().lower()
     if loss_key not in _KNOWN_LOSSES:
         valid = ", ".join(sorted(_KNOWN_LOSSES))
         raise ValueError(f"Unknown loss {loss!r}; valid options: {valid}")
+    if capacity not in _VALID_CAPACITIES:
+        raise ValueError(f"Unknown capacity {capacity!r}; valid: {sorted(_VALID_CAPACITIES)}")
     if deployment_target not in _VALID_TARGETS:
         raise ValueError(
             f"Unknown deployment_target {deployment_target!r}; valid: {sorted(_VALID_TARGETS)}"
         )
     if aligner not in _VALID_ALIGNERS:
         raise ValueError(f"Unknown aligner {aligner!r}; valid: {sorted(_VALID_ALIGNERS)}")
-    if d_encoder < 2:
-        raise ValueError(f"d_encoder must be >= 2, got {d_encoder}")
-    if batch_size < 2:
-        raise ValueError(f"batch_size must be >= 2, got {batch_size}")
-    if n_views < 2:
-        raise ValueError(f"n_views must be >= 2, got {n_views}")
-    if hidden_dim is not None and hidden_dim < 1:
-        raise ValueError(f"hidden_dim must be >= 1, got {hidden_dim}")
+    if isinstance(d_encoder, bool) or not isinstance(d_encoder, int) or d_encoder < 2:
+        raise ValueError(f"d_encoder must be an int >= 2, got {d_encoder!r}")
+    if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 2:
+        raise ValueError(f"batch_size must be an int >= 2, got {batch_size!r}")
+    if isinstance(n_views, bool) or not isinstance(n_views, int) or n_views < 2:
+        raise ValueError(f"n_views must be an int >= 2, got {n_views!r}")
+    if n_hidden is not None and (
+        isinstance(n_hidden, bool) or not isinstance(n_hidden, int) or n_hidden not in (1, 2)
+    ):
+        raise ValueError(f"n_hidden must be 1 or 2, got {n_hidden!r}")
+    if hidden_dim is not None and (
+        isinstance(hidden_dim, bool) or not isinstance(hidden_dim, int) or hidden_dim < 1
+    ):
+        raise ValueError(f"hidden_dim must be an int >= 1, got {hidden_dim!r}")
     if encoder_mean_sq_norm is not None and (
         not math.isfinite(encoder_mean_sq_norm) or encoder_mean_sq_norm <= 0.0
     ):
@@ -201,224 +268,186 @@ def design_projector(
             f"encoder_effective_rank must be finite and > 0, got {encoder_effective_rank}"
         )
 
-    is_exact_tested_regime = (
-        loss_key in ("mmse_lw", "sigreg")
-        and d_encoder == 768
-        and batch_size in (64, 128)
-        and n_views == 8
-        and hidden_dim is None
-        and encoder_effective_rank is None
-    )
-    evidence_tier: EvidenceTier = "tested" if is_exact_tested_regime else "extrapolated"
     warnings: list[str] = []
     rationale: list[str] = []
+    recommended_loss: str | None = None
 
-    if not is_exact_tested_regime:
+    if prefer_depth_2 and loss_key not in _COVARIANCE_LOSSES:
         warnings.append(
-            f"Configuration (loss={loss_key!r}, d_encoder={d_encoder}, B={batch_size}, V={n_views}) "
-            "is outside the warm-start BERT-base calibration regime (d=768, B in {64,128}, V=8, "
-            "default width); treat as an extrapolated starting heuristic (for small from-scratch "
-            "vision encoders such as ViT-S/8, also compare the wider 2-hidden 2048->2048->256 BN "
-            "reference head)."
-        )
-    if prefer_depth_2 and not (loss_key in _COVARIANCE_LOSSES and deployment_target == "in_modality"):
-        warnings.append(
-            "prefer_depth_2=True only applies to in-modality covariance-loss recipes; ignored here."
+            "prefer_depth_2=True is a legacy covariance-loss alias and is ignored here; "
+            "pass n_hidden=2 explicitly to test a 2-hidden MLP."
         )
 
     # ------------------------------------------------------------------
-    # Q1: Projector necessity & safe width bounds (uniform d // 2 cap)
+    # Step 1: Output width d_out (uniform d // 2 cap)
     # ------------------------------------------------------------------
     use_projector = d_encoder >= 16
     max_safe_d = max(1, d_encoder // 2)
     min_safe_d = min(64, max(1, d_encoder // 4))
     if encoder_has_final_ln and not use_projector:
         warnings.append(
-            "Tiny d_encoder < 16 with final LayerNorm leaves minimal nullspace for shielding."
+            "Tiny d_encoder < 16 with final LayerNorm leaves minimal room for a bottleneck head."
         )
 
-    # ------------------------------------------------------------------
-    # Q2: Output width d_out
-    # ------------------------------------------------------------------
     if not use_projector:
         d_out = int(d_encoder)
     elif loss_key in _COVARIANCE_LOSSES:
         cov_hi = min(max_safe_d, 512)
         cov_lo = min(min_safe_d, cov_hi)
-        target_raw = (
-            max(128, min(256, 2 * (batch_size - 1)))
-            if cov_hi >= 128
-            else 2 * (batch_size - 1)
-        )
+        target_raw = min(256, 2 * (batch_size - 1))
         if encoder_effective_rank is not None:
-            # Soft cap to avoid requesting far more output dims than an already-trained encoder's rank
             rank_cap = int(round(min(cov_hi, max(cov_lo, encoder_effective_rank))))
             target_raw = min(target_raw, rank_cap)
         d_out = _round_nice_dim(target_raw, cov_lo, cov_hi)
-    elif loss_key in _FIXED_GAUSSIAN_LOSSES:
+    else:
         g_hi = min(max_safe_d, 256)
         g_lo = min(min_safe_d, g_hi)
         d_out = _round_nice_dim(256, g_lo, g_hi)
-    else:
-        s_hi = min(max_safe_d, 256)
-        s_lo = min(min_safe_d, s_hi)
-        d_out = _round_nice_dim(256, s_lo, s_hi)
 
     # ------------------------------------------------------------------
-    # Q3 & Q4: Normalization, Head Class, and Deploy Layer
+    # Step 2: Starting default + 2 physical switches
     # ------------------------------------------------------------------
     default_hidden = (
         max(2048, 2 * d_encoder)
-        if d_encoder >= 768
+        if capacity == "standard"
         else max(256, 2 * d_encoder)
     )
     h_width: int | None = int(hidden_dim) if hidden_dim is not None else int(default_hidden)
+    want_preserve = preserve_encoder_geometry or (
+        deployment_target == "cross_modal_prh" and aligner == "procrustes"
+    )
+    use_legacy_depth2 = prefer_depth_2 and loss_key in _COVARIANCE_LOSSES and n_hidden is None
+    requested_depth = int(n_hidden) if n_hidden is not None else (2 if use_legacy_depth2 else 1)
 
     head_class: HeadClass
-    n_hidden: int
+    out_n_hidden: int
     norm: NormKind
     activation: ActivationKind
-    deploy_layer: DeployLayer
+    deploy_layer: DeployLayer = "encoder_H"
 
     if not use_projector:
-        head_class, n_hidden, norm, activation, deploy_layer = (
-            "identity",
-            0,
-            "none",
-            "none",
-            "encoder_H",
-        )
+        head_class, out_n_hidden, norm, activation = "identity", 0, "none", "none"
         h_width = None
+        if loss_key in (_FIXED_GAUSSIAN_LOSSES | {"shared_gaussianization"}) and not allow_batch_mixing:
+            recommended_loss = "mmse_lw"
+            warnings.append(
+                f"{loss_key} without BatchNorm is discouraged; consider switching the loss to "
+                "'mmse_lw' (advisory: re-call design_projector('mmse_lw', ...) after switching)."
+            )
+        if n_hidden is not None or hidden_dim is not None:
+            warnings.append("n_hidden/hidden_dim ignored for identity head (d_encoder < 16).")
         rationale.append(
             f"d_encoder={d_encoder} < 16: keeping identity head and deploying encoder_H."
         )
-    elif loss_key in _FIXED_GAUSSIAN_LOSSES:
-        if allow_batch_mixing:
-            head_class = "mlp"
-            n_hidden = 1
-            norm = "batch"
-            activation = "gelu"
-            deploy_layer = "encoder_H"
-            if loss_key == "sigreg":
-                rationale.append(
-                    "SIGReg with trainable MLP: hidden BatchNorm outperformed LayerNorm by "
-                    "+10.45 pp on MLM BERT-base and +37.79 pp on from-scratch 384d BERT "
-                    "(and unnormalized MLP by +41.63 pp); on contrastively pretrained BGE-large "
-                    "the BN-vs-LN accuracy gap narrowed while LN still raised clipping 14x "
-                    "(3% -> 42%). Deploy encoder_H (+4.3 to +13.4 pp over head_Z on PRH)."
-                )
-            else:
-                rationale.append(
-                    f"Fixed-target Gaussianizer ({loss_key}, extrapolated): starting with "
-                    "1-hidden BatchNorm+GELU MLP and deploying encoder_H."
-                )
-            if batch_size * n_views < 32:
-                warnings.append(
-                    f"Effective BN batch B*V={batch_size * n_views} is small; BN statistics may be noisy."
-                )
-        else:
-            head_class = "rand_orth"
-            n_hidden = 0
-            norm = "none"
-            activation = "none"
-            deploy_layer = "encoder_H"
-            h_width = None
+    elif loss_key in _FIXED_GAUSSIAN_LOSSES and not allow_batch_mixing:
+        head_class, out_n_hidden, norm, activation = "rand_orth", 0, "none", "none"
+        h_width = None
+        recommended_loss = "mmse_lw"
+        if n_hidden is not None or hidden_dim is not None:
+            warnings.append("n_hidden/hidden_dim ignored for frozen orthonormal fallback head.")
+        warnings.append(
+            f"{loss_key} empirically relies on hidden BatchNorm1d. When head-level batch mixing "
+            "is disallowed, prefer switching the loss to 'mmse_lw' with norm='none' "
+            "(recommended_loss='mmse_lw'; re-call design_projector('mmse_lw', ...) to build the "
+            "MMSE-LW head) instead of pairing SIGReg with LayerNorm or a frozen head."
+        )
+        rationale.append(
+            "Fallback frozen orthonormal head without head-level batch mixing; deploy encoder_H "
+            "(prefer switching loss to mmse_lw + norm='none')."
+        )
+    elif want_preserve and loss_key in _COVARIANCE_LOSSES:
+        head_class, out_n_hidden, norm, activation = "wide_linear", 1, "none", "none"
+        if n_hidden is not None and n_hidden != 1:
             warnings.append(
-                f"allow_batch_mixing=False disables BatchNorm inside the head; prefer switching "
-                f"the loss to 'mmse_lw' with norm='none' if batch mixing in the head is disallowed. "
-                f"Under {loss_key}, frozen rand_orth beat MLP+LN on MLM BERT-base (+1.97 pp) but "
-                "trailed MLP+LN on contrastively pretrained BGE-large despite LN's 42% clipping."
+                f"n_hidden={n_hidden} ignored for wide_linear head (uses 1 linear hidden layer)."
             )
+        if h_width is not None and h_width < d_encoder:
+            warnings.append(
+                f"Provided hidden_dim={h_width} < d_encoder={d_encoder} turns wide_linear "
+                "into a bottleneck."
+            )
+        rationale.append(
+            f"Geometry-preserving wide_linear head (d_enc -> {h_width} -> {d_out}, norm=none) "
+            "keeps higher encoder effective rank and protects unwhitened encoder_H Procrustes "
+            "(+5.7 to +10.2 pp vs MLP), trading -3.6 pp BGE retrieval and -1.0 to -2.8 pp "
+            "text->TS Ridge; deploy encoder_H."
+        )
+        if aligner == "procrustes":
             rationale.append(
-                "Frozen orthonormal head without head-level batch mixing; deploy encoder_H."
+                "Pretrained Procrustes tip: if training with an MMSE-LW MLP instead, also evaluate "
+                "head_Z on validation (+6 to +11 pp over encoder_H on pretrained text, though "
+                "from-scratch text favored wide_linear encoder_H)."
             )
-    elif loss_key in _COVARIANCE_LOSSES:
-        if deployment_target == "cross_modal_prh":
-            if aligner == "procrustes":
-                head_class = "mlp"
-                n_hidden = 1
-                norm = "batch" if allow_batch_mixing else "none"
-                activation = "gelu"
-                deploy_layer = "head_Z"
-                warnings.append(
-                    "MLP head_Z led unwhitened Procrustes on pretrained BERT-base and BGE-large "
-                    "(+6 to +11 pp over encoder_H), but reversed on from-scratch 384d text where "
-                    "wide_linear encoder_H led (70.90% vs 68.21%); compare both on validation."
-                )
-                rationale.append(
-                    f"Cross-modal PRH with unwhitened Procrustes ({loss_key}): 1-hidden GELU MLP "
-                    f"(norm={norm}) with deploy_layer='head_Z' (pretrained text default)."
-                )
-            else:
-                head_class = "wide_linear"
-                n_hidden = 1
-                norm = "none"
-                activation = "none"
-                deploy_layer = "encoder_H"
-                # Ensure wide_linear is genuinely overparameterized (>= d_encoder)
-                if h_width is not None and h_width < d_encoder:
-                    warnings.append(
-                        f"Provided hidden_dim={h_width} < d_encoder={d_encoder} turns wide_linear "
-                        "into a bottleneck."
-                    )
-                rationale.append(
-                    f"Cross-modal PRH (aligner={aligner}) under {loss_key}: overparameterized "
-                    "wide_linear head (d_enc -> H -> d_out, norm=none) preserves higher encoder "
-                    "effective rank and protects unwhitened encoder_H Procrustes (+5.7 to +10.2 pp) "
-                    "and from-scratch TS->text Ridge (+3.3 pp), with a -1.0 to -2.8 pp trade-off "
-                    "on text->TS Ridge vs nonlinear MLPs in OOD checks; deploy encoder_H."
-                )
-        else:
-            head_class = "mlp"
-            activation = "gelu"
-            deploy_layer = "encoder_H"
-            if prefer_depth_2:
-                n_hidden = 2
-                norm = "layer"
-                rationale.append(
-                    f"In-modality {loss_key} (prefer_depth_2=True): 2-hidden LN+GELU MLP reached "
-                    "peak warm-start BERT-base encoder retrieval (97.30% val novel R@1; head_Z "
-                    "reached 98.50% in-distribution, while encoder_H is the safer default for "
-                    "transfer)."
-                )
-            elif allow_batch_mixing:
-                n_hidden = 1
-                norm = "batch"
-                rationale.append(
-                    f"In-modality {loss_key}: 1-hidden BN+GELU MLP (96.71% val novel R@1 on "
-                    "warm-start BERT-base, 0% grad clipping); deploy encoder_H by default (keeping "
-                    "head_Z adds ~+1.2 pp in-distribution on text and +1.0 pp linear on ViT-S/8)."
-                )
-            else:
-                n_hidden = 1
-                norm = "none"
-                rationale.append(
-                    f"In-modality {loss_key} with allow_batch_mixing=False: 1-hidden unnormalized "
-                    "GELU MLP avoids cross-example mixing in the projector forward pass (note: "
-                    "MMSE-LW still couples examples through batch covariance in the loss); beat "
-                    "LN+GELU on BERT-base (96.39% vs 95.70%) and matched BN on BGE-large/scratch "
-                    "text without collapse."
-                )
     else:
         head_class = "mlp"
-        n_hidden = 1
-        norm = "batch" if (loss_key == "shared_gaussianization" and allow_batch_mixing) else "none"
+        out_n_hidden = requested_depth
         activation = "gelu"
-        deploy_layer = "encoder_H"
-        if loss_key == "shared_gaussianization":
-            rationale.append(
-                "SharedGaussianization L2-normalizes views internally before chi-radius rescaling; "
-                "starting with 1-hidden MLP and deploying encoder_H (extrapolated)."
+        if want_preserve:
+            warnings.append(
+                f"preserve_encoder_geometry=True is only validated with wide_linear under "
+                f"covariance losses; keeping MLP under {loss_key} and deploying encoder_H."
             )
-        else:
+        if loss_key in _FIXED_GAUSSIAN_LOSSES:
+            norm = "batch"
             rationale.append(
-                f"Spherical/contrastive loss ({loss_key}, extrapolated): starting with 1-hidden "
-                "GELU MLP (raw final linear output; internal loss normalization stays intact) "
-                "and deploying encoder_H."
+                f"Starting {out_n_hidden}-hidden BatchNorm+GELU MLP for fixed-target Gaussianizer "
+                f"({loss_key}) with raw linear output; deploy encoder_H (consistently beats "
+                "head_Z under SIGReg)."
+            )
+        elif loss_key in _COVARIANCE_LOSSES:
+            if use_legacy_depth2:
+                norm = "layer"
+            elif allow_batch_mixing:
+                norm = "batch"
+            else:
+                norm = "none"
+            if norm == "none":
+                rationale.append(
+                    f"Starting {out_n_hidden}-hidden unnormalized GELU MLP for scale-invariant "
+                    f"{loss_key}: removes cross-example mixing inside the head forward pass "
+                    "(note: the loss still computes batch covariance) with identical train/eval "
+                    "head behavior; deploy encoder_H."
+                )
+            else:
+                rationale.append(
+                    f"Starting {out_n_hidden}-hidden {norm}+GELU MLP for {loss_key} with raw "
+                    "linear output; deploy encoder_H."
+                )
+        elif loss_key == "shared_gaussianization":
+            if allow_batch_mixing:
+                norm = "batch"
+                rationale.append(
+                    f"Starting {out_n_hidden}-hidden BatchNorm+GELU MLP for shared_gaussianization "
+                    "(extrapolated) with raw linear output; deploy encoder_H."
+                )
+            else:
+                norm = "none"
+                recommended_loss = "mmse_lw"
+                warnings.append(
+                    "shared_gaussianization empirically relies on BatchNorm (dropped -19.2 pp "
+                    "under vision LayerNorm). When head-level batch mixing is disallowed, prefer "
+                    "switching to 'mmse_lw' with norm='none' (recommended_loss='mmse_lw'; "
+                    "re-call design_projector('mmse_lw', ...) after switching)."
+                )
+                rationale.append(
+                    f"Unnormalized {out_n_hidden}-hidden GELU MLP fallback for "
+                    "shared_gaussianization (extrapolated); deploy encoder_H."
+                )
+        else:
+            norm = "none"
+            rationale.append(
+                f"Starting {out_n_hidden}-hidden unnormalized GELU MLP for internally-normalized "
+                f"loss ({loss_key}, extrapolated) with raw linear output; deploy encoder_H."
             )
 
+    if norm == "batch" and batch_size * n_views < 32:
+        warnings.append(
+            f"Effective BN batch B*V={batch_size * n_views} is small; BN statistics may be noisy "
+            "(consider 'mmse_lw' with allow_batch_mixing=False)."
+        )
+
     # ------------------------------------------------------------------
-    # Post-selection diagnostics & unlabeled norm-budget check (after d_out is finalized!)
+    # Step 3: Post-selection diagnostics & resolved evidence tier
     # ------------------------------------------------------------------
     norm_budget_ratio: float | None = None
     if encoder_mean_sq_norm is not None and head_class in ("identity", "rand_orth"):
@@ -429,7 +458,6 @@ def design_projector(
                 new_d = _round_nice_dim(raw_cap, min(16, raw_cap), min(raw_cap, max_safe_d))
                 if new_d < d_out:
                     d_out = new_d
-                    evidence_tier = "extrapolated"
                     norm_budget_ratio = float(encoder_mean_sq_norm) / float(d_out)
                     warnings.append(
                         f"Unlabeled encoder energy E[||h||^2]={encoder_mean_sq_norm:.1f} < initial "
@@ -442,23 +470,38 @@ def design_projector(
                     "add a learned scalar gain or switch to a trainable head."
                 )
 
+    is_resolved_tested = (
+        d_encoder == 768
+        and batch_size == 128
+        and n_views == 8
+        and d_out == 256
+        and h_width == 2048
+        and deploy_layer == "encoder_H"
+        and (loss_key, head_class, out_n_hidden, norm, activation) in _TESTED_CELLS
+    )
+    evidence_tier: EvidenceTier = "tested" if is_resolved_tested else "extrapolated"
+    if not is_resolved_tested:
+        warnings.append(
+            f"Resolved recipe ({loss_key}, {head_class}, n_hidden={out_n_hidden}, norm={norm}, "
+            f"d={d_encoder}, H={h_width}, D={d_out}, B={batch_size}, V={n_views}) is outside the "
+            "3-seed warm-start BERT-base factorial cells (d=768, H=2048, D=256, B=128, V=8); "
+            "treat as an extrapolated starting heuristic."
+        )
+
     mmse_slope_ceiling: float | None = None
+    cmp_str = f"< d_encoder={d_encoder}" if d_out < d_encoder else f"== d_encoder={d_encoder}"
     if loss_key == "mmse_lw":
         mmse_slope_ceiling = float(min(d_out, batch_size - 1)) / (2.0 * float(d_out))
-        cmp_str = f"< d_encoder={d_encoder}" if d_out < d_encoder else f"== d_encoder={d_encoder}"
         rationale.append(
-            f"Final d_out={d_out} ({cmp_str}, <= 512 for Cholesky cost); "
-            f"MMSE fixed-N centroid-expansion slope bound min(D, B-1)/(2D) = {mmse_slope_ceiling:.3f}."
+            f"Output width d_out={d_out} ({cmp_str}, <= 512 for Cholesky cost); "
+            f"fixed-N centroid-expansion slope ceiling min(D, B-1)/(2D) = {mmse_slope_ceiling:.3f}."
         )
     elif loss_key == "logdet_snr":
-        cmp_str = f"< d_encoder={d_encoder}" if d_out < d_encoder else f"== d_encoder={d_encoder}"
         rationale.append(
-            f"Final d_out={d_out} ({cmp_str}, <= 512 for Cholesky cost; extrapolated)."
+            f"Output width d_out={d_out} ({cmp_str}, <= 512 for Cholesky cost; extrapolated)."
         )
     elif use_projector:
-        rationale.append(
-            f"Final d_out={d_out} (strictly below d_encoder={d_encoder})."
-        )
+        rationale.append(f"Output width d_out={d_out} ({cmp_str}).")
 
     if loss_key in _COVARIANCE_LOSSES:
         if batch_size * n_views - 1 <= d_out:
@@ -482,7 +525,7 @@ def design_projector(
         head_class=head_class,
         d_out=int(d_out),
         hidden_dim=int(h_width) if h_width is not None else None,
-        n_hidden=int(n_hidden),
+        n_hidden=int(out_n_hidden),
         norm=norm,
         activation=activation,
         deploy_layer=deploy_layer,
@@ -491,6 +534,7 @@ def design_projector(
         norm_budget_ratio=norm_budget_ratio,
         warnings=tuple(warnings),
         rationale=tuple(rationale),
+        recommended_loss=recommended_loss,
     )
 
 
