@@ -1,8 +1,7 @@
-<h1 align="center">stable-ssl-losses</h1>
+<h1 align="center">Your SSL Loss Can Change the Answer to Your Research Question</h1>
 
 <p align="center">
-  <strong>Your SSL loss can change the answer to your research question.</strong><br>
-  Drop-in PyTorch anti-collapse SSL losses, tested zero-sweep defaults, formal Lean 4 proofs, and open CPU-replayable embedding banks.
+  <em>Zero-sweep anti-collapse SSL defaults for fast research — stop retuning <code>λ</code> every time you change domain, batch size, or dataset.</em>
 </p>
 
 <p align="center">
@@ -25,29 +24,34 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/ssl_loss_hero_dark.png">
   <source media="(prefers-color-scheme: light)" srcset="assets/ssl_loss_hero_light.png">
-  <img alt="Three-card comparison of SIGReg (LeJEPA) vs. zero-sweep MMSE-LW across modalities: Images (ImageNette linear acc: SIGReg 91.0% vs MMSE-LW 88.9%, +2.2 pp), Time Series (12 UCR datasets: MMSE-LW 90.6% vs SIGReg 86.9%, +3.7 pp), and Text (cross-modal Recall@10: MMSE-LW 73.8% vs SIGReg 61.6%, +12.2 pp)" src="assets/ssl_loss_hero_light.png" width="100%">
+  <img alt="Four stress-test comparisons of stable zero-sweep SSL losses vs. fixed SIGReg: Domain shift on BN text paraphrase R@1 (99% vs 52%, +47 pp), Small batch B=32 scratch text 5-attr exact match (94% vs 28%, +66 pp), Data hypothesis on 1D time-series UCR mixing synthetic and real (+4 pp YES vs -0.4 pp NO), and Long horizon 20k-step text paraphrase R@1 (Spherical log-SWD 51% vs Spherical log-SIGReg 13% across 18/18 runs)" src="assets/ssl_loss_hero_light.png" width="100%">
 </picture>
 
 <p align="center">
   <sub>
-    <code>[Tested]</code> <code>Images</code>: <code>ViT-S/8</code> <code>ImageNette</code> (<code>BN</code>, <code>B=256</code>, 2 seeds, extended-grid <code>last4</code>; under <code>LN B=32</code>, <code>MMSE-LW</code> leads +7.4 pp). <code>Time Series</code>: <code>ViT-XS</code> mixed 12-dataset UCR (<code>LN</code>, 2 seeds). <code>Text</code>: warm <code>BERT-base</code> → frozen <code>MantisV2</code> (<code>BN</code>, <code>B=128</code>, matched-optimizer half-range <code>SIGReg</code>; under <code>LN</code> the gap widens to +35.4 pp).
-    <a href="benchmarks/experiments/imagenette-400ep/summary.md">Images</a> ·
-    <a href="benchmarks/timeseries/results/summary.md">Time Series</a> ·
-    <a href="benchmarks/experiments/text-paramfree-sweep/summary.md">Text</a> ·
+    Sources:
+    <a href="benchmarks/experiments/text-paramfree-sweep/summary.md">Domain shift</a> ·
+    <a href="benchmarks/experiments/text-scratch-b32-singularity/summary.md">Small batch</a> ·
+    <a href="benchmarks/timeseries/results/summary.md">Time-series UCR</a> ·
+    <a href="benchmarks/experiments/text-scratch-20k-ln/summary.md">20k-step study</a> ·
     <a href="scripts/build_hero.py">Generator</a>
   </sub>
 </p>
 
-> **Experimental scope:** All first-hand benchmarks cover **single-GPU (`1× GPU`)** small- and medium-scale research setups across vision, text, and 1D time series — not multi-GPU/DDP or frontier `ImageNet-1K/22K` / billion-parameter pretraining. For large-scale distributed pretraining, start from published recipes (`LeJEPA`, `DINOv2`) and use this repo as a diagnostic checklist.
+> **Experimental scope:** All first-hand benchmarks cover **single-GPU (`1× GPU`)** small- and medium-scale research setups across images, text, and 1D time series — not multi-GPU/DDP or frontier `ImageNet-1K/22K` / billion-parameter pretraining. For large-scale distributed pretraining, start from published recipes (`LeJEPA`, `DINOv2`) and use this repo as a diagnostic checklist.
 
 ---
 
 ## Why This Exists
 
-- **Large-scale pretraining** optimizes **absolute** peak accuracy — tuning task-specific loss weights pays for itself.
-- **Fast research iteration** optimizes **relative ranking** across architectures, data mixtures, views, and hypotheses. What breaks fast research is an anti-collapse objective that silently flips which idea appears to work when you change normalization, batch size, or modality.
+> **Before concluding that your research idea failed, check whether your SSL objective changed what the encoder was learning.**
 
-This repository gives you **fixed zero-sweep starting defaults** so the loss stops confounding experiments, **formal Lean 4 proofs** of the underlying geometry and numerical boundaries, **open Hugging Face embedding banks** you can replay on a laptop CPU without PyTorch, and an **AI-agent routing skill ([`SKILL.md`](SKILL.md))** so coding and research agents apply the exact right loss, precision, and diagnostics automatically.
+I got tired of tuning self-supervised loss weights every time I changed the modality, batch size, normalization layer, or dataset while iterating fast on cross-modal Platonic reasoning.
+
+- **Large-scale SoTA pretraining** optimizes **absolute** downstream scores — every last 1–2 percentage points matters, and tuning a task-specific loss is worth the sweep budget.
+- **Fast research iteration** optimizes **relative ranking** across architectures, data mixtures, views, and hypotheses. **Leaving 2–3 pp on the table is fine** because you can always reclaim it later by specializing the loss once the design is settled. What actually breaks research is an anti-collapse term that silently collapses or flips which idea looks better.
+
+Here, **"zero-sweep"** means running a fixed objective configuration without tuning loss weights for each new experiment. This repository pairs untuned starting defaults with PyTorch reference implementations, formal Lean 4 proofs over the reals, CPU-replayable Hugging Face embedding banks, and an AI-agent routing skill ([`SKILL.md`](SKILL.md)).
 
 ---
 
@@ -57,7 +61,7 @@ Start here when your views or augmentations preserve target semantics. The same 
 
 | Your setup | Start with | Know this first |
 | :--- | :--- | :--- |
-| **Default** — `LayerNorm`, warm-start text, small batch (`B ≤ 32`), or time-series classification / in-range frequency | [**`MMSE-LW`**](docs/losses/mmse-lw.md) `[Our formulation]` | Runs smoothly up to `D = 2048` on datacenter GPUs; keep `D ≤ 512` on consumer GPUs or small `B`. Finishes `~2 pp` behind `SIGReg` on balanced `BN` images. |
+| **Default** — `LayerNorm`, warm-start text, small batch (`B ≤ 32`), or time-series classification / in-range frequency | [**`MMSE-LW`**](docs/losses/mmse-lw.md) `[Our formulation]` | **No `λ` to tune.** Runs smoothly up to `D = 2048` on datacenter GPUs (keep `D ≤ 512` on consumer GPUs or small `B`). Leaves `~2 pp` to `SIGReg` on balanced `BN` images. |
 | Cheapest deterministic `O(D)` baseline (or very wide `D` on small `B` / consumer GPUs) | [**`CC-PR`**](docs/losses/cc-pr.md) `[Adapted]` | Use `floor="exact_b1"` and `p = 0.5`. Center features before judging raw cosine k-NN. |
 | Balanced images from scratch (`BN`, `B ≥ 256`) with zero `λ` tuning | [**`Shared Gaussianization`**](docs/losses/shared-gaussianization.md) `[Adapted]` | Matches tuned [`SIGReg`](docs/losses/sigreg.md) (`λ = 0.02`) on `BN` images; drops `~19–20 pp` under `LayerNorm`. |
 | Imbalanced / long-tail images | [**`Spherical log-SWD`**](docs/losses/spherical-log-swd.md) `[Our formulation]` | Zero `λ` and zero online probe drawdowns > 10 pp. [`VISReg`](docs/losses/visreg.md) is the tuned alternative. |
