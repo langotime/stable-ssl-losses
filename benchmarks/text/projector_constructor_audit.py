@@ -45,10 +45,10 @@ from torch import Tensor, nn
 
 from benchmarks.common.runtime import compute_rankme_and_pr
 
-from .dataset_v2 import MANIFEST_SHA256, digest
+from .dataset import MANIFEST_SHA256, digest
 from .evaluate import _l2_normalize
 from .gradient_gallery import gallery as hard_gallery
-from .paired_v2 import recall as paired_recall
+from .paired import recall as paired_recall
 
 MODEL_ID = "google-bert/bert-base-uncased"
 MODEL_REV = "86b5e0934494bd15c9632b12f734a8a67f723594"
