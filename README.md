@@ -53,11 +53,11 @@ Across modalities, three engineering problems regularly decouple and move in opp
 
 Treat the projector as a **shock absorber** between the encoder (`H`) and the SSL loss (`Z`): compute the loss on `Z`, keep `H` for evaluation, and choose both the head and the deployed layer by downstream validation performance.
 
-- **Default head** *(`[Extrapolated]`; calibrated `[Tested]` on warm-start `BERT-base`)*: `d → max(2048, 2d) → D_out` (`D_out ≤ min(256, d // 2)`), hidden `BatchNorm1d + GELU` (or `norm="none"` for spherical losses), raw linear output, deploy `H`. Build directly with [`losses.design_projector`](losses/projector_design.py).
-- **No `BatchNorm1d` in the head** *(e.g. small or grouped batches, gradient accumulation, or strict `train == eval`)*: switch to **`MMSE-LW` with `norm="none"`** `[Tested]` rather than pairing `SIGReg` with `LayerNorm`.
-- **Need rigid unwhitened `H` angles** *(e.g. unwhitened Procrustes under covariance losses)*: use a **wide linear** head (`preserve_encoder_geometry=True`) `[Tested]`.
+- **Default head:** `d → max(2048, 2d) → D_out` (`D_out ≤ min(256, d // 2)`), hidden `BatchNorm1d + GELU` (or `norm="none"` for spherical losses), raw linear output, deploy `H`. Build directly with [`losses.design_projector`](losses/projector_design.py).
+- **If `BatchNorm1d` doesn't fit your setup** *(e.g. small or grouped batches, gradient accumulation, or strict `train == eval`)*: switch to **`MMSE-LW` with `norm="none"`** rather than pairing `SIGReg` with `LayerNorm`.
+- **If you need rigid unwhitened `H` angles** *(e.g. unwhitened Procrustes under covariance losses)*: use a **wide linear** head (`preserve_encoder_geometry=True`).
 
-**Go deeper:** [Projector guide](docs/projectors.md) *(loss-specific defaults, width/depth evidence, batch-mixing tradeoffs, and `H` vs. `Z` checks)* · [Projector theory](docs/projector-theory.md) *(transfer bounds, gradient checks, and Lean 4 proofs)*.
+**Go deeper:** [Projector guide](docs/projectors.md) *(calibration scope, loss-specific defaults, width/depth evidence, batch-mixing tradeoffs, and `H` vs. `Z` checks)* · [Projector theory](docs/projector-theory.md) *(transfer bounds, gradient checks, and Lean 4 proofs)*.
 
 ---
 
