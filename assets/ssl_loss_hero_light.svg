@@ -59,7 +59,7 @@
 
   <!-- RIGHT PANEL: SoTA Pretraining -->
   <rect x="824.0" y="92.0" width="408.0" height="508.0" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.6"/>
-  <text x="852.0" y="136.0" font-size="26" font-weight="900" letter-spacing="-0.3" fill="#D97706">SoTA Pretraining</text>
+  <text x="852.0" y="136.0" font-size="26" font-weight="900" letter-spacing="-0.3" fill="#475569">SoTA Pretraining</text>
   <text x="852.0" y="164.0" font-size="16.5" font-weight="600" fill="#475569">Absolute scores are important</text>
 
   <!-- Clean centered card: MMSE-LW 89% -> Tuned SIGReg 91% -->
@@ -68,7 +68,7 @@
   <text x="1028.0" y="374.0" text-anchor="middle" font-size="20" font-weight="800" fill="#0F172A">
     <tspan fill="#0D9488">89%</tspan>
     <tspan fill="#475569"> → </tspan>
-    <tspan fill="#D97706">91%</tspan>
+    <tspan fill="#475569">91%</tspan>
   </text>
 
   <!-- Right Action Strip -->
