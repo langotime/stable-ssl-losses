@@ -14,61 +14,75 @@
   <rect x="24" y="20" width="1232" height="600" rx="18" fill="#161B22" stroke="#30363D" stroke-width="1.5"/>
 
   <!-- Header -->
-  <text x="64" y="76" font-size="34" font-weight="800" letter-spacing="-0.6" fill="#F0F6FC">Does LayerNorm hurt? Depends on your SSL loss.</text>
-  <text x="64" y="108" font-size="17" font-weight="500" fill="#8B949E">ImageNette · ViT-S/8 · 400 epochs · B = 256 · Frozen linear accuracy (last4, extended C grid)</text>
+  <text x="64" y="74" font-size="33" font-weight="800" letter-spacing="-0.6" fill="#F0F6FC">Same losses. Different regimes. Opposite winners.</text>
+  <text x="64" y="106" font-size="16.5" font-weight="500" fill="#8B949E">SIGReg (LeJEPA) leads on balanced BN images, but loses to zero-sweep MMSE-LW on small batches, time series, and text</text>
 
-  <!-- Grid & Rails -->
-    <line x1="120" y1="438.7" x2="774.0" y2="438.7" stroke="#21262D" stroke-width="1.2" stroke-dasharray="5 5"/>
-  <text x="104" y="443.7" text-anchor="end" font-size="14" font-weight="600" fill="#8B949E">70%</text>
-  <line x1="120" y1="381.3" x2="774.0" y2="381.3" stroke="#21262D" stroke-width="1.2" stroke-dasharray="5 5"/>
-  <line x1="120" y1="324.0" x2="774.0" y2="324.0" stroke="#21262D" stroke-width="1.2" stroke-dasharray="5 5"/>
-  <text x="104" y="329.0" text-anchor="end" font-size="14" font-weight="600" fill="#8B949E">80%</text>
-  <line x1="120" y1="266.7" x2="774.0" y2="266.7" stroke="#21262D" stroke-width="1.2" stroke-dasharray="5 5"/>
-  <line x1="120" y1="209.3" x2="774.0" y2="209.3" stroke="#21262D" stroke-width="1.2" stroke-dasharray="5 5"/>
-  <text x="104" y="214.3" text-anchor="end" font-size="14" font-weight="600" fill="#8B949E">90%</text>
-  <line x1="120" y1="152.0" x2="774.0" y2="152.0" stroke="#21262D" stroke-width="1.2" stroke-dasharray="5 5"/>
-    <line x1="345.0" y1="142.0" x2="345.0" y2="506.0" stroke="#30363D" stroke-width="2"/>
-  <line x1="740.0" y1="142.0" x2="740.0" y2="506.0" stroke="#30363D" stroke-width="2"/>
+  <!-- Legend -->
+    <polygon points="445.0,129.0 453.0,137.0 445.0,145.0 437.0,137.0" fill="#F59E0B" stroke="#161B22" stroke-width="2.0"/>
+  <text x="461.0" y="142.0" font-size="16" font-weight="700" fill="#F59E0B">SIGReg</text>
+  <text x="524.0" y="142.0" font-size="15" font-weight="500" fill="#8B949E">(LeJEPA, fixed λ)</text>
+  <circle cx="693.0" cy="137.0" r="7.5" fill="#2DD4BF" stroke="#161B22" stroke-width="2.0"/>
+  <text x="709.0" y="142.0" font-size="16" font-weight="700" fill="#2DD4BF">MMSE-LW</text>
+  <text x="793.0" y="142.0" font-size="15" font-weight="500" fill="#8B949E">(zero-sweep default)</text>
 
-  <!-- Individual Seeds -->
-    <circle cx="329.0" cy="194.6" r="3.8" fill="#F59E0B" fill-opacity="0.55" stroke="#161B22" stroke-width="1.2"/>
-  <circle cx="361.0" cy="199.5" r="3.8" fill="#F59E0B" fill-opacity="0.55" stroke="#161B22" stroke-width="1.2"/>
-  <circle cx="724.0" cy="423.9" r="3.8" fill="#F59E0B" fill-opacity="0.55" stroke="#161B22" stroke-width="1.2"/>
-  <circle cx="756.0" cy="431.5" r="3.8" fill="#F59E0B" fill-opacity="0.55" stroke="#161B22" stroke-width="1.2"/>
-  <circle cx="329.0" cy="220.0" r="3.8" fill="#2DD4BF" fill-opacity="0.55" stroke="#161B22" stroke-width="1.2"/>
-  <circle cx="361.0" cy="224.4" r="3.8" fill="#2DD4BF" fill-opacity="0.55" stroke="#161B22" stroke-width="1.2"/>
-  <circle cx="724.0" cy="243.4" r="3.8" fill="#2DD4BF" fill-opacity="0.55" stroke="#161B22" stroke-width="1.2"/>
-  <circle cx="756.0" cy="237.2" r="3.8" fill="#2DD4BF" fill-opacity="0.55" stroke="#161B22" stroke-width="1.2"/>
+  <!-- Alternating Row Bands -->
+    <rect x="52" y="244.0" width="1176" height="80" rx="12" fill="#1C2128"/>
+  <rect x="52" y="432.0" width="1176" height="80" rx="12" fill="#1C2128"/>
 
-  <!-- Main Slopes & Markers -->
-    <line x1="345.0" y1="197.1" x2="740.0" y2="427.7" stroke="#F59E0B" stroke-width="5.5" stroke-linecap="round"/>
-  <line x1="345.0" y1="222.2" x2="740.0" y2="240.3" stroke="#2DD4BF" stroke-width="5.5" stroke-linecap="round"/>
-    <polygon points="345.0,187.6 354.5,197.1 345.0,206.6 335.5,197.1" fill="#F59E0B" stroke="#161B22" stroke-width="2.5"/>
-  <polygon points="740.0,418.2 749.5,427.7 740.0,437.2 730.5,427.7" fill="#F59E0B" stroke="#161B22" stroke-width="2.5"/>
-  <circle cx="345.0" cy="222.2" r="8.5" fill="#2DD4BF" stroke="#161B22" stroke-width="2.5"/>
-  <circle cx="740.0" cy="240.3" r="8.5" fill="#2DD4BF" stroke="#161B22" stroke-width="2.5"/>
+  <!-- Grid -->
+    <line x1="506.2" y1="160.0" x2="506.2" y2="514.0" stroke="#21262D" stroke-width="1.3" stroke-dasharray="5 5"/>
+  <text x="506.2" y="536.0" text-anchor="middle" font-size="14" font-weight="600" fill="#8B949E">60%</text>
+  <line x1="648.8" y1="160.0" x2="648.8" y2="514.0" stroke="#21262D" stroke-width="1.3" stroke-dasharray="5 5"/>
+  <text x="648.8" y="536.0" text-anchor="middle" font-size="14" font-weight="600" fill="#8B949E">70%</text>
+  <line x1="791.2" y1="160.0" x2="791.2" y2="514.0" stroke="#21262D" stroke-width="1.3" stroke-dasharray="5 5"/>
+  <text x="791.2" y="536.0" text-anchor="middle" font-size="14" font-weight="600" fill="#8B949E">80%</text>
+  <line x1="933.8" y1="160.0" x2="933.8" y2="514.0" stroke="#21262D" stroke-width="1.3" stroke-dasharray="5 5"/>
+  <text x="933.8" y="536.0" text-anchor="middle" font-size="14" font-weight="600" fill="#8B949E">90%</text>
 
-  <!-- Endpoint Labels -->
-    <text x="315.0" y="192.1" text-anchor="end" font-size="22" font-weight="700" fill="#F59E0B">91.1%</text>
-  <text x="237.0" y="191.1" text-anchor="end" font-size="16.5" font-weight="600" fill="#8B949E">Shared Gauss.</text>
-  <text x="315.0" y="236.2" text-anchor="end" font-size="22" font-weight="700" fill="#2DD4BF">88.9%</text>
-  <text x="237.0" y="235.2" text-anchor="end" font-size="16.5" font-weight="600" fill="#8B949E">MMSE-LW</text>
-    <text x="770.0" y="247.3" font-size="24" font-weight="800" fill="#2DD4BF">87.3%</text>
-  <text x="854.0" y="246.3" font-size="21" font-weight="700" fill="#F0F6FC">MMSE-LW</text>
-  <rect x="974.0" y="224.3" width="98.0" height="30.0" rx="15.0" fill="#134E4A"/><text x="1023.0" y="245.1" text-anchor="middle" font-size="16.5" font-weight="700" fill="#5EEAD4">−1.6 pp</text>
-  <text x="770.0" y="273.3" font-size="15.5" font-weight="500" fill="#8B949E">Nearly flat across projector norms</text>
-  <text x="770.0" y="434.7" font-size="24" font-weight="800" fill="#F59E0B">71.0%</text>
-  <text x="854.0" y="433.7" font-size="21" font-weight="700" fill="#F0F6FC">Shared Gaussianization</text>
-  <rect x="1098.0" y="411.7" width="108.0" height="30.0" rx="15.0" fill="#78350F"/><text x="1152.0" y="432.5" text-anchor="middle" font-size="16.5" font-weight="700" fill="#FDE68A">−20.1 pp</text>
-  <text x="770.0" y="460.7" font-size="15.5" font-weight="500" fill="#8B949E">Drops 20 pp when BatchNorm → LayerNorm</text>
-
-  <!-- X-axis Labels -->
-    <text x="345.0" y="534.0" text-anchor="middle" font-size="20" font-weight="700" fill="#F0F6FC">BatchNorm</text>
-  <text x="740.0" y="534.0" text-anchor="middle" font-size="20" font-weight="700" fill="#F0F6FC">LayerNorm</text>
-  <text x="542.5" y="560.0" text-anchor="middle" font-size="15" font-weight="500" fill="#8B949E">Projector hidden layers (only difference in recorded configs)</text>
+  <!-- Regime Dumbbell Rows -->
+    <text x="68" y="187.0" font-size="18.5" font-weight="700" fill="#F0F6FC">Vision · Balanced (BN, B = 256)</text>
+  <text x="68" y="210.0" font-size="13.5" font-weight="500" fill="#8B949E">ImageNette · ViT-S/8 · linear acc (2 seeds)</text>
+  <line x1="948.5" y1="190.0" x2="917.8" y2="190.0" stroke="#F59E0B" stroke-width="5.5" stroke-linecap="round" stroke-opacity="0.88"/>
+  <circle cx="951.0" cy="176.0" r="3.4" fill="#F59E0B" fill-opacity="0.55"/>
+  <circle cx="945.9" cy="204.0" r="3.4" fill="#F59E0B" fill-opacity="0.55"/>
+  <circle cx="920.5" cy="176.0" r="3.4" fill="#2DD4BF" fill-opacity="0.55"/>
+  <circle cx="915.1" cy="204.0" r="3.4" fill="#2DD4BF" fill-opacity="0.55"/>
+  <polygon points="948.5,180.5 958.0,190.0 948.5,199.5 939.0,190.0" fill="#F59E0B" stroke="#161B22" stroke-width="2.4"/>
+  <circle cx="917.8" cy="190.0" r="8.5" fill="#2DD4BF" stroke="#161B22" stroke-width="2.4"/>
+  <text x="964.5" y="196.0" text-anchor="start" font-size="16.5" font-weight="700" fill="#F59E0B">91.0%</text>
+  <text x="902.8" y="196.0" text-anchor="end" font-size="16.5" font-weight="700" fill="#2DD4BF">88.9%</text>
+  <rect x="1042.0" y="174.0" width="178.0" height="32.0" rx="16.0" fill="#78350F"/><text x="1131.0" y="195.2" text-anchor="middle" font-size="15.0" font-weight="700" fill="#FDE68A">SIGReg +2.2 pp</text>
+  <text x="68" y="281.0" font-size="18.5" font-weight="700" fill="#F0F6FC">Vision · Small Batch (LN, B = 32)</text>
+  <text x="68" y="304.0" font-size="13.5" font-weight="500" fill="#8B949E">ImageNette · B·V − 1 &lt; D · linear acc (s42)</text>
+  <line x1="797.4" y1="284.0" x2="902.3" y2="284.0" stroke="#2DD4BF" stroke-width="5.5" stroke-linecap="round" stroke-opacity="0.88"/>
+  <polygon points="797.4,274.5 806.9,284.0 797.4,293.5 787.9,284.0" fill="#F59E0B" stroke="#161B22" stroke-width="2.4"/>
+  <circle cx="902.3" cy="284.0" r="8.5" fill="#2DD4BF" stroke="#161B22" stroke-width="2.4"/>
+  <text x="781.4" y="290.0" text-anchor="end" font-size="16.5" font-weight="700" fill="#F59E0B">80.4%</text>
+  <text x="917.3" y="290.0" text-anchor="start" font-size="16.5" font-weight="700" fill="#2DD4BF">87.8%</text>
+  <rect x="1042.0" y="268.0" width="178.0" height="32.0" rx="16.0" fill="#134E4A"/><text x="1131.0" y="289.2" text-anchor="middle" font-size="15.0" font-weight="700" fill="#5EEAD4">MMSE-LW +7.4 pp</text>
+  <text x="68" y="375.0" font-size="18.5" font-weight="700" fill="#F0F6FC">1D Time Series · Mixed UCR (LN)</text>
+  <text x="68" y="398.0" font-size="13.5" font-weight="500" fill="#8B949E">12 official UCR sets · ViT-XS · acc (2 seeds)</text>
+  <line x1="890.2" y1="378.0" x2="942.8" y2="378.0" stroke="#2DD4BF" stroke-width="5.5" stroke-linecap="round" stroke-opacity="0.88"/>
+  <circle cx="883.1" cy="364.0" r="3.4" fill="#F59E0B" fill-opacity="0.55"/>
+  <circle cx="897.2" cy="392.0" r="3.4" fill="#F59E0B" fill-opacity="0.55"/>
+  <circle cx="949.5" cy="364.0" r="3.4" fill="#2DD4BF" fill-opacity="0.55"/>
+  <circle cx="936.0" cy="392.0" r="3.4" fill="#2DD4BF" fill-opacity="0.55"/>
+  <polygon points="890.2,368.5 899.7,378.0 890.2,387.5 880.7,378.0" fill="#F59E0B" stroke="#161B22" stroke-width="2.4"/>
+  <circle cx="942.8" cy="378.0" r="8.5" fill="#2DD4BF" stroke="#161B22" stroke-width="2.4"/>
+  <text x="874.2" y="384.0" text-anchor="end" font-size="16.5" font-weight="700" fill="#F59E0B">86.9%</text>
+  <text x="957.8" y="384.0" text-anchor="start" font-size="16.5" font-weight="700" fill="#2DD4BF">90.6%</text>
+  <rect x="1042.0" y="362.0" width="178.0" height="32.0" rx="16.0" fill="#134E4A"/><text x="1131.0" y="383.2" text-anchor="middle" font-size="15.0" font-weight="700" fill="#5EEAD4">MMSE-LW +3.7 pp</text>
+  <text x="68" y="469.0" font-size="18.5" font-weight="700" fill="#F0F6FC">Text · Cross-Modal (BN, B = 128)*</text>
+  <text x="68" y="492.0" font-size="13.5" font-weight="500" fill="#8B949E">BERT-base → MantisV2 · R@10 (s42; LN: +35.4 pp)</text>
+  <line x1="529.4" y1="472.0" x2="703.3" y2="472.0" stroke="#2DD4BF" stroke-width="5.5" stroke-linecap="round" stroke-opacity="0.88"/>
+  <polygon points="529.4,462.5 538.9,472.0 529.4,481.5 519.9,472.0" fill="#F59E0B" stroke="#161B22" stroke-width="2.4"/>
+  <circle cx="703.3" cy="472.0" r="8.5" fill="#2DD4BF" stroke="#161B22" stroke-width="2.4"/>
+  <text x="513.4" y="478.0" text-anchor="end" font-size="16.5" font-weight="700" fill="#F59E0B">61.6%</text>
+  <text x="718.3" y="478.0" text-anchor="start" font-size="16.5" font-weight="700" fill="#2DD4BF">73.8%</text>
+  <rect x="1042.0" y="456.0" width="178.0" height="32.0" rx="16.0" fill="#134E4A"/><text x="1131.0" y="477.2" text-anchor="middle" font-size="15.0" font-weight="700" fill="#5EEAD4">MMSE-LW +12.2 pp</text>
 
   <!-- Footer Strip -->
-  <line x1="64" y1="582" x2="1216" y2="582" stroke="#21262D" stroke-width="1.2"/>
-  <text x="64" y="605" font-size="13.5" font-weight="500" fill="#8B949E">2 seeds per point (small dots show individual seeds; markers show means) · Extended-grid CPU replay</text>
-  <text x="1216" y="605" text-anchor="end" font-size="13.5" font-weight="600" fill="#6E7681">langotime/stable-ssl-losses</text>
+  <line x1="64" y1="576" x2="1216" y2="576" stroke="#21262D" stroke-width="1.2"/>
+  <text x="64" y="600" font-size="13" font-weight="500" fill="#8B949E">*Text uses half-range SIGReg (λ=0.5, matched opt; fixed-scale λ=0.02: 53.5%). Metrics vary by task (Acc / R@10); small dots = seeds.</text>
+  <text x="1216" y="600" text-anchor="end" font-size="13" font-weight="600" fill="#6E7681">langotime/stable-ssl-losses</text>
 </svg>
