@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this software, its benchmarks, or its original loss formulations, please cite it alongside the relevant upstream papers."
+type: software
+title: "stable-ssl-losses: Practical Anti-Collapse Losses for Self-Supervised Learning"
+authors:
+  - family-names: Chemeris
+    given-names: Alexander
+    affiliation: Langotime
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/langotime/stable-ssl-losses"
+url: "https://github.com/langotime/stable-ssl-losses"
+keywords:
+  - self-supervised learning
+  - representation learning
+  - pytorch
+  - jepa
+  - anti-collapse
+  - lean4

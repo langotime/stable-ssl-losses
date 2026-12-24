@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640">
+  <defs>
+    <style>
+      text {
+        font-family: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Display", "Segoe UI", Helvetica, Arial, sans-serif;
+      }
+    </style>
+  </defs>
+
+  <!-- Outer Canvas -->
+  <rect width="1280" height="640" fill="#F8FAFC"/>
+
+  <!-- Inner Card -->
+  <rect x="24" y="20" width="1232" height="600" rx="18" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="64" y="76" font-size="34" font-weight="800" letter-spacing="-0.6" fill="#0F172A">Does LayerNorm hurt? Depends on your SSL loss.</text>
+  <text x="64" y="108" font-size="17" font-weight="500" fill="#475569">ImageNette · ViT-S/8 · 400 epochs · B = 256 · Frozen linear accuracy (last4, extended C grid)</text>
+
+  <!-- Grid & Rails -->
+    <line x1="120" y1="438.7" x2="774.0" y2="438.7" stroke="#E2E8F0" stroke-width="1.2" stroke-dasharray="5 5"/>
+  <text x="104" y="443.7" text-anchor="end" font-size="14" font-weight="600" fill="#64748B">70%</text>
+  <line x1="120" y1="381.3" x2="774.0" y2="381.3" stroke="#E2E8F0" stroke-width="1.2" stroke-dasharray="5 5"/>
+  <line x1="120" y1="324.0" x2="774.0" y2="324.0" stroke="#E2E8F0" stroke-width="1.2" stroke-dasharray="5 5"/>
+  <text x="104" y="329.0" text-anchor="end" font-size="14" font-weight="600" fill="#64748B">80%</text>
+  <line x1="120" y1="266.7" x2="774.0" y2="266.7" stroke="#E2E8F0" stroke-width="1.2" stroke-dasharray="5 5"/>
+  <line x1="120" y1="209.3" x2="774.0" y2="209.3" stroke="#E2E8F0" stroke-width="1.2" stroke-dasharray="5 5"/>
+  <text x="104" y="214.3" text-anchor="end" font-size="14" font-weight="600" fill="#64748B">90%</text>
+  <line x1="120" y1="152.0" x2="774.0" y2="152.0" stroke="#E2E8F0" stroke-width="1.2" stroke-dasharray="5 5"/>
+    <line x1="345.0" y1="142.0" x2="345.0" y2="506.0" stroke="#CBD5E1" stroke-width="2"/>
+  <line x1="740.0" y1="142.0" x2="740.0" y2="506.0" stroke="#CBD5E1" stroke-width="2"/>
+
+  <!-- Individual Seeds -->
+    <circle cx="329.0" cy="194.6" r="3.8" fill="#D97706" fill-opacity="0.55" stroke="#FFFFFF" stroke-width="1.2"/>
+  <circle cx="361.0" cy="199.5" r="3.8" fill="#D97706" fill-opacity="0.55" stroke="#FFFFFF" stroke-width="1.2"/>
+  <circle cx="724.0" cy="423.9" r="3.8" fill="#D97706" fill-opacity="0.55" stroke="#FFFFFF" stroke-width="1.2"/>
+  <circle cx="756.0" cy="431.5" r="3.8" fill="#D97706" fill-opacity="0.55" stroke="#FFFFFF" stroke-width="1.2"/>
+  <circle cx="329.0" cy="220.0" r="3.8" fill="#0D9488" fill-opacity="0.55" stroke="#FFFFFF" stroke-width="1.2"/>
+  <circle cx="361.0" cy="224.4" r="3.8" fill="#0D9488" fill-opacity="0.55" stroke="#FFFFFF" stroke-width="1.2"/>
+  <circle cx="724.0" cy="243.4" r="3.8" fill="#0D9488" fill-opacity="0.55" stroke="#FFFFFF" stroke-width="1.2"/>
+  <circle cx="756.0" cy="237.2" r="3.8" fill="#0D9488" fill-opacity="0.55" stroke="#FFFFFF" stroke-width="1.2"/>
+
+  <!-- Main Slopes & Markers -->
+    <line x1="345.0" y1="197.1" x2="740.0" y2="427.7" stroke="#D97706" stroke-width="5.5" stroke-linecap="round"/>
+  <line x1="345.0" y1="222.2" x2="740.0" y2="240.3" stroke="#0D9488" stroke-width="5.5" stroke-linecap="round"/>
+    <polygon points="345.0,187.6 354.5,197.1 345.0,206.6 335.5,197.1" fill="#D97706" stroke="#FFFFFF" stroke-width="2.5"/>
+  <polygon points="740.0,418.2 749.5,427.7 740.0,437.2 730.5,427.7" fill="#D97706" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="345.0" cy="222.2" r="8.5" fill="#0D9488" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="740.0" cy="240.3" r="8.5" fill="#0D9488" stroke="#FFFFFF" stroke-width="2.5"/>
+
+  <!-- Endpoint Labels -->
+    <text x="315.0" y="192.1" text-anchor="end" font-size="22" font-weight="700" fill="#D97706">91.1%</text>
+  <text x="237.0" y="191.1" text-anchor="end" font-size="16.5" font-weight="600" fill="#475569">Shared Gauss.</text>
+  <text x="315.0" y="236.2" text-anchor="end" font-size="22" font-weight="700" fill="#0D9488">88.9%</text>
+  <text x="237.0" y="235.2" text-anchor="end" font-size="16.5" font-weight="600" fill="#475569">MMSE-LW</text>
+    <text x="770.0" y="247.3" font-size="24" font-weight="800" fill="#0D9488">87.3%</text>
+  <text x="854.0" y="246.3" font-size="21" font-weight="700" fill="#0F172A">MMSE-LW</text>
+  <rect x="974.0" y="224.3" width="98.0" height="30.0" rx="15.0" fill="#CCFBF1"/><text x="1023.0" y="245.1" text-anchor="middle" font-size="16.5" font-weight="700" fill="#0F766E">−1.6 pp</text>
+  <text x="770.0" y="273.3" font-size="15.5" font-weight="500" fill="#64748B">Nearly flat across projector norms</text>
+  <text x="770.0" y="434.7" font-size="24" font-weight="800" fill="#D97706">71.0%</text>
+  <text x="854.0" y="433.7" font-size="21" font-weight="700" fill="#0F172A">Shared Gaussianization</text>
+  <rect x="1098.0" y="411.7" width="108.0" height="30.0" rx="15.0" fill="#FEF3C7"/><text x="1152.0" y="432.5" text-anchor="middle" font-size="16.5" font-weight="700" fill="#B45309">−20.1 pp</text>
+  <text x="770.0" y="460.7" font-size="15.5" font-weight="500" fill="#64748B">Drops 20 pp when BatchNorm → LayerNorm</text>
+
+  <!-- X-axis Labels -->
+    <text x="345.0" y="534.0" text-anchor="middle" font-size="20" font-weight="700" fill="#0F172A">BatchNorm</text>
+  <text x="740.0" y="534.0" text-anchor="middle" font-size="20" font-weight="700" fill="#0F172A">LayerNorm</text>
+  <text x="542.5" y="560.0" text-anchor="middle" font-size="15" font-weight="500" fill="#64748B">Projector hidden layers (only difference in recorded configs)</text>
+
+  <!-- Footer Strip -->
+  <line x1="64" y1="582" x2="1216" y2="582" stroke="#E2E8F0" stroke-width="1.2"/>
+  <text x="64" y="605" font-size="13.5" font-weight="500" fill="#475569">2 seeds per point (small dots show individual seeds; markers show means) · Extended-grid CPU replay</text>
+  <text x="1216" y="605" text-anchor="end" font-size="13.5" font-weight="600" fill="#64748B">langotime/stable-ssl-losses</text>
+</svg>
