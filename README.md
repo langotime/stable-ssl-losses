@@ -15,7 +15,7 @@ In our [warm text comparison](benchmarks/experiments/text-paramfree-sweep/summar
 This guide is what I wish I had when I started: **untuned starting configurations so the loss stops confounding fast experiments, concrete failure modes that can invalidate a conclusion, and cheap diagnostics to catch them early.**
 
 > [!NOTE]
-> **Current scope & community extensions:** This release covers **single-GPU (`1× GPU`) setups** and a **limited set of models, datasets, and tasks** — it is not a frontier pretraining leaderboard. If you are pretraining across multiple GPUs/nodes or at `ImageNet-1K/22K` / billion-parameter scale, start from published large-scale recipes such as `LeJEPA` or `DINOv2` and use this guide as a debugging checklist. We welcome **contributions and extensions of this research** (new models, datasets, tasks, modalities, or multi-GPU/DDP studies), as well as **donations of token credits and GPU time** to run more experiments — see [Section 9](#9-contributing-extensions-and-compute-support).
+> **Current scope, open artifacts & community extensions:** This release covers **single-GPU (`1× GPU`) setups** and a **limited set of models, datasets, and tasks** — it is not a frontier pretraining leaderboard. If you are pretraining across multiple GPUs/nodes or at `ImageNet-1K/22K` / billion-parameter scale, start from published large-scale recipes such as `LeJEPA` or `DINOv2` and use this guide as a debugging checklist. Published vision and text checkpoints, embedding banks, and our synthetic text dataset are openly hosted on Hugging Face for CPU-only replay without PyTorch — see [Section 9](#9-open-artifacts-reproducibility-and-verification). We welcome **contributions and extensions of this research** (new models, datasets, tasks, modalities, or multi-GPU/DDP studies), as well as **donations of token credits and GPU time** to run more experiments — see [Section 10](#10-contributing-extensions-and-compute-support).
 
 ---
 
@@ -351,11 +351,29 @@ pytest tests/
 
 ---
 
-The [benchmark guide](benchmarks/README.md) lists 12 experiments covering 62 vision and 175 text runs. Use the [CPU replay script](benchmarks/examples/cpu_analysis.py) to analyze the published banks without PyTorch. The [synthetic text benchmark](benchmarks/text/dataset.md) includes six additional text controls.
+## 9. Open Artifacts, Reproducibility, and Verification
+
+Published vision and text benchmark checkpoints, extracted embedding banks, and our synthetic text dataset are openly hosted on Hugging Face with commit- and SHA-256-pinned manifests in [`benchmarks/experiments/`](benchmarks/experiments/) (see [`benchmarks/README.md`](benchmarks/README.md) for current catalog coverage, pinned revisions, and which companion or newly added studies are not yet packaged into the bank):
+
+- **Vision:** [Checkpoints](https://huggingface.co/langotime/stable-ssl-losses-vision-checkpoints) · [Embedding banks (`fp32`)](https://huggingface.co/datasets/langotime/stable-ssl-losses-embeddings)
+- **Text:** [Synthetic dataset](https://huggingface.co/datasets/langotime/stable-ssl-losses-text) · [Checkpoints](https://huggingface.co/langotime/stable-ssl-losses-text-checkpoints) · [Embedding banks](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings)
+
+Reproduce published tables on a laptop CPU (zero PyTorch) or retrain on a single GPU:
+
+```bash
+# Laptop CPU replay from published embedding banks (zero PyTorch)
+pip install --group analysis
+python -m benchmarks.examples.cpu_analysis --experiments imagenette-400ep text-paramfree-sweep
+
+# Inspect or retrain a benchmark preset on 1 GPU
+python -m benchmarks.run text --preset paramfree-sweep --dry-run
+```
+
+**Verification:** Alongside automated CPU tests (`pytest`), SHA-256-verified embedding banks, and formal Lean 4 proofs over the reals, our experiment designs, implementations, and verdicts are independently audited by a **multi-family AI review panel** (frontier models from distinct labs — Anthropic, OpenAI, and Google) checking for split leakage, missing baselines, bugs, and overclaiming.
 
 ---
 
-## 9. Contributing, Extensions, and Compute Support
+## 10. Contributing, Extensions, and Compute Support
 
 The current release evaluates **single-GPU (`1× GPU`) setups** and a **limited set of models, datasets, and tasks**. Many important regimes remain open — including multi-GPU/DDP training (`all_gather` vs. per-rank statistics and `SyncBatchNorm`), larger backbones and datasets, additional modalities (audio, video, graphs, multimodal), and predictive/world-model objectives.
 
