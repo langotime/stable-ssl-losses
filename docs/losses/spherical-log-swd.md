@@ -2,11 +2,9 @@
 
 # `Spherical log-SWD`
 
-> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `Qwen3-4B-Base` soft-prefix decoding; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
+> **Evidence scope:** Unless labeled `[Paper result]` or `[Extrapolated]`, empirical numbers below are `[Tested]` small-to-medium research benchmarks (`ViT-S/8` 128px images, `BERT-base`/`BERT-small` text, `ViT-XS` 1D time series; not validated at ImageNet-1K or billion-parameter scale). Mechanistic explanations are hypotheses unless backed by a controlled intervention.
 >
-> **Text benchmark.** [Dataset v2](../../benchmarks/text/results-v2.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_v2_sensitivity.csv) before comparing losses. Separate historical studies cover gradient diagnostics and decoding.
-
-> **[Tested] Dataset v2 text results.** For short scratch BatchNorm runs, compare `p = 0.25` and `0.50` on validation. The size of the difference depends on the ridge penalty grid. Include an untrained encoder and TF-IDF under the same grid. Spherical log-SWD led spherical log-SIGReg in all nine long scratch recipes. On the base corpus its gain over training-free controls remained unclear on the wider grid. [Results, uncertainty and coverage](../../benchmarks/text/results-v2.md)
+> **Text benchmark.** [Synthetic text benchmark](../../benchmarks/text/results.md) scores below measure technical-to-Mantis recall at ten on the original grid, seed 42 unless noted. Check the [wider grid](../../benchmarks/reference/text_sensitivity.csv) before comparing losses.
 
 | Property | Value |
 | :--- | :--- |
@@ -20,7 +18,7 @@
 
 ## 1. TL;DR — When to Use (and When to Avoid)
 
-- **Best for:** **Imbalanced / long-tail images** when you want zero-`λ`, crash-free training (`0/4` image crashes; `0/16` across all spherical image runs; highest observed `Galaxy10` Macro-F1 and k-NN).
+- **Best for:** **Imbalanced / long-tail images** when you want zero-`λ` image training with no observed drawdowns above 10 pp (`0/4` across both image datasets; highest observed `Galaxy10` Macro-F1 `79.1%`, tying `MMSE-LW` on raw k-NN).
 - **Avoid when:**
   - You want peak linear top-1 & raw cosine k-NN on **balanced** from-scratch images (trails `SIGReg` / `Shared Gaussianization` by `~2 pp`).
   - You train from scratch with **`BatchNorm`** on text at default `p = 0.5` (also validate `p = 0.25` for this recipe), or on **warm-start `LayerNorm`** text (where `MMSE-LW` and `CC-PR` are stronger).
@@ -73,7 +71,7 @@ where $y_m = \mathrm{sort}(X w_m)$. For centered strictly increasing quantiles (
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
 - Official `VISReg` operates in Euclidean space with **4 weights** (`λ`, `scale_weight`, `shape_weight`, `center_weight`).
 - Projecting onto $\sqrt{D}\,S^{D-1}$ **eliminates `scale_weight` and `center_weight`** while guaranteeing zero per-sample radial regularizer gradient (`reg_rad_frac = 0.000`).
-- Coupling alignment and `SWD²` in log space **eliminates additive `λ`**, collapsing 4 coupled weights into fixed `p = 0.5, log_eps = 0.01` that transferred from text to `ImageNette` and `Galaxy10` with zero retuning and zero crashes.
+- Coupling alignment and `SWD²` in log space **eliminates additive `λ`**, collapsing 4 coupled weights into fixed `p = 0.5, log_eps = 0.01` that transferred from text to `ImageNette` and `Galaxy10` with zero retuning and zero online probe drawdowns above 10 pp.
 
 ---
 
@@ -90,10 +88,10 @@ On the [base corpus](../../benchmarks/experiments/text-scratch-20k-ln/summary.md
 ### Projector Norm Drift & Effective Step-Size Scaling
 Even with zero radial regularizer gradient, $\frac{\partial \hat{z}}{\partial z} = \frac{I - \hat{z}\hat{z}^\top}{\|z\|}$ means angular step size under plain SGD scales as $\approx \eta / \|z\|^2$. On `ImageNette`, `Spherical log-SWD` drifted to projector norm **`30.31`** (`35.84` on `Galaxy10`) vs `5.51` for `CC-PR (f=0.01)` — a **`5.5×`** norm ratio (**`~30×`** idealized SGD angular step-size difference at identical nominal LR).
 
-### Archived gradient and schedule diagnostics
-- In a separate historical study under `LayerNorm` on warm-start text, `Spherical log-SWD` transmitted high raw Layer-12 reg/inv gradient ratios (**`4.8–9.1×`**) through the projector Jacobian. That study found worse retrieval when relaxing the clipping limit. The v2 comparisons did not vary this limit.
-- Increasing random slices $M: 1024 \to 4096$ cut Monte Carlo gradient noise-to-signal ratio from `1.10–1.29` down to `0.28–0.32`.
-- In closed-loop vs. open-loop weight-controller ablations, replaying another seed's recorded decaying weight trajectory **open-loop** captured **`93–95%`** of the controller's gain (`+0.18 pp` from live per-batch feedback), indicating that a decaying schedule matters far more than online gradient-ratio feedback.
+### Backbone Layer-12 gradient diagnostics (synthetic text benchmark)
+`[Tested]` In our [two-seed `BERT-base` diagnostic](../../benchmarks/reference/text_diagnostics.csv) ([script](../../benchmarks/examples/text_diagnostics.py); seeds `42/43`, `B = 128`, `V = 8`, `n_global = 2`, step 500, 8-batch mean; validation `R@10` selects Ridge `α` on the same split and test was not scored):
+- **Higher Layer-12 reg/inv ratio (`~2.75×`) and sign flip under `LayerNorm`:** At nearly identical projector `tan_r` (`3.21–3.22` `BN` vs. `3.05–3.08` `LN`), `L12_rho` jumped from **`1.67–1.68`** (`BN`) to **`4.51–4.70`** (`LN`) — consistent with stronger regularizer transmission through the `LN` projector Jacobian — flipping Layer-12 invariance descent $S_{\text{inv}}$ from **`+0.51 / +0.59`** (`BN`, `14–15%` clip, `65.4–67.6%` ext val `R@10`) to **`-0.74 / -0.46`** (`LN`, `95–98%` clip, `48.2–51.3%` ext val `R@10`).
+- **Debiased variance NSR (`R = 64` redraws on one frozen step-500 batch, pooled across `BN` and `LN`):** Raising random slices $M: 256 \to 1024 \to 4096$ cut projector regularizer-gradient variance NSR cleanly as $1/M$: **`5.5–6.5 → 1.37–1.63 → 0.34–0.41`**.
 
 ---
 
@@ -101,8 +99,9 @@ Even with zero radial regularizer gradient, $\frac{\partial \hat{z}}{\partial z}
 
 | Regime | Setup | Observed Result | Comparison |
 | :--- | :--- | :--- | :--- |
-| **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `p=0.5` | **`79.11%` Macro-F1** · **`73.51%` k-NN** · `80.36%` L2 | Highest observed Macro-F1 & k-NN (`+1.18 pp` k-NN vs `VISReg 1:1:1`, within `< 2 pp` on L2); **`0/4` crashes** (`0/16` across spherical runs); highest at early layer `L3` (`68.66%`). |
-| **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `p=0.5` | `88.83%` L2 · `86.57%` raw k-NN (`88.4%` z-std) | `-2.19 pp` L2 vs `SIGReg`; `M_2` eval/train `1.07×`; `0` crashes. |
+| **Long-Tail Images (`Galaxy10`)** | `ViT-S/8`, `400 ep`, `p=0.5` | **`79.11%` Macro-F1** · `73.51%` k-NN · `80.36%` L2 | Highest observed Macro-F1 (`79.11%`; ties `MMSE-LW` `73.79%` on raw k-NN; `+1.13 pp` k-NN vs `VISReg 4:1`, within `< 2 pp` on L2); **`0/2` online probe drawdowns > 10 pp** (`0/4` across both image datasets, `0/16` across spherical runs); highest at early layer `L3` (`68.66%`). |
+| **Balanced Images (`ImageNette`)** | `ViT-S/8`, `400 ep`, `p=0.5` | `88.83%` L2 · `86.57%` raw k-NN (`88.4%` z-std) | `-2.19 pp` L2 vs `SIGReg`; `M_2` eval/train `1.07×`; `0/2` online probe drawdowns > 10 pp. |
+| **Time Series (`LN`, mixed)** | `ViT-XS`, `D=64, B=256, V=3`, 5k steps, seeds `42/43` | UCR `86.37 / 88.37%` · Freq MAE `9.83 / 9.52 Hz` · Spikes `51.74 / 49.32` | Trails `MMSE-LW` (`91.11 / 90.16%`, `5.81 / 4.63 Hz`) on UCR and in-range frequency regression; below `catch22` (`53.48`) on mean-pooled spikes; `100%` 6-arm clip. |
 | **Warm text** | BN, B=128, p=0.50 | 68.75% across two seeds | The comparison with spherical log-SIGReg remained inconclusive. |
 | **Scratch text** | LN, 20,000 steps, base | 40.72% across two seeds | The wider grid gave 45.75%. |
 | **Scratch text** | BN, B=128, 1,500 steps | 55.57% at p=0.50 and 63.57% at 0.25 | Two-seed averages. |

@@ -395,21 +395,22 @@ def test_extract_text_embeddings_and_safetensors_roundtrip(tmp_path: Path) -> No
 
 
 
-def test_text_catalog_matches_v2_matrix() -> None:
+def test_text_catalog_matches_matrix() -> None:
     import csv
-    from benchmarks.text.dataset_v2 import MANIFEST_SHA256
+
+    from benchmarks.text.dataset import MANIFEST_SHA256
 
     root = EXPERIMENTS_ROOT.parent
-    matrix = json.loads((root / "configs/text_v2.json").read_text())
+    matrix = json.loads((root / "configs/text.json").read_text())
     info = json.loads((root / "manifests/artifacts.json").read_text())["text_datasets"]
-    assert set(info) == {"v2"}
-    pins = info["v2"]
+    assert set(info) == {"synthetic_text"}
+    pins = info["synthetic_text"]
     assert pins["manifest_sha256"] == MANIFEST_SHA256
     assert is_full_sha256(pins["release"]["manifest"])
     revisions = pins["release"]["revisions"]
     for pin in (pins["revision"], pins["supplemental_revision"], *revisions.values()):
         assert is_full_commit_sha(pin) and len(set(pin)) > 1
-    with (root / "reference/text_v2_runs.csv").open() as stream:
+    with (root / "reference/text_runs.csv").open() as stream:
         rows = list(csv.DictReader(stream))
     scores = {row["reference"]: row for row in rows}
     assert len(rows) == len(scores) == 181
@@ -434,9 +435,9 @@ def test_text_catalog_matches_v2_matrix() -> None:
             )
             assert is_full_sha256(item["config_sha256"])
             assert item["path"] == f"runs/{ref}/step-{item['step']}/model.safetensors"
-        assert list_extractions(ref) == [ref + "/mixed-v2"]
-        ext = json.loads((d / "mixed-v2.json").read_text())
-        assert ext["split"]["name"] == "track-b-v2"
+        assert list_extractions(ref) == [ref + "/mixed"]
+        ext = json.loads((d / "mixed.json").read_text())
+        assert ext["split"]["name"] == "synthetic-text"
         assert (
             ext["repo_id"] == pins["repos"]["dataset"]
             and ext["hf_revision"] == revisions["dataset"]
@@ -447,7 +448,7 @@ def test_text_catalog_matches_v2_matrix() -> None:
         assert set(ext["ordered_samples_sha256"]) == {"fit", "val", "test"}
 
 
-def test_wrong_v2_order_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_wrong_text_order_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     import benchmarks.bank as bank
 
     monkeypatch.setattr(bank, "_text_order", lambda *args: (("fit", "swapped"),))

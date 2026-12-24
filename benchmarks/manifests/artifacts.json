@@ -33,8 +33,8 @@
     }
   },
   "text_datasets": {
-    "v2": {
-      "repo_id": "langotime/stable-ssl-losses-text-v2",
+    "synthetic_text": {
+      "repo_id": "langotime/stable-ssl-losses-text",
       "revision": "1433a92c623a9dbdcee64042d7e7b496a4e2728d",
       "manifest_sha256": "dedd873ca06b3005c91b58fed6f9fc8703d29179f92d0d04cd124045e63e748c",
       "supplemental_revision": "0a4198315f2f676e98973e3d345c2d6e9c6a687e",
@@ -46,8 +46,8 @@
         "manifest": "fda305c5f33c24b38877fe4bcd63cae3840bbabddc2689836297e17adfd277ce"
       },
       "repos": {
-        "model": "langotime/stable-ssl-losses-text-checkpoints-v2",
-        "dataset": "langotime/stable-ssl-losses-text-embeddings-v2"
+        "model": "langotime/stable-ssl-losses-text-checkpoints",
+        "dataset": "langotime/stable-ssl-losses-text-embeddings"
       }
     }
   }

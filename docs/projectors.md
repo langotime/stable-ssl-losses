@@ -125,3 +125,18 @@ See [`transfer_iff` and `transfer`](../lean/StableSSL/Projectors/Transfer.lean) 
 - `[Paper result]` [Bordes et al., Fig. 6](https://arxiv.org/pdf/2206.13378#page=9): changing how positive pairs are constructed can reverse whether `H` or `Z` leads downstream.
 - `[Paper result]` [Garrido et al., Table S5](https://arxiv.org/pdf/2206.02574#page=26): widening VICReg's hidden layers (`256 → 2048 → 8192`) improved ImageNet probe accuracy even at fixed `D = 256`.
 - `[Paper result]` [LeNEPA, Table 5](https://arxiv.org/pdf/2607.00958#page=7): adding a BatchNorm+ReLU head (`D=64`) helped in 22 of 24 time-series probe comparisons.
+- `[Paper result]` [Barlow Twins, Table 1](https://arxiv.org/pdf/2103.03230#page=5) and [Richemond et al., Table 1](https://arxiv.org/pdf/2010.10241#page=3): hidden normalization vs. embedding standardization act differently across objectives.
+
+## When the head looks healthy but the encoder does not
+
+Log centered effective rank, feature spread and validation performance on both sides of the head. If agreement improves only after projection, inspect the encoder gradients and probe a task-relevant attribute, such as the timing of a transient. A low loss alone cannot establish that the deployed representation preserved that attribute.
+
+`[Paper result]` [Xue et al., Theorem 3.8](https://arxiv.org/pdf/2403.11391#page=6) give a restricted nonlinear example in which a feature survives only before projection. [Chaudhry, Table 6](https://arxiv.org/html/2605.17180v1) reports a depth sweep in which backbone accuracy improved while head accuracy fell. The opposite diagnostic risk also matters. [λ-JEPA](https://arxiv.org/abs/2609.35288) reports that regularizing projections can leave the backbone with low effective rank. Check both representations before changing the loss.
+
+## Further reading by design question
+
+- **What does the loss suppress?** [SimCLR](https://arxiv.org/pdf/2002.05709#page=6) probes augmentation information before and after projection. [Gui et al.](https://arxiv.org/abs/2306.03335) analyze signal expansion and shrinkage in a mixture model. [Ouyang et al.](https://arxiv.org/abs/2503.00507) derive information bounds and [Song et al.](https://arxiv.org/abs/2307.08913) study sparse projection. A small output dimension is only one way to restrict what the head transmits.
+- **Which rank matters?** [Manna et al.](https://arxiv.org/abs/2609.26334) track last-layer rank. [Daneshmand et al.](https://arxiv.org/abs/2003.01652) and [Joudaki et al.](https://arxiv.org/abs/2305.18399) study normalization at initialization. These analyses do not identify a universally optimal hidden norm after training.
+- **Which subspace is selected?** [Wang et al.](https://mmlab.ie.cuhk.edu.hk/archive/2007/CVPR07_reduction.pdf) distinguish two trace objectives in linear dimension reduction. The fixed-covariance comparison changes if the [shrinkage estimator](losses/mmse-lw.md#saturation-and-symmetry) is recomputed after projection. For cross-modal readouts, [Balestriero and LeCun, Table 5](https://arxiv.org/pdf/2610.39302#page=24) measure alignment at the projector separately.
+
+[Return to the practitioner guide](../README.md#choosing-a-training-projector)

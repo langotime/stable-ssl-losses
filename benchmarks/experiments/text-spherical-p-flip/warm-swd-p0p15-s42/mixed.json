@@ -1,0 +1,20 @@
+{
+  "checkpoint_sha256": "e897d0c6d20f3288bcc73c31ad312bf460fb6051df3874e330d63891f0d8dde5",
+  "extract_code_commit": "0cb4df0a152f25c32b0fa3db0197ab57938ba735",
+  "precision": "bf16_inference_fp32_storage",
+  "autocast": true,
+  "split": {
+    "name": "synthetic-text"
+  },
+  "ordered_samples_sha256": {
+    "fit": "af0ed3924099baede2266d00054d2b96e5a247aebaa861ef042cbc9c9f2c5845",
+    "val": "fa7c68dd6a1612e185e074e3b45f244f3bc6406883f7787a2ae259895070da7f",
+    "test": "f089805e205f83dcd2cb937a5473e8594cbc7ead148498a29f544a277f5da618"
+  },
+  "repo_id": "langotime/stable-ssl-losses-text-embeddings",
+  "hf_revision": "df05720b6c4566dd4017dd84ce23968828929237",
+  "files": {
+    "core.safetensors": "1e347f9757a2ab897e436c80c429c13a14971b9e58863712ee447b9b414e3083"
+  },
+  "bank_path": "runs/text-spherical-p-flip/warm-swd-p0p15-s42/core.safetensors"
+}

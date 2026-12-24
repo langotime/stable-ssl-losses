@@ -95,12 +95,12 @@
     "ln_b32_sigreg_l0p02_s42": { "metrics": { "linear_l2_last4_acc": { "mean": 0.8043 }, "knn_raw_last4": { "mean": 0.7580 }, "knn_cw_whitened_last4": { "mean": 0.8005 }, "pre_ln_images_gt_3x": { "mean": 0 } } },
     "ln_b32_shared_gauss_s42": { "metrics": { "linear_l2_last4_acc": { "mean": 0.5959 }, "knn_raw_last4": { "mean": 0.5146 }, "knn_cw_whitened_last4": { "mean": 0.5694 }, "pre_ln_images_gt_3x": { "mean": 0 } } }
   },
-  "text_v2": {
-    "scores": "text_v2_runs.csv",
-    "penalty_sensitivity": "text_v2_sensitivity.csv",
-    "paired": "text_v2_paired.csv",
-    "extended_paired": "text_v2_sensitivity_paired.csv",
-    "controls": "text_v2_controls.csv",
-    "lexical": "text_v2_lexical.csv"
+  "text": {
+    "scores": "text_runs.csv",
+    "penalty_sensitivity": "text_sensitivity.csv",
+    "paired": "text_paired.csv",
+    "extended_paired": "text_sensitivity_paired.csv",
+    "controls": "text_controls.csv",
+    "lexical": "text_lexical.csv"
   }
 }

@@ -19,8 +19,9 @@ from sklearn.preprocessing import StandardScaler
 
 from benchmarks.bank import list_extractions, list_runs, load
 from benchmarks.common.runtime import compute_rankme_and_pr
-from benchmarks.text.dataset_v2 import fetch_dataset, load_dataset
+from benchmarks.text.dataset import fetch_dataset, load_dataset
 from benchmarks.text.replay import score
+
 
 def _l2_normalize(x: np.ndarray, eps: float = 1e-8) -> np.ndarray:
     x64 = np.asarray(x, dtype=np.float64)
@@ -156,7 +157,7 @@ def analyze_text_run(
     cache_dir: Path | None = None,
 ) -> dict[str, Any]:
     h = load(run_ref, cache_dir=cache_dir)
-    if h.split_name != "track-b-v2" or any(
+    if h.split_name != "synthetic-text" or any(
         h.ids(s) != [q["key"] for q in rows[s]] for s in ("fit", "val", "test")
     ):
         raise ValueError("Incorrect text evaluation rows")

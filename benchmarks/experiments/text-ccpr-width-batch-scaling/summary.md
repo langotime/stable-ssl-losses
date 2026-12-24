@@ -1,6 +1,6 @@
 # How does the CC-PR floor interact with width and batch size?
 
-[Tested] Dataset v2 covers 16 runs in this series. Each directory contains training settings and pinned references to the eight weight snapshots and the final embedding bank. The [full report](../../text/results-v2.md) describes the untrained and lexical controls, paired comparisons and uncertainty.
+[Tested] This series contains 16 runs on our synthetic text benchmark. Each directory contains training settings and pinned references to the eight weight snapshots and the final embedding bank. The [full report](../../text/results.md) describes the untrained and lexical controls, paired comparisons and uncertainty.
 
 ## Retrieval by run
 
@@ -25,6 +25,6 @@
 | [`ln-d64-b128-c0p01-s42`](ln-d64-b128-c0p01-s42/run.json) | 67.09 | 69.82 | 0.01 |
 | [`ln-d64-b128-inv-d-s42`](ln-d64-b128-inv-d-s42/run.json) | 64.94 | 67.87 | 0.01 |
 
-The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. Compare runs within Dataset v2 because the population and scoring changed.
+The original grid bottoms out at 0.1 and the extended grid at 0.000001. Estimates at a boundary remain sensitive to the grid. Compare matched settings and seeds. Scores reflect the fitted map and encoder together. Compare runs within this text benchmark.
 
-[Split and replay instructions](../../text/dataset-v2.md) · [All retrieval routes](../../reference/text_v2_runs.csv) · [Validation curves](../../reference/text_v2_sensitivity.csv)
+[Split and replay instructions](../../text/dataset.md) · [All retrieval routes](../../reference/text_runs.csv) · [Validation curves](../../reference/text_sensitivity.csv)

@@ -53,8 +53,8 @@ class SharedGaussianizationLoss(nn.Module):
     Recommended for:
       - Balanced images from scratch (``BatchNorm``, large batch ``B >= 256``) where you
         want ``SIGReg``-grade performance without tuning ``lambda``.
-      - For text, start with MMSE-LW. Warm-start results depend on the readout
-        and projector normalization. The small-batch from-scratch text run was retracted.
+      - For text, start with MMSE-LW. Under ``LayerNorm`` on warm-start and
+        small-batch from-scratch text, projector rank drops sharply behind the backbone.
     """
 
     def __init__(
