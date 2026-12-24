@@ -1,0 +1,1389 @@
+modality,regime,contrast,metric,scope,diff_pp,ci95_lo_pp,ci95_hi_pp,by_seed_pp,n_queries,n_resampling_units
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_acc,all,14.824,13.887,15.781,14.82,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_acc,familiar,13.359,12.070,14.648,13.36,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_acc,novel,16.289,15.156,17.500,16.29,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_exact5,all,59.180,56.152,62.109,59.18,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_exact5,familiar,53.516,49.219,57.617,53.52,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_exact5,novel,64.844,60.938,68.945,64.84,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),clf_tech_to_plain_frozen_acc,all,15.234,14.355,16.114,15.23,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),clf_tech_to_plain_frozen_acc,familiar,13.203,12.070,14.375,13.20,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),clf_tech_to_plain_frozen_acc,novel,17.266,16.055,18.595,17.27,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),clf_plain_l12_zstd_acc,all,14.980,14.004,15.977,14.98,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),clf_plain_l12_zstd_acc,familiar,12.969,11.758,14.219,12.97,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),clf_plain_l12_zstd_acc,novel,16.992,15.625,18.320,16.99,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),clf_low250_acc,all,25.723,24.336,27.090,25.72,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),clf_low250_acc,familiar,25.586,23.945,27.187,25.59,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),clf_low250_acc,novel,25.859,24.336,27.461,25.86,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),fret_tech_raw_map10,all,9.911,9.316,10.541,9.91,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),fret_tech_raw_map10,familiar,10.868,10.173,11.586,10.87,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),fret_tech_raw_map10,novel,8.955,8.204,9.702,8.95,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),fret_tech_cw_map10,all,5.459,4.890,6.049,5.46,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),fret_tech_cw_map10,familiar,6.036,5.440,6.689,6.04,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),fret_tech_cw_map10,novel,4.882,4.180,5.624,4.88,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),para_raw_cos_r1,all,53.027,50.293,55.859,53.03,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),para_raw_cos_r1,familiar,54.785,51.074,58.594,54.79,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),para_raw_cos_r1,novel,51.270,47.656,54.980,51.27,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),para_cw_cos_r1,all,43.115,40.430,45.752,43.12,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),para_cw_cos_r1,familiar,45.215,41.895,48.828,45.21,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),para_cw_cos_r1,novel,41.016,37.598,44.336,41.02,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),mantis_ext_r10,all,35.352,31.641,39.258,35.35,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),mantis_ext_r10,familiar,33.008,28.125,37.891,33.01,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),mantis_ext_r10,novel,37.695,32.812,42.773,37.70,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),mantis_orig_r10,all,35.352,31.641,39.258,35.35,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),mantis_orig_r10,familiar,33.008,28.125,37.891,33.01,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),mantis_orig_r10,novel,37.695,32.812,42.773,37.70,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_macro_f1,all,19.954,19.004,21.342,19.95,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_macro_f1,familiar,18.000,16.562,19.949,18.00,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_macro_f1,novel,21.971,20.665,23.912,21.97,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),clf_tech_l12_zstd_acc,all,19.141,18.223,20.137,19.14,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),clf_tech_l12_zstd_acc,familiar,16.562,15.273,17.891,16.56,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),clf_tech_l12_zstd_acc,novel,21.719,20.430,23.164,21.72,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),clf_tech_l12_zstd_exact5,all,69.824,66.990,72.852,69.82,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),clf_tech_l12_zstd_exact5,familiar,63.281,58.789,67.578,63.28,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),clf_tech_l12_zstd_exact5,novel,76.367,72.852,80.078,76.37,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),clf_tech_to_plain_frozen_acc,all,20.332,19.277,21.387,20.33,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),clf_tech_to_plain_frozen_acc,familiar,18.125,16.680,19.609,18.12,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),clf_tech_to_plain_frozen_acc,novel,22.539,21.250,23.906,22.54,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),clf_plain_l12_zstd_acc,all,21.074,19.980,22.129,21.07,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),clf_plain_l12_zstd_acc,familiar,18.672,17.227,20.078,18.67,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),clf_plain_l12_zstd_acc,novel,23.477,22.070,24.961,23.48,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),clf_low250_acc,all,34.082,32.753,35.371,34.08,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),clf_low250_acc,familiar,33.398,31.836,34.961,33.40,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),clf_low250_acc,novel,34.766,33.320,36.172,34.77,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),fret_tech_raw_map10,all,5.404,4.686,6.104,5.40,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),fret_tech_raw_map10,familiar,7.082,6.289,7.893,7.08,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),fret_tech_raw_map10,novel,3.726,2.991,4.502,3.73,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),fret_tech_cw_map10,all,3.066,2.434,3.724,3.07,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),fret_tech_cw_map10,familiar,4.539,3.827,5.263,4.54,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),fret_tech_cw_map10,novel,1.592,0.891,2.343,1.59,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),para_raw_cos_r1,all,66.797,63.916,69.435,66.80,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),para_raw_cos_r1,familiar,67.383,63.965,70.801,67.38,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),para_raw_cos_r1,novel,66.211,62.695,69.436,66.21,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),para_cw_cos_r1,all,58.984,56.201,61.719,58.98,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),para_cw_cos_r1,familiar,59.473,56.250,62.793,59.47,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),para_cw_cos_r1,novel,58.496,54.785,61.917,58.50,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),mantis_ext_r10,all,29.785,26.660,32.913,29.79,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),mantis_ext_r10,familiar,30.078,25.195,34.771,30.08,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),mantis_ext_r10,novel,29.492,24.805,34.375,29.49,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),mantis_orig_r10,all,29.883,26.562,33.105,29.88,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),mantis_orig_r10,familiar,27.930,23.047,32.422,27.93,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),mantis_orig_r10,novel,31.836,27.148,36.523,31.84,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),clf_tech_l12_zstd_macro_f1,all,25.762,24.812,27.294,25.76,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),clf_tech_l12_zstd_macro_f1,familiar,22.335,20.876,24.340,22.34,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs Shared Gauss LN (warm B=128),clf_tech_l12_zstd_macro_f1,novel,29.308,27.750,31.583,29.31,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_acc,all,14.824,13.887,15.781,14.82,1024,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_acc,familiar,13.359,12.070,14.648,13.36,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_acc,novel,16.289,15.156,17.500,16.29,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_exact5,all,59.180,56.152,62.109,59.18,1024,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_exact5,familiar,53.516,49.219,57.617,53.52,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_exact5,novel,64.844,60.938,68.945,64.84,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),clf_tech_to_plain_frozen_acc,all,15.234,14.355,16.114,15.23,1024,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),clf_tech_to_plain_frozen_acc,familiar,13.203,12.070,14.375,13.20,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),clf_tech_to_plain_frozen_acc,novel,17.266,16.055,18.595,17.27,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),clf_plain_l12_zstd_acc,all,14.980,14.004,15.977,14.98,1024,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),clf_plain_l12_zstd_acc,familiar,12.969,11.758,14.219,12.97,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),clf_plain_l12_zstd_acc,novel,16.992,15.625,18.320,16.99,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),clf_low250_acc,all,25.391,24.042,26.738,25.39,1024,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),clf_low250_acc,familiar,25.391,23.750,27.031,25.39,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),clf_low250_acc,novel,25.391,23.828,26.953,25.39,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),fret_tech_raw_map10,all,10.166,9.574,10.789,10.17,1024,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),fret_tech_raw_map10,familiar,11.013,10.302,11.769,11.01,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),fret_tech_raw_map10,novel,9.318,8.569,10.051,9.32,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),fret_tech_cw_map10,all,5.252,4.686,5.846,5.25,1024,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),fret_tech_cw_map10,familiar,5.778,5.177,6.433,5.78,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),fret_tech_cw_map10,novel,4.725,4.042,5.454,4.73,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),para_raw_cos_r1,all,53.027,50.342,55.859,53.03,1024,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),para_raw_cos_r1,familiar,54.785,51.072,58.499,54.79,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),para_raw_cos_r1,novel,51.270,47.656,54.980,51.27,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),para_cw_cos_r1,all,43.066,40.430,45.704,43.07,1024,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),para_cw_cos_r1,familiar,45.312,41.992,48.926,45.31,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),para_cw_cos_r1,novel,40.820,37.402,44.043,40.82,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),mantis_ext_r10,all,35.059,31.345,38.965,35.06,1024,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),mantis_ext_r10,familiar,32.617,27.734,37.500,32.62,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),mantis_ext_r10,novel,37.500,32.617,42.578,37.50,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),mantis_orig_r10,all,35.059,31.345,38.965,35.06,1024,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),mantis_orig_r10,familiar,32.617,27.734,37.500,32.62,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),mantis_orig_r10,novel,37.500,32.617,42.578,37.50,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_macro_f1,all,19.954,19.004,21.342,19.95,1024,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_macro_f1,familiar,18.000,16.562,19.949,18.00,512,256
+text,public_warm_paramfree_ln_b128,Log-Det SNR LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_macro_f1,novel,21.971,20.665,23.912,21.97,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_acc,all,14.609,13.730,15.509,14.61,1024,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_acc,familiar,13.242,11.992,14.531,13.24,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_acc,novel,15.977,14.844,17.188,15.98,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_exact5,all,58.203,55.273,61.035,58.20,1024,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_exact5,familiar,53.125,48.828,57.422,53.12,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_exact5,novel,63.281,59.180,67.578,63.28,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),clf_tech_to_plain_frozen_acc,all,14.941,14.102,15.801,14.94,1024,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),clf_tech_to_plain_frozen_acc,familiar,13.008,11.914,14.141,13.01,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),clf_tech_to_plain_frozen_acc,novel,16.875,15.625,18.164,16.88,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),clf_plain_l12_zstd_acc,all,14.824,13.848,15.820,14.82,1024,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),clf_plain_l12_zstd_acc,familiar,12.930,11.719,14.141,12.93,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),clf_plain_l12_zstd_acc,novel,16.719,15.352,18.047,16.72,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),clf_low250_acc,all,21.504,20.195,22.852,21.50,1024,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),clf_low250_acc,familiar,21.016,19.336,22.695,21.02,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),clf_low250_acc,novel,21.992,20.391,23.594,21.99,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),fret_tech_raw_map10,all,7.453,6.857,8.072,7.45,1024,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),fret_tech_raw_map10,familiar,8.388,7.714,9.125,8.39,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),fret_tech_raw_map10,novel,6.517,5.791,7.246,6.52,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),fret_tech_cw_map10,all,4.589,4.044,5.146,4.59,1024,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),fret_tech_cw_map10,familiar,5.196,4.603,5.817,5.20,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),fret_tech_cw_map10,novel,3.981,3.313,4.689,3.98,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),para_raw_cos_r1,all,49.072,46.338,51.759,49.07,1024,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),para_raw_cos_r1,familiar,51.465,47.754,55.273,51.46,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),para_raw_cos_r1,novel,46.680,42.773,50.488,46.68,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),para_cw_cos_r1,all,40.430,37.842,43.115,40.43,1024,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),para_cw_cos_r1,familiar,43.262,39.941,46.973,43.26,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),para_cw_cos_r1,novel,37.598,34.180,41.113,37.60,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),mantis_ext_r10,all,30.957,27.051,34.768,30.96,1024,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),mantis_ext_r10,familiar,29.883,25.000,34.570,29.88,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),mantis_ext_r10,novel,32.031,26.953,37.305,32.03,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),mantis_orig_r10,all,30.957,27.051,34.768,30.96,1024,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),mantis_orig_r10,familiar,29.883,25.000,34.570,29.88,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),mantis_orig_r10,novel,32.031,26.953,37.305,32.03,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_macro_f1,all,19.649,18.701,20.995,19.65,1024,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_macro_f1,familiar,17.823,16.364,19.815,17.82,512,256
+text,public_warm_paramfree_ln_b128,CC-PR exact_b1 LN vs SIGReg LN (warm B=128),clf_tech_l12_zstd_macro_f1,novel,21.538,20.241,23.473,21.54,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),clf_tech_l12_zstd_acc,all,0.273,0.137,0.430,0.27,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),clf_tech_l12_zstd_acc,familiar,0.234,0.078,0.430,0.23,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),clf_tech_l12_zstd_acc,novel,0.312,0.117,0.547,0.31,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),clf_tech_l12_zstd_exact5,all,1.367,0.684,2.148,1.37,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),clf_tech_l12_zstd_exact5,familiar,1.172,0.391,2.148,1.17,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),clf_tech_l12_zstd_exact5,novel,1.562,0.586,2.734,1.56,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),clf_tech_to_plain_frozen_acc,all,0.293,0.137,0.469,0.29,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),clf_tech_to_plain_frozen_acc,familiar,0.312,0.078,0.625,0.31,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),clf_tech_to_plain_frozen_acc,novel,0.273,0.078,0.469,0.27,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),clf_plain_l12_zstd_acc,all,0.332,0.176,0.508,0.33,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),clf_plain_l12_zstd_acc,familiar,0.391,0.156,0.664,0.39,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),clf_plain_l12_zstd_acc,novel,0.273,0.078,0.509,0.27,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),clf_low250_acc,all,3.066,2.500,3.691,3.07,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),clf_low250_acc,familiar,3.086,2.343,3.945,3.09,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),clf_low250_acc,novel,3.047,2.266,3.828,3.05,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),fret_tech_raw_map10,all,4.545,4.101,5.004,4.54,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),fret_tech_raw_map10,familiar,4.788,4.206,5.361,4.79,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),fret_tech_raw_map10,novel,4.301,3.750,4.862,4.30,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),fret_tech_cw_map10,all,0.202,-0.126,0.555,0.20,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),fret_tech_cw_map10,familiar,0.174,-0.233,0.588,0.17,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),fret_tech_cw_map10,novel,0.231,-0.207,0.701,0.23,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),para_raw_cos_r1,all,26.611,23.877,29.199,26.61,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),para_raw_cos_r1,familiar,26.270,23.047,29.397,26.27,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),para_raw_cos_r1,novel,26.953,23.535,30.273,26.95,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),para_cw_cos_r1,all,6.250,4.932,7.568,6.25,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),para_cw_cos_r1,familiar,6.250,4.688,8.008,6.25,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),para_cw_cos_r1,novel,6.250,4.492,8.008,6.25,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),mantis_ext_r10,all,12.207,9.277,15.039,12.21,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),mantis_ext_r10,familiar,14.258,10.352,18.164,14.26,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),mantis_ext_r10,novel,10.156,6.250,14.453,10.16,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),mantis_orig_r10,all,12.500,9.961,15.137,12.50,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),mantis_orig_r10,familiar,14.258,10.547,17.969,14.26,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),mantis_orig_r10,novel,10.742,7.031,14.453,10.74,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),clf_tech_l12_zstd_macro_f1,all,0.394,0.218,0.616,0.39,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),clf_tech_l12_zstd_macro_f1,familiar,0.335,0.100,0.626,0.34,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW BN vs SIGReg BN (warm B=128),clf_tech_l12_zstd_macro_f1,novel,0.453,0.174,0.787,0.45,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),clf_tech_l12_zstd_acc,all,0.000,0.000,0.000,0.00,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),clf_tech_l12_zstd_acc,familiar,0.000,0.000,0.000,0.00,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),clf_tech_l12_zstd_acc,novel,0.000,0.000,0.000,0.00,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),clf_tech_l12_zstd_exact5,all,0.000,0.000,0.000,0.00,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),clf_tech_l12_zstd_exact5,familiar,0.000,0.000,0.000,0.00,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),clf_tech_l12_zstd_exact5,novel,0.000,0.000,0.000,0.00,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),clf_tech_to_plain_frozen_acc,all,-0.020,-0.059,0.000,-0.02,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),clf_tech_to_plain_frozen_acc,familiar,-0.039,-0.117,0.000,-0.04,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),clf_tech_to_plain_frozen_acc,novel,0.000,0.000,0.000,0.00,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),clf_plain_l12_zstd_acc,all,-0.039,-0.117,0.000,-0.04,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),clf_plain_l12_zstd_acc,familiar,-0.078,-0.234,0.000,-0.08,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),clf_plain_l12_zstd_acc,novel,0.000,0.000,0.000,0.00,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),clf_low250_acc,all,0.332,0.136,0.547,0.33,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),clf_low250_acc,familiar,0.312,0.039,0.586,0.31,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),clf_low250_acc,novel,0.352,0.078,0.664,0.35,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),fret_tech_raw_map10,all,-0.254,-0.407,-0.092,-0.25,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),fret_tech_raw_map10,familiar,-0.251,-0.437,-0.062,-0.25,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),fret_tech_raw_map10,novel,-0.257,-0.461,-0.056,-0.26,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),fret_tech_cw_map10,all,0.341,0.184,0.501,0.34,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),fret_tech_cw_map10,familiar,0.368,0.171,0.571,0.37,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),fret_tech_cw_map10,novel,0.314,0.121,0.522,0.31,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),para_raw_cos_r1,all,-0.684,-1.270,-0.195,-0.68,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),para_raw_cos_r1,familiar,-0.879,-1.660,-0.195,-0.88,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),para_raw_cos_r1,novel,-0.488,-1.074,0.000,-0.49,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),para_cw_cos_r1,all,-0.293,-0.635,0.000,-0.29,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),para_cw_cos_r1,familiar,-0.488,-1.074,-0.098,-0.49,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),para_cw_cos_r1,novel,-0.098,-0.586,0.293,-0.10,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),mantis_ext_r10,all,-0.586,-2.441,1.172,-0.59,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),mantis_ext_r10,familiar,-1.758,-4.492,0.781,-1.76,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),mantis_ext_r10,novel,0.586,-1.758,3.125,0.59,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),mantis_orig_r10,all,-0.586,-2.441,1.172,-0.59,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),mantis_orig_r10,familiar,-1.758,-4.492,0.781,-1.76,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),mantis_orig_r10,novel,0.586,-1.758,3.125,0.59,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),clf_tech_l12_zstd_macro_f1,all,0.000,0.000,0.000,0.00,1024,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),clf_tech_l12_zstd_macro_f1,familiar,0.000,0.000,0.000,0.00,512,256
+text,public_warm_paramfree_bn_b128,MMSE-LW LN vs MMSE-LW BN (norm sensitivity),clf_tech_l12_zstd_macro_f1,novel,0.000,0.000,0.000,0.00,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),clf_tech_l12_zstd_acc,all,-14.551,-15.488,-13.652,-14.55,1024,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),clf_tech_l12_zstd_acc,familiar,-13.125,-14.414,-11.914,-13.12,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),clf_tech_l12_zstd_acc,novel,-15.977,-17.228,-14.844,-15.98,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),clf_tech_l12_zstd_exact5,all,-57.812,-60.840,-54.785,-57.81,1024,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),clf_tech_l12_zstd_exact5,familiar,-52.344,-56.450,-47.852,-52.34,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),clf_tech_l12_zstd_exact5,novel,-63.281,-67.578,-59.180,-63.28,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),clf_tech_to_plain_frozen_acc,all,-14.961,-15.879,-14.102,-14.96,1024,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),clf_tech_to_plain_frozen_acc,familiar,-12.930,-14.102,-11.836,-12.93,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),clf_tech_to_plain_frozen_acc,novel,-16.992,-18.398,-15.742,-16.99,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),clf_plain_l12_zstd_acc,all,-14.687,-15.684,-13.730,-14.69,1024,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),clf_plain_l12_zstd_acc,familiar,-12.656,-13.868,-11.445,-12.66,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),clf_plain_l12_zstd_acc,novel,-16.719,-18.086,-15.352,-16.72,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),clf_low250_acc,all,-22.324,-23.535,-21.172,-22.32,1024,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),clf_low250_acc,familiar,-22.188,-23.750,-20.625,-22.19,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),clf_low250_acc,novel,-22.461,-23.907,-21.055,-22.46,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),fret_tech_raw_map10,all,-5.621,-6.205,-5.042,-5.62,1024,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),fret_tech_raw_map10,familiar,-6.331,-7.054,-5.608,-6.33,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),fret_tech_raw_map10,novel,-4.910,-5.629,-4.197,-4.91,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),fret_tech_cw_map10,all,-4.916,-5.461,-4.367,-4.92,1024,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),fret_tech_cw_map10,familiar,-5.494,-6.061,-4.893,-5.49,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),fret_tech_cw_map10,novel,-4.338,-5.028,-3.625,-4.34,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),para_raw_cos_r1,all,-27.100,-30.420,-23.827,-27.10,1024,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),para_raw_cos_r1,familiar,-29.395,-33.301,-25.195,-29.39,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),para_raw_cos_r1,novel,-24.805,-29.004,-20.703,-24.80,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),para_cw_cos_r1,all,-37.158,-39.601,-34.716,-37.16,1024,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),para_cw_cos_r1,familiar,-39.453,-42.773,-36.035,-39.45,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),para_cw_cos_r1,novel,-34.863,-38.088,-31.641,-34.86,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),mantis_ext_r10,all,-23.730,-27.930,-19.824,-23.73,1024,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),mantis_ext_r10,familiar,-20.508,-25.391,-15.625,-20.51,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),mantis_ext_r10,novel,-26.953,-32.617,-21.289,-26.95,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),mantis_orig_r10,all,-23.438,-27.441,-19.824,-23.44,1024,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),mantis_orig_r10,familiar,-20.508,-25.195,-15.625,-20.51,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),mantis_orig_r10,novel,-26.367,-31.646,-21.284,-26.37,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),clf_tech_l12_zstd_macro_f1,all,-19.560,-20.938,-18.618,-19.56,1024,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),clf_tech_l12_zstd_macro_f1,familiar,-17.665,-19.635,-16.226,-17.66,512,256
+text,public_warm_paramfree_bn_b128,SIGReg LN vs SIGReg BN (norm sensitivity),clf_tech_l12_zstd_macro_f1,novel,-21.518,-23.455,-20.209,-21.52,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),clf_tech_l12_zstd_acc,all,-15.313,-16.328,-14.336,-15.31,1024,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),clf_tech_l12_zstd_acc,familiar,-13.672,-15.000,-12.383,-13.67,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),clf_tech_l12_zstd_acc,novel,-16.953,-18.516,-15.508,-16.95,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),clf_tech_l12_zstd_exact5,all,-51.367,-54.980,-47.947,-51.37,1024,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),clf_tech_l12_zstd_exact5,familiar,-49.609,-54.492,-44.922,-49.61,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),clf_tech_l12_zstd_exact5,novel,-53.125,-58.203,-47.852,-53.12,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),clf_tech_to_plain_frozen_acc,all,-15.937,-17.051,-14.805,-15.94,1024,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),clf_tech_to_plain_frozen_acc,familiar,-14.648,-16.094,-13.242,-14.65,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),clf_tech_to_plain_frozen_acc,novel,-17.227,-18.633,-15.742,-17.23,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),clf_plain_l12_zstd_acc,all,-17.051,-18.066,-15.957,-17.05,1024,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),clf_plain_l12_zstd_acc,familiar,-15.703,-17.227,-14.141,-15.70,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),clf_plain_l12_zstd_acc,novel,-18.398,-19.922,-16.953,-18.40,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),clf_low250_acc,all,-13.281,-14.610,-11.914,-13.28,1024,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),clf_low250_acc,familiar,-12.695,-14.414,-10.898,-12.70,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),clf_low250_acc,novel,-13.867,-15.469,-12.227,-13.87,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),fret_tech_raw_map10,all,0.491,0.018,0.934,0.49,1024,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),fret_tech_raw_map10,familiar,-0.637,-1.181,-0.138,-0.64,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),fret_tech_raw_map10,novel,1.619,1.068,2.142,1.62,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),fret_tech_cw_map10,all,-0.269,-0.686,0.129,-0.27,1024,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),fret_tech_cw_map10,familiar,-1.236,-1.733,-0.770,-1.24,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),fret_tech_cw_map10,novel,0.699,0.242,1.151,0.70,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),para_raw_cos_r1,all,-31.152,-33.984,-28.466,-31.15,1024,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),para_raw_cos_r1,familiar,-32.129,-35.547,-28.711,-32.13,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),para_raw_cos_r1,novel,-30.176,-33.789,-26.660,-30.18,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),para_cw_cos_r1,all,-35.010,-37.793,-32.129,-35.01,1024,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),para_cw_cos_r1,familiar,-34.766,-38.281,-31.348,-34.77,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),para_cw_cos_r1,novel,-35.254,-38.867,-31.641,-35.25,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),mantis_ext_r10,all,-13.184,-16.113,-10.056,-13.18,1024,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),mantis_ext_r10,familiar,-16.016,-20.508,-11.523,-16.02,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),mantis_ext_r10,novel,-10.352,-15.039,-6.055,-10.35,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),mantis_orig_r10,all,-10.645,-13.770,-7.715,-10.64,1024,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),mantis_orig_r10,familiar,-10.156,-14.453,-6.055,-10.16,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),mantis_orig_r10,novel,-11.133,-15.234,-7.026,-11.13,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),clf_tech_l12_zstd_macro_f1,all,-20.502,-22.047,-19.326,-20.50,1024,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),clf_tech_l12_zstd_macro_f1,familiar,-18.362,-20.425,-16.754,-18.36,512,256
+text,public_warm_paramfree_bn_b128,Shared Gauss LN vs Shared Gauss BN (norm sensitivity),clf_tech_l12_zstd_macro_f1,novel,-22.746,-25.280,-20.928,-22.75,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,clf_tech_l12_zstd_acc,all,8.301,7.461,9.082,8.30,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,clf_tech_l12_zstd_acc,familiar,7.305,6.327,8.242,7.30,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,clf_tech_l12_zstd_acc,novel,9.297,8.164,10.430,9.30,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,clf_tech_l12_zstd_exact5,all,35.547,32.422,38.479,35.55,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,clf_tech_l12_zstd_exact5,familiar,32.422,28.320,36.333,32.42,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,clf_tech_l12_zstd_exact5,novel,38.672,34.375,42.969,38.67,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,clf_tech_to_plain_frozen_acc,all,9.980,9.199,10.859,9.98,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,clf_tech_to_plain_frozen_acc,familiar,9.180,8.046,10.469,9.18,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,clf_tech_to_plain_frozen_acc,novel,10.781,9.531,12.031,10.78,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,clf_plain_l12_zstd_acc,all,8.984,8.222,9.824,8.98,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,clf_plain_l12_zstd_acc,familiar,8.086,7.109,9.102,8.09,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,clf_plain_l12_zstd_acc,novel,9.883,8.711,11.094,9.88,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,clf_low250_acc,all,26.562,25.391,27.813,26.56,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,clf_low250_acc,familiar,26.914,25.313,28.516,26.91,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,clf_low250_acc,novel,26.211,24.647,27.812,26.21,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,fret_tech_raw_map10,all,12.982,12.187,13.835,12.98,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,fret_tech_raw_map10,familiar,15.686,14.734,16.687,15.69,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,fret_tech_raw_map10,novel,10.278,9.278,11.277,10.28,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,fret_tech_cw_map10,all,0.331,-0.284,0.958,0.33,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,fret_tech_cw_map10,familiar,2.006,1.319,2.686,2.01,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,fret_tech_cw_map10,novel,-1.344,-2.120,-0.561,-1.34,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,para_raw_cos_r1,all,87.891,86.133,89.648,87.89,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,para_raw_cos_r1,familiar,89.551,87.205,91.992,89.55,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,para_raw_cos_r1,novel,86.230,83.691,88.770,86.23,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,para_cw_cos_r1,all,58.496,55.908,61.279,58.50,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,para_cw_cos_r1,familiar,60.156,57.031,63.479,60.16,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,para_cw_cos_r1,novel,56.836,53.223,60.452,56.84,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,mantis_ext_r10,all,28.809,25.293,32.129,28.81,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,mantis_ext_r10,familiar,31.641,26.558,36.719,31.64,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,mantis_ext_r10,novel,25.977,21.484,30.669,25.98,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,mantis_orig_r10,all,36.133,32.812,39.648,36.13,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,mantis_orig_r10,familiar,39.648,34.961,44.336,39.65,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,mantis_orig_r10,novel,32.617,28.125,37.695,32.62,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,clf_tech_l12_zstd_macro_f1,all,11.009,10.108,12.179,11.01,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,clf_tech_l12_zstd_macro_f1,familiar,9.649,8.527,11.015,9.65,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs untouched pretrained BERT,clf_tech_l12_zstd_macro_f1,novel,12.437,11.044,14.116,12.44,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),clf_tech_l12_zstd_acc,all,5.156,4.258,6.152,5.16,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),clf_tech_l12_zstd_acc,familiar,4.727,3.711,5.781,4.73,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),clf_tech_l12_zstd_acc,novel,5.586,4.492,6.758,5.59,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),clf_tech_l12_zstd_exact5,all,18.945,15.820,22.266,18.95,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),clf_tech_l12_zstd_exact5,familiar,17.578,14.062,21.289,17.58,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),clf_tech_l12_zstd_exact5,novel,20.312,16.602,24.414,20.31,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),clf_tech_to_plain_frozen_acc,all,5.137,4.297,6.055,5.14,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),clf_tech_to_plain_frozen_acc,familiar,4.766,3.750,5.859,4.77,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),clf_tech_to_plain_frozen_acc,novel,5.508,4.453,6.641,5.51,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),clf_plain_l12_zstd_acc,all,4.824,4.004,5.684,4.82,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),clf_plain_l12_zstd_acc,familiar,4.258,3.320,5.234,4.26,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),clf_plain_l12_zstd_acc,novel,5.391,4.336,6.523,5.39,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),clf_low250_acc,all,11.074,10.136,12.051,11.07,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),clf_low250_acc,familiar,11.602,10.391,12.969,11.60,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),clf_low250_acc,novel,10.547,9.336,11.758,10.55,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),fret_tech_raw_map10,all,16.755,15.983,17.581,16.76,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),fret_tech_raw_map10,familiar,18.714,17.766,19.701,18.71,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),fret_tech_raw_map10,novel,14.796,13.854,15.804,14.80,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),para_raw_cos_r1,all,77.563,75.195,79.932,77.56,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),para_raw_cos_r1,familiar,78.662,75.682,81.787,78.66,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),para_raw_cos_r1,novel,76.465,73.046,79.688,76.46,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),para_cw_cos_r1,all,11.426,9.790,13.135,11.43,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),para_cw_cos_r1,familiar,11.865,9.521,14.258,11.87,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),para_cw_cos_r1,novel,10.986,8.885,13.184,10.99,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),clf_tech_l12_zstd_macro_f1,all,7.969,6.961,9.194,7.97,1024,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),clf_tech_l12_zstd_macro_f1,familiar,7.507,6.300,8.907,7.51,512,256
+text,public_warm_paramfree_ln_b128,MMSE-LW LN vs TF-IDF (SSL L2),clf_tech_l12_zstd_macro_f1,novel,8.436,7.066,10.075,8.44,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),clf_tech_l12_zstd_acc,all,4.980,4.355,5.625,4.98,1024,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),clf_tech_l12_zstd_acc,familiar,4.062,3.359,4.805,4.06,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),clf_tech_l12_zstd_acc,novel,5.898,5.039,6.836,5.90,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),clf_tech_l12_zstd_exact5,all,22.852,20.310,25.491,22.85,1024,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),clf_tech_l12_zstd_exact5,familiar,19.141,15.820,22.461,19.14,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),clf_tech_l12_zstd_exact5,novel,26.562,22.852,30.469,26.56,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),clf_tech_to_plain_frozen_acc,all,4.863,4.277,5.469,4.86,1024,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),clf_tech_to_plain_frozen_acc,familiar,4.219,3.397,5.039,4.22,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),clf_tech_to_plain_frozen_acc,novel,5.508,4.687,6.367,5.51,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),clf_plain_l12_zstd_acc,all,5.293,4.667,5.977,5.29,1024,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),clf_plain_l12_zstd_acc,familiar,4.687,3.828,5.625,4.69,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),clf_plain_l12_zstd_acc,novel,5.898,5.039,6.798,5.90,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),clf_low250_acc,all,20.859,19.688,22.051,20.86,1024,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),clf_low250_acc,familiar,20.039,18.555,21.562,20.04,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),clf_low250_acc,novel,21.680,20.273,23.087,21.68,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),fret_tech_raw_map10,all,9.932,9.265,10.582,9.93,1024,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),fret_tech_raw_map10,familiar,10.893,10.135,11.638,10.89,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),fret_tech_raw_map10,novel,8.971,8.233,9.737,8.97,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),fret_tech_cw_map10,all,4.736,4.200,5.244,4.74,1024,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),fret_tech_cw_map10,familiar,5.163,4.543,5.733,5.16,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),fret_tech_cw_map10,novel,4.308,3.708,4.903,4.31,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),para_raw_cos_r1,all,50.098,47.314,52.930,50.10,1024,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),para_raw_cos_r1,familiar,48.633,44.922,52.539,48.63,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),para_raw_cos_r1,novel,51.562,48.047,55.371,51.56,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),para_cw_cos_r1,all,29.346,27.001,31.738,29.35,1024,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),para_cw_cos_r1,familiar,29.395,26.465,32.617,29.39,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),para_cw_cos_r1,novel,29.297,26.270,32.422,29.30,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),mantis_ext_r10,all,17.383,14.648,20.117,17.38,1024,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),mantis_ext_r10,familiar,16.992,13.281,20.703,16.99,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),mantis_ext_r10,novel,17.773,13.867,21.484,17.77,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),mantis_orig_r10,all,23.633,20.508,26.758,23.63,1024,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),mantis_orig_r10,familiar,22.852,18.750,26.953,22.85,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),mantis_orig_r10,novel,24.414,20.312,28.320,24.41,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),clf_tech_l12_zstd_macro_f1,all,6.832,6.079,7.831,6.83,1024,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),clf_tech_l12_zstd_macro_f1,familiar,5.522,4.612,6.631,5.52,512,256
+text,public_warm_ang_vs_wb_batch_b128,Angular Log-MMD vs Full Wristband (warm BN B=128),clf_tech_l12_zstd_macro_f1,novel,8.162,7.055,9.611,8.16,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),clf_tech_l12_zstd_acc,all,4.629,3.848,5.410,4.63,1024,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),clf_tech_l12_zstd_acc,familiar,4.023,3.125,4.923,4.02,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),clf_tech_l12_zstd_acc,novel,5.234,4.180,6.328,5.23,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),clf_tech_l12_zstd_exact5,all,19.629,16.504,22.754,19.63,1024,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),clf_tech_l12_zstd_exact5,familiar,16.797,13.086,20.508,16.80,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),clf_tech_l12_zstd_exact5,novel,22.461,18.359,26.758,22.46,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),clf_tech_to_plain_frozen_acc,all,5.137,4.395,5.898,5.14,1024,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),clf_tech_to_plain_frozen_acc,familiar,4.102,3.242,4.961,4.10,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),clf_tech_to_plain_frozen_acc,novel,6.172,5.117,7.266,6.17,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),clf_plain_l12_zstd_acc,all,5.117,4.336,5.957,5.12,1024,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),clf_plain_l12_zstd_acc,familiar,3.867,3.046,4.727,3.87,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),clf_plain_l12_zstd_acc,novel,6.367,5.273,7.539,6.37,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),clf_low250_acc,all,11.133,9.960,12.305,11.13,1024,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),clf_low250_acc,familiar,11.016,9.492,12.540,11.02,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),clf_low250_acc,novel,11.250,9.766,12.734,11.25,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),fret_tech_raw_map10,all,8.046,7.397,8.688,8.05,1024,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),fret_tech_raw_map10,familiar,8.542,7.832,9.271,8.54,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),fret_tech_raw_map10,novel,7.551,6.694,8.358,7.55,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),fret_tech_cw_map10,all,5.368,4.826,5.902,5.37,1024,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),fret_tech_cw_map10,familiar,5.610,5.015,6.208,5.61,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),fret_tech_cw_map10,novel,5.126,4.413,5.843,5.13,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),para_raw_cos_r1,all,33.643,30.908,36.426,33.64,1024,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),para_raw_cos_r1,familiar,34.863,31.152,38.672,34.86,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),para_raw_cos_r1,novel,32.422,28.711,36.035,32.42,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),para_cw_cos_r1,all,23.242,20.800,25.732,23.24,1024,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),para_cw_cos_r1,familiar,22.754,19.629,26.074,22.75,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),para_cw_cos_r1,novel,23.730,20.508,26.953,23.73,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),mantis_ext_r10,all,13.672,10.840,16.406,13.67,1024,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),mantis_ext_r10,familiar,13.086,9.375,16.797,13.09,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),mantis_ext_r10,novel,14.258,10.352,18.359,14.26,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),mantis_orig_r10,all,13.672,10.840,16.406,13.67,1024,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),mantis_orig_r10,familiar,13.086,9.375,16.797,13.09,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),mantis_orig_r10,novel,14.258,10.352,18.359,14.26,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),clf_tech_l12_zstd_macro_f1,all,6.203,5.305,7.289,6.20,1024,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),clf_tech_l12_zstd_macro_f1,familiar,5.480,4.430,6.708,5.48,512,256
+text,public_warm_ccpr_floor_ln_b32,CC-PR exact_b1 vs inv_d (warm LN B=32),clf_tech_l12_zstd_macro_f1,novel,6.944,5.701,8.377,6.94,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),clf_tech_l12_zstd_acc,all,60.820,59.336,62.324,60.82,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),clf_tech_l12_zstd_acc,familiar,60.820,59.297,62.383,60.82,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),clf_tech_l12_zstd_acc,novel,60.820,59.336,62.383,60.82,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),clf_tech_l12_zstd_exact5,all,96.289,95.020,97.461,96.29,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),clf_tech_l12_zstd_exact5,familiar,96.289,94.531,97.852,96.29,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),clf_tech_l12_zstd_exact5,novel,96.289,94.336,98.047,96.29,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),clf_tech_to_plain_frozen_acc,all,60.449,58.965,61.992,60.45,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),clf_tech_to_plain_frozen_acc,familiar,60.430,58.906,62.031,60.43,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),clf_tech_to_plain_frozen_acc,novel,60.469,58.945,62.031,60.47,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),clf_plain_l12_zstd_acc,all,60.684,59.199,62.207,60.68,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),clf_plain_l12_zstd_acc,familiar,60.781,59.297,62.344,60.78,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),clf_plain_l12_zstd_acc,novel,60.586,59.062,62.109,60.59,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),clf_low250_acc,all,56.445,55.020,57.852,56.45,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),clf_low250_acc,familiar,56.563,55.039,58.086,56.56,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),clf_low250_acc,novel,56.328,54.922,57.812,56.33,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),fret_tech_raw_map10,all,43.316,42.592,44.095,43.32,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),fret_tech_raw_map10,familiar,46.019,45.224,46.850,46.02,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),fret_tech_raw_map10,novel,40.613,39.678,41.548,40.61,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),fret_tech_cw_map10,all,42.442,41.762,43.131,42.44,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),fret_tech_cw_map10,familiar,45.366,44.673,46.076,45.37,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),fret_tech_cw_map10,novel,39.519,38.685,40.333,39.52,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),para_raw_cos_r1,all,95.850,94.629,97.021,95.85,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),para_raw_cos_r1,familiar,95.996,94.238,97.561,96.00,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),para_raw_cos_r1,novel,95.703,93.945,97.168,95.70,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),para_cw_cos_r1,all,97.754,96.973,98.486,97.75,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),para_cw_cos_r1,familiar,98.145,96.973,99.121,98.14,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),para_cw_cos_r1,novel,97.363,96.289,98.340,97.36,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),mantis_ext_r10,all,69.141,65.820,72.461,69.14,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),mantis_ext_r10,familiar,73.047,69.141,77.148,73.05,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),mantis_ext_r10,novel,65.234,60.742,69.922,65.23,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),mantis_orig_r10,all,64.746,61.328,68.164,64.75,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),mantis_orig_r10,familiar,67.969,63.672,72.070,67.97,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),mantis_orig_r10,novel,61.523,57.031,66.211,61.52,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),clf_tech_l12_zstd_macro_f1,all,88.745,88.131,89.300,88.75,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),clf_tech_l12_zstd_macro_f1,familiar,88.737,87.994,89.419,88.74,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Unshrunk MMSE (scratch LN B=32),clf_tech_l12_zstd_macro_f1,novel,88.749,87.945,89.487,88.75,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),clf_tech_l12_zstd_acc,all,20.840,19.668,22.051,20.84,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),clf_tech_l12_zstd_acc,familiar,19.492,17.969,21.094,19.49,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),clf_tech_l12_zstd_acc,novel,22.188,20.703,23.672,22.19,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),clf_tech_l12_zstd_exact5,all,68.652,65.723,71.780,68.65,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),clf_tech_l12_zstd_exact5,familiar,65.625,61.328,70.312,65.62,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),clf_tech_l12_zstd_exact5,novel,71.680,67.769,75.391,71.68,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),clf_tech_to_plain_frozen_acc,all,21.953,20.703,23.203,21.95,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),clf_tech_to_plain_frozen_acc,familiar,21.523,19.883,23.203,21.52,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),clf_tech_to_plain_frozen_acc,novel,22.383,20.859,23.906,22.38,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),clf_plain_l12_zstd_acc,all,22.402,21.328,23.555,22.40,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),clf_plain_l12_zstd_acc,familiar,20.937,19.531,22.422,20.94,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),clf_plain_l12_zstd_acc,novel,23.867,22.538,25.352,23.87,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),clf_low250_acc,all,31.074,29.746,32.441,31.07,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),clf_low250_acc,familiar,31.055,29.492,32.734,31.05,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),clf_low250_acc,novel,31.094,29.453,32.695,31.09,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),fret_tech_raw_map10,all,3.602,2.922,4.294,3.60,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),fret_tech_raw_map10,familiar,5.277,4.532,6.023,5.28,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),fret_tech_raw_map10,novel,1.926,1.169,2.707,1.93,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),fret_tech_cw_map10,all,1.494,0.867,2.128,1.49,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),fret_tech_cw_map10,familiar,3.183,2.477,3.873,3.18,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),fret_tech_cw_map10,novel,-0.195,-0.899,0.495,-0.20,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),para_raw_cos_r1,all,68.896,66.210,71.290,68.90,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),para_raw_cos_r1,familiar,68.359,65.234,71.582,68.36,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),para_raw_cos_r1,novel,69.434,65.918,72.854,69.43,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),para_cw_cos_r1,all,64.062,61.328,66.652,64.06,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),para_cw_cos_r1,familiar,65.137,61.912,68.359,65.14,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),para_cw_cos_r1,novel,62.988,59.473,66.309,62.99,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),mantis_ext_r10,all,22.070,18.848,25.488,22.07,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),mantis_ext_r10,familiar,23.633,18.945,27.930,23.63,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),mantis_ext_r10,novel,20.508,16.011,25.391,20.51,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),mantis_orig_r10,all,27.441,24.219,30.762,27.44,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),mantis_orig_r10,familiar,28.906,24.219,33.594,28.91,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),mantis_orig_r10,novel,25.977,21.094,30.664,25.98,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),clf_tech_l12_zstd_macro_f1,all,28.332,27.225,29.915,28.33,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),clf_tech_l12_zstd_macro_f1,familiar,26.427,24.671,28.600,26.43,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs SIGReg (scratch LN B=32),clf_tech_l12_zstd_macro_f1,novel,30.373,28.679,32.515,30.37,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),clf_tech_l12_zstd_acc,all,60.020,58.691,61.445,60.02,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),clf_tech_l12_zstd_acc,familiar,60.234,58.867,61.680,60.23,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),clf_tech_l12_zstd_acc,novel,59.805,58.320,61.368,59.80,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),clf_tech_l12_zstd_exact5,all,96.289,95.020,97.461,96.29,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),clf_tech_l12_zstd_exact5,familiar,96.289,94.531,97.852,96.29,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),clf_tech_l12_zstd_exact5,novel,96.289,94.336,98.047,96.29,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),clf_tech_to_plain_frozen_acc,all,59.277,57.852,60.723,59.28,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),clf_tech_to_plain_frozen_acc,familiar,59.023,57.461,60.586,59.02,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),clf_tech_to_plain_frozen_acc,novel,59.531,58.164,60.978,59.53,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),clf_plain_l12_zstd_acc,all,59.922,58.516,61.406,59.92,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),clf_plain_l12_zstd_acc,familiar,60.078,58.555,61.680,60.08,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),clf_plain_l12_zstd_acc,novel,59.766,58.320,61.328,59.77,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),clf_low250_acc,all,57.070,55.702,58.418,57.07,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),clf_low250_acc,familiar,57.500,56.016,58.984,57.50,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),clf_low250_acc,novel,56.641,55.117,58.242,56.64,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),fret_tech_raw_map10,all,41.199,40.322,42.096,41.20,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),fret_tech_raw_map10,familiar,44.070,43.061,45.077,44.07,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),fret_tech_raw_map10,novel,38.328,37.213,39.412,38.33,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),fret_tech_cw_map10,all,40.305,39.477,41.119,40.30,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),fret_tech_cw_map10,familiar,43.340,42.371,44.255,43.34,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),fret_tech_cw_map10,novel,37.270,36.216,38.306,37.27,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),para_raw_cos_r1,all,95.801,94.580,96.924,95.80,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),para_raw_cos_r1,familiar,95.801,94.141,97.461,95.80,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),para_raw_cos_r1,novel,95.801,94.043,97.266,95.80,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),para_cw_cos_r1,all,97.607,96.777,98.340,97.61,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),para_cw_cos_r1,familiar,97.852,96.680,98.828,97.85,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),para_cw_cos_r1,novel,97.363,96.289,98.340,97.36,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),mantis_ext_r10,all,69.434,66.211,72.754,69.43,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),mantis_ext_r10,familiar,73.633,69.531,77.539,73.63,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),mantis_ext_r10,novel,65.234,60.938,69.727,65.23,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),mantis_orig_r10,all,64.551,61.133,67.969,64.55,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),mantis_orig_r10,familiar,67.773,63.477,72.070,67.77,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),mantis_orig_r10,novel,61.328,56.836,66.016,61.33,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),clf_tech_l12_zstd_macro_f1,all,84.342,83.537,85.189,84.34,1024,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),clf_tech_l12_zstd_macro_f1,familiar,84.659,83.557,85.669,84.66,512,256
+text,scratch_singularity_layer_b32,MMSE-LW vs Shared Gauss (scratch LN B=32),clf_tech_l12_zstd_macro_f1,novel,84.035,82.995,85.191,84.03,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),clf_tech_l12_zstd_acc,all,2.832,2.246,3.418,2.83,1024,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),clf_tech_l12_zstd_acc,familiar,2.734,1.953,3.477,2.73,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),clf_tech_l12_zstd_acc,novel,2.930,2.031,3.867,2.93,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),clf_tech_l12_zstd_exact5,all,10.938,8.496,13.477,10.94,1024,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),clf_tech_l12_zstd_exact5,familiar,10.742,7.227,14.258,10.74,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),clf_tech_l12_zstd_exact5,novel,11.133,7.422,15.039,11.13,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),clf_tech_to_plain_frozen_acc,all,3.242,2.500,3.984,3.24,1024,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),clf_tech_to_plain_frozen_acc,familiar,2.695,1.797,3.555,2.70,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),clf_tech_to_plain_frozen_acc,novel,3.789,2.734,4.805,3.79,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),clf_plain_l12_zstd_acc,all,3.203,2.402,3.984,3.20,1024,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),clf_plain_l12_zstd_acc,familiar,3.594,2.695,4.492,3.59,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),clf_plain_l12_zstd_acc,novel,2.812,1.680,3.906,2.81,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),clf_low250_acc,all,5.176,4.218,6.152,5.18,1024,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),clf_low250_acc,familiar,5.000,3.828,6.211,5.00,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),clf_low250_acc,novel,5.352,4.102,6.602,5.35,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),fret_tech_raw_map10,all,4.324,3.868,4.799,4.32,1024,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),fret_tech_raw_map10,familiar,4.100,3.554,4.661,4.10,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),fret_tech_raw_map10,novel,4.548,3.962,5.125,4.55,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),fret_tech_cw_map10,all,3.549,3.196,3.933,3.55,1024,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),fret_tech_cw_map10,familiar,3.415,3.013,3.835,3.41,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),fret_tech_cw_map10,novel,3.684,3.230,4.175,3.68,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),para_raw_cos_r1,all,11.328,9.374,13.331,11.33,1024,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),para_raw_cos_r1,familiar,12.207,9.473,15.039,12.21,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),para_raw_cos_r1,novel,10.449,8.105,12.988,10.45,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),para_cw_cos_r1,all,10.400,8.641,12.207,10.40,1024,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),para_cw_cos_r1,familiar,9.766,7.617,12.109,9.77,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),para_cw_cos_r1,novel,11.035,8.594,13.379,11.04,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),mantis_ext_r10,all,8.984,5.859,12.109,8.98,1024,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),mantis_ext_r10,familiar,10.547,6.641,14.844,10.55,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),mantis_ext_r10,novel,7.422,3.320,11.523,7.42,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),mantis_orig_r10,all,8.301,5.762,11.035,8.30,1024,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),mantis_orig_r10,familiar,7.617,4.297,11.133,7.62,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),mantis_orig_r10,novel,8.984,5.273,12.700,8.98,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),clf_tech_l12_zstd_macro_f1,all,3.695,2.913,4.568,3.69,1024,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),clf_tech_l12_zstd_macro_f1,familiar,3.799,2.642,4.938,3.80,512,256
+text,scratch_singularity_layer_b32,CC-PR exact_b1 vs inv_d (scratch LN B=32),clf_tech_l12_zstd_macro_f1,novel,3.611,2.351,4.994,3.61,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),clf_tech_l12_zstd_acc,all,20.703,19.531,21.875,20.70,1024,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),clf_tech_l12_zstd_acc,familiar,19.297,17.773,20.820,19.30,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),clf_tech_l12_zstd_acc,novel,22.109,20.586,23.594,22.11,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),clf_tech_l12_zstd_exact5,all,68.066,65.039,71.191,68.07,1024,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),clf_tech_l12_zstd_exact5,familiar,64.844,60.547,69.336,64.84,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),clf_tech_l12_zstd_exact5,novel,71.289,67.383,75.000,71.29,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),clf_tech_to_plain_frozen_acc,all,21.875,20.625,23.125,21.88,1024,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),clf_tech_to_plain_frozen_acc,familiar,21.602,19.999,23.242,21.60,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),clf_tech_to_plain_frozen_acc,novel,22.148,20.664,23.634,22.15,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),clf_plain_l12_zstd_acc,all,22.363,21.289,23.574,22.36,1024,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),clf_plain_l12_zstd_acc,familiar,20.977,19.531,22.500,20.98,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),clf_plain_l12_zstd_acc,novel,23.750,22.383,25.195,23.75,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),clf_low250_acc,all,30.000,28.711,31.289,30.00,1024,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),clf_low250_acc,familiar,30.195,28.672,31.875,30.20,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),clf_low250_acc,novel,29.805,28.164,31.406,29.80,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),fret_tech_raw_map10,all,4.056,3.339,4.756,4.06,1024,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),fret_tech_raw_map10,familiar,5.487,4.735,6.258,5.49,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),fret_tech_raw_map10,novel,2.626,1.813,3.427,2.63,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),fret_tech_cw_map10,all,1.647,0.974,2.310,1.65,1024,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),fret_tech_cw_map10,familiar,3.296,2.570,4.014,3.30,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),fret_tech_cw_map10,novel,-0.002,-0.730,0.734,-0.00,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),para_raw_cos_r1,all,68.408,65.576,70.851,68.41,1024,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),para_raw_cos_r1,familiar,68.555,65.137,71.777,68.55,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),para_raw_cos_r1,novel,68.262,64.746,71.680,68.26,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),para_cw_cos_r1,all,63.965,61.278,66.650,63.96,1024,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),para_cw_cos_r1,familiar,64.844,61.523,68.262,64.84,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),para_cw_cos_r1,novel,63.086,59.570,66.409,63.09,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),mantis_ext_r10,all,22.656,19.434,26.074,22.66,1024,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),mantis_ext_r10,familiar,25.391,20.898,29.688,25.39,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),mantis_ext_r10,novel,19.922,15.430,24.414,19.92,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),mantis_orig_r10,all,28.516,25.195,31.738,28.52,1024,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),mantis_orig_r10,familiar,30.469,25.972,34.961,30.47,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),mantis_orig_r10,novel,26.562,22.070,31.055,26.56,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),clf_tech_l12_zstd_macro_f1,all,28.119,26.980,29.709,28.12,1024,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),clf_tech_l12_zstd_macro_f1,familiar,26.054,24.433,28.209,26.05,512,256
+text,scratch_singularity_layer_b32,Log-Det SNR vs SIGReg (scratch LN B=32),clf_tech_l12_zstd_macro_f1,novel,30.321,28.713,32.495,30.32,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,clf_tech_l12_zstd_acc,all,7.617,6.719,8.497,7.62,1024,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,clf_tech_l12_zstd_acc,familiar,7.617,6.523,8.750,7.62,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,clf_tech_l12_zstd_acc,novel,7.617,6.367,8.945,7.62,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,clf_tech_l12_zstd_exact5,all,30.078,26.660,33.499,30.08,1024,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,clf_tech_l12_zstd_exact5,familiar,31.445,27.148,35.938,31.45,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,clf_tech_l12_zstd_exact5,novel,28.711,24.023,33.594,28.71,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,clf_tech_to_plain_frozen_acc,all,9.434,8.496,10.430,9.43,1024,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,clf_tech_to_plain_frozen_acc,familiar,9.180,8.008,10.547,9.18,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,clf_tech_to_plain_frozen_acc,novel,9.687,8.398,11.016,9.69,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,clf_plain_l12_zstd_acc,all,8.496,7.539,9.512,8.50,1024,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,clf_plain_l12_zstd_acc,familiar,8.398,7.227,9.687,8.40,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,clf_plain_l12_zstd_acc,novel,8.594,7.382,9.883,8.59,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,clf_low250_acc,all,16.504,15.312,17.656,16.50,1024,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,clf_low250_acc,familiar,16.445,14.922,18.008,16.45,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,clf_low250_acc,novel,16.563,15.117,18.047,16.56,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,fret_tech_raw_map10,all,12.672,12.000,13.342,12.67,1024,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,fret_tech_raw_map10,familiar,13.748,12.998,14.525,13.75,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,fret_tech_raw_map10,novel,11.597,10.725,12.463,11.60,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,fret_tech_cw_map10,all,4.888,4.410,5.383,4.89,1024,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,fret_tech_cw_map10,familiar,5.374,4.787,5.959,5.37,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,fret_tech_cw_map10,novel,4.402,3.789,5.001,4.40,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,para_raw_cos_r1,all,63.086,60.254,65.968,63.09,1024,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,para_raw_cos_r1,familiar,63.477,59.863,67.480,63.48,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,para_raw_cos_r1,novel,62.695,59.082,66.309,62.70,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,para_cw_cos_r1,all,43.066,40.282,45.850,43.07,1024,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,para_cw_cos_r1,familiar,41.895,38.376,45.410,41.89,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,para_cw_cos_r1,novel,44.238,40.430,47.852,44.24,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,mantis_ext_r10,all,16.699,13.477,19.922,16.70,1024,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,mantis_ext_r10,familiar,16.602,11.914,21.289,16.60,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,mantis_ext_r10,novel,16.797,12.305,21.875,16.80,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,mantis_orig_r10,all,16.699,13.574,19.922,16.70,1024,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,mantis_orig_r10,familiar,16.406,12.109,20.898,16.41,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,mantis_orig_r10,novel,16.992,12.500,21.484,16.99,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,clf_tech_l12_zstd_macro_f1,all,10.198,9.118,11.529,10.20,1024,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,clf_tech_l12_zstd_macro_f1,familiar,10.107,8.714,11.800,10.11,512,256
+text,scratch_ccpr_scaling_layer_b32,CC-PR D=1024 B=32 LN exact_b1 vs inv_d,clf_tech_l12_zstd_macro_f1,novel,10.363,8.796,12.215,10.36,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,clf_tech_l12_zstd_acc,all,12.432,11.396,13.389,10.37;14.49,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,clf_tech_l12_zstd_acc,familiar,16.504,15.215,17.774,14.18;18.83,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,clf_tech_l12_zstd_acc,novel,8.359,7.070,9.688,6.56;10.16,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,clf_tech_l12_zstd_exact5,all,16.064,14.160,18.115,14.36;17.77,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,clf_tech_l12_zstd_exact5,familiar,27.637,24.707,31.055,24.61;30.66,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,clf_tech_l12_zstd_exact5,novel,4.492,2.637,6.348,4.10;4.88,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,clf_tech_to_plain_frozen_acc,all,12.764,11.719,13.770,11.76;13.77,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,clf_tech_to_plain_frozen_acc,familiar,17.285,15.879,18.672,15.90;18.67,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,clf_tech_to_plain_frozen_acc,novel,8.242,7.070,9.434,7.62;8.87,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,clf_plain_l12_zstd_acc,all,12.910,11.924,13.887,12.23;13.59,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,clf_plain_l12_zstd_acc,familiar,18.438,17.109,19.727,17.66;19.22,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,clf_plain_l12_zstd_acc,novel,7.383,6.191,8.594,6.80;7.97,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,clf_low250_acc,all,9.189,8.076,10.274,7.70;10.68,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,clf_low250_acc,familiar,9.727,8.262,11.230,8.63;10.82,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,clf_low250_acc,novel,8.652,7.461,9.844,6.76;10.55,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,fret_tech_raw_map10,all,3.024,2.527,3.508,1.56;4.49,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,fret_tech_raw_map10,familiar,4.693,4.104,5.265,3.09;6.29,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,fret_tech_raw_map10,novel,1.356,0.783,1.890,0.02;2.69,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,fret_tech_cw_map10,all,3.047,2.494,3.589,1.44;4.65,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,fret_tech_cw_map10,familiar,4.632,4.013,5.226,2.89;6.38,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,fret_tech_cw_map10,novel,1.462,0.841,2.059,0.00;2.92,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,para_raw_cos_r1,all,40.503,38.159,42.896,40.77;40.23,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,para_raw_cos_r1,familiar,41.162,38.232,44.191,42.87;39.45,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,para_raw_cos_r1,novel,39.844,36.571,42.970,38.67;41.02,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,para_cw_cos_r1,all,41.138,38.696,43.628,40.48;41.80,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,para_cw_cos_r1,familiar,41.699,38.672,44.972,42.19;41.21,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,para_cw_cos_r1,novel,40.576,37.352,43.652,38.77;42.38,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,mantis_ext_r10,all,23.438,20.703,26.173,27.34;19.53,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,mantis_ext_r10,familiar,28.516,24.805,32.227,30.47;26.56,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,mantis_ext_r10,novel,18.359,15.039,21.582,24.22;12.50,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,mantis_orig_r10,all,18.555,16.016,21.240,22.07;15.04,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,mantis_orig_r10,familiar,20.703,17.383,24.023,22.85;18.55,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,mantis_orig_r10,novel,16.406,13.281,19.727,21.29;11.52,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,clf_tech_l12_zstd_macro_f1,all,16.665,15.232,17.872,14.17;19.16,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,clf_tech_l12_zstd_macro_f1,familiar,22.603,20.777,24.352,19.66;25.54,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs Sph log-SIGReg,clf_tech_l12_zstd_macro_f1,novel,10.744,8.988,12.330,8.71;12.78,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,clf_tech_l12_zstd_acc,all,-21.475,-22.520,-20.498,-21.89;-21.05,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,clf_tech_l12_zstd_acc,familiar,-16.191,-17.403,-14.883,-17.03;-15.35,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,clf_tech_l12_zstd_acc,novel,-26.758,-28.203,-25.488,-26.76;-26.76,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,clf_tech_l12_zstd_exact5,all,-64.600,-67.383,-61.718,-66.60;-62.60,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,clf_tech_l12_zstd_exact5,familiar,-53.418,-57.031,-49.707,-56.64;-50.20,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,clf_tech_l12_zstd_exact5,novel,-75.781,-79.492,-71.973,-76.56;-75.00,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,clf_tech_to_plain_frozen_acc,all,-20.596,-21.670,-19.580,-20.27;-20.92,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,clf_tech_to_plain_frozen_acc,familiar,-15.391,-16.641,-14.082,-15.59;-15.20,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,clf_tech_to_plain_frozen_acc,novel,-25.801,-27.227,-24.531,-24.96;-26.64,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,clf_plain_l12_zstd_acc,all,-21.133,-22.198,-20.107,-20.14;-22.13,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,clf_plain_l12_zstd_acc,familiar,-15.840,-17.071,-14.570,-15.59;-16.09,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,clf_plain_l12_zstd_acc,novel,-26.426,-27.832,-25.020,-24.69;-28.16,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,clf_low250_acc,all,-17.598,-18.740,-16.474,-17.23;-17.97,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,clf_low250_acc,familiar,-16.387,-17.832,-14.921,-15.63;-17.15,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,clf_low250_acc,novel,-18.809,-20.118,-17.422,-18.83;-18.79,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,fret_tech_raw_map10,all,1.939,1.415,2.479,1.50;2.38,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,fret_tech_raw_map10,familiar,2.809,2.197,3.441,2.32;3.30,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,fret_tech_raw_map10,novel,1.068,0.372,1.716,0.68;1.46,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,fret_tech_cw_map10,all,-4.439,-4.812,-4.075,-4.84;-4.04,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,fret_tech_cw_map10,familiar,-5.106,-5.540,-4.698,-5.60;-4.62,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,fret_tech_cw_map10,novel,-3.772,-4.209,-3.311,-4.08;-3.46,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,para_raw_cos_r1,all,15.576,12.621,18.555,16.65;14.50,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,para_raw_cos_r1,familiar,17.969,14.209,21.826,19.73;16.21,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,para_raw_cos_r1,novel,13.184,9.570,16.748,13.57;12.79,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,para_cw_cos_r1,all,-34.473,-37.012,-32.007,-34.47;-34.47,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,para_cw_cos_r1,familiar,-33.789,-37.159,-30.664,-32.81;-34.77,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,para_cw_cos_r1,novel,-35.156,-38.087,-32.178,-36.13;-34.18,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,mantis_ext_r10,all,-1.758,-5.177,1.758,4.98;-8.50,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,mantis_ext_r10,familiar,6.250,1.465,10.645,11.52;0.98,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,mantis_ext_r10,novel,-9.766,-14.160,-5.176,-1.56;-17.97,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,mantis_orig_r10,all,15.723,12.793,18.555,22.95;8.50,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,mantis_orig_r10,familiar,20.020,16.504,23.535,25.78;14.26,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,mantis_orig_r10,novel,11.426,7.615,15.139,20.12;2.73,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,clf_tech_l12_zstd_macro_f1,all,-29.106,-30.563,-27.932,-29.61;-28.60,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,clf_tech_l12_zstd_macro_f1,familiar,-21.643,-23.508,-20.003,-22.78;-20.51,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs untrained scratch_small,clf_tech_l12_zstd_macro_f1,novel,-36.633,-38.688,-34.971,-36.51;-36.75,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),clf_tech_l12_zstd_acc,all,-20.508,-21.592,-19.453,-20.76;-20.25,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),clf_tech_l12_zstd_acc,familiar,-15.352,-16.641,-14.003,-16.05;-14.65,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),clf_tech_l12_zstd_acc,novel,-25.664,-27.109,-24.316,-25.47;-25.86,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),clf_tech_l12_zstd_exact5,all,-62.402,-65.577,-59.180,-63.48;-61.33,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),clf_tech_l12_zstd_exact5,familiar,-51.953,-55.859,-47.949,-54.10;-49.80,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),clf_tech_l12_zstd_exact5,novel,-72.852,-76.855,-68.748,-72.85;-72.85,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),clf_tech_to_plain_frozen_acc,all,-20.430,-21.465,-19.394,-20.14;-20.72,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),clf_tech_to_plain_frozen_acc,familiar,-15.352,-16.582,-13.984,-15.55;-15.16,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),clf_tech_to_plain_frozen_acc,novel,-25.508,-26.953,-24.218,-24.73;-26.29,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),clf_plain_l12_zstd_acc,all,-20.518,-21.533,-19.531,-19.73;-21.31,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),clf_plain_l12_zstd_acc,familiar,-15.098,-16.328,-13.906,-14.92;-15.27,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),clf_plain_l12_zstd_acc,novel,-25.937,-27.344,-24.648,-24.53;-27.34,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),clf_low250_acc,all,-19.971,-21.260,-18.691,-19.67;-20.27,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),clf_low250_acc,familiar,-18.379,-20.099,-16.699,-17.66;-19.10,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),clf_low250_acc,novel,-21.562,-23.066,-20.137,-21.68;-21.45,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),fret_tech_raw_map10,all,12.812,12.067,13.552,12.84;12.78,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),fret_tech_raw_map10,familiar,14.062,13.160,14.942,14.01;14.11,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),fret_tech_raw_map10,novel,11.561,10.613,12.500,11.67;11.45,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),para_raw_cos_r1,all,34.253,31.298,37.207,34.89;33.62,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),para_raw_cos_r1,familiar,36.230,32.227,40.236,37.84;34.62,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),para_raw_cos_r1,novel,32.275,28.174,36.230,31.93;32.62,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),para_cw_cos_r1,all,-32.275,-35.255,-29.395,-32.32;-32.23,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),para_cw_cos_r1,familiar,-31.055,-34.766,-27.295,-30.13;-31.98,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),para_cw_cos_r1,novel,-33.496,-37.012,-29.980,-34.52;-32.47,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),clf_tech_l12_zstd_macro_f1,all,-27.197,-28.742,-25.929,-27.46;-26.94,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),clf_tech_l12_zstd_macro_f1,familiar,-19.861,-21.872,-18.176,-20.78;-18.94,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SWD vs TF-IDF (SSL L2),clf_tech_l12_zstd_macro_f1,novel,-34.598,-36.646,-32.904,-34.20;-34.99,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,clf_tech_l12_zstd_acc,all,-33.906,-35.020,-32.783,-32.27;-35.55,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,clf_tech_l12_zstd_acc,familiar,-32.695,-33.946,-31.387,-31.21;-34.18,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,clf_tech_l12_zstd_acc,novel,-35.117,-36.523,-33.828,-33.32;-36.91,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,clf_tech_l12_zstd_exact5,all,-80.664,-83.447,-77.637,-80.96;-80.37,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,clf_tech_l12_zstd_exact5,familiar,-81.055,-84.375,-77.734,-81.25;-80.86,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,clf_tech_l12_zstd_exact5,novel,-80.273,-83.691,-76.660,-80.66;-79.88,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,clf_tech_to_plain_frozen_acc,all,-33.359,-34.502,-32.256,-32.03;-34.69,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,clf_tech_to_plain_frozen_acc,familiar,-32.676,-33.984,-31.309,-31.48;-33.87,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,clf_tech_to_plain_frozen_acc,novel,-34.043,-35.450,-32.773,-32.58;-35.51,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,clf_plain_l12_zstd_acc,all,-34.043,-35.205,-32.861,-32.36;-35.72,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,clf_plain_l12_zstd_acc,familiar,-34.277,-35.547,-32.988,-33.24;-35.31,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,clf_plain_l12_zstd_acc,novel,-33.809,-35.293,-32.363,-31.48;-36.13,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,clf_low250_acc,all,-26.787,-27.988,-25.557,-24.92;-28.65,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,clf_low250_acc,familiar,-26.113,-27.598,-24.570,-24.26;-27.97,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,clf_low250_acc,novel,-27.461,-28.829,-26.074,-25.59;-29.34,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,fret_tech_raw_map10,all,-1.086,-1.682,-0.481,-0.06;-2.11,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,fret_tech_raw_map10,familiar,-1.883,-2.609,-1.175,-0.78;-2.99,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,fret_tech_raw_map10,novel,-0.288,-0.983,0.413,0.66;-1.24,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,fret_tech_cw_map10,all,-7.486,-8.100,-6.870,-6.28;-8.69,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,fret_tech_cw_map10,familiar,-9.738,-10.416,-9.082,-8.48;-10.99,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,fret_tech_cw_map10,novel,-5.234,-5.906,-4.573,-4.08;-6.39,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,para_raw_cos_r1,all,-24.927,-27.539,-22.266,-24.12;-25.73,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,para_raw_cos_r1,familiar,-23.193,-26.953,-19.434,-23.14;-23.24,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,para_raw_cos_r1,novel,-26.660,-30.225,-23.096,-25.10;-28.22,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,para_cw_cos_r1,all,-75.610,-77.686,-73.560,-74.95;-76.27,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,para_cw_cos_r1,familiar,-75.488,-78.320,-72.852,-75.00;-75.98,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,para_cw_cos_r1,novel,-75.732,-78.174,-73.145,-74.90;-76.56,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,mantis_ext_r10,all,-25.195,-28.370,-21.875,-22.36;-28.03,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,mantis_ext_r10,familiar,-22.266,-26.562,-18.066,-18.95;-25.59,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,mantis_ext_r10,novel,-28.125,-32.324,-23.730,-25.78;-30.47,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,mantis_orig_r10,all,-2.832,-5.811,0.049,0.88;-6.54,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,mantis_orig_r10,familiar,-0.684,-4.297,2.832,2.93;-4.30,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,mantis_orig_r10,novel,-4.980,-8.889,-1.072,-1.17;-8.79,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,clf_tech_l12_zstd_macro_f1,all,-45.771,-47.163,-44.470,-43.78;-47.77,1024,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,clf_tech_l12_zstd_macro_f1,familiar,-44.246,-45.997,-42.601,-42.44;-46.05,512,256
+text,scratch_20k_ln_b128,20k base Sph log-SIGReg vs untrained scratch_small,clf_tech_l12_zstd_macro_f1,novel,-47.377,-49.147,-45.863,-45.22;-49.53,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_l12_zstd_acc,all,0.635,0.430,0.850,0.63;0.64,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_l12_zstd_acc,familiar,0.566,0.293,0.879,0.62;0.51,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_l12_zstd_acc,novel,0.703,0.430,0.996,0.62;0.78,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_l12_zstd_exact5,all,3.223,2.197,4.297,3.22;3.22,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_l12_zstd_exact5,familiar,2.930,1.660,4.397,3.32;2.54,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_l12_zstd_exact5,novel,3.516,2.148,4.980,3.12;3.91,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_to_plain_frozen_acc,all,1.025,0.771,1.289,0.98;1.07,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_to_plain_frozen_acc,familiar,0.723,0.430,1.016,0.62;0.82,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_to_plain_frozen_acc,novel,1.328,0.977,1.738,1.33;1.33,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,clf_plain_l12_zstd_acc,all,0.811,0.596,1.035,0.80;0.82,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,clf_plain_l12_zstd_acc,familiar,0.449,0.215,0.703,0.39;0.51,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,clf_plain_l12_zstd_acc,novel,1.172,0.820,1.543,1.21;1.13,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,clf_low250_acc,all,4.727,4.004,5.547,4.75;4.71,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,clf_low250_acc,familiar,4.375,3.535,5.352,4.14;4.61,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,clf_low250_acc,novel,5.078,4.277,5.918,5.35;4.80,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,fret_tech_raw_map10,all,-0.274,-0.468,-0.080,-0.02;-0.53,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,fret_tech_raw_map10,familiar,-0.145,-0.364,0.074,0.01;-0.30,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,fret_tech_raw_map10,novel,-0.403,-0.663,-0.142,-0.05;-0.76,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,fret_tech_cw_map10,all,0.835,0.672,0.997,1.75;-0.08,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,fret_tech_cw_map10,familiar,0.874,0.677,1.074,1.67;0.08,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,fret_tech_cw_map10,novel,0.797,0.590,1.003,1.83;-0.24,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,para_raw_cos_r1,all,2.783,1.392,4.224,3.08;2.49,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,para_raw_cos_r1,familiar,1.953,0.586,3.369,2.34;1.56,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,para_raw_cos_r1,novel,3.613,1.757,5.518,3.81;3.42,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,para_cw_cos_r1,all,3.467,2.270,4.785,3.66;3.27,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,para_cw_cos_r1,familiar,2.734,1.611,4.004,2.73;2.73,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,para_cw_cos_r1,novel,4.199,2.588,5.859,4.59;3.81,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,mantis_ext_r10,all,3.320,1.318,5.322,5.27;1.37,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,mantis_ext_r10,familiar,2.832,0.195,5.371,5.27;0.39,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,mantis_ext_r10,novel,3.809,0.974,6.543,5.27;2.34,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,mantis_orig_r10,all,4.834,3.076,6.592,6.64;3.03,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,mantis_orig_r10,familiar,5.078,2.441,7.617,6.64;3.52,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,mantis_orig_r10,novel,4.590,2.246,6.934,6.64;2.54,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_l12_zstd_macro_f1,all,0.894,0.609,1.201,0.87;0.92,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_l12_zstd_macro_f1,familiar,0.816,0.432,1.252,0.87;0.76,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_l12_zstd_macro_f1,novel,0.973,0.580,1.381,0.86;1.08,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_l12_zstd_acc,all,-13.955,-14.834,-13.057,-15.78;-12.13,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_l12_zstd_acc,familiar,-11.211,-12.246,-10.214,-13.16;-9.26,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_l12_zstd_acc,novel,-16.699,-17.832,-15.625,-18.40;-15.00,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_l12_zstd_exact5,all,-54.639,-57.570,-51.660,-59.38;-49.90,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_l12_zstd_exact5,familiar,-45.312,-48.926,-41.602,-52.15;-38.48,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_l12_zstd_exact5,novel,-63.965,-67.773,-60.254,-66.60;-61.33,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_to_plain_frozen_acc,all,-14.053,-14.971,-13.135,-16.15;-11.95,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_to_plain_frozen_acc,familiar,-11.621,-12.793,-10.508,-13.71;-9.53,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_to_plain_frozen_acc,novel,-16.484,-17.637,-15.391,-18.59;-14.38,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,clf_plain_l12_zstd_acc,all,-13.613,-14.502,-12.695,-15.53;-11.70,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,clf_plain_l12_zstd_acc,familiar,-10.996,-12.032,-9.980,-13.01;-8.98,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,clf_plain_l12_zstd_acc,novel,-16.230,-17.480,-15.058,-18.05;-14.41,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,clf_low250_acc,all,-18.008,-19.033,-16.953,-20.08;-15.94,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,clf_low250_acc,familiar,-17.500,-18.828,-16.211,-19.84;-15.16,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,clf_low250_acc,novel,-18.516,-19.766,-17.266,-20.31;-16.72,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,fret_tech_raw_map10,all,-4.834,-5.316,-4.370,-4.22;-5.45,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,fret_tech_raw_map10,familiar,-5.262,-5.808,-4.763,-4.89;-5.64,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,fret_tech_raw_map10,novel,-4.406,-4.971,-3.849,-3.54;-5.27,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,fret_tech_cw_map10,all,-2.136,-2.531,-1.789,-1.08;-3.19,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,fret_tech_cw_map10,familiar,-2.599,-3.041,-2.204,-1.81;-3.39,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,fret_tech_cw_map10,novel,-1.673,-2.128,-1.246,-0.36;-2.98,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,para_raw_cos_r1,all,-29.175,-31.861,-26.440,-34.57;-23.78,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,para_raw_cos_r1,familiar,-29.053,-32.520,-25.684,-34.38;-23.73,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,para_raw_cos_r1,novel,-29.297,-32.520,-26.074,-34.77;-23.83,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,para_cw_cos_r1,all,-28.760,-31.397,-26.099,-34.91;-22.61,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,para_cw_cos_r1,familiar,-28.467,-31.982,-25.194,-34.18;-22.75,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,para_cw_cos_r1,novel,-29.053,-32.178,-26.025,-35.64;-22.46,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,mantis_ext_r10,all,-1.758,-3.857,0.342,-4.30;0.78,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,mantis_ext_r10,familiar,-2.539,-5.469,0.391,-5.66;0.59,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,mantis_ext_r10,novel,-0.977,-4.004,2.148,-2.93;0.98,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,mantis_orig_r10,all,-8.008,-10.254,-5.907,-10.74;-5.27,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,mantis_orig_r10,familiar,-8.398,-11.426,-5.466,-10.16;-6.64,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,mantis_orig_r10,novel,-7.617,-10.449,-4.980,-11.33;-3.91,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_l12_zstd_macro_f1,all,-18.964,-20.089,-18.139,-21.49;-16.44,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_l12_zstd_macro_f1,familiar,-15.333,-16.747,-14.209,-18.06;-12.61,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SWD p=0.50 vs p=0.25,clf_tech_l12_zstd_macro_f1,novel,-22.602,-24.048,-21.560,-24.96;-20.25,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_l12_zstd_acc,all,1.152,0.859,1.445,1.21;1.09,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_l12_zstd_acc,familiar,0.918,0.566,1.309,1.09;0.74,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_l12_zstd_acc,novel,1.387,1.016,1.758,1.33;1.45,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_l12_zstd_exact5,all,5.762,4.297,7.227,6.05;5.47,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_l12_zstd_exact5,familiar,4.590,2.832,6.543,5.47;3.71,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_l12_zstd_exact5,novel,6.934,5.078,8.789,6.64;7.23,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_to_plain_frozen_acc,all,1.348,1.055,1.670,1.41;1.29,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_to_plain_frozen_acc,familiar,1.016,0.703,1.348,1.17;0.86,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_to_plain_frozen_acc,novel,1.680,1.250,2.168,1.64;1.72,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,clf_plain_l12_zstd_acc,all,1.250,0.996,1.543,1.15;1.35,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,clf_plain_l12_zstd_acc,familiar,0.859,0.547,1.191,0.78;0.94,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,clf_plain_l12_zstd_acc,novel,1.641,1.230,2.109,1.52;1.76,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,clf_low250_acc,all,5.527,4.775,6.387,5.51;5.55,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,clf_low250_acc,familiar,5.176,4.316,6.094,4.96;5.39,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,clf_low250_acc,novel,5.879,5.039,6.797,6.05;5.70,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,fret_tech_raw_map10,all,0.615,0.456,0.767,0.54;0.69,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,fret_tech_raw_map10,familiar,0.774,0.580,0.965,0.61;0.94,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,fret_tech_raw_map10,novel,0.456,0.234,0.683,0.48;0.44,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,fret_tech_cw_map10,all,1.624,1.444,1.805,1.98;1.27,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,fret_tech_cw_map10,familiar,1.626,1.414,1.841,1.89;1.36,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,fret_tech_cw_map10,novel,1.622,1.393,1.859,2.07;1.17,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,para_raw_cos_r1,all,4.199,2.710,5.811,4.98;3.42,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,para_raw_cos_r1,familiar,3.174,1.660,4.883,3.91;2.44,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,para_raw_cos_r1,novel,5.225,3.320,7.228,6.05;4.39,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,para_cw_cos_r1,all,3.784,2.563,5.151,4.10;3.47,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,para_cw_cos_r1,familiar,2.979,1.758,4.346,3.42;2.54,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,para_cw_cos_r1,novel,4.590,2.930,6.348,4.79;4.39,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,mantis_ext_r10,all,2.686,0.732,4.591,3.81;1.56,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,mantis_ext_r10,familiar,1.562,-0.586,3.809,3.32;-0.20,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,mantis_ext_r10,novel,3.809,0.781,6.641,4.30;3.32,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,mantis_orig_r10,all,5.273,3.564,7.031,6.35;4.20,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,mantis_orig_r10,familiar,4.688,2.441,7.031,5.27;4.10,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,mantis_orig_r10,novel,5.859,3.516,8.301,7.42;4.30,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_l12_zstd_macro_f1,all,1.703,1.328,2.134,1.78;1.63,1024,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_l12_zstd_macro_f1,familiar,1.393,0.882,1.994,1.61;1.17,512,256
+text,public_warm_spherical_p_flip_bn_b128,Warm BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_l12_zstd_macro_f1,novel,2.013,1.521,2.553,1.94;2.08,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_l12_zstd_acc,all,-6.504,-7.070,-5.947,-12.32;-0.68,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_l12_zstd_acc,familiar,-5.078,-5.762,-4.375,-9.77;-0.39,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_l12_zstd_acc,novel,-7.930,-8.750,-7.207,-14.88;-0.98,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_l12_zstd_exact5,all,-25.977,-28.125,-23.926,-49.22;-2.73,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_l12_zstd_exact5,familiar,-20.605,-23.242,-17.773,-40.04;-1.17,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_l12_zstd_exact5,novel,-31.348,-34.473,-28.516,-58.40;-4.30,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_to_plain_frozen_acc,all,-6.689,-7.266,-6.113,-12.32;-1.05,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_to_plain_frozen_acc,familiar,-5.215,-5.879,-4.551,-9.69;-0.74,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_to_plain_frozen_acc,novel,-8.164,-8.965,-7.402,-14.96;-1.37,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,clf_plain_l12_zstd_acc,all,-6.855,-7.451,-6.308,-12.44;-1.27,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,clf_plain_l12_zstd_acc,familiar,-5.352,-5.996,-4.687,-9.84;-0.86,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,clf_plain_l12_zstd_acc,novel,-8.359,-9.238,-7.559,-15.04;-1.68,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,clf_low250_acc,all,-9.434,-10.273,-8.603,-14.92;-3.95,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,clf_low250_acc,familiar,-9.473,-10.527,-8.438,-14.92;-4.02,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,clf_low250_acc,novel,-9.395,-10.391,-8.398,-14.92;-3.87,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,fret_tech_raw_map10,all,-5.114,-5.563,-4.679,-6.27;-3.96,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,fret_tech_raw_map10,familiar,-5.109,-5.633,-4.618,-6.35;-3.87,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,fret_tech_raw_map10,novel,-5.120,-5.620,-4.621,-6.18;-4.06,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,fret_tech_cw_map10,all,-2.964,-3.265,-2.683,-3.76;-2.17,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,fret_tech_cw_map10,familiar,-3.049,-3.382,-2.717,-4.02;-2.08,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,fret_tech_cw_map10,novel,-2.879,-3.251,-2.529,-3.50;-2.25,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,para_raw_cos_r1,all,-12.573,-14.258,-10.913,-20.46;-4.69,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,para_raw_cos_r1,familiar,-11.816,-13.965,-9.863,-19.73;-3.91,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,para_raw_cos_r1,novel,-13.330,-15.480,-11.327,-21.19;-5.47,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,para_cw_cos_r1,all,-12.085,-13.696,-10.522,-20.85;-3.32,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,para_cw_cos_r1,familiar,-11.963,-13.917,-10.106,-20.90;-3.03,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,para_cw_cos_r1,novel,-12.207,-14.210,-10.352,-20.80;-3.61,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,mantis_ext_r10,all,0.098,-1.807,1.904,-1.46;1.66,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,mantis_ext_r10,familiar,0.977,-1.758,3.711,-0.59;2.54,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,mantis_ext_r10,novel,-0.781,-3.223,1.562,-2.34;0.78,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,mantis_orig_r10,all,-2.637,-4.395,-0.830,-2.93;-2.34,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,mantis_orig_r10,familiar,-3.125,-5.664,-0.488,-3.71;-2.54,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,mantis_orig_r10,novel,-2.148,-4.297,0.098,-2.15;-2.15,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_l12_zstd_macro_f1,all,-8.874,-9.639,-8.255,-16.69;-1.06,1024,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_l12_zstd_macro_f1,familiar,-6.930,-7.899,-6.056,-13.26;-0.60,512,256
+text,scratch_spherical_p_flip_bn_b128,Scratch BN Sph log-SIGReg p=0.50 vs p=0.25,clf_tech_l12_zstd_macro_f1,novel,-10.851,-11.952,-9.978,-20.19;-1.51,512,256
+vision,imagenette_bn_b256,SIGReg vs MMSE-LW (ImageNette BN B=256),last4_lin_acc,micro,2.153,1.528,2.815,2.14;2.17,3925,3925
+vision,imagenette_bn_b256,SIGReg vs MMSE-LW (ImageNette BN B=256),last4_et_raw_map10,micro,5.200,4.645,5.803,5.37;5.03,3925,3925
+vision,imagenette_bn_b256,SIGReg vs MMSE-LW (ImageNette BN B=256),last4_et_raw_hit1,micro,4.331,3.478,5.210,4.76;3.90,3925,3925
+vision,imagenette_bn_b256,SIGReg vs MMSE-LW (ImageNette BN B=256),last4_et_z_std_map10,micro,3.314,2.791,3.843,3.51;3.12,3925,3925
+vision,imagenette_bn_b256,SIGReg vs MMSE-LW (ImageNette BN B=256),last4_et_z_std_hit1,micro,2.318,1.541,3.159,2.68;1.96,3925,3925
+vision,imagenette_bn_b256,SIGReg vs MMSE-LW (ImageNette BN B=256),last4_et_cw_map10,micro,4.558,3.991,5.118,4.82;4.30,3925,3925
+vision,imagenette_bn_b256,SIGReg vs MMSE-LW (ImageNette BN B=256),last4_et_cw_hit1,micro,4.318,3.477,5.185,4.54;4.10,3925,3925
+vision,imagenette_bn_b256,SIGReg vs MMSE-LW (ImageNette BN B=256),last4_crop_raw_full_r1,micro,-15.618,-16.452,-14.810,-15.92;-15.31,4735,4735
+vision,imagenette_bn_b256,SIGReg vs MMSE-LW (ImageNette BN B=256),last4_crop_cw_full_r1,micro,-13.870,-14.678,-13.094,-13.75;-13.99,4735,4735
+vision,imagenette_bn_b256,SIGReg vs MMSE-LW (ImageNette BN B=256),l12_lin_acc,micro,2.433,1.745,3.096,2.70;2.17,3925,3925
+vision,imagenette_bn_b256,SIGReg vs MMSE-LW (ImageNette BN B=256),l12_et_raw_map10,micro,5.389,4.801,6.027,5.86;4.92,3925,3925
+vision,imagenette_bn_b256,SIGReg vs MMSE-LW (ImageNette BN B=256),l12_et_raw_hit1,micro,4.624,3.821,5.491,5.25;4.00,3925,3925
+vision,imagenette_bn_b256,SIGReg vs MMSE-LW (ImageNette BN B=256),l12_et_z_std_map10,micro,4.389,3.820,4.966,4.73;4.05,3925,3925
+vision,imagenette_bn_b256,SIGReg vs MMSE-LW (ImageNette BN B=256),l12_et_z_std_hit1,micro,3.796,2.981,4.650,4.48;3.11,3925,3925
+vision,imagenette_bn_b256,SIGReg vs MMSE-LW (ImageNette BN B=256),l12_et_cw_map10,micro,4.583,4.032,5.152,5.04;4.12,3925,3925
+vision,imagenette_bn_b256,SIGReg vs MMSE-LW (ImageNette BN B=256),l12_et_cw_hit1,micro,3.949,3.172,4.752,4.13;3.77,3925,3925
+vision,imagenette_bn_b256,SIGReg vs MMSE-LW (ImageNette BN B=256),l12_crop_raw_full_r1,micro,-15.781,-16.621,-14.989,-16.26;-15.30,4735,4735
+vision,imagenette_bn_b256,SIGReg vs MMSE-LW (ImageNette BN B=256),l12_crop_cw_full_r1,micro,-15.950,-16.837,-15.143,-15.80;-16.10,4735,4735
+vision,imagenette_bn_b256,SIGReg vs Shared Gauss (ImageNette BN B=256),last4_lin_acc,micro,-0.038,-0.548,0.459,-0.08;0.00,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Shared Gauss (ImageNette BN B=256),last4_et_raw_map10,micro,-1.066,-1.390,-0.730,-0.89;-1.25,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Shared Gauss (ImageNette BN B=256),last4_et_raw_hit1,micro,-0.586,-1.274,0.076,-0.46;-0.71,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Shared Gauss (ImageNette BN B=256),last4_et_z_std_map10,micro,0.362,0.030,0.693,0.47;0.25,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Shared Gauss (ImageNette BN B=256),last4_et_z_std_hit1,micro,0.089,-0.510,0.701,0.03;0.15,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Shared Gauss (ImageNette BN B=256),last4_et_cw_map10,micro,0.172,-0.180,0.509,0.54;-0.20,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Shared Gauss (ImageNette BN B=256),last4_et_cw_hit1,micro,0.178,-0.446,0.790,0.33;0.03,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Shared Gauss (ImageNette BN B=256),last4_crop_raw_full_r1,micro,-6.668,-7.260,-6.109,-6.81;-6.53,4735,4735
+vision,imagenette_bn_b256,SIGReg vs Shared Gauss (ImageNette BN B=256),last4_crop_cw_full_r1,micro,-6.389,-6.938,-5.839,-6.64;-6.14,4735,4735
+vision,imagenette_bn_b256,SIGReg vs Shared Gauss (ImageNette BN B=256),l12_lin_acc,micro,-0.178,-0.688,0.344,0.38;-0.74,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Shared Gauss (ImageNette BN B=256),l12_et_raw_map10,micro,-0.788,-1.146,-0.418,-0.84;-0.74,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Shared Gauss (ImageNette BN B=256),l12_et_raw_hit1,micro,0.013,-0.637,0.662,-0.08;0.10,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Shared Gauss (ImageNette BN B=256),l12_et_z_std_map10,micro,0.482,0.134,0.846,0.61;0.35,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Shared Gauss (ImageNette BN B=256),l12_et_z_std_hit1,micro,0.904,0.306,1.541,1.38;0.43,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Shared Gauss (ImageNette BN B=256),l12_et_cw_map10,micro,0.207,-0.148,0.561,0.46;-0.05,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Shared Gauss (ImageNette BN B=256),l12_et_cw_hit1,micro,0.369,-0.217,0.994,0.56;0.18,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Shared Gauss (ImageNette BN B=256),l12_crop_raw_full_r1,micro,-7.640,-8.242,-7.080,-7.15;-8.13,4735,4735
+vision,imagenette_bn_b256,SIGReg vs Shared Gauss (ImageNette BN B=256),l12_crop_cw_full_r1,micro,-7.476,-8.068,-6.885,-7.51;-7.44,4735,4735
+vision,imagenette_bn_b256,SIGReg vs CC-PR inv_d (ImageNette BN B=256),last4_lin_acc,micro,1.185,0.573,1.771,1.22;1.15,3925,3925
+vision,imagenette_bn_b256,SIGReg vs CC-PR inv_d (ImageNette BN B=256),last4_et_raw_map10,micro,13.826,13.154,14.542,13.28;14.37,3925,3925
+vision,imagenette_bn_b256,SIGReg vs CC-PR inv_d (ImageNette BN B=256),last4_et_raw_hit1,micro,7.656,6.739,8.611,7.52;7.80,3925,3925
+vision,imagenette_bn_b256,SIGReg vs CC-PR inv_d (ImageNette BN B=256),last4_et_z_std_map10,micro,5.705,5.233,6.180,5.32;6.09,3925,3925
+vision,imagenette_bn_b256,SIGReg vs CC-PR inv_d (ImageNette BN B=256),last4_et_z_std_hit1,micro,3.197,2.446,3.949,3.01;3.39,3925,3925
+vision,imagenette_bn_b256,SIGReg vs CC-PR inv_d (ImageNette BN B=256),last4_et_cw_map10,micro,5.584,5.085,6.071,5.56;5.61,3925,3925
+vision,imagenette_bn_b256,SIGReg vs CC-PR inv_d (ImageNette BN B=256),last4_et_cw_hit1,micro,2.497,1.796,3.211,2.50;2.50,3925,3925
+vision,imagenette_bn_b256,SIGReg vs CC-PR inv_d (ImageNette BN B=256),last4_crop_raw_full_r1,micro,-7.878,-8.532,-7.254,-8.46;-7.30,4735,4735
+vision,imagenette_bn_b256,SIGReg vs CC-PR inv_d (ImageNette BN B=256),last4_crop_cw_full_r1,micro,-6.478,-7.075,-5.892,-6.65;-6.30,4735,4735
+vision,imagenette_bn_b256,SIGReg vs CC-PR inv_d (ImageNette BN B=256),l12_lin_acc,micro,1.401,0.764,2.025,1.30;1.50,3925,3925
+vision,imagenette_bn_b256,SIGReg vs CC-PR inv_d (ImageNette BN B=256),l12_et_raw_map10,micro,16.715,15.920,17.580,16.22;17.20,3925,3925
+vision,imagenette_bn_b256,SIGReg vs CC-PR inv_d (ImageNette BN B=256),l12_et_raw_hit1,micro,9.414,8.458,10.408,9.12;9.71,3925,3925
+vision,imagenette_bn_b256,SIGReg vs CC-PR inv_d (ImageNette BN B=256),l12_et_z_std_map10,micro,5.917,5.407,6.455,5.47;6.36,3925,3925
+vision,imagenette_bn_b256,SIGReg vs CC-PR inv_d (ImageNette BN B=256),l12_et_z_std_hit1,micro,3.019,2.280,3.809,3.21;2.83,3925,3925
+vision,imagenette_bn_b256,SIGReg vs CC-PR inv_d (ImageNette BN B=256),l12_et_cw_map10,micro,6.004,5.510,6.488,6.03;5.97,3925,3925
+vision,imagenette_bn_b256,SIGReg vs CC-PR inv_d (ImageNette BN B=256),l12_et_cw_hit1,micro,3.210,2.497,3.924,3.34;3.08,3925,3925
+vision,imagenette_bn_b256,SIGReg vs CC-PR inv_d (ImageNette BN B=256),l12_crop_raw_full_r1,micro,-9.129,-9.847,-8.411,-9.54;-8.72,4735,4735
+vision,imagenette_bn_b256,SIGReg vs CC-PR inv_d (ImageNette BN B=256),l12_crop_cw_full_r1,micro,-8.384,-9.023,-7.756,-8.65;-8.12,4735,4735
+vision,imagenette_bn_b256,SIGReg vs Log-Det SNR (ImageNette BN B=256),last4_lin_acc,micro,1.987,1.389,2.624,2.04;1.94,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Log-Det SNR (ImageNette BN B=256),last4_et_raw_map10,micro,8.581,7.979,9.223,8.29;8.87,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Log-Det SNR (ImageNette BN B=256),last4_et_raw_hit1,micro,6.089,5.223,6.930,6.19;5.99,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Log-Det SNR (ImageNette BN B=256),last4_et_z_std_map10,micro,3.861,3.379,4.326,3.74;3.99,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Log-Det SNR (ImageNette BN B=256),last4_et_z_std_hit1,micro,2.471,1.719,3.236,2.11;2.83,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Log-Det SNR (ImageNette BN B=256),last4_et_cw_map10,micro,4.629,4.107,5.141,4.76;4.49,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Log-Det SNR (ImageNette BN B=256),last4_et_cw_hit1,micro,2.790,2.025,3.593,3.41;2.17,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Log-Det SNR (ImageNette BN B=256),last4_crop_raw_full_r1,micro,-8.569,-9.219,-7.946,-8.99;-8.15,4735,4735
+vision,imagenette_bn_b256,SIGReg vs Log-Det SNR (ImageNette BN B=256),last4_crop_cw_full_r1,micro,-7.888,-8.543,-7.275,-7.99;-7.78,4735,4735
+vision,imagenette_bn_b256,SIGReg vs Log-Det SNR (ImageNette BN B=256),l12_lin_acc,micro,1.924,1.338,2.561,2.34;1.50,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Log-Det SNR (ImageNette BN B=256),l12_et_raw_map10,micro,8.413,7.782,9.120,7.87;8.96,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Log-Det SNR (ImageNette BN B=256),l12_et_raw_hit1,micro,5.847,4.981,6.777,5.50;6.19,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Log-Det SNR (ImageNette BN B=256),l12_et_z_std_map10,micro,4.048,3.521,4.580,4.03;4.07,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Log-Det SNR (ImageNette BN B=256),l12_et_z_std_hit1,micro,2.752,1.987,3.554,3.06;2.45,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Log-Det SNR (ImageNette BN B=256),l12_et_cw_map10,micro,4.510,3.998,5.040,4.62;4.40,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Log-Det SNR (ImageNette BN B=256),l12_et_cw_hit1,micro,3.223,2.497,4.025,3.34;3.11,3925,3925
+vision,imagenette_bn_b256,SIGReg vs Log-Det SNR (ImageNette BN B=256),l12_crop_raw_full_r1,micro,-8.701,-9.388,-8.010,-9.29;-8.11,4735,4735
+vision,imagenette_bn_b256,SIGReg vs Log-Det SNR (ImageNette BN B=256),l12_crop_cw_full_r1,micro,-9.176,-9.868,-8.485,-9.47;-8.88,4735,4735
+vision,imagenette_bn_b256,Log-Det SNR vs MMSE-LW (ImageNette BN B=256),last4_lin_acc,micro,0.166,-0.408,0.701,0.10;0.23,3925,3925
+vision,imagenette_bn_b256,Log-Det SNR vs MMSE-LW (ImageNette BN B=256),last4_et_raw_map10,micro,-3.382,-3.833,-2.948,-2.92;-3.84,3925,3925
+vision,imagenette_bn_b256,Log-Det SNR vs MMSE-LW (ImageNette BN B=256),last4_et_raw_hit1,micro,-1.758,-2.484,-0.993,-1.43;-2.09,3925,3925
+vision,imagenette_bn_b256,Log-Det SNR vs MMSE-LW (ImageNette BN B=256),last4_et_z_std_map10,micro,-0.547,-0.907,-0.178,-0.22;-0.87,3925,3925
+vision,imagenette_bn_b256,Log-Det SNR vs MMSE-LW (ImageNette BN B=256),last4_et_z_std_hit1,micro,-0.153,-0.828,0.522,0.56;-0.87,3925,3925
+vision,imagenette_bn_b256,Log-Det SNR vs MMSE-LW (ImageNette BN B=256),last4_et_cw_map10,micro,-0.070,-0.496,0.356,0.06;-0.20,3925,3925
+vision,imagenette_bn_b256,Log-Det SNR vs MMSE-LW (ImageNette BN B=256),last4_et_cw_hit1,micro,1.529,0.752,2.242,1.12;1.94,3925,3925
+vision,imagenette_bn_b256,Log-Det SNR vs MMSE-LW (ImageNette BN B=256),last4_crop_raw_full_r1,micro,-7.049,-7.661,-6.489,-6.94;-7.16,4735,4735
+vision,imagenette_bn_b256,Log-Det SNR vs MMSE-LW (ImageNette BN B=256),last4_crop_cw_full_r1,micro,-5.982,-6.579,-5.433,-5.76;-6.21,4735,4735
+vision,imagenette_bn_b256,Log-Det SNR vs MMSE-LW (ImageNette BN B=256),l12_lin_acc,micro,0.510,-0.102,1.096,0.36;0.66,3925,3925
+vision,imagenette_bn_b256,Log-Det SNR vs MMSE-LW (ImageNette BN B=256),l12_et_raw_map10,micro,-3.024,-3.569,-2.554,-2.01;-4.04,3925,3925
+vision,imagenette_bn_b256,Log-Det SNR vs MMSE-LW (ImageNette BN B=256),l12_et_raw_hit1,micro,-1.223,-1.975,-0.497,-0.25;-2.19,3925,3925
+vision,imagenette_bn_b256,Log-Det SNR vs MMSE-LW (ImageNette BN B=256),l12_et_z_std_map10,micro,0.341,-0.100,0.791,0.71;-0.03,3925,3925
+vision,imagenette_bn_b256,Log-Det SNR vs MMSE-LW (ImageNette BN B=256),l12_et_z_std_hit1,micro,1.045,0.331,1.745,1.43;0.66,3925,3925
+vision,imagenette_bn_b256,Log-Det SNR vs MMSE-LW (ImageNette BN B=256),l12_et_cw_map10,micro,0.073,-0.332,0.489,0.42;-0.28,3925,3925
+vision,imagenette_bn_b256,Log-Det SNR vs MMSE-LW (ImageNette BN B=256),l12_et_cw_hit1,micro,0.726,0.038,1.439,0.79;0.66,3925,3925
+vision,imagenette_bn_b256,Log-Det SNR vs MMSE-LW (ImageNette BN B=256),l12_crop_raw_full_r1,micro,-7.080,-7.719,-6.499,-6.97;-7.19,4735,4735
+vision,imagenette_bn_b256,Log-Det SNR vs MMSE-LW (ImageNette BN B=256),l12_crop_cw_full_r1,micro,-6.774,-7.397,-6.172,-6.33;-7.22,4735,4735
+vision,imagenette_bn_b256,SIGReg vs InfoNCE (ImageNette BN B=256),last4_lin_acc,micro,2.637,1.962,3.338,2.88;2.39,3925,3925
+vision,imagenette_bn_b256,SIGReg vs InfoNCE (ImageNette BN B=256),last4_et_raw_map10,micro,11.135,10.574,11.710,10.96;11.31,3925,3925
+vision,imagenette_bn_b256,SIGReg vs InfoNCE (ImageNette BN B=256),last4_et_raw_hit1,micro,5.287,4.433,6.140,5.48;5.10,3925,3925
+vision,imagenette_bn_b256,SIGReg vs InfoNCE (ImageNette BN B=256),last4_et_z_std_map10,micro,8.307,7.786,8.841,8.19;8.42,3925,3925
+vision,imagenette_bn_b256,SIGReg vs InfoNCE (ImageNette BN B=256),last4_et_z_std_hit1,micro,4.573,3.758,5.401,4.25;4.89,3925,3925
+vision,imagenette_bn_b256,SIGReg vs InfoNCE (ImageNette BN B=256),last4_et_cw_map10,micro,10.066,9.463,10.631,9.93;10.20,3925,3925
+vision,imagenette_bn_b256,SIGReg vs InfoNCE (ImageNette BN B=256),last4_et_cw_hit1,micro,4.395,3.515,5.261,4.51;4.28,3925,3925
+vision,imagenette_bn_b256,SIGReg vs InfoNCE (ImageNette BN B=256),last4_crop_raw_full_r1,micro,6.209,5.290,7.133,5.27;7.15,4735,4735
+vision,imagenette_bn_b256,SIGReg vs InfoNCE (ImageNette BN B=256),last4_crop_cw_full_r1,micro,0.792,0.100,1.521,0.37;1.21,4735,4735
+vision,imagenette_bn_b256,SIGReg vs InfoNCE (ImageNette BN B=256),l12_lin_acc,micro,2.242,1.567,2.930,2.80;1.68,3925,3925
+vision,imagenette_bn_b256,SIGReg vs InfoNCE (ImageNette BN B=256),l12_et_raw_map10,micro,12.804,12.154,13.451,12.49;13.12,3925,3925
+vision,imagenette_bn_b256,SIGReg vs InfoNCE (ImageNette BN B=256),l12_et_raw_hit1,micro,5.771,4.904,6.650,5.25;6.29,3925,3925
+vision,imagenette_bn_b256,SIGReg vs InfoNCE (ImageNette BN B=256),l12_et_z_std_map10,micro,8.450,7.883,9.036,8.27;8.63,3925,3925
+vision,imagenette_bn_b256,SIGReg vs InfoNCE (ImageNette BN B=256),l12_et_z_std_hit1,micro,4.331,3.516,5.147,4.64;4.03,3925,3925
+vision,imagenette_bn_b256,SIGReg vs InfoNCE (ImageNette BN B=256),l12_et_cw_map10,micro,10.724,10.139,11.319,10.66;10.79,3925,3925
+vision,imagenette_bn_b256,SIGReg vs InfoNCE (ImageNette BN B=256),l12_et_cw_hit1,micro,4.522,3.707,5.376,4.36;4.69,3925,3925
+vision,imagenette_bn_b256,SIGReg vs InfoNCE (ImageNette BN B=256),l12_crop_raw_full_r1,micro,3.094,2.165,4.002,2.18;4.01,4735,4735
+vision,imagenette_bn_b256,SIGReg vs InfoNCE (ImageNette BN B=256),l12_crop_cw_full_r1,micro,-2.027,-2.798,-1.272,-2.53;-1.52,4735,4735
+vision,imagenette_bn_b256,Sph log-SIGReg vs Sph log-SWD (ImageNette BN B=256),last4_lin_acc,micro,1.134,0.611,1.656,0.46;1.81,3925,3925
+vision,imagenette_bn_b256,Sph log-SIGReg vs Sph log-SWD (ImageNette BN B=256),last4_et_raw_map10,micro,2.269,1.911,2.630,2.60;1.94,3925,3925
+vision,imagenette_bn_b256,Sph log-SIGReg vs Sph log-SWD (ImageNette BN B=256),last4_et_raw_hit1,micro,1.019,0.331,1.631,0.87;1.17,3925,3925
+vision,imagenette_bn_b256,Sph log-SIGReg vs Sph log-SWD (ImageNette BN B=256),last4_et_z_std_map10,micro,2.092,1.764,2.419,2.20;1.99,3925,3925
+vision,imagenette_bn_b256,Sph log-SIGReg vs Sph log-SWD (ImageNette BN B=256),last4_et_z_std_hit1,micro,1.134,0.497,1.783,1.20;1.07,3925,3925
+vision,imagenette_bn_b256,Sph log-SIGReg vs Sph log-SWD (ImageNette BN B=256),last4_et_cw_map10,micro,1.799,1.439,2.152,1.93;1.67,3925,3925
+vision,imagenette_bn_b256,Sph log-SIGReg vs Sph log-SWD (ImageNette BN B=256),last4_et_cw_hit1,micro,0.815,0.127,1.478,0.61;1.02,3925,3925
+vision,imagenette_bn_b256,Sph log-SIGReg vs Sph log-SWD (ImageNette BN B=256),last4_crop_raw_full_r1,micro,2.249,1.790,2.751,2.26;2.24,4735,4735
+vision,imagenette_bn_b256,Sph log-SIGReg vs Sph log-SWD (ImageNette BN B=256),last4_crop_cw_full_r1,micro,2.872,2.397,3.363,2.46;3.28,4735,4735
+vision,imagenette_bn_b256,Sph log-SIGReg vs Sph log-SWD (ImageNette BN B=256),l12_lin_acc,micro,1.287,0.688,1.860,0.64;1.94,3925,3925
+vision,imagenette_bn_b256,Sph log-SIGReg vs Sph log-SWD (ImageNette BN B=256),l12_et_raw_map10,micro,2.359,1.979,2.752,2.52;2.20,3925,3925
+vision,imagenette_bn_b256,Sph log-SIGReg vs Sph log-SWD (ImageNette BN B=256),l12_et_raw_hit1,micro,1.121,0.446,1.771,0.89;1.35,3925,3925
+vision,imagenette_bn_b256,Sph log-SIGReg vs Sph log-SWD (ImageNette BN B=256),l12_et_z_std_map10,micro,1.849,1.473,2.202,2.06;1.64,3925,3925
+vision,imagenette_bn_b256,Sph log-SIGReg vs Sph log-SWD (ImageNette BN B=256),l12_et_z_std_hit1,micro,1.210,0.598,1.822,1.20;1.22,3925,3925
+vision,imagenette_bn_b256,Sph log-SIGReg vs Sph log-SWD (ImageNette BN B=256),l12_et_cw_map10,micro,1.831,1.463,2.198,1.84;1.82,3925,3925
+vision,imagenette_bn_b256,Sph log-SIGReg vs Sph log-SWD (ImageNette BN B=256),l12_et_cw_hit1,micro,0.930,0.293,1.554,0.69;1.17,3925,3925
+vision,imagenette_bn_b256,Sph log-SIGReg vs Sph log-SWD (ImageNette BN B=256),l12_crop_raw_full_r1,micro,1.473,0.977,1.985,1.41;1.53,4735,4735
+vision,imagenette_bn_b256,Sph log-SIGReg vs Sph log-SWD (ImageNette BN B=256),l12_crop_cw_full_r1,micro,2.291,1.758,2.809,2.07;2.51,4735,4735
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),last4_lin_acc,micro,1.494,0.423,2.565,2.76;0.23,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),last4_lin_macro_f1,macro,2.422,0.967,3.972,3.23;1.61,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),last4_et_raw_map10,micro,2.940,2.433,3.444,2.91;2.97,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),last4_et_raw_map10,macro,3.213,2.640,3.755,3.27;3.15,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),last4_et_raw_hit1,micro,2.818,1.450,4.228,3.10;2.54,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),last4_et_raw_hit1,macro,4.161,2.243,5.938,3.90;4.42,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),last4_et_z_std_map10,micro,2.393,1.862,2.933,2.55;2.23,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),last4_et_z_std_map10,macro,2.506,1.924,3.043,2.71;2.30,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),last4_et_z_std_hit1,micro,2.184,0.803,3.594,2.09;2.28,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),last4_et_z_std_hit1,macro,3.063,1.316,4.828,3.34;2.78,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),last4_et_cw_map10,micro,2.087,1.563,2.598,1.91;2.26,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),last4_et_cw_map10,macro,2.273,1.686,2.840,2.10;2.45,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),last4_et_cw_hit1,micro,1.621,0.310,3.030,0.96;2.28,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),last4_et_cw_hit1,macro,2.346,0.860,3.926,1.86;2.83,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),last4_crop_raw_full_r1,micro,36.791,35.866,37.736,37.32;36.26,7981,7981
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),last4_crop_cw_full_r1,micro,26.773,25.971,27.609,28.14;25.40,7981,7981
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),l12_lin_acc,micro,1.015,0.028,2.029,1.63;0.39,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),l12_lin_macro_f1,macro,2.305,0.838,3.816,2.84;1.77,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),l12_et_raw_map10,micro,2.913,2.398,3.455,2.62;3.21,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),l12_et_raw_map10,macro,3.403,2.757,4.026,3.22;3.58,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),l12_et_raw_hit1,micro,3.608,2.086,5.074,3.10;4.11,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),l12_et_raw_hit1,macro,4.779,2.833,6.652,4.00;5.56,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),l12_et_z_std_map10,micro,2.461,1.942,3.040,2.31;2.61,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),l12_et_z_std_map10,macro,2.786,2.155,3.387,2.69;2.88,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),l12_et_z_std_hit1,micro,2.931,1.423,4.467,1.97;3.89,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),l12_et_z_std_hit1,macro,4.371,2.308,6.285,3.54;5.20,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),l12_et_cw_map10,micro,2.171,1.644,2.703,2.07;2.27,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),l12_et_cw_map10,macro,2.413,1.813,3.034,2.25;2.57,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),l12_et_cw_hit1,micro,1.127,-0.310,2.579,1.24;1.01,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),l12_et_cw_hit1,macro,1.847,-0.092,3.844,2.26;1.44,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),l12_crop_raw_full_r1,micro,37.724,36.762,38.689,38.35;37.09,7981,7981
+vision,galaxy10_bn_b256,Sph log-SWD vs Shared Gauss (Galaxy10 BN B=256),l12_crop_cw_full_r1,micro,26.466,25.702,27.287,27.76;25.17,7981,7981
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),last4_lin_acc,micro,-0.113,-1.212,1.015,-0.51;0.28,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),last4_lin_macro_f1,macro,0.143,-1.348,1.678,-0.37;0.66,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),last4_et_raw_map10,micro,-2.130,-2.717,-1.531,-2.25;-2.01,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),last4_et_raw_map10,macro,-2.068,-2.793,-1.329,-2.01;-2.12,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),last4_et_raw_hit1,micro,-2.269,-3.749,-0.775,-2.99;-1.55,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),last4_et_raw_hit1,macro,-1.898,-4.049,0.224,-3.22;-0.58,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),last4_et_z_std_map10,micro,-2.615,-3.250,-1.986,-2.49;-2.74,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),last4_et_z_std_map10,macro,-2.661,-3.357,-1.883,-2.57;-2.75,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),last4_et_z_std_hit1,micro,-2.311,-3.805,-0.789,-3.35;-1.27,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),last4_et_z_std_hit1,macro,-2.206,-4.370,-0.105,-2.74;-1.67,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),last4_et_cw_map10,micro,-1.615,-2.258,-0.973,-1.88;-1.35,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),last4_et_cw_map10,macro,-1.514,-2.239,-0.714,-1.86;-1.17,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),last4_et_cw_hit1,micro,-1.311,-2.847,0.240,-2.48;-0.14,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),last4_et_cw_hit1,macro,-0.840,-2.903,1.323,-2.55;0.87,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),last4_crop_raw_full_r1,micro,18.381,17.479,19.299,21.62;15.14,7981,7981
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),last4_crop_cw_full_r1,micro,5.955,5.250,6.678,7.32;4.59,7981,7981
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),l12_lin_acc,micro,0.620,-0.423,1.691,0.51;0.73,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),l12_lin_macro_f1,macro,1.886,0.329,3.456,2.40;1.37,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),l12_et_raw_map10,micro,-1.556,-2.173,-0.939,-2.10;-1.01,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),l12_et_raw_map10,macro,-1.507,-2.292,-0.706,-1.90;-1.11,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),l12_et_raw_hit1,micro,-0.902,-2.410,0.620,-2.23;0.42,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),l12_et_raw_hit1,macro,0.014,-1.890,1.915,-2.30;2.33,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),l12_et_z_std_map10,micro,-1.985,-2.624,-1.316,-2.33;-1.64,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),l12_et_z_std_map10,macro,-2.002,-2.746,-1.217,-2.38;-1.63,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),l12_et_z_std_hit1,micro,-1.621,-3.143,-0.042,-2.59;-0.65,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),l12_et_z_std_hit1,macro,-0.659,-2.673,1.351,-2.10;0.78,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),l12_et_cw_map10,micro,-1.859,-2.488,-1.179,-2.25;-1.47,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),l12_et_cw_map10,macro,-1.950,-2.682,-1.163,-2.39;-1.51,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),l12_et_cw_hit1,micro,-1.480,-3.002,0.014,-2.11;-0.85,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),l12_et_cw_hit1,macro,-1.574,-3.681,0.519,-2.59;-0.56,1774,1774
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),l12_crop_raw_full_r1,micro,21.351,20.386,22.328,24.51;18.19,7981,7981
+vision,galaxy10_bn_b256,Sph log-SWD vs MMSE-LW (Galaxy10 BN B=256),l12_crop_cw_full_r1,micro,4.060,3.417,4.739,4.90;3.22,7981,7981
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),last4_lin_acc,micro,-0.817,-1.888,0.282,-1.18;-0.45,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),last4_lin_macro_f1,macro,-1.028,-2.788,0.621,-0.80;-1.26,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),last4_et_raw_map10,micro,0.865,0.322,1.399,0.02;1.71,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),last4_et_raw_map10,macro,1.076,0.373,1.794,0.05;2.11,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),last4_et_raw_hit1,micro,1.043,-0.507,2.593,0.45;1.63,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),last4_et_raw_hit1,macro,1.654,-0.535,3.903,0.63;2.67,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),last4_et_z_std_map10,micro,0.772,0.175,1.385,0.21;1.34,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),last4_et_z_std_map10,macro,1.043,0.302,1.845,0.21;1.87,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),last4_et_z_std_hit1,micro,0.634,-0.889,2.297,-0.59;1.86,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),last4_et_z_std_hit1,macro,0.704,-1.484,2.904,-0.93;2.34,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),last4_et_cw_map10,micro,0.167,-0.390,0.739,-0.10;0.43,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),last4_et_cw_map10,macro,0.424,-0.279,1.116,-0.06;0.91,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),last4_et_cw_hit1,micro,-0.282,-1.691,1.128,-0.68;0.11,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),last4_et_cw_hit1,macro,-0.644,-2.348,1.020,-0.42;-0.87,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),last4_crop_raw_full_r1,micro,-18.604,-19.550,-17.629,-21.00;-16.21,7981,7981
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),last4_crop_cw_full_r1,micro,-5.626,-6.419,-4.802,-6.60;-4.65,7981,7981
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),l12_lin_acc,micro,-0.789,-1.860,0.282,-0.28;-1.30,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),l12_lin_macro_f1,macro,-0.775,-2.450,0.860,-0.05;-1.50,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),l12_et_raw_map10,micro,0.862,0.272,1.443,0.12;1.60,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),l12_et_raw_map10,macro,1.012,0.251,1.774,0.15;1.88,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),l12_et_raw_hit1,micro,0.986,-0.522,2.494,0.00;1.97,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),l12_et_raw_hit1,macro,1.450,-1.022,3.894,0.41;2.49,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),l12_et_z_std_map10,micro,0.803,0.150,1.445,0.20;1.40,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),l12_et_z_std_map10,macro,1.119,0.320,1.938,0.24;2.00,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),l12_et_z_std_hit1,micro,0.775,-0.833,2.312,-0.70;2.25,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),l12_et_z_std_hit1,macro,0.790,-1.418,2.927,-1.31;2.89,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),l12_et_cw_map10,micro,0.713,0.124,1.294,0.25;1.17,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),l12_et_cw_map10,macro,0.901,0.184,1.653,0.23;1.58,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),l12_et_cw_hit1,micro,-0.155,-1.607,1.311,-0.42;0.11,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),l12_et_cw_hit1,macro,-0.393,-2.130,1.477,-0.55;-0.24,1774,1774
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),l12_crop_raw_full_r1,micro,-22.494,-23.440,-21.489,-25.26;-19.73,7981,7981
+vision,galaxy10_bn_b256,Log-Det SNR vs SIGReg (Galaxy10 BN B=256),l12_crop_cw_full_r1,micro,-2.716,-3.468,-1.939,-3.73;-1.70,7981,7981
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),last4_lin_acc,micro,0.085,-0.930,1.127,1.13;-0.96,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),last4_lin_macro_f1,macro,-0.426,-1.725,0.929,0.51;-1.36,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),last4_et_raw_map10,micro,0.195,-0.332,0.712,1.59;-1.20,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),last4_et_raw_map10,macro,-0.228,-0.920,0.544,1.13;-1.59,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),last4_et_raw_hit1,micro,0.211,-1.381,1.678,1.18;-0.76,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),last4_et_raw_hit1,macro,-0.624,-2.697,1.463,0.38;-1.63,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),last4_et_z_std_map10,micro,1.223,0.728,1.734,2.84;-0.40,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),last4_et_z_std_map10,macro,0.801,0.102,1.494,2.40;-0.80,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),last4_et_z_std_hit1,micro,0.634,-0.874,2.001,1.92;-0.65,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),last4_et_z_std_hit1,macro,-1.151,-3.209,0.889,-0.66;-1.64,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),last4_et_cw_map10,micro,1.677,1.219,2.137,3.09;0.26,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),last4_et_cw_map10,macro,1.410,0.846,1.998,2.90;-0.08,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),last4_et_cw_hit1,micro,0.747,-0.648,2.016,2.09;-0.59,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),last4_et_cw_hit1,macro,-0.743,-2.590,1.115,0.72;-2.20,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),last4_crop_raw_full_r1,micro,-21.323,-22.102,-20.505,-14.77;-27.88,7981,7981
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),last4_crop_cw_full_r1,micro,-5.429,-5.820,-5.012,2.11;-12.97,7981,7981
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),l12_lin_acc,micro,0.592,-0.310,1.466,1.86;-0.68,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),l12_lin_macro_f1,macro,-0.200,-1.608,1.276,0.64;-1.04,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),l12_et_raw_map10,micro,0.609,0.071,1.125,2.11;-0.89,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),l12_et_raw_map10,macro,0.129,-0.625,0.930,1.56;-1.30,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),l12_et_raw_hit1,micro,0.282,-1.226,1.762,1.80;-1.24,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),l12_et_raw_hit1,macro,-0.543,-2.610,1.592,1.42;-2.51,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),l12_et_z_std_map10,micro,1.542,1.005,2.036,3.20;-0.12,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),l12_et_z_std_map10,macro,1.092,0.382,1.830,2.84;-0.66,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),l12_et_z_std_hit1,micro,0.916,-0.564,2.297,2.85;-1.01,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),l12_et_z_std_hit1,macro,-1.028,-3.268,1.127,1.23;-3.29,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),l12_et_cw_map10,micro,2.027,1.545,2.521,3.43;0.63,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),l12_et_cw_map10,macro,1.669,1.020,2.376,3.23;0.11,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),l12_et_cw_hit1,micro,0.451,-0.959,1.747,1.30;-0.39,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),l12_et_cw_hit1,macro,-0.468,-2.546,1.656,0.34;-1.27,1774,1774
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),l12_crop_raw_full_r1,micro,-19.496,-20.295,-18.694,-13.73;-25.26,7981,7981
+vision,galaxy10_bn_b256,VISReg 4:1 vs Sph log-SWD (Galaxy10 BN B=256),l12_crop_cw_full_r1,micro,-7.067,-7.502,-6.619,0.85;-14.98,7981,7981
+vision,imagenette_ln_b256,MMSE-LW vs SIGReg (ImageNette LN B=256),last4_lin_acc,micro,3.580,2.777,4.395,3.69;3.46,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs SIGReg (ImageNette LN B=256),last4_et_raw_map10,micro,6.221,5.618,6.809,5.97;6.47,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs SIGReg (ImageNette LN B=256),last4_et_raw_hit1,micro,4.879,3.885,5.873,4.79;4.97,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs SIGReg (ImageNette LN B=256),last4_et_z_std_map10,micro,5.148,4.544,5.718,5.25;5.04,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs SIGReg (ImageNette LN B=256),last4_et_z_std_hit1,micro,4.471,3.465,5.389,4.33;4.61,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs SIGReg (ImageNette LN B=256),last4_et_cw_map10,micro,7.486,6.892,8.046,7.56;7.42,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs SIGReg (ImageNette LN B=256),last4_et_cw_hit1,micro,5.452,4.484,6.370,5.55;5.35,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs SIGReg (ImageNette LN B=256),last4_crop_raw_full_r1,micro,32.186,31.093,33.300,32.24;32.13,4735,4735
+vision,imagenette_ln_b256,MMSE-LW vs SIGReg (ImageNette LN B=256),last4_crop_cw_full_r1,micro,27.777,26.784,28.823,27.98;27.57,4735,4735
+vision,imagenette_ln_b256,MMSE-LW vs SIGReg (ImageNette LN B=256),l12_lin_acc,micro,3.185,2.420,3.936,3.03;3.34,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs SIGReg (ImageNette LN B=256),l12_et_raw_map10,micro,5.140,4.512,5.766,5.13;5.15,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs SIGReg (ImageNette LN B=256),l12_et_raw_hit1,micro,4.331,3.350,5.261,4.08;4.59,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs SIGReg (ImageNette LN B=256),l12_et_z_std_map10,micro,4.309,3.700,4.924,4.68;3.94,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs SIGReg (ImageNette LN B=256),l12_et_z_std_hit1,micro,3.949,3.045,4.841,3.95;3.95,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs SIGReg (ImageNette LN B=256),l12_et_cw_map10,micro,7.604,7.004,8.190,7.88;7.33,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs SIGReg (ImageNette LN B=256),l12_et_cw_hit1,micro,5.554,4.548,6.446,5.71;5.40,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs SIGReg (ImageNette LN B=256),l12_crop_raw_full_r1,micro,32.270,31.198,33.348,32.39;32.15,4735,4735
+vision,imagenette_ln_b256,MMSE-LW vs SIGReg (ImageNette LN B=256),l12_crop_cw_full_r1,micro,29.377,28.395,30.444,29.73;29.03,4735,4735
+vision,imagenette_ln_b256,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=256),last4_lin_acc,micro,5.223,4.357,6.051,4.46;5.99,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=256),last4_et_raw_map10,micro,12.094,11.459,12.749,12.23;11.96,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=256),last4_et_raw_hit1,micro,9.185,8.153,10.179,9.40;8.97,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=256),last4_et_z_std_map10,micro,11.585,10.963,12.203,11.66;11.51,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=256),last4_et_z_std_hit1,micro,9.465,8.433,10.446,9.43;9.50,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=256),last4_et_cw_map10,micro,12.856,12.209,13.507,13.28;12.43,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=256),last4_et_cw_hit1,micro,9.338,8.331,10.318,9.58;9.10,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=256),last4_crop_raw_full_r1,micro,19.615,18.595,20.592,19.68;19.55,4735,4735
+vision,imagenette_ln_b256,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=256),last4_crop_cw_full_r1,micro,19.873,18.933,20.834,20.10;19.65,4735,4735
+vision,imagenette_ln_b256,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=256),l12_lin_acc,micro,5.567,4.675,6.408,5.17;5.96,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=256),l12_et_raw_map10,micro,11.908,11.255,12.586,12.17;11.65,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=256),l12_et_raw_hit1,micro,8.522,7.465,9.516,8.64;8.41,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=256),l12_et_z_std_map10,micro,11.509,10.855,12.194,11.75;11.27,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=256),l12_et_z_std_hit1,micro,8.777,7.758,9.746,9.12;8.43,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=256),l12_et_cw_map10,micro,12.432,11.775,13.075,12.69;12.18,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=256),l12_et_cw_hit1,micro,8.981,7.961,9.962,9.17;8.79,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=256),l12_crop_raw_full_r1,micro,19.007,18.031,19.984,19.28;18.73,4735,4735
+vision,imagenette_ln_b256,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=256),l12_crop_cw_full_r1,micro,20.090,19.113,21.030,20.35;19.83,4735,4735
+vision,imagenette_ln_b256,MMSE-LW vs Shared Gauss (ImageNette LN B=256),last4_lin_acc,micro,16.344,15.146,17.503,15.75;16.94,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs Shared Gauss (ImageNette LN B=256),last4_et_raw_map10,micro,30.434,29.523,31.392,29.58;31.29,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs Shared Gauss (ImageNette LN B=256),last4_et_raw_hit1,micro,24.191,22.891,25.491,23.52;24.87,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs Shared Gauss (ImageNette LN B=256),last4_et_z_std_map10,micro,29.503,28.584,30.454,28.89;30.11,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs Shared Gauss (ImageNette LN B=256),last4_et_z_std_hit1,micro,23.592,22.216,24.867,23.21;23.97,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs Shared Gauss (ImageNette LN B=256),last4_et_cw_map10,micro,30.505,29.613,31.445,30.25;30.76,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs Shared Gauss (ImageNette LN B=256),last4_et_cw_hit1,micro,22.191,20.866,23.427,22.01;22.37,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs Shared Gauss (ImageNette LN B=256),last4_crop_raw_full_r1,micro,54.161,52.893,55.375,54.01;54.31,4735,4735
+vision,imagenette_ln_b256,MMSE-LW vs Shared Gauss (ImageNette LN B=256),last4_crop_cw_full_r1,micro,52.281,51.035,53.511,51.94;52.62,4735,4735
+vision,imagenette_ln_b256,MMSE-LW vs Shared Gauss (ImageNette LN B=256),l12_lin_acc,micro,16.369,15.146,17.516,15.92;16.82,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs Shared Gauss (ImageNette LN B=256),l12_et_raw_map10,micro,30.805,29.872,31.800,30.17;31.44,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs Shared Gauss (ImageNette LN B=256),l12_et_raw_hit1,micro,24.153,22.789,25.503,23.69;24.61,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs Shared Gauss (ImageNette LN B=256),l12_et_z_std_map10,micro,30.308,29.358,31.288,29.98;30.63,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs Shared Gauss (ImageNette LN B=256),l12_et_z_std_hit1,micro,23.796,22.446,25.134,23.13;24.46,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs Shared Gauss (ImageNette LN B=256),l12_et_cw_map10,micro,31.305,30.421,32.233,31.22;31.39,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs Shared Gauss (ImageNette LN B=256),l12_et_cw_hit1,micro,23.083,21.796,24.382,22.60;23.57,3925,3925
+vision,imagenette_ln_b256,MMSE-LW vs Shared Gauss (ImageNette LN B=256),l12_crop_raw_full_r1,micro,54.361,53.115,55.576,54.37;54.35,4735,4735
+vision,imagenette_ln_b256,MMSE-LW vs Shared Gauss (ImageNette LN B=256),l12_crop_cw_full_r1,micro,52.751,51.568,53.997,52.51;52.99,4735,4735
+vision,imagenette_ln_vs_bn_b256,MMSE-LW LN vs BN (ImageNette B=256),last4_lin_acc,micro,-1.580,-2.255,-0.892,-2.04;-1.12,3925,3925
+vision,imagenette_ln_vs_bn_b256,MMSE-LW LN vs BN (ImageNette B=256),last4_et_raw_map10,micro,-1.840,-2.313,-1.358,-2.42;-1.26,3925,3925
+vision,imagenette_ln_vs_bn_b256,MMSE-LW LN vs BN (ImageNette B=256),last4_et_raw_hit1,micro,-0.357,-1.197,0.548,-0.36;-0.36,3925,3925
+vision,imagenette_ln_vs_bn_b256,MMSE-LW LN vs BN (ImageNette B=256),last4_et_z_std_map10,micro,-4.806,-5.303,-4.324,-5.15;-4.47,3925,3925
+vision,imagenette_ln_vs_bn_b256,MMSE-LW LN vs BN (ImageNette B=256),last4_et_z_std_hit1,micro,-2.497,-3.261,-1.758,-2.32;-2.68,3925,3925
+vision,imagenette_ln_vs_bn_b256,MMSE-LW LN vs BN (ImageNette B=256),last4_et_cw_map10,micro,-3.631,-4.141,-3.130,-3.70;-3.57,3925,3925
+vision,imagenette_ln_vs_bn_b256,MMSE-LW LN vs BN (ImageNette B=256),last4_et_cw_hit1,micro,-0.611,-1.427,0.191,-0.76;-0.46,3925,3925
+vision,imagenette_ln_vs_bn_b256,MMSE-LW LN vs BN (ImageNette B=256),last4_crop_raw_full_r1,micro,-8.749,-9.525,-7.973,-8.81;-8.69,4735,4735
+vision,imagenette_ln_vs_bn_b256,MMSE-LW LN vs BN (ImageNette B=256),last4_crop_cw_full_r1,micro,-8.696,-9.430,-7.962,-8.56;-8.83,4735,4735
+vision,imagenette_ln_vs_bn_b256,MMSE-LW LN vs BN (ImageNette B=256),l12_lin_acc,micro,-1.134,-1.822,-0.484,-1.61;-0.66,3925,3925
+vision,imagenette_ln_vs_bn_b256,MMSE-LW LN vs BN (ImageNette B=256),l12_et_raw_map10,micro,-3.444,-3.976,-2.913,-3.28;-3.60,3925,3925
+vision,imagenette_ln_vs_bn_b256,MMSE-LW LN vs BN (ImageNette B=256),l12_et_raw_hit1,micro,-0.943,-1.771,-0.076,-0.61;-1.27,3925,3925
+vision,imagenette_ln_vs_bn_b256,MMSE-LW LN vs BN (ImageNette B=256),l12_et_z_std_map10,micro,-3.920,-4.456,-3.407,-3.73;-4.11,3925,3925
+vision,imagenette_ln_vs_bn_b256,MMSE-LW LN vs BN (ImageNette B=256),l12_et_z_std_hit1,micro,-1.439,-2.255,-0.611,-1.30;-1.58,3925,3925
+vision,imagenette_ln_vs_bn_b256,MMSE-LW LN vs BN (ImageNette B=256),l12_et_cw_map10,micro,-4.052,-4.564,-3.551,-4.00;-4.10,3925,3925
+vision,imagenette_ln_vs_bn_b256,MMSE-LW LN vs BN (ImageNette B=256),l12_et_cw_hit1,micro,-1.452,-2.242,-0.713,-1.73;-1.17,3925,3925
+vision,imagenette_ln_vs_bn_b256,MMSE-LW LN vs BN (ImageNette B=256),l12_crop_raw_full_r1,micro,-7.033,-7.804,-6.288,-7.23;-6.83,4735,4735
+vision,imagenette_ln_vs_bn_b256,MMSE-LW LN vs BN (ImageNette B=256),l12_crop_cw_full_r1,micro,-8.537,-9.282,-7.798,-8.23;-8.85,4735,4735
+vision,imagenette_ln_vs_bn_b256,SIGReg LN vs BN (ImageNette B=256),last4_lin_acc,micro,-7.312,-8.191,-6.408,-7.87;-6.75,3925,3925
+vision,imagenette_ln_vs_bn_b256,SIGReg LN vs BN (ImageNette B=256),last4_et_raw_map10,micro,-13.260,-14.027,-12.476,-13.76;-12.76,3925,3925
+vision,imagenette_ln_vs_bn_b256,SIGReg LN vs BN (ImageNette B=256),last4_et_raw_hit1,micro,-9.567,-10.650,-8.459,-9.91;-9.22,3925,3925
+vision,imagenette_ln_vs_bn_b256,SIGReg LN vs BN (ImageNette B=256),last4_et_z_std_map10,micro,-13.268,-14.053,-12.457,-13.91;-12.63,3925,3925
+vision,imagenette_ln_vs_bn_b256,SIGReg LN vs BN (ImageNette B=256),last4_et_z_std_hit1,micro,-9.287,-10.280,-8.191,-9.32;-9.25,3925,3925
+vision,imagenette_ln_vs_bn_b256,SIGReg LN vs BN (ImageNette B=256),last4_et_cw_map10,micro,-15.676,-16.479,-14.871,-16.07;-15.28,3925,3925
+vision,imagenette_ln_vs_bn_b256,SIGReg LN vs BN (ImageNette B=256),last4_et_cw_hit1,micro,-10.382,-11.401,-9.287,-10.85;-9.91,3925,3925
+vision,imagenette_ln_vs_bn_b256,SIGReg LN vs BN (ImageNette B=256),last4_crop_raw_full_r1,micro,-25.317,-26.436,-24.203,-25.12;-25.51,4735,4735
+vision,imagenette_ln_vs_bn_b256,SIGReg LN vs BN (ImageNette B=256),last4_crop_cw_full_r1,micro,-22.603,-23.659,-21.520,-22.80;-22.41,4735,4735
+vision,imagenette_ln_vs_bn_b256,SIGReg LN vs BN (ImageNette B=256),l12_lin_acc,micro,-6.752,-7.631,-5.847,-7.34;-6.17,3925,3925
+vision,imagenette_ln_vs_bn_b256,SIGReg LN vs BN (ImageNette B=256),l12_et_raw_map10,micro,-13.973,-14.805,-13.131,-14.28;-13.67,3925,3925
+vision,imagenette_ln_vs_bn_b256,SIGReg LN vs BN (ImageNette B=256),l12_et_raw_hit1,micro,-9.898,-10.930,-8.853,-9.94;-9.86,3925,3925
+vision,imagenette_ln_vs_bn_b256,SIGReg LN vs BN (ImageNette B=256),l12_et_z_std_map10,micro,-12.618,-13.424,-11.787,-13.14;-12.10,3925,3925
+vision,imagenette_ln_vs_bn_b256,SIGReg LN vs BN (ImageNette B=256),l12_et_z_std_hit1,micro,-9.185,-10.204,-8.153,-9.73;-8.64,3925,3925
+vision,imagenette_ln_vs_bn_b256,SIGReg LN vs BN (ImageNette B=256),l12_et_cw_map10,micro,-16.239,-17.072,-15.400,-16.93;-15.55,3925,3925
+vision,imagenette_ln_vs_bn_b256,SIGReg LN vs BN (ImageNette B=256),l12_et_cw_hit1,micro,-10.955,-12.000,-9.898,-11.57;-10.34,3925,3925
+vision,imagenette_ln_vs_bn_b256,SIGReg LN vs BN (ImageNette B=256),l12_crop_raw_full_r1,micro,-23.522,-24.599,-22.450,-23.36;-23.69,4735,4735
+vision,imagenette_ln_vs_bn_b256,SIGReg LN vs BN (ImageNette B=256),l12_crop_cw_full_r1,micro,-21.964,-22.994,-20.971,-22.15;-21.77,4735,4735
+vision,imagenette_ln_vs_bn_b256,Shared Gauss LN vs BN (ImageNette B=256),last4_lin_acc,micro,-20.115,-21.312,-18.904,-20.00;-20.23,3925,3925
+vision,imagenette_ln_vs_bn_b256,Shared Gauss LN vs BN (ImageNette B=256),last4_et_raw_map10,micro,-38.539,-39.525,-37.550,-38.25;-38.83,3925,3925
+vision,imagenette_ln_vs_bn_b256,Shared Gauss LN vs BN (ImageNette B=256),last4_et_raw_hit1,micro,-29.465,-30.816,-28.076,-29.10;-29.83,3925,3925
+vision,imagenette_ln_vs_bn_b256,Shared Gauss LN vs BN (ImageNette B=256),last4_et_z_std_map10,micro,-37.262,-38.235,-36.253,-37.08;-37.44,3925,3925
+vision,imagenette_ln_vs_bn_b256,Shared Gauss LN vs BN (ImageNette B=256),last4_et_z_std_hit1,micro,-28.318,-29.656,-26.917,-28.18;-28.46,3925,3925
+vision,imagenette_ln_vs_bn_b256,Shared Gauss LN vs BN (ImageNette B=256),last4_et_cw_map10,micro,-38.523,-39.526,-37.528,-38.22;-38.83,3925,3925
+vision,imagenette_ln_vs_bn_b256,Shared Gauss LN vs BN (ImageNette B=256),last4_et_cw_hit1,micro,-26.943,-28.306,-25.554,-26.98;-26.90,3925,3925
+vision,imagenette_ln_vs_bn_b256,Shared Gauss LN vs BN (ImageNette B=256),last4_crop_raw_full_r1,micro,-53.960,-55.195,-52.687,-53.71;-54.21,4735,4735
+vision,imagenette_ln_vs_bn_b256,Shared Gauss LN vs BN (ImageNette B=256),last4_crop_cw_full_r1,micro,-53.495,-54.678,-52.270,-53.40;-53.59,4735,4735
+vision,imagenette_ln_vs_bn_b256,Shared Gauss LN vs BN (ImageNette B=256),l12_lin_acc,micro,-20.115,-21.300,-18.879,-19.85;-20.38,3925,3925
+vision,imagenette_ln_vs_bn_b256,Shared Gauss LN vs BN (ImageNette B=256),l12_et_raw_map10,micro,-40.426,-41.435,-39.391,-40.15;-40.70,3925,3925
+vision,imagenette_ln_vs_bn_b256,Shared Gauss LN vs BN (ImageNette B=256),l12_et_raw_hit1,micro,-29.707,-31.070,-28.280,-29.63;-29.78,3925,3925
+vision,imagenette_ln_vs_bn_b256,Shared Gauss LN vs BN (ImageNette B=256),l12_et_z_std_map10,micro,-38.136,-39.125,-37.061,-37.83;-38.44,3925,3925
+vision,imagenette_ln_vs_bn_b256,Shared Gauss LN vs BN (ImageNette B=256),l12_et_z_std_hit1,micro,-28.127,-29.516,-26.701,-27.54;-28.71,3925,3925
+vision,imagenette_ln_vs_bn_b256,Shared Gauss LN vs BN (ImageNette B=256),l12_et_cw_map10,micro,-39.733,-40.757,-38.693,-39.81;-39.66,3925,3925
+vision,imagenette_ln_vs_bn_b256,Shared Gauss LN vs BN (ImageNette B=256),l12_et_cw_hit1,micro,-28.115,-29.452,-26.790,-27.90;-28.33,3925,3925
+vision,imagenette_ln_vs_bn_b256,Shared Gauss LN vs BN (ImageNette B=256),l12_crop_raw_full_r1,micro,-53.252,-54.483,-52.017,-52.49;-54.01,4735,4735
+vision,imagenette_ln_vs_bn_b256,Shared Gauss LN vs BN (ImageNette B=256),l12_crop_cw_full_r1,micro,-52.814,-54.018,-51.605,-52.45;-53.18,4735,4735
+vision,imagenette_ln_vs_bn_b256,CC-PR exact_b1 LN vs inv_d BN (ImageNette B=256),last4_lin_acc,micro,-7.771,-8.713,-6.840,-7.41;-8.13,3925,3925
+vision,imagenette_ln_vs_bn_b256,CC-PR exact_b1 LN vs inv_d BN (ImageNette B=256),last4_et_raw_map10,micro,-5.308,-6.043,-4.591,-6.74;-3.88,3925,3925
+vision,imagenette_ln_vs_bn_b256,CC-PR exact_b1 LN vs inv_d BN (ImageNette B=256),last4_et_raw_hit1,micro,-6.217,-7.312,-5.045,-7.01;-5.43,3925,3925
+vision,imagenette_ln_vs_bn_b256,CC-PR exact_b1 LN vs inv_d BN (ImageNette B=256),last4_et_z_std_map10,micro,-14.001,-14.738,-13.261,-15.00;-13.00,3925,3925
+vision,imagenette_ln_vs_bn_b256,CC-PR exact_b1 LN vs inv_d BN (ImageNette B=256),last4_et_z_std_hit1,micro,-11.083,-12.179,-9.975,-11.41;-10.75,3925,3925
+vision,imagenette_ln_vs_bn_b256,CC-PR exact_b1 LN vs inv_d BN (ImageNette B=256),last4_et_cw_map10,micro,-15.461,-16.231,-14.711,-16.24;-14.68,3925,3925
+vision,imagenette_ln_vs_bn_b256,CC-PR exact_b1 LN vs inv_d BN (ImageNette B=256),last4_et_cw_hit1,micro,-11.771,-12.854,-10.701,-12.38;-11.16,3925,3925
+vision,imagenette_ln_vs_bn_b256,CC-PR exact_b1 LN vs inv_d BN (ImageNette B=256),last4_crop_raw_full_r1,micro,-20.623,-21.690,-19.588,-21.02;-20.22,4735,4735
+vision,imagenette_ln_vs_bn_b256,CC-PR exact_b1 LN vs inv_d BN (ImageNette B=256),last4_crop_cw_full_r1,micro,-21.177,-22.223,-20.137,-21.56;-20.79,4735,4735
+vision,imagenette_ln_vs_bn_b256,CC-PR exact_b1 LN vs inv_d BN (ImageNette B=256),l12_lin_acc,micro,-7.732,-8.662,-6.803,-8.18;-7.29,3925,3925
+vision,imagenette_ln_vs_bn_b256,CC-PR exact_b1 LN vs inv_d BN (ImageNette B=256),l12_et_raw_map10,micro,-4.026,-4.803,-3.248,-5.09;-2.96,3925,3925
+vision,imagenette_ln_vs_bn_b256,CC-PR exact_b1 LN vs inv_d BN (ImageNette B=256),l12_et_raw_hit1,micro,-4.675,-5.783,-3.477,-5.38;-3.97,3925,3925
+vision,imagenette_ln_vs_bn_b256,CC-PR exact_b1 LN vs inv_d BN (ImageNette B=256),l12_et_z_std_map10,micro,-13.901,-14.674,-13.096,-14.74;-13.06,3925,3925
+vision,imagenette_ln_vs_bn_b256,CC-PR exact_b1 LN vs inv_d BN (ImageNette B=256),l12_et_z_std_hit1,micro,-10.994,-12.076,-9.847,-11.69;-10.29,3925,3925
+vision,imagenette_ln_vs_bn_b256,CC-PR exact_b1 LN vs inv_d BN (ImageNette B=256),l12_et_cw_map10,micro,-15.063,-15.857,-14.324,-15.70;-14.43,3925,3925
+vision,imagenette_ln_vs_bn_b256,CC-PR exact_b1 LN vs inv_d BN (ImageNette B=256),l12_et_cw_hit1,micro,-11.172,-12.280,-10.114,-11.69;-10.65,3925,3925
+vision,imagenette_ln_vs_bn_b256,CC-PR exact_b1 LN vs inv_d BN (ImageNette B=256),l12_crop_raw_full_r1,micro,-19.388,-20.465,-18.347,-19.79;-18.99,4735,4735
+vision,imagenette_ln_vs_bn_b256,CC-PR exact_b1 LN vs inv_d BN (ImageNette B=256),l12_crop_cw_full_r1,micro,-21.061,-22.112,-20.032,-21.43;-20.70,4735,4735
+vision,imagenette_ln_b32,MMSE-LW vs Unshrunk MMSE (ImageNette LN B=32),last4_lin_acc,micro,37.121,35.363,38.701,37.12,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Unshrunk MMSE (ImageNette LN B=32),last4_et_raw_map10,micro,63.541,62.452,64.634,63.54,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Unshrunk MMSE (ImageNette LN B=32),last4_et_raw_hit1,micro,59.975,58.318,61.707,59.97,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Unshrunk MMSE (ImageNette LN B=32),last4_et_z_std_map10,micro,62.959,61.873,64.089,62.96,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Unshrunk MMSE (ImageNette LN B=32),last4_et_z_std_hit1,micro,59.363,57.758,61.070,59.36,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Unshrunk MMSE (ImageNette LN B=32),last4_et_cw_map10,micro,57.029,55.900,58.140,57.03,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Unshrunk MMSE (ImageNette LN B=32),last4_et_cw_hit1,micro,50.038,48.204,51.745,50.04,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Unshrunk MMSE (ImageNette LN B=32),last4_crop_raw_full_r1,micro,59.778,58.521,61.024,59.78,4735,4735
+vision,imagenette_ln_b32,MMSE-LW vs Unshrunk MMSE (ImageNette LN B=32),last4_crop_cw_full_r1,micro,60.760,59.525,61.954,60.76,4735,4735
+vision,imagenette_ln_b32,MMSE-LW vs Unshrunk MMSE (ImageNette LN B=32),l12_lin_acc,micro,38.701,37.019,40.357,38.70,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Unshrunk MMSE (ImageNette LN B=32),l12_et_raw_map10,micro,65.074,64.022,66.150,65.07,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Unshrunk MMSE (ImageNette LN B=32),l12_et_raw_hit1,micro,60.459,58.878,62.064,60.46,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Unshrunk MMSE (ImageNette LN B=32),l12_et_z_std_map10,micro,64.527,63.467,65.636,64.53,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Unshrunk MMSE (ImageNette LN B=32),l12_et_z_std_hit1,micro,59.541,57.911,61.223,59.54,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Unshrunk MMSE (ImageNette LN B=32),l12_et_cw_map10,micro,58.380,57.293,59.499,58.38,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Unshrunk MMSE (ImageNette LN B=32),l12_et_cw_hit1,micro,51.185,49.401,52.867,51.18,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Unshrunk MMSE (ImageNette LN B=32),l12_crop_raw_full_r1,micro,60.623,59.377,61.837,60.62,4735,4735
+vision,imagenette_ln_b32,MMSE-LW vs Unshrunk MMSE (ImageNette LN B=32),l12_crop_cw_full_r1,micro,58.501,57.265,59.673,58.50,4735,4735
+vision,imagenette_ln_b32,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=32),last4_lin_acc,micro,3.592,2.599,4.586,3.59,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=32),last4_et_raw_map10,micro,11.047,10.370,11.719,11.05,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=32),last4_et_raw_hit1,micro,6.955,5.757,8.153,6.96,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=32),last4_et_z_std_map10,micro,9.460,8.812,10.118,9.46,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=32),last4_et_z_std_hit1,micro,6.089,4.943,7.210,6.09,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=32),last4_et_cw_map10,micro,9.271,8.592,9.895,9.27,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=32),last4_et_cw_hit1,micro,5.783,4.637,6.904,5.78,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=32),last4_crop_raw_full_r1,micro,13.115,12.165,14.129,13.12,4735,4735
+vision,imagenette_ln_b32,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=32),last4_crop_cw_full_r1,micro,11.943,10.971,12.914,11.94,4735,4735
+vision,imagenette_ln_b32,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=32),l12_lin_acc,micro,3.516,2.522,4.459,3.52,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=32),l12_et_raw_map10,micro,10.817,10.109,11.520,10.82,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=32),l12_et_raw_hit1,micro,6.573,5.376,7.771,6.57,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=32),l12_et_z_std_map10,micro,8.932,8.269,9.593,8.93,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=32),l12_et_z_std_hit1,micro,5.605,4.458,6.752,5.61,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=32),l12_et_cw_map10,micro,9.429,8.734,10.066,9.43,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=32),l12_et_cw_hit1,micro,5.631,4.459,6.752,5.63,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=32),l12_crop_raw_full_r1,micro,11.816,10.855,12.809,11.82,4735,4735
+vision,imagenette_ln_b32,MMSE-LW vs CC-PR exact_b1 (ImageNette LN B=32),l12_crop_cw_full_r1,micro,11.637,10.697,12.619,11.64,4735,4735
+vision,imagenette_ln_b32,CC-PR exact_b1 vs CC-PR inv_d (ImageNette LN B=32),last4_lin_acc,micro,59.287,57.682,60.892,59.29,3925,3925
+vision,imagenette_ln_b32,CC-PR exact_b1 vs CC-PR inv_d (ImageNette LN B=32),last4_et_raw_map10,micro,59.356,58.225,60.481,59.36,3925,3925
+vision,imagenette_ln_b32,CC-PR exact_b1 vs CC-PR inv_d (ImageNette LN B=32),last4_et_raw_hit1,micro,62.981,61.375,64.713,62.98,3925,3925
+vision,imagenette_ln_b32,CC-PR exact_b1 vs CC-PR inv_d (ImageNette LN B=32),last4_et_z_std_map10,micro,60.868,59.718,61.992,60.87,3925,3925
+vision,imagenette_ln_b32,CC-PR exact_b1 vs CC-PR inv_d (ImageNette LN B=32),last4_et_z_std_hit1,micro,64.178,62.496,65.810,64.18,3925,3925
+vision,imagenette_ln_b32,CC-PR exact_b1 vs CC-PR inv_d (ImageNette LN B=32),last4_et_cw_map10,micro,60.656,59.541,61.776,60.66,3925,3925
+vision,imagenette_ln_b32,CC-PR exact_b1 vs CC-PR inv_d (ImageNette LN B=32),last4_et_cw_hit1,micro,63.083,61.452,64.713,63.08,3925,3925
+vision,imagenette_ln_b32,CC-PR exact_b1 vs CC-PR inv_d (ImageNette LN B=32),last4_crop_raw_full_r1,micro,47.138,45.808,48.405,47.14,4735,4735
+vision,imagenette_ln_b32,CC-PR exact_b1 vs CC-PR inv_d (ImageNette LN B=32),last4_crop_cw_full_r1,micro,49.852,48.553,51.204,49.85,4735,4735
+vision,imagenette_ln_b32,CC-PR exact_b1 vs CC-PR inv_d (ImageNette LN B=32),l12_lin_acc,micro,59.643,58.013,61.275,59.64,3925,3925
+vision,imagenette_ln_b32,CC-PR exact_b1 vs CC-PR inv_d (ImageNette LN B=32),l12_et_raw_map10,micro,61.144,60.063,62.316,61.14,3925,3925
+vision,imagenette_ln_b32,CC-PR exact_b1 vs CC-PR inv_d (ImageNette LN B=32),l12_et_raw_hit1,micro,63.490,61.834,65.172,63.49,3925,3925
+vision,imagenette_ln_b32,CC-PR exact_b1 vs CC-PR inv_d (ImageNette LN B=32),l12_et_z_std_map10,micro,62.749,61.621,63.896,62.75,3925,3925
+vision,imagenette_ln_b32,CC-PR exact_b1 vs CC-PR inv_d (ImageNette LN B=32),l12_et_z_std_hit1,micro,64.382,62.650,66.038,64.38,3925,3925
+vision,imagenette_ln_b32,CC-PR exact_b1 vs CC-PR inv_d (ImageNette LN B=32),l12_et_cw_map10,micro,61.434,60.302,62.571,61.43,3925,3925
+vision,imagenette_ln_b32,CC-PR exact_b1 vs CC-PR inv_d (ImageNette LN B=32),l12_et_cw_hit1,micro,63.083,61.376,64.662,63.08,3925,3925
+vision,imagenette_ln_b32,CC-PR exact_b1 vs CC-PR inv_d (ImageNette LN B=32),l12_crop_raw_full_r1,micro,49.282,48.004,50.539,49.28,4735,4735
+vision,imagenette_ln_b32,CC-PR exact_b1 vs CC-PR inv_d (ImageNette LN B=32),l12_crop_cw_full_r1,micro,47.761,46.473,49.060,47.76,4735,4735
+vision,imagenette_ln_b32,MMSE-LW vs SIGReg (ImageNette LN B=32),last4_lin_acc,micro,7.363,6.191,8.535,7.36,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs SIGReg (ImageNette LN B=32),last4_et_raw_map10,micro,18.068,17.137,18.972,18.07,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs SIGReg (ImageNette LN B=32),last4_et_raw_hit1,micro,13.554,12.178,15.057,13.55,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs SIGReg (ImageNette LN B=32),last4_et_z_std_map10,micro,11.916,11.077,12.795,11.92,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs SIGReg (ImageNette LN B=32),last4_et_z_std_hit1,micro,9.248,7.898,10.573,9.25,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs SIGReg (ImageNette LN B=32),last4_et_cw_map10,micro,14.382,13.506,15.223,14.38,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs SIGReg (ImageNette LN B=32),last4_et_cw_hit1,micro,9.911,8.611,11.210,9.91,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs SIGReg (ImageNette LN B=32),last4_crop_raw_full_r1,micro,43.537,42.270,44.784,43.54,4735,4735
+vision,imagenette_ln_b32,MMSE-LW vs SIGReg (ImageNette LN B=32),last4_crop_cw_full_r1,micro,35.428,34.266,36.621,35.43,4735,4735
+vision,imagenette_ln_b32,MMSE-LW vs SIGReg (ImageNette LN B=32),l12_lin_acc,micro,7.822,6.599,9.019,7.82,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs SIGReg (ImageNette LN B=32),l12_et_raw_map10,micro,18.394,17.441,19.316,18.39,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs SIGReg (ImageNette LN B=32),l12_et_raw_hit1,micro,13.427,12.025,14.880,13.43,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs SIGReg (ImageNette LN B=32),l12_et_z_std_map10,micro,12.355,11.447,13.277,12.36,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs SIGReg (ImageNette LN B=32),l12_et_z_std_hit1,micro,8.357,7.006,9.707,8.36,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs SIGReg (ImageNette LN B=32),l12_et_cw_map10,micro,14.610,13.761,15.484,14.61,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs SIGReg (ImageNette LN B=32),l12_et_cw_hit1,micro,9.121,7.745,10.497,9.12,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs SIGReg (ImageNette LN B=32),l12_crop_raw_full_r1,micro,43.633,42.397,44.847,43.63,4735,4735
+vision,imagenette_ln_b32,MMSE-LW vs SIGReg (ImageNette LN B=32),l12_crop_cw_full_r1,micro,34.720,33.559,35.924,34.72,4735,4735
+vision,imagenette_ln_b32,MMSE-LW vs Shared Gauss (ImageNette LN B=32),last4_lin_acc,micro,27.898,26.395,29.554,27.90,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Shared Gauss (ImageNette LN B=32),last4_et_raw_map10,micro,48.028,46.954,49.155,48.03,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Shared Gauss (ImageNette LN B=32),last4_et_raw_hit1,micro,40.382,38.649,42.115,40.38,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Shared Gauss (ImageNette LN B=32),last4_et_z_std_map10,micro,45.858,44.768,47.001,45.86,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Shared Gauss (ImageNette LN B=32),last4_et_z_std_hit1,micro,37.911,36.204,39.592,37.91,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Shared Gauss (ImageNette LN B=32),last4_et_cw_map10,micro,44.315,43.259,45.439,44.31,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Shared Gauss (ImageNette LN B=32),last4_et_cw_hit1,micro,35.898,34.318,37.503,35.90,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Shared Gauss (ImageNette LN B=32),last4_crop_raw_full_r1,micro,51.732,50.475,52.989,51.73,4735,4735
+vision,imagenette_ln_b32,MMSE-LW vs Shared Gauss (ImageNette LN B=32),last4_crop_cw_full_r1,micro,50.412,49.081,51.679,50.41,4735,4735
+vision,imagenette_ln_b32,MMSE-LW vs Shared Gauss (ImageNette LN B=32),l12_lin_acc,micro,28.280,26.725,29.911,28.28,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Shared Gauss (ImageNette LN B=32),l12_et_raw_map10,micro,49.374,48.292,50.507,49.37,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Shared Gauss (ImageNette LN B=32),l12_et_raw_hit1,micro,40.484,38.828,42.192,40.48,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Shared Gauss (ImageNette LN B=32),l12_et_z_std_map10,micro,47.578,46.464,48.708,47.58,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Shared Gauss (ImageNette LN B=32),l12_et_z_std_hit1,micro,39.057,37.427,40.739,39.06,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Shared Gauss (ImageNette LN B=32),l12_et_cw_map10,micro,45.521,44.476,46.662,45.52,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Shared Gauss (ImageNette LN B=32),l12_et_cw_hit1,micro,35.771,34.139,37.402,35.77,3925,3925
+vision,imagenette_ln_b32,MMSE-LW vs Shared Gauss (ImageNette LN B=32),l12_crop_raw_full_r1,micro,51.753,50.465,53.031,51.75,4735,4735
+vision,imagenette_ln_b32,MMSE-LW vs Shared Gauss (ImageNette LN B=32),l12_crop_cw_full_r1,micro,49.102,47.793,50.327,49.10,4735,4735

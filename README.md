@@ -69,6 +69,7 @@ See the [projector guide](docs/projectors.md) for loss-specific defaults, the pr
 - **One safe default across norms, warm-starts, small batches, Vision `LN`, and time-series classification / in-range frequency regression (`D ≤ 512`; time-series benchmark tested at `D = 64`, wider `[Extrapolated]`):** start with **`MMSE-LW`**.
 - **Wide projector (`D ≥ 1024`), unknown domain, or cheapest deterministic baseline:** start with **`CC-PR`** (`floor="exact_b1"`).
 - **Balanced images from scratch (`BatchNorm`, large batch) with zero `λ` tuning:** start with **`Shared Gaussianization`** *(or tune **`SIGReg`** for peak accuracy; switch to **`Spherical log-SWD`** / **`VISReg`** on long-tail images)*.
+- **Classification vs. retrieval (`[Tested]`):** The same starting defaults work for **both** — no need for separate classification vs. retrieval loss families. Route by **training regime (`BN`/`LN`, batch size), class skew, and semantic granularity**, and **test train-mean centering first** before cosine retrieval *(on long-tail `Galaxy10` $C_w$ class `mAP@10`, prefer `MMSE-LW` / `Log-Det SNR` over `Spherical log-SWD`, `+1.6 pp`; [243-bank CPU study](benchmarks/task-vs-modality.md))*.
 
 ### Decision Tree
 
@@ -80,39 +81,60 @@ See the [projector guide](docs/projectors.md) for loss-specific defaults, the pr
 
 **Legend:** `✅` strong / reliable · `~` works with caveat (see footnotes/cards) · `❌` avoid / known failure · `?` no valid run here *(for the contrastive baseline, see [`InfoNCE`](docs/losses/infonce.md) in Section 4)*
 
-#### Training & Architecture Constraints
+#### Part A: Training & Architecture Constraints
 
-| Loss *(general → specialized)* | Zero-Sweep | `BN` | `LN` | `B ≤ 32` | `D ≥ 1024` (cost)‖ |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| [**`MMSE-LW`**](docs/losses/mmse-lw.md) | ✅ | ✅ | ✅ | ✅ | ❌ |
-| [**`CC-PR`**](docs/losses/cc-pr.md) | `~`¶ | `~`† | ✅ | `~`† | ✅ |
-| [**`Log-Det SNR`**](docs/losses/logdet-snr.md) | ✅ | ✅ | ✅ | ✅ | ❌ |
-| [**`Spherical log-SWD`**](docs/losses/spherical-log-swd.md) | `~`‡ | ✅ | `~`‡ | ✅ | ✅ |
-| [**`Spherical log-SIGReg`**](docs/losses/spherical-log-sigreg.md) | `~`‡ | ✅ | `~` | `~`‡ | ✅ |
-| [**`Shared Gaussianization`**](docs/losses/shared-gaussianization.md) | ✅ | `~` | ❌◊ | ❌ | ✅ |
-| [**`SIGReg`**](docs/losses/sigreg.md) | ❌ | ✅ | ❌ | ❌ | ✅ |
-| [**`VISReg`**](docs/losses/visreg.md) | ❌ | `~`§ | `~`§ | `~`§ | ✅ |
-| [**`Angular Log-MMD`**](docs/losses/angular-log-mmd.md) | `~` | ✅ | ❌ | `~` | `~`‖ |
+| Loss *(general → specialized)* | Zero-Sweep | `BN` | `LN` | `B ≤ 32` | `D ≥ 1024` (cost)‖ | `10k+` Text‡ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| [**`MMSE-LW`**](docs/losses/mmse-lw.md) | ✅ | ✅ | ✅ | ✅ | ❌ | `?` |
+| [**`CC-PR`**](docs/losses/cc-pr.md) | `~`¶ | `~`† | ✅† | `~`† | ✅ | `?` |
+| [**`Log-Det SNR`**](docs/losses/logdet-snr.md) | ✅ | ✅ | ✅ | ✅ | ❌ | `?` |
+| [**`Spherical log-SWD`**](docs/losses/spherical-log-swd.md) | `~`‡ | ✅ | `~`‡ | ✅ | ✅ | `~`‡ |
+| [**`Spherical log-SIGReg`**](docs/losses/spherical-log-sigreg.md) | `~`‡ | ✅ | `~` | `~`‡ | ✅ | ❌‡ |
+| [**`Shared Gaussianization`**](docs/losses/shared-gaussianization.md) | ✅ | `~` | ❌◊ | ❌ | ✅ | `?` |
+| [**`SIGReg`**](docs/losses/sigreg.md) | ❌ | ✅ | ❌ | ❌ | ✅ | `?` |
+| [**`VISReg`**](docs/losses/visreg.md) | ❌ | `~`§ | `~`§ | `~`§ | ✅ | `?` |
+| [**`Angular Log-MMD`**](docs/losses/angular-log-mmd.md) | `~` | ✅ | ❌ | `~` | `~`‖ | `?` |
 
-#### Domains, Tasks & Readouts
+#### Part B: Text & Images — Classification vs. Retrieval (`[Tested]`)
 
-| Loss *(general → specialized)* | Pretrained Text | From-Scratch Text | Balanced Images | Long-Tail Images | `10k+` Text | Time-Series (classification)◊ | Time-Series (regression)◊ | Raw k-NN |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| [**`MMSE-LW`**](docs/losses/mmse-lw.md) | ✅ | ✅ | `~` | ✅ | `?` | ✅ | ✅ | `~`* |
-| [**`CC-PR`**](docs/losses/cc-pr.md) | ✅ | ✅ | `~` | `~` | `?` | ✅ | `~` | ❌* |
-| [**`Log-Det SNR`**](docs/losses/logdet-snr.md) | ✅ | ✅ | `~` | ✅ | `?` | ✅◊ | ✅◊ | ❌* |
-| [**`Spherical log-SWD`**](docs/losses/spherical-log-swd.md) | ✅ | `~`‡ | `~` | ✅ | `~`‡ | `~` | `~` | `~` |
-| [**`Spherical log-SIGReg`**](docs/losses/spherical-log-sigreg.md) | ✅ | `~`‡ | `~` | ✅ | ❌‡ | `~` | `~` | ✅ |
-| [**`Shared Gaussianization`**](docs/losses/shared-gaussianization.md) | ❌ | ❌ | ✅ | `~` | `?` | `~`◊ | `~` | ✅ |
-| [**`SIGReg`**](docs/losses/sigreg.md) | `~` | `~` | ✅ | `~` | `?` | `~` | ✅ | ✅ |
-| [**`VISReg`**](docs/losses/visreg.md) | `~` | `?` | `~`§ | ✅§ | `?` | `~` | ✅ | ✅§ |
-| [**`Angular Log-MMD`**](docs/losses/angular-log-mmd.md) | ✅ | ✅ | `~` | `?` | `?` | `~`◊ | `~` | `~` |
+Across trained arms in our [243-bank CPU study](benchmarks/task-vs-modality.md), major failure modes replicate across classification and retrieval in both modalities; within-regime rank agreement is moderate on `ImageNette BN` ($\rho = 0.68$–$0.76$), weaker on `Galaxy10` ($\rho = 0.45$–$0.62$ inside a narrow `1.6 pp` linear band), and mixed for unimodal text factor retrieval. The largest readout discrepancy on balanced `BN` images is **raw uncentered cosine retrieval** (rightmost column).
 
-- *\* **Raw k-NN:** `CC-PR` and `Log-Det SNR` lag on raw `BN` image cosine k-NN, but train-fitted z-scoring / 2-crop whitening (`C_w`) recovers `+5.3` to `+6.6 pp` without retraining. `MMSE-LW`'s `~` is specific to balanced `BN` images; it leads raw k-NN under Vision `LN` and ties `Spherical log-SWD` on `Galaxy10`.*
-- *† **`CC-PR` + `BN`:** Strong on warm-start `BN` and large-batch images, but failed on scratch `BN` text at `D/B = 8` (`B = 32, D = 256` and `B = 128, D = 1024`, seed 42) under `floor="inv_d"`; use `LN` or verify `"exact_b1"` there. Small-batch Vision `LN` was tested on one seed (`B = 32, D = 256`).*
+| Loss *(general → specialized)* | Text Clf *(Warm / Scratch)* | Text Retr *(Warm / Scratch)* | Balanced Img Clf (`BN`) | Balanced Img Retr ($C_w$) | Long-Tail Img Clf (`BN`) | Long-Tail Img Retr ($C_w$) | Raw Cosine *(Bal. Img `BN`)* |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| [**`MMSE-LW`**](docs/losses/mmse-lw.md) | ✅ / ✅ | ✅ / ✅ | `~` | `~` | ✅ | ✅ | `~`* |
+| [**`CC-PR`**](docs/losses/cc-pr.md) | ✅ / `~`† | ✅ / `~`† | `~` | `~` | `~` | `~` | ❌* |
+| [**`Log-Det SNR`**](docs/losses/logdet-snr.md) | ✅ / ✅ | ✅ / ✅ | `~` | `~` | ✅ | ✅ | ❌* |
+| [**`Spherical log-SWD`**](docs/losses/spherical-log-swd.md) | ✅ / `~`‡ | ✅ / `~`‡ | `~` | `~` | ✅ | `~`‡ | `~` |
+| [**`Spherical log-SIGReg`**](docs/losses/spherical-log-sigreg.md) | ✅ / `~`‡ | ✅ / `~`‡ | `~` | `~` | ✅ | ✅ | ✅ |
+| [**`Shared Gaussianization`**](docs/losses/shared-gaussianization.md) | ❌ / ❌ | ❌ / ❌ | ✅ | ✅ | `~` | `~` | ✅ |
+| [**`SIGReg`**](docs/losses/sigreg.md) | `~` / ❌ | `~` / ❌ | ✅ | ✅ | `~`§ | `~`§ | ✅ |
+| [**`VISReg`**](docs/losses/visreg.md) | `~` / `?` | `~` / `?` | `~`§ | `~`§ | ✅§ | ✅§ | `~`§ |
+| [**`Angular Log-MMD`**](docs/losses/angular-log-mmd.md) | ✅ / ✅ | ✅ / ✅ | `~` | `~` | `?` | `?` | `~` |
+
+**How Part B is measured** ([full tables & 95% CIs](benchmarks/task-vs-modality.md)):
+- **Text Clf / Retr:** 5-axis discrete factor linear probe (`Exact-5` & accuracy) vs. `Text → MantisV2` extended `R@10` + paraphrase $C_w$ `R@1` *(on unimodal single-axis factor $C_w$ `mAP@10`, untrained controls `58.3%–58.6%` match or beat `172/175` trained text banks; scratch `MMSE-LW` & `Log-Det SNR` rest on 1 `LN B=32` seed, scratch `SIGReg` rests on 1 historical half-range `LN B=32` run that trailed step-0, and `Angular Log-MMD` text `✅` applies to `BN` only)*.
+- **Images Clf / Retr:** `last4` wide-`C` linear classification (accuracy / Macro-F1) vs. 2-crop $C_w$-whitened class `mAP@10` under `BN B=256`. Under **`LN` images (`ImageNette B=256/32`)**, **`MMSE-LW`** leads both classification and retrieval.
+- **Fine-grained instance crops (separate diagnostic):** On `ImageNette` train-split crop-to-crop retrieval, high-rank `MMSE-LW` leads (`80.3%` $C_w$ `R@1`, `+13.9 pp` over `SIGReg`), whereas on `Galaxy10` train-split crops spherical losses (`CC-PR 0.01`, `Spherical log-SIGReg`/`SWD`) lead `MMSE-LW` (`+6.0 pp` for `SWD`).
+
+#### Part C: 1D Time Series (`LN`, `D = 64`)◊
+
+| Loss *(general → specialized)* | Time-Series Classification (UCR) | Time-Series Regression (In-Range Freq) |
+| :--- | :---: | :---: |
+| [**`MMSE-LW`**](docs/losses/mmse-lw.md) | ✅ | ✅ |
+| [**`CC-PR`**](docs/losses/cc-pr.md) | ✅ | `~` |
+| [**`Log-Det SNR`**](docs/losses/logdet-snr.md) | ✅◊ | ✅◊ |
+| [**`Spherical log-SWD`**](docs/losses/spherical-log-swd.md) | `~` | `~` |
+| [**`Spherical log-SIGReg`**](docs/losses/spherical-log-sigreg.md) | `~` | `~` |
+| [**`Shared Gaussianization`**](docs/losses/shared-gaussianization.md) | `~`◊ | `~` |
+| [**`SIGReg`**](docs/losses/sigreg.md) | `~` | ✅ |
+| [**`VISReg`**](docs/losses/visreg.md) | `~` | ✅ |
+| [**`Angular Log-MMD`**](docs/losses/angular-log-mmd.md) | `~`◊ | `~` |
+
+- *\* **Raw Cosine (Balanced Img `BN`):** Scoped to `ImageNette BN`, where `CC-PR` (`64.8%–66.0%`) and `Log-Det SNR` (`71.2%`) lag on raw `mAP@10` largely due to mean offset: train-mean centering alone recovers `78%–87%` of their own $C_w$ `mAP@10` whitening gain (`+9.62 pp` on `CC-PR inv_d`, `+5.28 pp` on `Log-Det SNR`), and full z-scoring / $C_w$ delivers total raw-to-$C_w$ k-NN gains of `+5.3` to `+6.6 pp` without retraining. `MMSE-LW`'s `~` is specific to balanced `BN` images; it leads raw k-NN under Vision `LN` and ties `Spherical log-SWD` on `Galaxy10` (where centering accounts for `27%–50%` of `Log-Det SNR`/`CC-PR`'s whitening gain and `Log-Det SNR` ranks 3rd on raw `mAP@10`).*
+- *† **`CC-PR` (`BN`/`LN` & floor):** Strong on warm-start `BN`, warm/scratch `LN` (with batch-aware floor `"exact_b1"`), and large-batch `BN` images, but failed on scratch `BN` text at `D/B = 8` (`B = 32, D = 256` and `B = 128, D = 1024`, seed 42) under `floor="inv_d"`; use `LN` or verify `"exact_b1"` there. On `ImageNette LN B=256`, `CC-PR exact_b1` trails `SIGReg` on linear/class `mAP@10` (`82.1%`/`61.6%` vs. `83.7%`/`67.0%`) while beating `SIGReg` on crops (`51.7%` vs. `43.8%`). Small-batch Vision `LN` was tested on one seed (`B = 32, D = 256`).*
 - *¶ **`CC-PR` Zero-Sweep:** Fixed `p = 0.5` needs no `λ` sweep; shipped `"exact_b1"` (`1/(B−1)`) is the default across small-batch and wide `LN` regimes (`+13.7 pp` over `inv_d` on warm `LN B=32` text and `+60.5 pp` on Vision `LN B=32`, seed 42), though `const_tan_bd` and fixed `0.01` slightly edged it in individual scratch text cells (see [`docs/losses/cc-pr.md`](docs/losses/cc-pr.md)).*
-- *‡ **Spherical log-losses** need no additive `λ`. Start with `p = 0.5` on images, warm text, and `20k` scratch `LN`; validate `0.25` vs. `0.50` on short scratch `BN` text. In `20k`-step scratch `LN` text, `Spherical log-SWD` beat `Spherical log-SIGReg` in all `9/9` recipes (where `log-SIGReg` degraded toward chance on hard twin mixtures), yet across both losses only `4/36` paired extended-grid 95% intervals lay above untrained/TF-IDF controls — always benchmark against training-free controls.*
-- *§ **`VISReg`:** Strong peak linear accuracy on long-tail images and strong `1:1:1` raw k-NN, with [every-epoch monitoring showing temporary online probe drawdowns of 14–70 pp in all eight runs](docs/losses/visreg.md#online-probe-history). Text runs cover warm `BN` only (`LN` reflects 1D time series; scratch text was not run).*
+- *‡ **Spherical log-losses** need no additive `λ`. Start with `p = 0.5` on images, warm text, and `20k` scratch `LN`; validate `0.25` vs. `0.50` on short scratch `BN` text. In `20k`-step scratch `LN` text, `Spherical log-SWD` beat `Spherical log-SIGReg` in all `9/9` recipes (where `log-SIGReg` degraded toward chance on hard twin mixtures), yet both trailed training-free controls (`TF-IDF` and step-0) on factor classification and $C_w$-whitened paraphrase `R@1`, and only `4/36` paired extended-grid 95% intervals lay above controls — always benchmark against training-free controls. On `Galaxy10` $C_w$ class `mAP@10`, `Spherical log-SWD` (`55.1%`) trails `MMSE-LW` (`56.7%`) and `Log-Det SNR` (`56.8%`) by `~1.6–1.7 pp` while leading stability and crop `R@1`.*
+- *§ **`VISReg` & `SIGReg`:** `VISReg` peaks strongly on `Balanced Img` (`1:1:1`: `91.0%` L2 / `82.9%` $C_w$ `mAP@10` / `79.5%` raw `mAP@10`, whereas `4:1` gets `74.8%` raw) and `Long-Tail Img` (`4:1`: `80.7%` L2 / `56.8%` $C_w$ `mAP@10`), with [every-epoch monitoring showing temporary online probe drawdowns of 14–70 pp in all eight runs](docs/losses/visreg.md#online-probe-history). Text runs cover warm `BN` only (`LN` reflects 1D time series; scratch text was not run). `SIGReg` is competitive on `Galaxy10` (`80.6%` L2 / `56.6%` $C_w$ `mAP@10`) but stays `~` due to `2/2` raw online drawdowns (`33–54 pp`) and lower `[Paper result]` `ImageNet-LT` accuracy (`32.0%` vs. `VISReg` `35.1%`).*
 - *‖ **`D ≥ 1024 (cost)`:** Reflects $O(D)$ scaling; empirical quality at `D = 1024` was tested on text `CC-PR` (`D ≥ 1024` images are `[Extrapolated]`). `Angular Log-MMD` is linear in $D$ for $B \le 256$, but quadratic $O(V B^2 D)$ in batch size.*
 - *◊ **Time-Series (classification & regression):** From our 72-run 1D time-series benchmark (`ViT-XS`, `LN`, `D = 64`, 2 seeds; `BN`, `B ≤ 32`, and `D > 64` remain open; see [`benchmarks/README.md`](benchmarks/README.md#1d-time-series-benchmark)). On mixed UCR classification, `Log-Det SNR`, `InfoNCE`, `MMSE-LW`, and `CC-PR` form the top group (~90–91%, order unresolved on two seeds), and synthetic+real mixing lifted `MMSE-LW` and `Log-Det SNR` by `+3–4 pp` while hurting `Angular Log-MMD` at both seeds (no `BN` arm was run). On in-range frequency regression, `MMSE-LW` and `Log-Det SNR` lead (~5–6 Hz MAE vs. `~8.5 Hz` for `InfoNCE` and `~14 Hz` for `random_init`), though `MMSE-LW` trailed on trend slope, high-frequency extrapolation, and heavy noise. Rankings are conditional on a shared optimizer and clip threshold; see per-loss pages for full tables and Silent Failure #7 for `Log-Det SNR` projector concentration.*
 
@@ -253,8 +275,9 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 3. **High effective rank (`RankMe`) and early-layer leads do not guarantee final-layer superiority:** On 400-ep images, `MMSE-LW` reached much higher backbone rank than `SIGReg` (`287` vs. `193` out of `384`) and led at `L3/L6`, yet plateaued late and finished `2.0 pp` behind `SIGReg`. *Check:* always log `random_init`, classical controls, and intermediate layers (`L3/L6/L9/L12`, `L4/L8/L12`).
 4. **Raw evaluation metrics can misrank healthy encoders:**
    - **Lexical overlap & intra-modal ceiling saturation:** `[Tested]` On our synthetic text benchmark, `109/175` trained runs reached `≥ 99%` technical-to-plain `Recall@10`, and the untrained small encoder alone scored `85.5%`. Always include an untrained encoder and a training-only word baseline (`TF-IDF`) on the same gallery.
-   - **k-NN, event-pooling & attention-sink traps:** Train-fitted whitening (`C_w`) lifted frozen image k-NN by `+6.6 pp` on `CC-PR` and `+5.3 pp` on `Log-Det SNR` without retraining. On time-series rare spikes, a brief excursion contributes little to a temporal mean: switching to an event-sensitive `max-abs` patch readout lifted `MMSE-LW` by `+18–20 pp` while roughly doubling median frequency error — check task-matched pooling before changing the loss. On two pre-RMSNorm causal `Qwen3` models, token-0 attention sinks absorbed `>94%` of energy; dropping token 0 gained `+15–28 pp` over raw mean, and per-channel z-scoring added another `+3.5–8.2 pp` while staying safe post-RMSNorm.
-   - **Linear-readout / Ridge grid-truncation & heavy-tail trap:** Every probe or Ridge score evaluates **representation and fitted map together**. In our [synthetic text benchmark](benchmarks/text/results.md), `171/175` trained models hit the lower boundary of the original Ridge grid (`α = 0.1`); extending to `1e-6` changed `136/175` selections and flipped `7/50` paired comparisons (5 still hit the floor). Similarly, in a separate heavy-tailed time-series forecasting screening (artifacts not published here), pairing a fixed Ridge penalty with extreme target outliers inverted the `RankMe`–MAE correlation so a collapsed encoder looked best, whereas 5-fold GroupKFold CV-tuned regularization restored the expected negative correlation. *Check:* expand the probe/Ridge grid until validation optima are interior (flagging remaining boundary hits), inspect target tails, run step-0 and lexical controls on the **same** grid, and verify fitted maps with a target-permutation check. On warm-start text, `MMSE-LW` and `Log-Det SNR` kept interior optima at `α = 0.1` on the extended grid and led on both grids.
+   - **k-NN, retrieval centering, event-pooling & attention-sink traps:** On `ImageNette BN`, train-fitted centering alone recovers `78%–87%` of `CC-PR` and `Log-Det SNR`'s own $C_w$ `mAP@10` whitening gain (`+9.62` of `+11.09 pp` on `CC-PR inv_d`; `+5.28` of `+6.80 pp` on `Log-Det SNR`), and full 2-crop $C_w$ whitening delivers total raw-to-$C_w$ k-NN gains of `+6.6 pp` on `CC-PR` and `+5.3 pp` on `Log-Det SNR` without retraining. Test train-mean centering first before diagnosing cosine retrieval collapse. On time-series rare spikes, a brief excursion contributes little to a temporal mean: switching to an event-sensitive `max-abs` patch readout lifted `MMSE-LW` by `+18–20 pp` while roughly doubling median frequency error — check task-matched pooling before changing the loss. On two pre-RMSNorm causal `Qwen3` models, token-0 attention sinks absorbed `>94%` of energy; dropping token 0 gained `+15–28 pp` over raw mean, and per-channel z-scoring added another `+3.5–8.2 pp` while staying safe post-RMSNorm.
+   - **Coarse class vs. fine-grained instance geometry:** In our [243-bank cross-task CPU study](benchmarks/task-vs-modality.md), major `LN`, `B=32`, and `20k` scratch stress-test failure modes replicated across classification and retrieval (though unimodal factor $C_w$ retrieval on scratch `B=32` text dropped to $\rho = 0.62$, and `20k SWD` lost by `-32` to `-34 pp` to $C_w$-whitened `TF-IDF` and step-0 on paraphrase `R@1`). On balanced `ImageNette BN`, coarse 10-class linear probes and class `mAP@10` agreed closely ($\rho = 0.76$ after `z_std`), whereas instance crop-to-crop retrieval (train-split crops) decoupled completely ($\rho = 0.08$ `last4` / `-0.30` `L12`), flipping high-rank `MMSE-LW` (`80.27%`) `+13.87 pp` ahead of `SIGReg` (`66.40%`) — while on `Galaxy10` train-split crops, spherical losses (`CC-PR 0.01`, `Spherical log-SIGReg`/`SWD`) led `MMSE-LW` instead.
+   - **Linear-readout / Ridge grid-truncation & heavy-tail trap:** Every probe or Ridge score evaluates **representation and fitted map together**. In our [synthetic text benchmark](benchmarks/text/results.md), `171/175` trained models hit the lower boundary of the original Ridge grid (`α = 0.1`); extending to `1e-6` changed `136/175` selections and flipped `7/50` paired comparisons (5 still hit the floor). Similarly, on `ImageNette BN` `last4` linear probes, all `24/24` trained runs selected `C ∈ {0.001, 0.01}` below a narrow `{0.1, 1.0, 10.0}` floor ([task-vs-modality audit](benchmarks/task-vs-modality.md)), and in a separate heavy-tailed time-series forecasting screening (artifacts not published here), pairing a fixed Ridge penalty with extreme target outliers inverted the `RankMe`–MAE correlation so a collapsed encoder looked best, whereas 5-fold GroupKFold CV-tuned regularization restored the expected negative correlation. *Check:* expand the probe/Ridge grid until validation optima are interior (flagging remaining boundary hits), inspect target tails, run step-0 and lexical controls on the **same** grid, and verify fitted maps with a target-permutation check. On warm-start text, `MMSE-LW` and `Log-Det SNR` kept interior optima at `α = 0.1` on the extended grid and led on both grids.
 5. **Post-LayerNorm hides residual-stream outlier spikes:** On frozen `ViT-S/8`, `MMSE-LW` and `Log-Det SNR` developed `>3×` patch-norm spikes at `L9–L12` (up to `5%` of `ImageNette` images vs. `0%` in `SIGReg`/`Shared Gaussianization`/`CC-PR`), yet reading post-LayerNorm (`norm=True`) compressed all ratios near `1.0` and reversed the sign. *Check:* inspect pre-normalization residual streams (`norm=False`) when debugging token/patch anomalies.
 6. **Scale-invariant losses still drift in effective step size:** Even with zero radial gradient, angular step size scales as `~η/‖z‖²` under SGD (closer to `1/‖z‖` under AdamW). In our image runs, projector norms drifted `~5.5×` across arms — a `~30×` idealized SGD factor. *Check:* log projector norm `‖z‖` alongside learning rate and weight decay when comparing spherical objectives.
 7. **A 1D-concentrated or low-rank projector can hide behind a healthy backbone AND high 1-NN accuracy:** In our 1D time-series benchmark (`LN`, `D = 64`), `Log-Det SNR` trained on real-world windows alone concentrated **`~99.5%`** of centered projector variance into its first eigenvector (`Proj RankMe ≈ 3.5` vs. healthy backbone `≈ 50`) on an OOD 256-sine diagnostic — yet projected 1-NN still classified **`91–93%`** correctly (mixed training kept `Proj RankMe ≈ 34`; real-input geometry was not measured separately). Similarly, on warm `LN` `Shared Gaussianization` in our text benchmark, backbone `RankMe` stayed `220` while projector `RankMe` fell to `11`. *Check:* log `RankMe` and top-eigenvector variance share **separately** for backbone and projector on both in-domain and OOD slices — never infer projector isotropy from 1-NN accuracy, or backbone collapse from projector rank alone.
@@ -267,7 +290,7 @@ Before trusting a new SSL run, log:
 1. **`random_init` + simple classical/lexical baseline** on the *actual* downstream task and readout, using the **same** unclipped probe/Ridge regularization grid (expand whenever validation optima hit a grid boundary, flag remaining boundary hits, and run a target-permutation check for fitted linear maps).
 2. **Layer choice.** Probe intermediate and final backbone layers (`L3/L6/L9/L12` on ViT, `L4/L8/L12` on BERT). If you saved the training head, include its hidden layers and output in the [comparison](https://arxiv.org/abs/2206.13378). Use the same readout and validation split to select the layer.
 3. **Effective rank (`RankMe` / centered `PR`) + projector norm `‖z‖`** (treat sudden collapse OR near-`D` saturation as a prompt to inspect downstream metrics).
-4. **Train-fitted feature standardization (`z-score` / $C_w$ whitening)** alongside raw cosine k-NN.
+4. **Train-fitted centering, standardization (`z-score`), and $C_w$ whitening** alongside raw cosine retrieval / k-NN (on `ImageNette BN`, centering alone recovers `78%–87%` of `CC-PR` and `Log-Det SNR`'s own $C_w$ `mAP@10` whitening gain).
 5. **Loss-specific health telemetry:** `alpha_lw` & Cholesky retries (for covariance losses), per-view EP zero-clamp rate (for `Spherical log-SIGReg`), radial gradient fraction (when testing Euclidean/hybrid losses), and pre-LN patch/token norm max-to-median ratios.
 
 ---
