@@ -64,8 +64,8 @@
 
   <!-- Clean centered card: MMSE-LW 89% -> Tuned SIGReg 91% -->
   <rect x="844.0" y="184.0" width="368.0" height="336.0" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
-  <text x="1028.0" y="320.0" text-anchor="middle" font-size="19" font-weight="700" fill="#9BA3AE">MMSE-LW → Tuned SIGReg</text>
-  <text x="1028.0" y="388.0" text-anchor="middle" font-size="44" font-weight="900" letter-spacing="-1.0" fill="#F0F6FC">
+  <text x="1028.0" y="340.0" text-anchor="middle" font-size="17" font-weight="600" fill="#9BA3AE">MMSE-LW → Tuned SIGReg</text>
+  <text x="1028.0" y="374.0" text-anchor="middle" font-size="20" font-weight="800" fill="#F0F6FC">
     <tspan fill="#2DD4BF">89%</tspan>
     <tspan fill="#9BA3AE"> → </tspan>
     <tspan fill="#F59E0B">91%</tspan>

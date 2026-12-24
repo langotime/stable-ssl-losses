@@ -397,8 +397,8 @@ def build_svg(theme: Theme, d: HeroData) -> str:
 
   <!-- Clean centered card: MMSE-LW 89% -> Tuned SIGReg 91% -->
   <rect x="{abs_card_x:.1f}" y="{abs_card_y:.1f}" width="{abs_card_w:.1f}" height="{abs_card_h:.1f}" rx="12" fill="{theme.card_bg}" stroke="{theme.card_border}" stroke-width="1.2"/>
-  <text x="{abs_card_x + abs_card_w / 2:.1f}" y="{abs_card_y + 136:.1f}" text-anchor="middle" font-size="19" font-weight="700" fill="{theme.muted}">MMSE-LW → Tuned SIGReg</text>
-  <text x="{abs_card_x + abs_card_w / 2:.1f}" y="{abs_card_y + 204:.1f}" text-anchor="middle" font-size="44" font-weight="900" letter-spacing="-1.0" fill="{theme.title}">
+  <text x="{abs_card_x + abs_card_w / 2:.1f}" y="{abs_card_y + 156:.1f}" text-anchor="middle" font-size="17" font-weight="600" fill="{theme.muted}">MMSE-LW → Tuned SIGReg</text>
+  <text x="{abs_card_x + abs_card_w / 2:.1f}" y="{abs_card_y + 190:.1f}" text-anchor="middle" font-size="20" font-weight="800" fill="{theme.title}">
     <tspan fill="{theme.good}">{round(d.img_mmse_bn)}%</tspan>
     <tspan fill="{theme.muted}"> → </tspan>
     <tspan fill="{theme.abs_accent}">{round(d.img_sigreg_bn)}%</tspan>
