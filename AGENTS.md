@@ -6,12 +6,18 @@ Practical anti-collapse self-supervised learning (SSL) losses — a human practi
 
 ## Repository Map
 
-- `README.md` — Practitioner guide (for humans).
+- `README.md` — Concise practitioner landing page (for humans; keep under ~1,500 words, avoid hardcoded counts in headings, and route deep details to `docs/`).
 - `SKILL.md` — Thin routing skill & technical playbook (for AI agents). **Read this first when selecting, implementing, or debugging an SSL loss.**
+- `CONTRIBUTING.md` — Development setup, verification commands, benchmark contribution workflow, and compute support.
+- `CITATION.cff` — Machine-readable citation metadata for GitHub's "Cite this repository" button.
+- `docs/choosing-a-loss.md` — Full decision tree, capability matrices, loss-family geometry, and regime trade-offs.
+- `docs/diagnostics.md` — Silent failure modes and diagnostic checklist.
+- `docs/alternatives.md` — Tested alternatives, negative results, and unbenchmarked objectives.
 - `docs/glossary.md` — Shared metric, probe, and notation definitions.
-- `docs/losses/` — Per-loss deep-dive pages (full math, layer-by-layer dynamics, failure modes, and collapsible *Agent Implementation & Debugging Notes*).
+- `docs/projectors.md` & `docs/projector-theory.md` — Projector engineering defaults and formal transfer theory.
+- `docs/losses/` — Loss catalog & formulation changes (`docs/losses/README.md`) plus per-loss deep-dive pages (full math, layer-by-layer dynamics, failure modes, and collapsible *Agent Implementation & Debugging Notes*).
 - `losses/` — Standalone PyTorch-only `nn.Module` implementations and `build_loss` / `LOSS_REGISTRY`.
-- `tests/` — Fast CPU verification suite for `losses/` (`torch` only).
+- `tests/` — Fast CPU verification suite for `losses/` (`torch` only) plus Markdown math/link checks.
 - `benchmarks/` — Reproducible benchmarks and torch-free CPU Embedding Bank (`benchmarks/bank.py`, `benchmarks/experiments/<exp_id>/`; dependencies declared via PEP 735 `[dependency-groups]` in root `pyproject.toml`, excluded from PyPI wheel).
 - `scripts/` → `assets/` — Programmatic SVG diagram generators and rendered assets. Always edit scripts, never hand-edit PNGs.
 
@@ -26,9 +32,9 @@ Read `SKILL.md` (and the relevant `docs/losses/` deep-dive page) before choosing
 3. **Provenance, attribution & honesty:**
    - Tag every loss `[Paper]`, `[Adapted]`, or `[Our formulation]` and every empirical claim `[Tested]` / `[Extrapolated]` / `[Paper result]`.
    - Link the official upstream repo in docstrings and `README.md` for `[Paper]` losses (and related upstream repos for adaptations).
-   - For any `[Adapted]` or `[Our formulation]` loss, document **what was changed, why, and which hyperparameters it removed** in both `README.md` and the class docstring.
+   - For any `[Adapted]` or `[Our formulation]` loss, document **what was changed, why, and which hyperparameters it removed** in the class docstring, its `docs/losses/` page, and the summary table in `docs/losses/README.md`. `README.md` must show each loss's provenance tag, upstream link, and link to `docs/losses/README.md`.
    - Credit classical ancestors and never claim universal winners or frontier-scale transfer without direct evidence.
-4. **Cross-file consistency:** Keep `README.md`, `SKILL.md`, `docs/glossary.md`, `docs/losses/`, `losses/` docstrings, and `scripts/` + `assets/` synchronized (always regenerate `.png` from `.svg` and visually inspect after diagram edits).
+4. **Cross-file consistency:** Keep `README.md`, `SKILL.md`, `CONTRIBUTING.md`, `docs/choosing-a-loss.md`, `docs/diagnostics.md`, `docs/alternatives.md`, `docs/glossary.md`, `docs/losses/`, `losses/` docstrings, and `scripts/` + `assets/` synchronized (always regenerate `.png` from `.svg` and visually inspect after diagram edits).
 5. **Portable, self-contained hygiene:** Keep all docs, code, scripts, and tests self-contained and understandable to outside researchers — no unexplained private IDs or machine-specific paths.
 6. **GitHub-compatible Markdown math:** Follow GitHub MathJax limitations in all `.md` files.
 

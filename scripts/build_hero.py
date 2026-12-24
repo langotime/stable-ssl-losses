@@ -1,0 +1,468 @@
+#!/usr/bin/env python3
+"""Generate clean light and dark README hero figures (1280x640) contrasting:
+  - SoTA Pretraining: Absolute scores are important.
+      MMSE-LW 89% -> Tuned SIGReg 91%
+  - Research: Relative changes are important.
+      1. Change domain: MMSE-LW 89% -> 99.6% vs Fixed-λ SIGReg 91% -> 52%
+      2. Change batch size: CC-PR (exact_b1) 96% -> 96% vs CC-PR (1/D) 68% -> 53%
+      3. Change data mix: MMSE-LW 87% -> 91% (+3.7 pp) vs Angular Log-MMD 87% -> 85% (-2.1 pp)
+
+All plotted numbers are computed directly from archived benchmark files in benchmarks/.
+"""
+
+from __future__ import annotations
+
+import csv
+import gzip
+import shutil
+import subprocess
+import tempfile
+from dataclasses import dataclass
+from html import escape
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+VISION_CSV = ROOT / "benchmarks" / "reference" / "task_vs_modality_vision_runs.csv"
+TEXT_CSV = ROOT / "benchmarks" / "reference" / "task_vs_modality_text_runs.csv"
+TS_READOUTS_GZ = ROOT / "benchmarks" / "timeseries" / "results" / "readouts.csv.gz"
+ASSETS_DIR = ROOT / "assets"
+
+LIGHT_SVG = ASSETS_DIR / "ssl_loss_hero_light.svg"
+LIGHT_PNG = ASSETS_DIR / "ssl_loss_hero_light.png"
+DARK_SVG = ASSETS_DIR / "ssl_loss_hero_dark.svg"
+DARK_PNG = ASSETS_DIR / "ssl_loss_hero_dark.png"
+
+CHROME_CANDIDATES = (
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "google-chrome",
+    "chromium",
+)
+
+
+@dataclass(frozen=True)
+class Theme:
+    name: str
+    bg: str
+    frame_bg: str
+    frame_border: str
+    abs_bg: str
+    abs_border: str
+    rel_bg: str
+    rel_border: str
+    card_bg: str
+    card_border: str
+    track: str
+    title: str
+    label: str
+    muted: str
+    good: str
+    abs_accent: str
+    bad: str
+    abs_strip_bg: str
+    abs_strip_fg: str
+    rel_strip_bg: str
+    rel_strip_fg: str
+    dot_stroke: str
+
+
+LIGHT = Theme(
+    name="light",
+    bg="#F8FAFC",
+    frame_bg="#FFFFFF",
+    frame_border="#E2E8F0",
+    abs_bg="#F8FAFC",
+    abs_border="#CBD5E1",
+    rel_bg="#F0FDFA",
+    rel_border="#5EEAD4",
+    card_bg="#FFFFFF",
+    card_border="#E2E8F0",
+    track="#E2E8F0",
+    title="#0F172A",
+    label="#0F172A",
+    muted="#475569",
+    good="#0D9488",
+    abs_accent="#475569",
+    bad="#DC2626",
+    abs_strip_bg="#E2E8F0",
+    abs_strip_fg="#1E293B",
+    rel_strip_bg="#0F766E",
+    rel_strip_fg="#FFFFFF",
+    dot_stroke="#FFFFFF",
+)
+
+DARK = Theme(
+    name="dark",
+    bg="#0D1117",
+    frame_bg="#161B22",
+    frame_border="#30363D",
+    abs_bg="#0D1117",
+    abs_border="#30363D",
+    rel_bg="#0B1F1E",
+    rel_border="#115E59",
+    card_bg="#161B22",
+    card_border="#30363D",
+    track="#21262D",
+    title="#F0F6FC",
+    label="#F0F6FC",
+    muted="#9BA3AE",
+    good="#2DD4BF",
+    abs_accent="#B1BAC4",
+    bad="#F87171",
+    abs_strip_bg="#21262D",
+    abs_strip_fg="#E6EDF3",
+    rel_strip_bg="#115E59",
+    rel_strip_fg="#F0FDFA",
+    dot_stroke="#161B22",
+)
+
+
+@dataclass(frozen=True)
+class HeroData:
+    img_sigreg_bn: float
+    img_mmse_bn: float
+    dom_mmse_after: float
+    dom_sigreg_after: float
+    bs_exact_before: float
+    bs_exact_after: float
+    bs_invd_before: float
+    bs_invd_after: float
+    ts_mmse_before: float
+    ts_mmse_after: float
+    ts_ang_before: float
+    ts_ang_after: float
+
+
+def load_data() -> HeroData:
+    with VISION_CSV.open(encoding="utf-8", newline="") as f:
+        v_by_ref = {r["run_ref"]: float(r["last4_lin_acc_pct"]) for r in csv.DictReader(f)}
+
+    def v_mean(refs: tuple[str, ...]) -> float:
+        missing = [r for r in refs if r not in v_by_ref]
+        if missing:
+            raise ValueError(f"Missing vision rows: {missing}")
+        return sum(v_by_ref[r] for r in refs) / len(refs)
+
+    img_sigreg_bn = v_mean(("imagenette-400ep/sigreg-l0p02-s42", "imagenette-400ep/sigreg-l0p02-s43"))
+    img_mmse_bn = v_mean(("imagenette-400ep/mmse-lw-s42", "imagenette-400ep/mmse-lw-s43"))
+
+    with TEXT_CSV.open(encoding="utf-8", newline="") as f:
+        t_by_ref = {r["reference"]: r for r in csv.DictReader(f)}
+
+    def t_mean(refs: tuple[str, ...], col: str) -> float:
+        missing = [r for r in refs if r not in t_by_ref]
+        if missing:
+            raise ValueError(f"Missing text rows: {missing}")
+        return sum(float(t_by_ref[r][col]) for r in refs) / len(refs)
+
+    dom_mmse_after = t_mean(("text-paramfree-sweep/warm-mmse-lw-bn-b128-s42",), "para_cw_cos_r1_pct")
+    dom_sigreg_after = t_mean(
+        (
+            "text-warm-controls-and-sweeps/fixed-sigreg-l0p02-bn-b128-s42",
+            "text-warm-controls-and-sweeps/fixed-sigreg-l0p02-bn-b128-s43",
+        ),
+        "para_cw_cos_r1_pct",
+    )
+
+    bs_exact_before = t_mean(
+        ("text-ccpr-width-batch-scaling/ln-d1024-b128-exact-b1-s42",), "para_cw_cos_r1_pct"
+    )
+    bs_exact_after = t_mean(
+        ("text-ccpr-width-batch-scaling/ln-d1024-b32-exact-b1-s42",), "para_cw_cos_r1_pct"
+    )
+    bs_invd_before = t_mean(
+        ("text-ccpr-width-batch-scaling/ln-d1024-b128-inv-d-s42",), "para_cw_cos_r1_pct"
+    )
+    bs_invd_after = t_mean(
+        ("text-ccpr-width-batch-scaling/ln-d1024-b32-inv-d-s42",), "para_cw_cos_r1_pct"
+    )
+
+    buckets: dict[str, list[float]] = {}
+    with gzip.open(TS_READOUTS_GZ, "rt", encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            if row["feature"] == "L8" and row["task"].startswith("ucr_"):
+                buckets.setdefault(row["run"], []).append(float(row["accuracy_fraction"]) * 100.0)
+
+    def ts_ucr(run: str) -> float:
+        vals = buckets.get(run, [])
+        if len(vals) != 12:
+            raise ValueError(f"Expected 12 UCR sets for {run}, got {len(vals)}")
+        return sum(vals) / len(vals)
+
+    def ts_pair(loss_key: str) -> tuple[float, float]:
+        before = (ts_ucr(f"42-{loss_key}-real") + ts_ucr(f"43-{loss_key}-real")) / 2.0
+        after = (ts_ucr(f"42-{loss_key}-mixed") + ts_ucr(f"43-{loss_key}-mixed")) / 2.0
+        return before, after
+
+    ts_mmse_before, ts_mmse_after = ts_pair("mmse_lw")
+    ts_ang_before, ts_ang_after = ts_pair("angular_log_mmd")
+
+    return HeroData(
+        img_sigreg_bn=img_sigreg_bn,
+        img_mmse_bn=img_mmse_bn,
+        dom_mmse_after=dom_mmse_after,
+        dom_sigreg_after=dom_sigreg_after,
+        bs_exact_before=bs_exact_before,
+        bs_exact_after=bs_exact_after,
+        bs_invd_before=bs_invd_before,
+        bs_invd_after=bs_invd_after,
+        ts_mmse_before=ts_mmse_before,
+        ts_mmse_after=ts_mmse_after,
+        ts_ang_before=ts_ang_before,
+        ts_ang_after=ts_ang_after,
+    )
+
+
+def _fmt_pct(v: float) -> str:
+    return f"{v:.1f}%" if v >= 99.5 else f"{round(v)}%"
+
+
+def _text_row(
+    theme: Theme,
+    y: float,
+    label: str,
+    value_str: str,
+    note: str,
+    label_x: float,
+    val_x: float,
+    note_x: float,
+    color: str,
+    bold_label: bool,
+) -> str:
+    lbl_col = theme.label if bold_label else theme.muted
+    lbl_wt = "700" if bold_label else "600"
+
+    parts = [
+        f'<text x="{label_x:.1f}" y="{y:.1f}" font-size="17" '
+        f'font-weight="{lbl_wt}" fill="{lbl_col}">{escape(label)}</text>',
+        f'<text x="{val_x:.1f}" y="{y:.1f}" font-size="20" '
+        f'font-weight="800" fill="{color}">{escape(value_str)}</text>',
+    ]
+    if note:
+        parts.append(
+            f'<text x="{note_x:.1f}" y="{y - 0.5:.1f}" font-size="15.5" '
+            f'font-weight="600" fill="{color}" fill-opacity="0.88">({escape(note)})</text>'
+        )
+    return "\n  ".join(parts)
+
+
+def _change_card(
+    theme: Theme,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    title: str,
+    tag: str,
+    good_row: tuple[str, str, str],
+    bad_row: tuple[str, str, str],
+) -> str:
+    pad = 26.0
+    label_x = x + pad
+    val_x = x + pad + 215.0
+    note_x = x + pad + 405.0
+
+    y1 = y + 60.0
+    y2 = y + 90.0
+
+    r1 = _text_row(theme, y1, good_row[0], good_row[1], good_row[2], label_x, val_x, note_x, theme.good, True)
+    r2 = _text_row(theme, y2, bad_row[0], bad_row[1], bad_row[2], label_x, val_x, note_x, theme.bad, False)
+
+    return "\n  ".join(
+        [
+            f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="12" '
+            f'fill="{theme.card_bg}" stroke="{theme.card_border}" stroke-width="1.2"/>',
+            f'<text x="{x + pad:.1f}" y="{y + 29:.1f}" font-size="19" font-weight="800" '
+            f'letter-spacing="-0.2" fill="{theme.label}">{escape(title)}'
+            f'<tspan dx="14" font-size="15.5" font-weight="600" fill="{theme.muted}">{escape(tag)}</tspan></text>',
+            r1,
+            r2,
+        ]
+    )
+
+
+def build_svg(theme: Theme, d: HeroData) -> str:
+    w, h = 1280, 640
+
+    # Left-to-right workflow: Research first (left), SoTA Pretraining second (right)
+    rel_x, rel_y, rel_w, rel_h = 48.0, 92.0, 756.0, 508.0
+    abs_x, abs_y, abs_w, abs_h = 824.0, 92.0, 408.0, 508.0
+
+    card_x = rel_x + 20.0
+    card_w = rel_w - 40.0
+    card_h = 104.0
+    card_gap = 12.0
+    cy0 = rel_y + 92.0
+
+    c1 = _change_card(
+        theme,
+        card_x,
+        cy0,
+        card_w,
+        card_h,
+        title="1. Change domain",
+        tag="Images → Text",
+        good_row=("MMSE-LW", f"{_fmt_pct(d.img_mmse_bn)} → {_fmt_pct(d.dom_mmse_after)}", "stable"),
+        bad_row=(
+            "Fixed-λ SIGReg",
+            f"{_fmt_pct(d.img_sigreg_bn)} → {_fmt_pct(d.dom_sigreg_after)}",
+            "partial collapse",
+        ),
+    )
+    c2 = _change_card(
+        theme,
+        card_x,
+        cy0 + (card_h + card_gap),
+        card_w,
+        card_h,
+        title="2. Change batch size",
+        tag="128 → 32",
+        good_row=(
+            "CC-PR (exact_b1)",
+            f"{_fmt_pct(d.bs_exact_before)} → {_fmt_pct(d.bs_exact_after)}",
+            "stable",
+        ),
+        bad_row=(
+            "CC-PR (1/D)",
+            f"{_fmt_pct(d.bs_invd_before)} → {_fmt_pct(d.bs_invd_after)}",
+            "rank collapse",
+        ),
+    )
+    c3 = _change_card(
+        theme,
+        card_x,
+        cy0 + 2 * (card_h + card_gap),
+        card_w,
+        card_h,
+        title="3. Change data mix",
+        tag="Real → Mixed",
+        good_row=("MMSE-LW", f"+{d.ts_mmse_after - d.ts_mmse_before:.1f} pp", "helps"),
+        bad_row=(
+            "Angular Log-MMD",
+            f"{d.ts_ang_after - d.ts_ang_before:+.1f} pp".replace("-", "−"),
+            "flipped conclusion",
+        ),
+    )
+
+    abs_card_x = abs_x + 20.0
+    abs_card_w = abs_w - 40.0
+    abs_card_y = abs_y + 92.0
+    abs_card_h = 3 * card_h + 2 * card_gap
+
+    strip_y = rel_y + rel_h - 62.0
+    strip_h = 44.0
+
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}">
+  <defs>
+    <style>
+      text {{
+        font-family: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Display", "Segoe UI", Helvetica, Arial, sans-serif;
+      }}
+    </style>
+    <marker id="arr-good" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="{theme.good}"/>
+    </marker>
+    <marker id="arr-bad" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="{theme.bad}"/>
+    </marker>
+  </defs>
+
+  <!-- Outer Canvas -->
+  <rect width="{w}" height="{h}" fill="{theme.bg}"/>
+
+  <!-- Inner Frame -->
+  <rect x="20" y="18" width="{w - 40}" height="{h - 36}" rx="20" fill="{theme.frame_bg}" stroke="{theme.frame_border}" stroke-width="1.5"/>
+
+  <!-- Main Title -->
+  <text x="48" y="66" font-size="34" font-weight="800" letter-spacing="-0.6" fill="{theme.title}">Different goals — different losses</text>
+
+  <!-- LEFT PANEL: Research -->
+  <rect x="{rel_x:.1f}" y="{rel_y:.1f}" width="{rel_w:.1f}" height="{rel_h:.1f}" rx="16" fill="{theme.rel_bg}" stroke="{theme.rel_border}" stroke-width="2.0"/>
+  <text x="{rel_x + 24:.1f}" y="{rel_y + 44:.1f}" font-size="26" font-weight="900" letter-spacing="-0.3" fill="{theme.good}">Research</text>
+  <text x="{rel_x + 24:.1f}" y="{rel_y + 72:.1f}" font-size="16.5" font-weight="600" fill="{theme.muted}">Relative changes are important</text>
+
+  <!-- Three Clean Before -> After Cards -->
+  {c1}
+  {c2}
+  {c3}
+
+  <!-- Left Action Strip -->
+  <rect x="{rel_x + 20:.1f}" y="{strip_y:.1f}" width="{rel_w - 40:.1f}" height="{strip_h:.1f}" rx="10" fill="{theme.rel_strip_bg}"/>
+  <text x="{rel_x + rel_w / 2:.1f}" y="{strip_y + 28:.1f}" text-anchor="middle" font-size="16.5" font-weight="700" fill="{theme.rel_strip_fg}">Zero-sweep defaults — no λ tuning</text>
+
+  <!-- RIGHT PANEL: SoTA Pretraining -->
+  <rect x="{abs_x:.1f}" y="{abs_y:.1f}" width="{abs_w:.1f}" height="{abs_h:.1f}" rx="16" fill="{theme.abs_bg}" stroke="{theme.abs_border}" stroke-width="1.6"/>
+  <text x="{abs_x + 28:.1f}" y="{abs_y + 44:.1f}" font-size="26" font-weight="900" letter-spacing="-0.3" fill="{theme.abs_accent}">SoTA Pretraining</text>
+  <text x="{abs_x + 28:.1f}" y="{abs_y + 72:.1f}" font-size="16.5" font-weight="600" fill="{theme.muted}">Absolute scores are important</text>
+
+  <!-- Clean centered card: MMSE-LW 89% -> Tuned SIGReg 91% -->
+  <rect x="{abs_card_x:.1f}" y="{abs_card_y:.1f}" width="{abs_card_w:.1f}" height="{abs_card_h:.1f}" rx="12" fill="{theme.card_bg}" stroke="{theme.card_border}" stroke-width="1.2"/>
+  <text x="{abs_card_x + abs_card_w / 2:.1f}" y="{abs_card_y + 156:.1f}" text-anchor="middle" font-size="17" font-weight="600" fill="{theme.muted}">MMSE-LW → Tuned SIGReg</text>
+  <text x="{abs_card_x + abs_card_w / 2:.1f}" y="{abs_card_y + 190:.1f}" text-anchor="middle" font-size="20" font-weight="800" fill="{theme.title}">
+    <tspan fill="{theme.good}">{round(d.img_mmse_bn)}%</tspan>
+    <tspan fill="{theme.muted}"> → </tspan>
+    <tspan fill="{theme.abs_accent}">{round(d.img_sigreg_bn)}%</tspan>
+  </text>
+
+  <!-- Right Action Strip -->
+  <rect x="{abs_x + 20:.1f}" y="{strip_y:.1f}" width="{abs_w - 40:.1f}" height="{strip_h:.1f}" rx="10" fill="{theme.abs_strip_bg}"/>
+  <text x="{abs_x + abs_w / 2:.1f}" y="{strip_y + 28:.1f}" text-anchor="middle" font-size="16" font-weight="700" fill="{theme.abs_strip_fg}">Tune λ once the design is set</text>
+</svg>
+"""
+
+
+def find_chrome() -> str | None:
+    for cand in CHROME_CANDIDATES:
+        if Path(cand).is_file():
+            return cand
+        found = shutil.which(cand)
+        if found:
+            return found
+    return None
+
+
+def render_png(svg_path: Path, png_path: Path) -> None:
+    chrome = find_chrome()
+    if not chrome:
+        raise RuntimeError("No Chrome/Chromium binary found to rasterize SVG to PNG.")
+    html = (
+        "<!doctype html><html><head><meta charset='utf-8'>"
+        "<style>html,body{margin:0;padding:0;width:1280px;height:640px;overflow:hidden;background:transparent;}"
+        "img{display:block;width:1280px;height:640px;}</style></head>"
+        f"<body><img src='{svg_path.resolve().as_uri()}'></body></html>"
+    )
+    with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False, encoding="utf-8") as tmp:
+        tmp.write(html)
+        tmp_path = Path(tmp.name)
+    try:
+        subprocess.run(
+            [
+                chrome,
+                "--headless=new",
+                "--disable-gpu",
+                "--hide-scrollbars",
+                "--force-device-scale-factor=2",
+                "--window-size=1280,640",
+                f"--screenshot={png_path.resolve()}",
+                tmp_path.resolve().as_uri(),
+            ],
+            check=True,
+            capture_output=True,
+        )
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
+def main() -> None:
+    d = load_data()
+    for theme, svg_path, png_path in (
+        (LIGHT, LIGHT_SVG, LIGHT_PNG),
+        (DARK, DARK_SVG, DARK_PNG),
+    ):
+        svg_path.write_text(build_svg(theme, d), encoding="utf-8")
+        render_png(svg_path, png_path)
+        print(f"Wrote {svg_path.relative_to(ROOT)} and {png_path.relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    main()

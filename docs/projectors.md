@@ -1,6 +1,8 @@
 # Choosing a projection head for self-supervised learning
 
-See [projector theory](projector-theory.md) for formal transfer bounds, Lean 4 proofs, and counterexamples, and the [projector-constructor archive](../benchmarks/experiments/projector-constructor/summary.md) for full per-seed results, unfavorable controls, and generalization boundaries. All first-hand empirical numbers below come from **single-GPU (`1× GPU`)** setups across a limited set of models, datasets, and tasks; multi-GPU / distributed behavior is `[Extrapolated]` (contributions, extensions, and compute/token support are welcome — see [README](../README.md#10-contributing-extensions-and-compute-support)).
+**The training projector — including its hidden normalization (`BatchNorm1d`, `LayerNorm`, or `norm="none"`) — is part of the SSL loss harness, chosen together with the loss via [`losses.design_projector`](../losses/projector_design.py), not an exogenous constraint of your backbone.**
+
+See [projector theory](projector-theory.md) for formal transfer bounds, Lean 4 proofs, and counterexamples, and the [projector-constructor archive](../benchmarks/experiments/projector-constructor/summary.md) for full per-seed results, unfavorable controls, and generalization boundaries. All first-hand empirical numbers below come from **single-GPU (`1× GPU`)** setups across a limited set of models, datasets, and tasks; multi-GPU / distributed behavior is `[Extrapolated]` (contributions, extensions, and compute/token support are welcome — see [Contributing](../CONTRIBUTING.md)).
 
 ## Why a training projector exists (the shock-absorber model)
 
@@ -67,7 +69,7 @@ Suppose a training step feeds `B` distinct objects × `V` views (`B·V` encoder 
 3. **`train()` vs. `eval()` mismatch in the head when probing or deploying `Z`:** `BatchNorm1d` switches from live minibatch statistics to EMA running statistics in `eval()`, which can drift under domain shift; `norm="none"` and `LayerNorm` compute the exact same head mapping in `train()` and `eval()` (encoder dropout/norm behavior still follows encoder mode).
 4. **Per-example forward/gradient workflows (`vmap`, influence diagnostics):** stateless per-example forward passes work natively with `norm="none"` or `LayerNorm`, whereas stateful `BatchNorm1d` requires special handling.
 
-**Practical takeaway:** if head-level `BatchNorm1d` conflicts with your setup, prefer [**`MMSE-LW`**](losses/mmse-lw.md) with `norm="none"` (`allow_batch_mixing=False`) rather than pairing [`SIGReg`](losses/sigreg.md) with `LayerNorm`.
+**Practical takeaway:** if head-level `BatchNorm1d` conflicts with your setup, keep the default [**`MMSE-LW`**](losses/mmse-lw.md) and switch only the head to `norm="none"` (`allow_batch_mixing=False`), rather than pairing [`SIGReg`](losses/sigreg.md) or [`Shared Gaussianization`](losses/shared-gaussianization.md) with `LayerNorm`.
 
 ---
 

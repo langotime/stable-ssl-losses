@@ -27,7 +27,7 @@
 
   <!-- Header -->
   <text x="56" y="62" font-size="31" font-weight="700" letter-spacing="-0.4" fill="#0F172A">SSL Anti-Collapse Loss Decision Tree</text>
-  <text x="56" y="92" font-size="16.5" font-weight="400" fill="#475569">Practical routing from zero-sweep defaults to specialized objectives</text>
+  <text x="56" y="92" font-size="16.5" font-weight="400" fill="#475569">Start with MMSE-LW + its paired training projector (design_projector) — specialize only when needed</text>
 
   <!-- Step 0 Root Node -->
   <g filter="url(#shadow-strong)">
@@ -60,7 +60,7 @@
   <!-- Step 1 Decision Node -->
   <g filter="url(#shadow)">
     <rect x="688" y="298" width="540" height="56" rx="12" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.4"/>
-    <text x="958" y="332" text-anchor="middle" font-size="17.5" font-weight="600" fill="#0F172A">Start with a general default, or target a specific regime?</text>
+    <text x="958" y="332" text-anchor="middle" font-size="17.5" font-weight="600" fill="#0F172A">Start with the default recipe, or specialize?</text>
   </g>
 
   <!-- Connector: Step 1 -> Left Panel (General) -->
@@ -81,44 +81,44 @@
   <rect x="80.0" y="524.0" width="236.0" height="30.0" rx="7" fill="#0D9488"/>
 <text x="198.0" y="543.7" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">General Zero-Sweep Defaults</text>
   <text x="330" y="544" font-size="13" font-style="italic" fill="#64748B">general → specific</text>
-  <text x="80" y="607.3" font-size="14.5" font-weight="500" fill="#1E293B">Default: norms, small B, TS class./freq. (D ≤ 512)</text>
-  <rect x="566.0" y="587.3" width="118.0" height="30.0" rx="8" fill="#0D9488"/>
-<text x="625.0" y="607.1" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">MMSE-LW</text>
-  <line x1="534.0" y1="602.3" x2="556.0" y2="602.3" stroke="#0D9488" stroke-width="1.8" stroke-linecap="round"/><polyline points="550.0,597.8 556.0,602.3 550.0,606.8" fill="none" stroke="#0D9488" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="80" y="607.3" font-size="14.5" font-weight="500" fill="#1E293B">General default (text, images, small B, 1D TS)</text>
+  <rect x="468.0" y="587.3" width="216.0" height="30.0" rx="8" fill="#0D9488"/>
+<text x="576.0" y="607.1" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">MMSE-LW + design_projector</text>
+  <line x1="436.0" y1="602.3" x2="458.0" y2="602.3" stroke="#0D9488" stroke-width="1.8" stroke-linecap="round"/><polyline points="452.0,597.8 458.0,602.3 452.0,606.8" fill="none" stroke="#0D9488" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
   <line x1="80" y1="636.7" x2="684" y2="636.7" stroke="#E2E8F0" stroke-width="1"/>
-  <text x="80" y="676.0" font-size="14.5" font-weight="500" fill="#1E293B">Wide projector (D ≥ 1024) or cheapest baseline</text>
+  <text x="80" y="676.0" font-size="14.5" font-weight="500" fill="#1E293B">Cheapest O(D) baseline or wide D on small B</text>
   <rect x="536.0" y="656.0" width="148.0" height="30.0" rx="8" fill="#0D9488"/>
 <text x="610.0" y="675.7" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">CC-PR (exact_b1)</text>
   <line x1="504.0" y1="671.0" x2="526.0" y2="671.0" stroke="#0D9488" stroke-width="1.8" stroke-linecap="round"/><polyline points="520.0,666.5 526.0,671.0 520.0,675.5" fill="none" stroke="#0D9488" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
   <line x1="80" y1="705.3" x2="684" y2="705.3" stroke="#E2E8F0" stroke-width="1"/>
-  <text x="80" y="744.7" font-size="14.5" font-weight="500" fill="#1E293B">Balanced images from scratch (BN, large batch)</text>
+  <text x="80" y="744.7" font-size="14.5" font-weight="500" fill="#1E293B">Balanced images from scratch (large B, zero λ)</text>
   <rect x="480.0" y="724.7" width="204.0" height="30.0" rx="8" fill="#0D9488"/>
-<text x="582.0" y="744.4" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">Shared Gaussianization</text>
+<text x="582.0" y="744.4" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">Shared Gauss. + BN head</text>
   <line x1="448.0" y1="739.7" x2="470.0" y2="739.7" stroke="#0D9488" stroke-width="1.8" stroke-linecap="round"/><polyline points="464.0,735.2 470.0,739.7 464.0,744.2" fill="none" stroke="#0D9488" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
   <rect x="732" y="502" width="652" height="286" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2" filter="url(#shadow)"/>
   <clipPath id="clip_732_502"><rect x="732" y="502" width="652" height="286" rx="14"/></clipPath><rect x="732" y="502" width="652" height="6" fill="#4F46E5" clip-path="url(#clip_732_502)"/>
   <rect x="756.0" y="524.0" width="246.0" height="30.0" rx="7" fill="#4F46E5"/>
 <text x="879.0" y="543.7" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">Regime-Specialized Objectives</text>
   <text x="1016" y="544" font-size="13" font-style="italic" fill="#64748B">*requires λ / τ tuning</text>
-  <text x="756" y="598.8" font-size="14.5" font-weight="500" fill="#1E293B">Imbalanced / long-tail images</text>
-  <rect x="1080.0" y="578.8" width="280.0" height="30.0" rx="8" fill="#4F46E5"/>
-<text x="1220.0" y="598.5" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">Spherical log-SWD (no λ) / VISReg*</text>
-  <line x1="1048.0" y1="593.8" x2="1070.0" y2="593.8" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round"/><polyline points="1064.0,589.2 1070.0,593.8 1064.0,598.2" fill="none" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="756" y="598.8" font-size="14.5" font-weight="500" fill="#1E293B">Imbalanced / long-tail images (optional alt.)</text>
+  <rect x="1124.0" y="578.8" width="236.0" height="30.0" rx="8" fill="#4F46E5"/>
+<text x="1242.0" y="598.5" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">Spherical log-SWD / VISReg*</text>
+  <line x1="1092.0" y1="593.8" x2="1114.0" y2="593.8" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round"/><polyline points="1108.0,589.2 1114.0,593.8 1108.0,598.2" fill="none" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
   <line x1="756" y1="619.5" x2="1360" y2="619.5" stroke="#E2E8F0" stroke-width="1"/>
-  <text x="756" y="650.2" font-size="14.5" font-weight="500" fill="#1E293B">Long scratch text (20k, LN; check controls)</text>
-  <rect x="1146.0" y="630.2" width="214.0" height="30.0" rx="8" fill="#4F46E5"/>
-<text x="1253.0" y="650.0" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">Spherical log-SWD (no λ)</text>
-  <line x1="1114.0" y1="645.2" x2="1136.0" y2="645.2" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round"/><polyline points="1130.0,640.8 1136.0,645.2 1130.0,649.8" fill="none" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="756" y="650.2" font-size="14.5" font-weight="500" fill="#1E293B">Peak balanced images (large B, tune λ)</text>
+  <rect x="1144.0" y="630.2" width="216.0" height="30.0" rx="8" fill="#4F46E5"/>
+<text x="1252.0" y="650.0" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">SIGReg (λ=0.02) + BN head</text>
+  <line x1="1112.0" y1="645.2" x2="1134.0" y2="645.2" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round"/><polyline points="1128.0,640.8 1134.0,645.2 1128.0,649.8" fill="none" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
   <line x1="756" y1="671.0" x2="1360" y2="671.0" stroke="#E2E8F0" stroke-width="1"/>
-  <text x="756" y="701.8" font-size="14.5" font-weight="500" fill="#1E293B">Peak balanced images (BN, large batch)</text>
-  <rect x="1208.0" y="681.8" width="152.0" height="30.0" rx="8" fill="#4F46E5"/>
-<text x="1284.0" y="701.5" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">SIGReg (tuned λ)</text>
-  <line x1="1176.0" y1="696.8" x2="1198.0" y2="696.8" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round"/><polyline points="1192.0,692.2 1198.0,696.8 1192.0,701.2" fill="none" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="756" y="701.8" font-size="14.5" font-weight="500" fill="#1E293B">Clean known negatives (instance retrieval)</text>
+  <rect x="1192.0" y="681.8" width="168.0" height="30.0" rx="8" fill="#4F46E5"/>
+<text x="1276.0" y="701.5" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">InfoNCE / SimCLR*</text>
+  <line x1="1160.0" y1="696.8" x2="1182.0" y2="696.8" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round"/><polyline points="1176.0,692.2 1182.0,696.8 1176.0,701.2" fill="none" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
   <line x1="756" y1="722.5" x2="1360" y2="722.5" stroke="#E2E8F0" stroke-width="1"/>
-  <text x="756" y="753.2" font-size="14.5" font-weight="500" fill="#1E293B">Clean known negatives (instance retrieval)</text>
-  <rect x="1192.0" y="733.2" width="168.0" height="30.0" rx="8" fill="#4F46E5"/>
-<text x="1276.0" y="753.0" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">InfoNCE / SimCLR*</text>
-  <line x1="1160.0" y1="748.2" x2="1182.0" y2="748.2" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round"/><polyline points="1176.0,743.8 1182.0,748.2 1176.0,752.8" fill="none" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="756" y="753.2" font-size="14.5" font-weight="500" fill="#1E293B">Head BN unavailable (tiny micro-batch / grad accum)</text>
+  <rect x="1162.0" y="733.2" width="198.0" height="30.0" rx="8" fill="#4F46E5"/>
+<text x="1261.0" y="753.0" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">MMSE-LW + norm=&#x27;none&#x27;</text>
+  <line x1="1130.0" y1="748.2" x2="1152.0" y2="748.2" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round"/><polyline points="1146.0,743.8 1152.0,748.2 1146.0,752.8" fill="none" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 
   <!-- Footer Legend -->
   <line x1="56" y1="812" x2="1384" y2="812" stroke="#E2E8F0" stroke-width="1"/>
