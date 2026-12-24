@@ -1,14 +1,11 @@
 #!/usr/bin/env python3
 """Generate clean light and dark README hero figures (1280x640) contrasting:
-  - SoTA Pretraining (Absolute):
-      MMSE-LW 89% -> Tuned SIGReg 91% (~2 pp left on the table on balanced ImageNette)
-  - Fast Research (Relative — before -> after arrows across three real changes):
-      1. Change domain (Images -> Text, BN, λ=0.02):
-           MMSE-LW 89% -> 99.6%  vs.  Fixed-λ SIGReg 91% -> 52%
-      2. Change batch size (B=128 -> 32, scratch text, D=1024, LN):
-           CC-PR (exact_b1) 96% -> 96%  vs.  CC-PR (1/D) 68% -> 53%
-      3. Change data mix (Real -> Real + Synth, 1D UCR, 2 seeds):
-           MMSE-LW 87% -> 91% (+3.7 pp)  vs.  Angular Log-MMD 87% -> 85% (-2.1 pp)
+  - SoTA Pretraining: Absolute values.
+      MMSE-LW 89% -> Tuned SIGReg 91%
+  - Research: Relative values.
+      1. Change domain: MMSE-LW 89% -> 99.6% vs Fixed-λ SIGReg 91% -> 52%
+      2. Change batch size: CC-PR (exact_b1) 96% -> 96% vs CC-PR (1/D) 68% -> 53%
+      3. Change data mix: MMSE-LW 87% -> 91% (+3.7 pp) vs Angular Log-MMD 87% -> 85% (-2.1 pp)
 
 All plotted numbers are computed directly from archived benchmark files in benchmarks/.
 """
@@ -56,16 +53,12 @@ class Theme:
     card_bg: str
     card_border: str
     track: str
-    zero_line: str
     title: str
-    subtitle: str
     label: str
     muted: str
     good: str
-    good_soft: str
     abs_accent: str
     bad: str
-    bad_soft: str
     abs_strip_bg: str
     abs_strip_fg: str
     rel_strip_bg: str
@@ -85,16 +78,12 @@ LIGHT = Theme(
     card_bg="#FFFFFF",
     card_border="#E2E8F0",
     track="#E2E8F0",
-    zero_line="#94A3B8",
     title="#0F172A",
-    subtitle="#475569",
     label="#0F172A",
     muted="#475569",
     good="#0D9488",
-    good_soft="#CCFBF1",
     abs_accent="#D97706",
     bad="#DC2626",
-    bad_soft="#FEE2E2",
     abs_strip_bg="#E2E8F0",
     abs_strip_fg="#1E293B",
     rel_strip_bg="#0F766E",
@@ -114,16 +103,12 @@ DARK = Theme(
     card_bg="#161B22",
     card_border="#30363D",
     track="#21262D",
-    zero_line="#6E7681",
     title="#F0F6FC",
-    subtitle="#8B949E",
     label="#F0F6FC",
     muted="#9BA3AE",
     good="#2DD4BF",
-    good_soft="#134E4A",
     abs_accent="#F59E0B",
     bad="#F87171",
-    bad_soft="#450A0A",
     abs_strip_bg="#21262D",
     abs_strip_fg="#E6EDF3",
     rel_strip_bg="#115E59",
@@ -134,18 +119,14 @@ DARK = Theme(
 
 @dataclass(frozen=True)
 class HeroData:
-    # Absolute: ImageNette BN (2 seeds, extended last4 grid)
     img_sigreg_bn: float
     img_mmse_bn: float
-    # 1. Change domain: Images (ImageNette BN) -> Text (paraphrase R@1, BN, lambda=0.02)
     dom_mmse_after: float
     dom_sigreg_after: float
-    # 2. Change batch size: Scratch text (D=1024, LN, paraphrase R@1, B=128 -> B=32)
     bs_exact_before: float
     bs_exact_after: float
     bs_invd_before: float
     bs_invd_after: float
-    # 3. Change data mix: 1D Time Series UCR (L8, 2 seeds, Real -> Real + Synth)
     ts_mmse_before: float
     ts_mmse_after: float
     ts_ang_before: float
@@ -250,7 +231,7 @@ def _arrow_row(
     color: str,
     marker_id: str,
     bold_label: bool,
-    delta_suffix: str = "",
+    value_override: str | None = None,
 ) -> str:
     def x_of(val: float) -> float:
         clamped = max(v_min, min(v_max, val))
@@ -262,37 +243,32 @@ def _arrow_row(
     lbl_wt = "700" if bold_label else "600"
 
     parts = [
-        f'<text x="{bar_x - 14:.1f}" y="{y + 5:.1f}" text-anchor="end" font-size="15.5" '
+        f'<text x="{bar_x - 16:.1f}" y="{y + 6:.1f}" text-anchor="end" font-size="16" '
         f'font-weight="{lbl_wt}" fill="{lbl_col}">{escape(label)}</text>',
         f'<line x1="{bar_x:.1f}" y1="{y:.1f}" x2="{bar_x + bar_w:.1f}" y2="{y:.1f}" '
-        f'stroke="{theme.track}" stroke-width="6" stroke-linecap="round"/>',
+        f'stroke="{theme.track}" stroke-width="6.5" stroke-linecap="round"/>',
     ]
 
     if abs(xa - xb) >= 8.0:
-        # Pull line endpoint slightly back so arrowhead sits cleanly at xa
         sign = 1.0 if xa > xb else -1.0
         x_end = xa - sign * 5.0
         parts.append(
             f'<line x1="{xb:.1f}" y1="{y:.1f}" x2="{x_end:.1f}" y2="{y:.1f}" '
-            f'stroke="{color}" stroke-width="4.5" stroke-linecap="round" marker-end="url(#{marker_id})"/>'
+            f'stroke="{color}" stroke-width="5" stroke-linecap="round" marker-end="url(#{marker_id})"/>'
         )
-        # Start marker (hollow ring = before)
         parts.append(
             f'<circle cx="{xb:.1f}" cy="{y:.1f}" r="5.5" fill="{theme.card_bg}" '
-            f'stroke="{color}" stroke-width="2.6"/>'
+            f'stroke="{color}" stroke-width="2.8"/>'
         )
     else:
-        # Flat / unchanged — solid double-ring dot showing stability
         parts.append(
             f'<circle cx="{xa:.1f}" cy="{y:.1f}" r="7.5" fill="{color}" '
-            f'stroke="{theme.dot_stroke}" stroke-width="2.2"/>'
+            f'stroke="{theme.dot_stroke}" stroke-width="2.4"/>'
         )
 
-    val_str = f"{_fmt_pct(before)} → {_fmt_pct(after)}"
-    if delta_suffix:
-        val_str = f"{val_str}  ({delta_suffix})"
+    val_str = value_override if value_override is not None else f"{_fmt_pct(before)} → {_fmt_pct(after)}"
     parts.append(
-        f'<text x="{text_right_x:.1f}" y="{y + 5.5:.1f}" text-anchor="end" font-size="16" '
+        f'<text x="{text_right_x:.1f}" y="{y + 6:.1f}" text-anchor="end" font-size="17" '
         f'font-weight="800" fill="{color}">{escape(val_str)}</text>'
     )
     return "\n  ".join(parts)
@@ -305,21 +281,21 @@ def _change_card(
     w: float,
     h: float,
     title: str,
-    subtitle: str,
-    good_row: tuple[str, float, float, str],
-    bad_row: tuple[str, float, float, str],
+    tag: str,
+    good_row: tuple[str, float, float, str | None],
+    bad_row: tuple[str, float, float, str | None],
     v_min: float,
     v_max: float,
 ) -> str:
-    pad = 22.0
-    label_w = 160.0
-    val_w = 204.0
+    pad = 24.0
+    label_w = 162.0
+    val_w = 158.0
     bar_x = x + pad + label_w
     bar_w = w - 2 * pad - label_w - val_w
     right_x = x + w - pad
 
-    y1 = y + 54.0
-    y2 = y + 84.0
+    y1 = y + 55.0
+    y2 = y + 85.0
 
     r1 = _arrow_row(
         theme,
@@ -335,7 +311,7 @@ def _change_card(
         theme.good,
         "arr-good",
         bold_label=True,
-        delta_suffix=good_row[3],
+        value_override=good_row[3],
     )
     r2 = _arrow_row(
         theme,
@@ -351,17 +327,17 @@ def _change_card(
         theme.bad,
         "arr-bad",
         bold_label=False,
-        delta_suffix=bad_row[3],
+        value_override=bad_row[3],
     )
 
     return "\n  ".join(
         [
             f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="12" '
             f'fill="{theme.card_bg}" stroke="{theme.card_border}" stroke-width="1.2"/>',
-            f'<text x="{x + pad:.1f}" y="{y + 27:.1f}" font-size="18" font-weight="800" '
+            f'<text x="{x + pad:.1f}" y="{y + 29:.1f}" font-size="19" font-weight="800" '
             f'letter-spacing="-0.2" fill="{theme.label}">{escape(title)}</text>',
-            f'<text x="{right_x:.1f}" y="{y + 26:.1f}" text-anchor="end" font-size="14" '
-            f'font-weight="500" fill="{theme.muted}">{escape(subtitle)}</text>',
+            f'<text x="{right_x:.1f}" y="{y + 28:.1f}" text-anchor="end" font-size="14.5" '
+            f'font-weight="600" fill="{theme.muted}">{escape(tag)}</text>',
             r1,
             r2,
         ]
@@ -371,21 +347,20 @@ def _change_card(
 def build_svg(theme: Theme, d: HeroData) -> str:
     w, h = 1280, 640
 
-    abs_x, abs_y, abs_w, abs_h = 48.0, 96.0, 356.0, 504.0
-    rel_x, rel_y, rel_w, rel_h = 424.0, 96.0, 808.0, 504.0
+    abs_x, abs_y, abs_w, abs_h = 48.0, 92.0, 356.0, 508.0
+    rel_x, rel_y, rel_w, rel_h = 424.0, 92.0, 808.0, 508.0
 
-    abs_bar_x = abs_x + 26.0
-    abs_bar_w = abs_w - 52.0
+    abs_bar_x = abs_x + 28.0
+    abs_bar_w = abs_w - 56.0
     sig_w = abs_bar_w * (d.img_sigreg_bn / 100.0)
     mmse_w = abs_bar_w * (d.img_mmse_bn / 100.0)
     gap_pp = d.img_sigreg_bn - d.img_mmse_bn
 
-    # Three wide stacked Change cards inside RELATIVE
     card_x = rel_x + 20.0
     card_w = rel_w - 40.0
     card_h = 104.0
     card_gap = 12.0
-    cy0 = rel_y + 94.0
+    cy0 = rel_y + 92.0
 
     c1 = _change_card(
         theme,
@@ -394,9 +369,9 @@ def build_svg(theme: Theme, d: HeroData) -> str:
         card_w,
         card_h,
         title="1. Change domain",
-        subtitle="Images → Text · BN · λ kept at 0.02",
-        good_row=("MMSE-LW", d.img_mmse_bn, d.dom_mmse_after, "stable"),
-        bad_row=("Fixed-λ SIGReg", d.img_sigreg_bn, d.dom_sigreg_after, "needs λ"),
+        tag="Images → Text",
+        good_row=("MMSE-LW", d.img_mmse_bn, d.dom_mmse_after, None),
+        bad_row=("Fixed-λ SIGReg", d.img_sigreg_bn, d.dom_sigreg_after, None),
         v_min=45.0,
         v_max=100.0,
     )
@@ -407,9 +382,9 @@ def build_svg(theme: Theme, d: HeroData) -> str:
         card_w,
         card_h,
         title="2. Change batch size",
-        subtitle="B = 128 → 32 · scratch text (D = 1024)",
-        good_row=("CC-PR (exact_b1)", d.bs_exact_before, d.bs_exact_after, "flat"),
-        bad_row=("CC-PR (naive 1/D)", d.bs_invd_before, d.bs_invd_after, "−16 pp"),
+        tag="128 → 32",
+        good_row=("CC-PR (exact_b1)", d.bs_exact_before, d.bs_exact_after, None),
+        bad_row=("CC-PR (1/D)", d.bs_invd_before, d.bs_invd_after, None),
         v_min=45.0,
         v_max=100.0,
     )
@@ -420,7 +395,7 @@ def build_svg(theme: Theme, d: HeroData) -> str:
         card_w,
         card_h,
         title="3. Change data mix",
-        subtitle="Real → Real + Synth · 1D UCR (2 seeds)",
+        tag="Real → Mixed",
         good_row=(
             "MMSE-LW",
             d.ts_mmse_before,
@@ -437,8 +412,8 @@ def build_svg(theme: Theme, d: HeroData) -> str:
         v_max=93.0,
     )
 
-    strip_y = abs_y + abs_h - 66.0
-    strip_h = 46.0
+    strip_y = abs_y + abs_h - 62.0
+    strip_h = 44.0
 
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}">
   <defs>
@@ -462,47 +437,45 @@ def build_svg(theme: Theme, d: HeroData) -> str:
   <rect x="20" y="18" width="{w - 40}" height="{h - 36}" rx="20" fill="{theme.frame_bg}" stroke="{theme.frame_border}" stroke-width="1.5"/>
 
   <!-- Main Title -->
-  <text x="48" y="68" font-size="33" font-weight="800" letter-spacing="-0.6" fill="{theme.title}">Chasing peak score, or testing an idea?</text>
+  <text x="48" y="66" font-size="33" font-weight="800" letter-spacing="-0.6" fill="{theme.title}">Chasing peak score, or testing an idea?</text>
 
-  <!-- LEFT PANEL: SoTA Pretraining (Absolute) -->
+  <!-- LEFT PANEL: SoTA Pretraining -->
   <rect x="{abs_x:.1f}" y="{abs_y:.1f}" width="{abs_w:.1f}" height="{abs_h:.1f}" rx="16" fill="{theme.abs_bg}" stroke="{theme.abs_border}" stroke-width="1.6"/>
-  <text x="{abs_x + 26:.1f}" y="{abs_y + 42:.1f}" font-size="25" font-weight="900" letter-spacing="0.3" fill="{theme.abs_accent}">ABSOLUTE</text>
-  <text x="{abs_x + 26:.1f}" y="{abs_y + 70:.1f}" font-size="17" font-weight="600" fill="{theme.muted}">SoTA pretraining</text>
+  <text x="{abs_x + 28:.1f}" y="{abs_y + 44:.1f}" font-size="26" font-weight="900" letter-spacing="-0.3" fill="{theme.abs_accent}">SoTA Pretraining</text>
+  <text x="{abs_x + 28:.1f}" y="{abs_y + 72:.1f}" font-size="17" font-weight="600" fill="{theme.muted}">Absolute values</text>
 
   <!-- Giant ~2 pp callout -->
-  <text x="{abs_x + abs_w / 2:.1f}" y="{abs_y + 184:.1f}" text-anchor="middle" font-size="76" font-weight="900" letter-spacing="-2.0" fill="{theme.title}">~{round(gap_pp)} pp</text>
-  <text x="{abs_x + abs_w / 2:.1f}" y="{abs_y + 216:.1f}" text-anchor="middle" font-size="18" font-weight="600" fill="{theme.muted}">left on the table</text>
+  <text x="{abs_x + abs_w / 2:.1f}" y="{abs_y + 190:.1f}" text-anchor="middle" font-size="78" font-weight="900" letter-spacing="-2.0" fill="{theme.title}">~{round(gap_pp)} pp</text>
+  <text x="{abs_x + abs_w / 2:.1f}" y="{abs_y + 222:.1f}" text-anchor="middle" font-size="18" font-weight="600" fill="{theme.muted}">left on the table</text>
 
-  <!-- Balanced ImageNette BN comparison -->
-  <text x="{abs_bar_x:.1f}" y="{abs_y + 270:.1f}" font-size="14.5" font-weight="600" fill="{theme.muted}">Balanced ImageNette (BN · 2 seeds)</text>
+  <!-- Two clean bars -->
+  <text x="{abs_bar_x:.1f}" y="{abs_y + 294:.1f}" font-size="16" font-weight="700" fill="{theme.label}">Tuned SIGReg</text>
+  <text x="{abs_bar_x + abs_bar_w:.1f}" y="{abs_y + 294:.1f}" text-anchor="end" font-size="18" font-weight="800" fill="{theme.abs_accent}">{round(d.img_sigreg_bn)}%</text>
+  <rect x="{abs_bar_x:.1f}" y="{abs_y + 306:.1f}" width="{abs_bar_w:.1f}" height="18" rx="6" fill="{theme.track}"/>
+  <rect x="{abs_bar_x:.1f}" y="{abs_y + 306:.1f}" width="{sig_w:.1f}" height="18" rx="6" fill="{theme.abs_accent}"/>
 
-  <text x="{abs_bar_x:.1f}" y="{abs_y + 302:.1f}" font-size="15.5" font-weight="700" fill="{theme.label}">Tuned SIGReg (λ = 0.02)</text>
-  <text x="{abs_bar_x + abs_bar_w:.1f}" y="{abs_y + 302:.1f}" text-anchor="end" font-size="17" font-weight="800" fill="{theme.abs_accent}">{round(d.img_sigreg_bn)}%</text>
-  <rect x="{abs_bar_x:.1f}" y="{abs_y + 312:.1f}" width="{abs_bar_w:.1f}" height="16" rx="5" fill="{theme.track}"/>
-  <rect x="{abs_bar_x:.1f}" y="{abs_y + 312:.1f}" width="{sig_w:.1f}" height="16" rx="5" fill="{theme.abs_accent}"/>
-
-  <text x="{abs_bar_x:.1f}" y="{abs_y + 360:.1f}" font-size="15.5" font-weight="700" fill="{theme.label}">MMSE-LW (no λ)</text>
-  <text x="{abs_bar_x + abs_bar_w:.1f}" y="{abs_y + 360:.1f}" text-anchor="end" font-size="17" font-weight="800" fill="{theme.good}">{round(d.img_mmse_bn)}%</text>
-  <rect x="{abs_bar_x:.1f}" y="{abs_y + 370:.1f}" width="{abs_bar_w:.1f}" height="16" rx="5" fill="{theme.track}"/>
-  <rect x="{abs_bar_x:.1f}" y="{abs_y + 370:.1f}" width="{mmse_w:.1f}" height="16" rx="5" fill="{theme.good}"/>
+  <text x="{abs_bar_x:.1f}" y="{abs_y + 362:.1f}" font-size="16" font-weight="700" fill="{theme.label}">MMSE-LW</text>
+  <text x="{abs_bar_x + abs_bar_w:.1f}" y="{abs_y + 362:.1f}" text-anchor="end" font-size="18" font-weight="800" fill="{theme.good}">{round(d.img_mmse_bn)}%</text>
+  <rect x="{abs_bar_x:.1f}" y="{abs_y + 374:.1f}" width="{abs_bar_w:.1f}" height="18" rx="6" fill="{theme.track}"/>
+  <rect x="{abs_bar_x:.1f}" y="{abs_y + 374:.1f}" width="{mmse_w:.1f}" height="18" rx="6" fill="{theme.good}"/>
 
   <!-- Left Action Strip -->
   <rect x="{abs_x + 20:.1f}" y="{strip_y:.1f}" width="{abs_w - 40:.1f}" height="{strip_h:.1f}" rx="10" fill="{theme.abs_strip_bg}"/>
-  <text x="{abs_x + abs_w / 2:.1f}" y="{strip_y + 29:.1f}" text-anchor="middle" font-size="15.5" font-weight="700" fill="{theme.abs_strip_fg}">Worth tuning λ once the design is set</text>
+  <text x="{abs_x + abs_w / 2:.1f}" y="{strip_y + 28:.1f}" text-anchor="middle" font-size="16" font-weight="700" fill="{theme.abs_strip_fg}">Tune λ once the design is set</text>
 
-  <!-- RIGHT PANEL: Research (Relative) -->
+  <!-- RIGHT PANEL: Research -->
   <rect x="{rel_x:.1f}" y="{rel_y:.1f}" width="{rel_w:.1f}" height="{rel_h:.1f}" rx="16" fill="{theme.rel_bg}" stroke="{theme.rel_border}" stroke-width="2.0"/>
-  <text x="{rel_x + 22:.1f}" y="{rel_y + 42:.1f}" font-size="25" font-weight="900" letter-spacing="0.3" fill="{theme.good}">RELATIVE</text>
-  <text x="{rel_x + 22:.1f}" y="{rel_y + 70:.1f}" font-size="17" font-weight="600" fill="{theme.muted}">Fast research — what happens when you change one axis without tuning</text>
+  <text x="{rel_x + 24:.1f}" y="{rel_y + 44:.1f}" font-size="26" font-weight="900" letter-spacing="-0.3" fill="{theme.good}">Research</text>
+  <text x="{rel_x + 24:.1f}" y="{rel_y + 72:.1f}" font-size="17" font-weight="600" fill="{theme.muted}">Relative values</text>
 
-  <!-- Three Stacked Before -> After Change Cards -->
+  <!-- Three Clean Before -> After Cards -->
   {c1}
   {c2}
   {c3}
 
   <!-- Right Action Strip -->
   <rect x="{rel_x + 20:.1f}" y="{strip_y:.1f}" width="{rel_w - 40:.1f}" height="{strip_h:.1f}" rx="10" fill="{theme.rel_strip_bg}"/>
-  <text x="{rel_x + rel_w / 2:.1f}" y="{strip_y + 29:.1f}" text-anchor="middle" font-size="16" font-weight="700" fill="{theme.rel_strip_fg}">Start with a zero-sweep loss + paired head — then check if conclusions hold</text>
+  <text x="{rel_x + rel_w / 2:.1f}" y="{strip_y + 28:.1f}" text-anchor="middle" font-size="16.5" font-weight="700" fill="{theme.rel_strip_fg}">Zero-sweep defaults — no λ tuning</text>
 </svg>
 """
 
@@ -558,15 +531,6 @@ def main() -> None:
         svg_path.write_text(build_svg(theme, d), encoding="utf-8")
         render_png(svg_path, png_path)
         print(f"Wrote {svg_path.relative_to(ROOT)} and {png_path.relative_to(ROOT)}")
-    print(
-        f"  ABSOLUTE (ImageNette BN): MMSE-LW {d.img_mmse_bn:.1f}% -> SIGReg {d.img_sigreg_bn:.1f}%\n"
-        f"  1. Change domain:         MMSE-LW {d.img_mmse_bn:.1f}% -> {d.dom_mmse_after:.1f}% | "
-        f"SIGReg {d.img_sigreg_bn:.1f}% -> {d.dom_sigreg_after:.1f}%\n"
-        f"  2. Change batch size:     CC-PR exact_b1 {d.bs_exact_before:.1f}% -> {d.bs_exact_after:.1f}% | "
-        f"CC-PR 1/D {d.bs_invd_before:.1f}% -> {d.bs_invd_after:.1f}%\n"
-        f"  3. Change data mix:       MMSE-LW {d.ts_mmse_before:.1f}% -> {d.ts_mmse_after:.1f}% ({d.ts_mmse_after - d.ts_mmse_before:+.1f} pp) | "
-        f"Angular Log-MMD {d.ts_ang_before:.1f}% -> {d.ts_ang_after:.1f}% ({d.ts_ang_after - d.ts_ang_before:+.1f} pp)"
-    )
 
 
 if __name__ == "__main__":
