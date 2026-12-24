@@ -4,7 +4,7 @@ See [projector theory](projector-theory.md) for formal transfer bounds, Lean 4 p
 
 ## Why a training projector exists (the shock-absorber model)
 
-An SSL objective does not simply reward useful features — it enforces a specific **geometric normal form** on its input `z` (for example, `SIGReg` penalizes deviations from standard normal marginals along random 1D slices; `MMSE-LW` optimizes the spectral trace ratio $\mathrm{tr}((N + S_B)^{-1} N)/D$).
+An SSL objective does not simply reward useful features — it enforces a specific **geometric normal form** on its input `z` (for example, [`SIGReg`](losses/sigreg.md) penalizes deviations from standard normal marginals along random 1D slices; [`MMSE-LW`](losses/mmse-lw.md) optimizes the spectral trace ratio $\mathrm{tr}((N + S_B)^{-1} N)/D$).
 
 ```text
 views → encoder → h → projector → z → SSL loss
@@ -25,7 +25,7 @@ Both probes use the same checkpoint, but **training without a head requires a se
 ### The starting default
 
 > **Start with `[Extrapolated]` (calibrated `[Tested]` at warm-start `BERT-base` `d=768, H=2048, D=256, B=128, V=8`):**
-> `d_enc → H → D_out` with hidden **`BatchNorm1d` + `GELU`** (for `MMSE-LW`, `Log-Det SNR`, `SIGReg`, `VISReg`, and `Shared Gaussianization`; losses that normalize views internally such as `CC-PR`, `InfoNCE`, and spherical losses default to `norm="none"`), a **raw linear final layer** (no final `LayerNorm` or `L2` normalization), **`D_out ≤ min(256, d_enc // 2)`** (scaling down with `2*(B - 1)` for `MMSE-LW` at small `B`), **`H = max(2048, 2 * d_enc)`**, and **deploy `encoder_H`** (remove the head after pretraining).
+> `d_enc → H → D_out` with hidden **`BatchNorm1d` + `GELU`** (for [`MMSE-LW`](losses/mmse-lw.md), [`Log-Det SNR`](losses/logdet-snr.md), [`SIGReg`](losses/sigreg.md), [`VISReg`](losses/visreg.md), and [`Shared Gaussianization`](losses/shared-gaussianization.md); losses that normalize views internally such as [`CC-PR`](losses/cc-pr.md), [`InfoNCE`](losses/infonce.md), and spherical losses default to `norm="none"`), a **raw linear final layer** (no final `LayerNorm` or `L2` normalization), **`D_out ≤ min(256, d_enc // 2)`** (scaling down with `2*(B - 1)` for `MMSE-LW` at small `B`), **`H = max(2048, 2 * d_enc)`**, and **deploy `encoder_H`** (remove the head after pretraining).
 >
 > *(For from-scratch `ViT-S/8` with `MMSE-LW` on `ImageNette` (`B=256`, 4 global crops, 100 epochs, `[Tested]` on 2 seeds, `#61`), widening `H: 768 → 2048` at `n_hidden=1` did not close the `encoder_H` linear-probe gap (`−0.06 pp`), whereas passing `n_hidden=2` at `H=2048` (`384 → 2048 → 2048 → 192 BN+GELU`, keeping `BatchNorm1d` rather than legacy `prefer_depth_2=True` which selects `LayerNorm`) added `+1.15 pp` on `H_lin` (`83.80%` vs `82.65%`) and matched the hand-tuned 2-hidden `ReLU` reference (`84.06%` `H_lin`, `84.47%` vs `83.92%` `Z_lin`, `84.22%` vs `83.91%` `H_knn`); broader vision setups and other losses remain `[Extrapolated]`, and at `n_hidden=1` `head_Z` linear probe (`84.00%`) still beat `encoder_H` (`82.65%`), so check `Z` on validation too.)*
 
@@ -37,7 +37,7 @@ Both probes use the same checkpoint, but **training without a head requires a se
 
 ### The two physical switches
 
-| Question | Scale-invariant covariance losses (`MMSE-LW`, `Log-Det SNR`) | Fixed-target Gaussianizers (`SIGReg`, `VISReg`) |
+| Question | Scale-invariant covariance losses ([`MMSE-LW`](losses/mmse-lw.md), [`Log-Det SNR`](losses/logdet-snr.md)) | Fixed-target Gaussianizers ([`SIGReg`](losses/sigreg.md), [`VISReg`](losses/visreg.md)) |
 | --- | --- | --- |
 | **Switch 1: Can the head use `BatchNorm1d`?** *(see section below)* | **Yes:** keep `BatchNorm1d + GELU`.<br>**No:** set **`norm="none"`** (`Linear → GELU → Linear`). `[Tested]` Trains with `0.0–0.5%` clipping across all 4 regimes because `MMSE-LW` is invariant to global Euclidean similarities `z ↦ aQz + b`. | **Yes:** keep **`BatchNorm1d + GELU`** (`[Tested]` `+10.45 pp` over `LN` on MLM `BERT-base`, `+37.79 pp` on from-scratch `384d` BERT; on contrastively pretrained `BGE-large`, `LN` still raised clipping `14×` `3%→42%` though accuracy was mixed: `BN` `+1.37 pp` val novel, `LN` `+2.56 pp` fresh foils / `+1.42 pp` `M_TS2T`).<br>**No:** **switch the loss to `MMSE-LW` + `norm="none"`** instead of pairing `SIGReg` with `LayerNorm` or a frozen head. |
 | **Switch 2: Do you need rigid unwhitened `encoder_H` angles?** *(e.g. unwhitened cross-modal Procrustes or high `EncRM`)* | **No (retrieval, linear probes, Ridge):** keep the **nonlinear MLP** (deploy `H`).<br>**Yes:** set `preserve_encoder_geometry=True` → **`wide_linear`** (`d_enc → H → D_out`, `norm="none"`, `activation="none"`, deploy `H`). `[Tested]` Protects unwhitened `H` Procrustes (`+5.66 pp` `BGE-large`, `+10.16 pp` from-scratch `384d`), trading `−3.6 pp` `BGE` retrieval and `−1.0` to `−2.8 pp` `text→TS` Ridge.<br>*(Pretrained Procrustes tip: if already training with `MMSE-LW` + MLP on a pretrained backbone, also probe `head_Z` on validation — `+6` to `+11 pp` over `H` on pretrained text, though from-scratch text favored `wide_linear` `H`.)* | Switch 2 applies only to covariance losses; under `SIGReg`, keep `BatchNorm1d + GELU` and deploy `encoder_H` (note: on `BGE-large`, `SIGReg` `H` Procrustes `56.79%` still trailed untrained `initial` `58.11%`). |
@@ -67,7 +67,7 @@ Suppose a training step feeds `B` distinct objects × `V` views (`B·V` encoder 
 3. **`train()` vs. `eval()` mismatch in the head when probing or deploying `Z`:** `BatchNorm1d` switches from live minibatch statistics to EMA running statistics in `eval()`, which can drift under domain shift; `norm="none"` and `LayerNorm` compute the exact same head mapping in `train()` and `eval()` (encoder dropout/norm behavior still follows encoder mode).
 4. **Per-example forward/gradient workflows (`vmap`, influence diagnostics):** stateless per-example forward passes work natively with `norm="none"` or `LayerNorm`, whereas stateful `BatchNorm1d` requires special handling.
 
-**Practical takeaway:** if head-level `BatchNorm1d` conflicts with your setup, prefer **`MMSE-LW` with `norm="none"`** (`allow_batch_mixing=False`) rather than pairing `SIGReg` with `LayerNorm`.
+**Practical takeaway:** if head-level `BatchNorm1d` conflicts with your setup, prefer [**`MMSE-LW`**](losses/mmse-lw.md) with `norm="none"` (`allow_batch_mixing=False`) rather than pairing [`SIGReg`](losses/sigreg.md) with `LayerNorm`.
 
 ---
 
