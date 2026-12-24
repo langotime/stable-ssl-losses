@@ -214,6 +214,14 @@ def design_projector(
         capacity: ``"standard"`` (default, ``H = max(2048, 2 * d_encoder)`` across all widths) or
             ``"compact"`` (``H = max(256, 2 * d_encoder)``, lightweight head for small backbones).
         n_hidden: Optional integer hidden-layer count (``1`` or ``2``) for trainable MLPs.
+            Defaults to ``1`` across all modalities. For from-scratch ``ViT-S/8`` with
+            ``MMSE-LW`` (``ImageNette``, ``B=256``, 4 global crops, 100 epochs, 2 seeds), passing
+            ``n_hidden=2`` with ``capacity="standard"`` (``H=2048``, keeping ``BatchNorm1d +
+            GELU`` — unlike legacy ``prefer_depth_2=True``, which selects ``LayerNorm``) added
+            ``+1.15 pp`` on ``encoder_H`` linear probe over ``n_hidden=1`` (where widening alone
+            did not close the ``H_lin`` gap; also check ``head_Z`` on validation). Note that
+            ``evidence_tier`` still returns ``"extrapolated"`` outside the 3-seed warm-start
+            ``BERT-base`` grid.
         hidden_dim: Explicit hidden width override for ``wide_linear`` / ``mlp`` heads.
         encoder_has_final_ln: Whether the encoder ends with LayerNorm / RMSNorm.
         encoder_mean_sq_norm: Optional unlabeled estimate of ``E[||h||_2^2]`` (used to check
