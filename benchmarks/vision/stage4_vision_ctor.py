@@ -30,7 +30,7 @@ from sklearn.preprocessing import StandardScaler
 from torch.utils.data import DataLoader
 
 from benchmarks.common.runtime import compute_rankme_and_pr, seed_everything
-from losses import build_loss, build_projector, design_projector
+from losses import ProjectorSpec, build_loss, build_projector, design_projector
 
 from .data import (
     BatchedGPUVisionAug,
@@ -104,6 +104,65 @@ def stage4_vision_jobs(smoke: bool = False) -> list[dict[str, Any]]:
     return jobs
 
 
+def followup_deconfound_jobs(smoke: bool = False) -> list[dict[str, Any]]:
+    """Follow-up Vision deconfounding suite (H6a + H6b): 4 trained arms + random_init x 2 seeds.
+
+    Reuses Stage 4.2b completed baselines (seeds 81, 82) with matched ImageNette 100-ep recipe:
+      - H6a (SIGReg 2x2 {BN+MLP, rand_orth} x {D=192, D=384}): adds `bn_d384` and `rand_orth_d192`
+        to pair with Stage 4.2b's `ctor_bn` (BN+MLP D=192) and `base_d384` (rand_orth D=384).
+      - H6b (MMSE-LW capacity ladder): adds `bn_h2048_d1` (new standard H=2048 default, 1 hidden)
+        and `bn_h2048_d2` (H=2048, 2 hidden, D=192, GELU) between Stage 4.2b's compact `ctor_bn`
+        (H=768, 1 hidden, D=192, GELU) and `base_ref_mlp2_bn256` (H=2048, 2 hidden, D=256, ReLU).
+      - Matched 0-epoch `random_init` baseline on the exact same linear probe / k-NN harness.
+    """
+    d_enc = 64 if smoke else 384
+    d_half = 32 if smoke else 192
+    h_cmp = 128 if smoke else 768
+    bsz = 16 if smoke else 256
+    epochs = 2 if smoke else 100
+    seeds = (81,) if smoke else (81, 82)
+    jobs: list[dict[str, Any]] = []
+    for seed in seeds:
+        jobs.extend([
+            {
+                "id": f"s{seed}-vit-random_init",
+                "seed": seed, "loss": "random_init", "loss_kwargs": {},
+                "head_kind": "identity", "epochs": 0, "batch": bsz, "d_out": d_enc,
+            },
+            {
+                "id": f"s{seed}-vit-sigreg-bn_d384",
+                "seed": seed, "loss": "sigreg", "loss_kwargs": {"lamb": 0.02, "n_global": 4},
+                "head_kind": "mlp1_bn_gelu", "epochs": epochs, "batch": bsz,
+                "d_in": d_enc, "hidden_dim": h_cmp, "d_out": d_enc,
+            },
+            {
+                "id": f"s{seed}-vit-sigreg-rand_orth_d192",
+                "seed": seed, "loss": "sigreg", "loss_kwargs": {"lamb": 0.02, "n_global": 4},
+                "head_kind": "rand_orth", "epochs": epochs, "batch": bsz,
+                "d_in": d_enc, "d_out": d_half,
+            },
+            {
+                "id": f"s{seed}-vit-mmse-bn_h2048_d1",
+                "seed": seed, "loss": "mmse_lw", "loss_kwargs": {"shrink": True},
+                "head_kind": "ctor", "epochs": epochs, "batch": bsz,
+                "ctor_kwargs": {
+                    "loss": "mmse_lw", "d_encoder": d_enc, "batch_size": bsz, "n_views": 4,
+                    "allow_batch_mixing": True, "capacity": "standard", "n_hidden": 1,
+                },
+            },
+            {
+                "id": f"s{seed}-vit-mmse-bn_h2048_d2",
+                "seed": seed, "loss": "mmse_lw", "loss_kwargs": {"shrink": True},
+                "head_kind": "ctor", "epochs": epochs, "batch": bsz,
+                "ctor_kwargs": {
+                    "loss": "mmse_lw", "d_encoder": d_enc, "batch_size": bsz, "n_views": 4,
+                    "allow_batch_mixing": True, "capacity": "standard", "n_hidden": 2,
+                },
+            },
+        ])
+    return jobs
+
+
 @torch.no_grad()
 def _eval_h_and_z(
     encoder: VisionJEPAEncoder,
@@ -135,6 +194,8 @@ def _eval_h_and_z(
 
     def _score(x_tr: np.ndarray, x_te: np.ndarray) -> dict[str, Any]:
         geom = compute_rankme_and_pr(x_te)
+        mean_sq_norm = float(np.mean(np.sum(x_te.astype(np.float64) ** 2, axis=1)))
+        mean_coord_var = float(np.mean(np.var(x_te.astype(np.float64), axis=0)))
         scaler = StandardScaler()
         x_tr_s = scaler.fit_transform(x_tr)
         x_te_s = scaler.transform(x_te)
@@ -150,11 +211,13 @@ def _eval_h_and_z(
             "knn_zstd": float(knn_zstd),
             "rankme": float(geom["rankme"]),
             "pr_c": float(geom["pr_c"]),
+            "mean_sq_norm": mean_sq_norm,
+            "mean_coord_var": mean_coord_var,
             "per_sample_linear_correct": (preds == y_te).astype(np.float32),
         }
 
     sh = _score(h_tr, h_te)
-    sz = _score(z_tr, z_te)
+    sz = sh if isinstance(encoder.proj, torch.nn.Identity) else _score(z_tr, z_te)
     return {
         "encoder_H": {k: v for k, v in sh.items() if not k.startswith("per_sample_")},
         "head_Z": {k: v for k, v in sz.items() if not k.startswith("per_sample_")},
@@ -199,9 +262,18 @@ def run_stage4_vision(args: argparse.Namespace) -> None:
     train_eval_loader = DataLoader(train_eval_ds, batch_size=eval_bs, shuffle=False, num_workers=0)
     test_eval_loader = DataLoader(test_eval_ds, batch_size=eval_bs, shuffle=False, num_workers=0)
 
-    jobs = stage4_vision_jobs(smoke=args.smoke)
+    if args.suite == "followup_deconfound":
+        jobs = followup_deconfound_jobs(smoke=args.smoke)
+    else:
+        jobs = stage4_vision_jobs(smoke=args.smoke)
     if args.only_ids:
         keep = {x.strip() for x in args.only_ids.split(",") if x.strip()}
+        known = {j["id"] for j in jobs}
+        unknown = sorted(keep - known)
+        if unknown:
+            raise ValueError(
+                f"Unknown --only-ids for suite={args.suite!r}: {unknown}. Valid IDs: {sorted(known)}"
+            )
         jobs = [j for j in jobs if j["id"] in keep]
 
     summary: dict[str, Any] = {}
@@ -235,16 +307,35 @@ def run_stage4_vision(args: argparse.Namespace) -> None:
             proj_dim = spec.d_out
             ctor_meta = {
                 "head_class": spec.head_class, "d_out": spec.d_out,
-                "hidden_dim": spec.hidden_dim, "norm": spec.norm,
-                "activation": spec.activation, "deploy_layer": spec.deploy_layer,
+                "hidden_dim": spec.hidden_dim, "n_hidden": spec.n_hidden,
+                "norm": spec.norm, "activation": spec.activation,
+                "deploy_layer": spec.deploy_layer,
             }
         elif job["head_kind"] == "identity":
             proj_mod = torch.nn.Identity()
             proj_dim = int(job["d_out"])
-        elif job["head_kind"] == "rand_orth_full":
+        elif job["head_kind"] in ("rand_orth_full", "rand_orth"):
             from losses import OrthonormalProjection
+            d_in = int(job.get("d_in", job["d_out"]))
             proj_dim = int(job["d_out"])
-            proj_mod = OrthonormalProjection(proj_dim, proj_dim, seed=seed + 17000)
+            proj_mod = OrthonormalProjection(d_in, proj_dim, seed=seed + 17000)
+        elif job["head_kind"] == "mlp1_bn_gelu":
+            d_in = int(job["d_in"])
+            proj_dim = int(job["d_out"])
+            h_dim = int(job["hidden_dim"])
+            custom_spec = ProjectorSpec(
+                loss=str(job["loss"]), d_encoder=d_in, batch_size=bsz, n_views=4,
+                deployment_target="in_modality", aligner="cosine", use_projector=True,
+                head_class="mlp", d_out=proj_dim, hidden_dim=h_dim, n_hidden=1,
+                norm="batch", activation="gelu", deploy_layer="encoder_H",
+                evidence_tier="extrapolated",
+            )
+            proj_mod = build_projector(custom_spec, seed=seed + 17000)
+            ctor_meta = {
+                "head_class": "mlp", "d_out": proj_dim, "hidden_dim": h_dim,
+                "n_hidden": 1, "norm": "batch", "activation": "gelu",
+                "deploy_layer": "encoder_H",
+            }
         elif job["head_kind"] == "ref_mlp2_bn256":
             proj_mod = None  # default VisionJEPAEncoder 3-layer 2048-wide BN+ReLU head
             proj_dim = int(job["d_out"])
@@ -254,115 +345,129 @@ def run_stage4_vision(args: argparse.Namespace) -> None:
         encoder = VisionJEPAEncoder(
             arch=arch, proj_dim=proj_dim, proj_norm="batch", img_size=img_size, proj_module=proj_mod
         ).to(device)
-        criterion = build_loss(job["loss"], **job["loss_kwargs"]).to(device)
-
-        decay, no_decay = [], []
-        for n, p in encoder.named_parameters():
-            if not p.requires_grad:
-                continue
-            (no_decay if (p.ndim <= 1 or n.endswith(".bias")) else decay).append(p)
-        optimizer = torch.optim.AdamW(
-            [{"params": decay, "weight_decay": 5e-2}, {"params": no_decay, "weight_decay": 0.0}],
-            lr=1e-3,
-        )
-        num_workers = 0 if args.smoke else 4
-        train_loader = DataLoader(
-            train_ds, batch_size=bsz, shuffle=True, drop_last=True,
-            num_workers=num_workers, pin_memory=(device.type == "cuda"),
-            persistent_workers=(num_workers > 0),
-        )
-        total_steps = max(1, epochs * len(train_loader))
-        warm_steps = max(1, min(5, epochs) * len(train_loader))
-        resume_file = runs_dir / f"resume_{jid}.pt"
-        start_ep = 0
         step = 0
         clipped = 0
-        last_loss = 0.0
+        last_loss: float | None = None
         elapsed_prior = 0.0
-
-        if resume_file.exists():
-            ck = torch.load(resume_file, map_location="cpu", weights_only=False)
-            if ck.get("_fp") is not None and ck.get("_fp") != fp:
-                raise RuntimeError(f"Resume fingerprint mismatch for {jid}")
-            encoder.load_state_dict(ck["encoder"])
-            optimizer.load_state_dict(ck["optimizer"])
-            start_ep = int(ck["epoch"])
-            step = int(ck["step"])
-            clipped = int(ck["clipped"])
-            last_loss = float(ck.get("last_loss", 0.0))
-            elapsed_prior = float(ck["elapsed"])
-            if "torch_rng" in ck:
-                torch.set_rng_state(ck["torch_rng"].cpu())
-            if device.type == "cuda" and ck.get("cuda_rng") is not None:
-                torch.cuda.set_rng_state(ck["cuda_rng"].cpu(), device=device)
-            if "py_rng" in ck:
-                random.setstate(ck["py_rng"])
-            if "np_rng" in ck:
-                np.random.set_state(ck["np_rng"])
-            print(f"[vision] resumed {jid} at epoch {start_ep}", flush=True)
-
+        resumed_from_epoch: int | None = None
+        resume_file: Path | None = None
         t0 = time.monotonic()
-        for ep in range(start_ep, epochs):
-            encoder.train()
-            for x, _ in train_loader:
-                if gpu_aug is not None:
-                    x = gpu_aug(x)
-                else:
-                    x = x.to(device, non_blocking=True)
-                step += 1
-                if step <= warm_steps:
-                    lr_now = 1e-3 * (step / warm_steps)
-                else:
-                    prog = (step - warm_steps) / max(1, total_steps - warm_steps)
-                    lr_now = 1e-6 + (1e-3 - 1e-6) * 0.5 * (1.0 + math.cos(math.pi * min(1.0, prog)))
-                for pg in optimizer.param_groups:
-                    pg["lr"] = lr_now
-                optimizer.zero_grad(set_to_none=True)
-                with torch.amp.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=amp):
-                    _, proj = encoder(x)
-                loss = criterion(proj)
-                loss.backward()
-                gn = float(torch.nn.utils.clip_grad_norm_(encoder.parameters(), 1.0).item())
-                if gn > 1.0:
-                    clipped += 1
-                optimizer.step()
-                last_loss = float(loss.detach().item())
-            if (ep + 1) % 50 == 0 and (ep + 1) < epochs:
-                tmp = resume_file.with_suffix(".tmp")
-                torch.save({
-                    "_fp": fp,
-                    "encoder": encoder.state_dict(), "optimizer": optimizer.state_dict(),
-                    "epoch": ep + 1, "step": step, "clipped": clipped, "last_loss": last_loss,
-                    "elapsed": elapsed_prior + (time.monotonic() - t0),
-                    "torch_rng": torch.get_rng_state().cpu(),
-                    "cuda_rng": torch.cuda.get_rng_state(device).cpu() if device.type == "cuda" else None,
-                    "py_rng": random.getstate(),
-                    "np_rng": np.random.get_state(),
-                }, tmp)
-                tmp.replace(resume_file)
 
-        wall = elapsed_prior + (time.monotonic() - t0)
+        if epochs > 0 and job["loss"] != "random_init":
+            criterion = build_loss(job["loss"], **job["loss_kwargs"]).to(device)
+
+            decay, no_decay = [], []
+            for n, p in encoder.named_parameters():
+                if not p.requires_grad:
+                    continue
+                (no_decay if (p.ndim <= 1 or n.endswith(".bias")) else decay).append(p)
+            optimizer = torch.optim.AdamW(
+                [{"params": decay, "weight_decay": 5e-2}, {"params": no_decay, "weight_decay": 0.0}],
+                lr=1e-3,
+            )
+            num_workers = 0 if args.smoke else 4
+            train_loader = DataLoader(
+                train_ds, batch_size=bsz, shuffle=True, drop_last=True,
+                num_workers=num_workers, pin_memory=(device.type == "cuda"),
+                persistent_workers=(num_workers > 0),
+            )
+            total_steps = max(1, epochs * len(train_loader))
+            warm_steps = max(1, min(5, epochs) * len(train_loader))
+            resume_file = runs_dir / f"resume_{jid}.pt"
+            start_ep = 0
+
+            if resume_file.exists():
+                ck = torch.load(resume_file, map_location="cpu", weights_only=False)
+                if ck.get("_fp") is not None and ck.get("_fp") != fp:
+                    raise RuntimeError(f"Resume fingerprint mismatch for {jid}")
+                encoder.load_state_dict(ck["encoder"])
+                optimizer.load_state_dict(ck["optimizer"])
+                start_ep = int(ck["epoch"])
+                resumed_from_epoch = start_ep
+                step = int(ck["step"])
+                clipped = int(ck["clipped"])
+                last_loss = float(ck.get("last_loss", 0.0))
+                elapsed_prior = float(ck["elapsed"])
+                if "torch_rng" in ck:
+                    torch.set_rng_state(ck["torch_rng"].cpu())
+                if device.type == "cuda" and ck.get("cuda_rng") is not None:
+                    torch.cuda.set_rng_state(ck["cuda_rng"].cpu(), device=device)
+                if "py_rng" in ck:
+                    random.setstate(ck["py_rng"])
+                if "np_rng" in ck:
+                    np.random.set_state(ck["np_rng"])
+                print(f"[vision] resumed {jid} at epoch {start_ep}", flush=True)
+
+            t0 = time.monotonic()
+            for ep in range(start_ep, epochs):
+                encoder.train()
+                for x, _ in train_loader:
+                    if gpu_aug is not None:
+                        x = gpu_aug(x)
+                    else:
+                        x = x.to(device, non_blocking=True)
+                    step += 1
+                    if step <= warm_steps:
+                        lr_now = 1e-3 * (step / warm_steps)
+                    else:
+                        prog = (step - warm_steps) / max(1, total_steps - warm_steps)
+                        lr_now = 1e-6 + (1e-3 - 1e-6) * 0.5 * (1.0 + math.cos(math.pi * min(1.0, prog)))
+                    for pg in optimizer.param_groups:
+                        pg["lr"] = lr_now
+                    optimizer.zero_grad(set_to_none=True)
+                    with torch.amp.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=amp):
+                        _, proj = encoder(x)
+                    loss = criterion(proj)
+                    loss.backward()
+                    gn = float(torch.nn.utils.clip_grad_norm_(encoder.parameters(), 1.0).item())
+                    if gn > 1.0:
+                        clipped += 1
+                    optimizer.step()
+                    last_loss = float(loss.detach().item())
+                if (ep + 1) % 25 == 0 and (ep + 1) < epochs:
+                    tmp = resume_file.with_suffix(".tmp")
+                    torch.save({
+                        "_fp": fp,
+                        "encoder": encoder.state_dict(), "optimizer": optimizer.state_dict(),
+                        "epoch": ep + 1, "step": step, "clipped": clipped, "last_loss": last_loss,
+                        "elapsed": elapsed_prior + (time.monotonic() - t0),
+                        "torch_rng": torch.get_rng_state().cpu(),
+                        "cuda_rng": torch.cuda.get_rng_state(device).cpu() if device.type == "cuda" else None,
+                        "py_rng": random.getstate(),
+                        "np_rng": np.random.get_state(),
+                    }, tmp)
+                    tmp.replace(resume_file)
+
+        train_wall = round(elapsed_prior + (time.monotonic() - t0), 1) if step > 0 else 0.0
+        t_eval = time.monotonic()
         ev = _eval_h_and_z(encoder, train_eval_loader, test_eval_loader, device=device, use_bf16=amp, seed=seed)
+        eval_wall = round(time.monotonic() - t_eval, 1)
         rec = {
             "_fp": fp,
             "job": job,
             "ctor_spec": ctor_meta,
-            "wall_seconds": round(wall, 1),
+            "wall_seconds": train_wall,
+            "eval_seconds": eval_wall,
+            "resumed_from_epoch": resumed_from_epoch,
             "final_loss": last_loss,
-            "clip_rate": round(clipped / max(1, step), 4),
+            "clip_rate": round(clipped / step, 4) if step > 0 else None,
             "encoder_H": ev["encoder_H"],
             "head_Z": ev["head_Z"],
         }
-        res_file.write_text(json.dumps(rec, indent=2, sort_keys=True) + "\n")
+        tmp_res = res_file.with_suffix(".json.tmp")
+        tmp_res.write_text(json.dumps(rec, indent=2, sort_keys=True) + "\n")
+        tmp_res.replace(res_file)
         np.savez_compressed(cred_file, h=ev["_h_correct"], z=ev["_z_correct"])
-        if resume_file.exists():
+        if resume_file is not None and resume_file.exists():
             resume_file.unlink()
         summary[jid] = rec
         credit_arrays[f"{jid}__H"] = ev["_h_correct"]
         credit_arrays[f"{jid}__Z"] = ev["_z_correct"]
         print(
             f"[vision] {jid}: H_lin={ev['encoder_H']['linear_acc']*100:.2f}% Z_lin={ev['head_Z']['linear_acc']*100:.2f}% "
-            f"H_knn={ev['encoder_H']['knn_raw']*100:.2f}% H_RM={ev['encoder_H']['rankme']:.1f} wall={wall:.1f}s",
+            f"H_knn={ev['encoder_H']['knn_raw']*100:.2f}% H_RM={ev['encoder_H']['rankme']:.1f} "
+            f"H_E2={ev['encoder_H']['mean_sq_norm']:.1f} Z_var={ev['head_Z']['mean_coord_var']:.3f} "
+            f"train={train_wall:.1f}s eval={eval_wall:.1f}s",
             flush=True,
         )
 
@@ -373,6 +478,7 @@ def run_stage4_vision(args: argparse.Namespace) -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser(description="Stage 4.2b Vision SSL projector constructor check.")
+    p.add_argument("--suite", choices=["stage4", "followup_deconfound"], default="stage4")
     p.add_argument("--output", required=True)
     p.add_argument("--cache-dir", default=None)
     p.add_argument("--only-ids", default="")
