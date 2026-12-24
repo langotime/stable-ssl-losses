@@ -15,7 +15,7 @@ In our [warm text comparison](benchmarks/experiments/text-paramfree-sweep/summar
 This guide is what I wish I had when I started: **untuned starting configurations so the loss stops confounding fast experiments, concrete failure modes that can invalidate a conclusion, and cheap diagnostics to catch them early.**
 
 > [!NOTE]
-> **Current scope, open artifacts & community extensions:** This release covers **single-GPU (`1× GPU`) setups** and a **limited set of models, datasets, and tasks** — it is not a frontier pretraining leaderboard. If you are pretraining across multiple GPUs/nodes or at `ImageNet-1K/22K` / billion-parameter scale, start from published large-scale recipes such as `LeJEPA` or `DINOv2` and use this guide as a debugging checklist. Published vision and text checkpoints, embedding banks, and our synthetic text dataset are openly hosted on Hugging Face for CPU-only replay without PyTorch — see [Section 9](#9-open-artifacts-reproducibility-and-verification). We welcome **contributions and extensions of this research** (new models, datasets, tasks, modalities, or multi-GPU/DDP studies), as well as **donations of token credits and GPU time** to run more experiments — see [Section 10](#10-contributing-extensions-and-compute-support).
+> **Current scope, open artifacts & community extensions:** This release covers **single-GPU (`1× GPU`) setups** and a **limited set of models, datasets, and tasks** — it is not a frontier pretraining leaderboard. If you are pretraining across multiple GPUs/nodes or at `ImageNet-1K/22K` / billion-parameter scale, start from published large-scale recipes such as `LeJEPA` or `DINOv2` and use this guide as a debugging checklist. Published vision, text, and 1D time-series checkpoints, embedding banks, and our synthetic text dataset are openly hosted in our [Hugging Face collection](https://huggingface.co/collections/langotime/stable-ssl-losses-6b2d12bc52236fbb1e51b77d) for CPU-only replay without PyTorch — see [Section 9](#9-open-artifacts-reproducibility-and-verification). We welcome **contributions and extensions of this research** (new models, datasets, tasks, modalities, or multi-GPU/DDP studies), as well as **donations of token credits and GPU time** to run more experiments — see [Section 10](#10-contributing-extensions-and-compute-support).
 
 ---
 
@@ -353,10 +353,11 @@ pytest tests/
 
 ## 9. Open Artifacts, Reproducibility, and Verification
 
-Published vision and text benchmark checkpoints, extracted embedding banks, and our synthetic text dataset are openly hosted on Hugging Face with commit- and SHA-256-pinned manifests in [`benchmarks/experiments/`](benchmarks/experiments/) (see [`benchmarks/README.md`](benchmarks/README.md) for current catalog coverage, pinned revisions, and which companion or newly added studies are not yet packaged into the bank):
+All published benchmark checkpoints, extracted embedding banks, and our synthetic text dataset are grouped in one [Hugging Face collection](https://huggingface.co/collections/langotime/stable-ssl-losses-6b2d12bc52236fbb1e51b77d) with commit- and SHA-256-pinned manifests in [`benchmarks/`](benchmarks/README.md):
 
 - **Vision:** [Checkpoints](https://huggingface.co/langotime/stable-ssl-losses-vision-checkpoints) · [Embedding banks (`fp32`)](https://huggingface.co/datasets/langotime/stable-ssl-losses-embeddings)
-- **Text:** [Synthetic dataset](https://huggingface.co/datasets/langotime/stable-ssl-losses-text) · [Checkpoints](https://huggingface.co/langotime/stable-ssl-losses-text-checkpoints) · [Embedding banks](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings)
+- **Text:** [Synthetic dataset](https://huggingface.co/datasets/langotime/stable-ssl-losses-text) · [Checkpoints](https://huggingface.co/langotime/stable-ssl-losses-text-checkpoints) · [Embedding banks & projector study](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings)
+- **1D Time Series:** [Checkpoints](https://huggingface.co/langotime/stable-ssl-losses-timeseries-checkpoints) · [Embeddings & replay (`timeseries-p0/`)](https://huggingface.co/datasets/langotime/stable-ssl-losses-embeddings/tree/main/timeseries-p0) · [Portable archive & protocol](benchmarks/timeseries/P0.md)
 
 Reproduce published tables on a laptop CPU (zero PyTorch) or retrain on a single GPU:
 

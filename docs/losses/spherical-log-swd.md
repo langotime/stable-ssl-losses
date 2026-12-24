@@ -16,6 +16,8 @@
 
 ---
 
+**Single-group spread.** `criterion.spread(samples)` takes one `(N, D)` tensor and returns the differentiable scalar `R` before weighting, logarithm, or view agreement. The [time-series LeNEPA example](../../benchmarks/timeseries/README.md) computes it separately over the tokens of each series and layer.
+
 ## 1. TL;DR — When to Use (and When to Avoid)
 
 - **Best for:** **Imbalanced / long-tail images** when you want zero-`λ` image training with no observed drawdowns above 10 pp (`0/4` across both image datasets; highest observed `Galaxy10` Macro-F1 `79.1%`, tying `MMSE-LW` on raw k-NN).

@@ -74,26 +74,34 @@ def _print_dry_run(suite: str, preset_name: str, preset: dict[str, Any]) -> None
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m benchmarks.run",
-        description="Reproducible Vision and Text SSL benchmark runner.",
+        description="Vision, text and time-series SSL benchmark runner.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_smoke = sub.add_parser("smoke", help="Run fast Tier-0 CPU end-to-end smoke across Vision and Text suites.")
     p_smoke.add_argument("--output-dir", type=Path, default=None)
 
-    for suite_name in ("vision", "text"):
+    for suite_name in ("vision", "text", "timeseries"):
         ps = sub.add_parser(suite_name, help=f"Run {suite_name} benchmark presets or single arms.")
         ps.add_argument("--preset", type=str, required=True, help="Preset name in benchmarks/configs/presets.yaml")
         ps.add_argument("--arm", type=str, default=None, help="Run only one named arm from the preset")
         ps.add_argument("--seed", type=int, default=None, help="Override seed")
         ps.add_argument("--dry-run", action="store_true", help="Print downloads, budget, and planned runs without executing")
         ps.add_argument("--smoke", action="store_true", help="Shrink run to fast synthetic CPU smoke")
+        ps.add_argument("--output", type=Path, default=None)
+        if suite_name == "timeseries":
+            ps.add_argument("--source", choices=("synthetic", "local", "mixed"), default="synthetic")
+            ps.add_argument("--windows", type=Path)
+            ps.add_argument("--steps", type=int, default=5000)
+            ps.add_argument("--seconds", type=float, default=3000)
+            ps.add_argument("--save-checkpoint-dir", type=Path)
+            ps.add_argument("--resume", action="store_true")
+            continue
         ps.add_argument("--activation-checkpointing", action="store_true", help="Enable activation checkpointing (preferred over grad accumulation on 24 GB GPUs)")
         ps.add_argument("--grad-accum-steps", type=int, default=1)
         ps.add_argument("--allow-grad-accum-mismatch", action="store_true")
         ps.add_argument("--cache-dir", type=Path, default=None)
         ps.add_argument("--offline", action="store_true")
-        ps.add_argument("--output", type=Path, default=None)
         if suite_name == "vision":
             ps.add_argument("--replay-checkpoint-dir", type=Path, default=None)
             ps.add_argument(
@@ -133,15 +141,27 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"Unknown {suite} preset={args.preset!r}. Available: {valid}")
 
     preset = suite_presets[args.preset]
-    if args.dry_run:
-        _print_dry_run(suite, args.preset, preset)
-        return 0
-
     runs = list(preset["runs"])
     if args.arm is not None:
         runs = [r for r in runs if r["name"] == args.arm]
         if not runs:
             raise SystemExit(f"Arm {args.arm!r} not found in preset {args.preset!r}")
+
+    if suite == "timeseries":
+        if (args.source == "synthetic") != (args.windows is None):
+            parser.error("Supply --windows exactly for local or mixed training")
+        if args.resume and args.save_checkpoint_dir is None:
+            parser.error("--resume requires --save-checkpoint-dir")
+        if args.resume and not any(
+            (args.save_checkpoint_dir / run["name"] / "training.pt").is_file() for run in runs
+        ):
+            parser.error("No checkpoints found for the selected runs")
+        for run in runs:
+            run["kwargs"].update(source=args.source, steps=2 if args.smoke else args.steps,
+                                 seconds=args.seconds, seed=args.seed if args.seed is not None else 42)
+    if args.dry_run:
+        _print_dry_run(suite, args.preset, {**preset, "runs": runs})
+        return 0
 
     outputs: list[dict[str, Any]] = []
     for run_spec in runs:
@@ -149,6 +169,19 @@ def main(argv: list[str] | None = None) -> int:
         if args.seed is not None:
             kwargs["seed"] = args.seed
         kwargs["smoke"] = bool(args.smoke)
+        if suite == "timeseries":
+            from benchmarks.timeseries import run_timeseries_benchmark
+
+            directory = args.save_checkpoint_dir
+            arm_dir = directory / run_spec["name"] if directory else None
+            resume = args.resume and (len(runs) == 1 or (arm_dir / "training.pt").is_file())
+            res = run_timeseries_benchmark(
+                **kwargs, windows=args.windows, resume=resume, save_checkpoint_dir=arm_dir,
+            )
+            outputs.append({**res, "arm_name": run_spec["name"]})
+            if args.output is not None:
+                save_run_result(args.output, {"suite": suite, "preset": args.preset, "results": outputs})
+            continue
         kwargs["activation_checkpointing"] = bool(args.activation_checkpointing)
         kwargs["grad_accum_steps"] = int(args.grad_accum_steps)
         kwargs["allow_grad_accum_mismatch"] = bool(args.allow_grad_accum_mismatch)
@@ -209,6 +242,9 @@ def main(argv: list[str] | None = None) -> int:
     payload = {"suite": suite, "preset": args.preset, "results": outputs}
     if args.output is not None:
         save_run_result(args.output, payload)
+    if suite == "timeseries" and args.output is None:
+        print(json.dumps(payload, indent=2))
+        return 0
     print(json.dumps({"suite": suite, "preset": args.preset, "completed_arms": [o["arm_name"] for o in outputs]}, indent=2))
     return 0
 

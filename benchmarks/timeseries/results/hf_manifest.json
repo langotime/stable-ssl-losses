@@ -1,0 +1,21 @@
+{
+  "checkpoints": {
+    "hf_revision": "5362c33dbb58f26049bf4a1c54d8bb5c974ac129",
+    "manifest_path": "p0/manifest.json",
+    "manifest_sha256": "cda81ecd7ba045cc79d80b35f7c79b5d9c968004fe9bccfc81c8b6bdbeb66734",
+    "prefix": "p0",
+    "repo_id": "langotime/stable-ssl-losses-timeseries-checkpoints",
+    "total_bytes": 5658321878,
+    "total_files": 509
+  },
+  "collection_url": "https://huggingface.co/collections/langotime/stable-ssl-losses-6b2d12bc52236fbb1e51b77d",
+  "embeddings": {
+    "hf_revision": "20bd39e5c348ad0ed4b12d83fe6d174bb127480d",
+    "manifest_path": "timeseries-p0/manifest.json",
+    "manifest_sha256": "989b1c112da20e6531bb98fe57e2c6bdeea0ae0ccb11e89b08aa4ae499a2ee38",
+    "prefix": "timeseries-p0",
+    "repo_id": "langotime/stable-ssl-losses-embeddings",
+    "total_bytes": 32446178171,
+    "total_files": 16948
+  }
+}

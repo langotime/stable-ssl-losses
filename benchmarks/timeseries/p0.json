@@ -1,0 +1,16 @@
+{
+  "cauker_per_128": 80,
+  "steps": 5000, "seeds": [42,43], "batch": 256, "snapshots": [625,2500,5000],
+  "losses": {
+    "mmse_lw": {"shrink":true},
+    "logdet_snr": {"shrink":true},
+    "cc_pr": {"p":0.5,"floor":"exact_b1","n_global":1},
+    "spherical_log_swd": {"p":0.5,"log_eps":0.01,"num_slices":256,"n_global":1},
+    "spherical_log_sigreg": {"p":0.5,"log_eps":0.01,"num_slices":256,"n_global":1},
+    "angular_log_mmd": {"p":0.5,"t_kernel":0.6666666666666666,"log_eps":0.01,"n_global":1},
+    "shared_gaussianization": {"num_slices":256},
+    "sigreg": {"lamb":0.02,"num_slices":256,"t_max":3.0,"n_global":1},
+    "visreg": {"lamb":0.6,"num_slices":256,"scale_weight":1.0,"shape_weight":1.0,"center_weight":1.0,"n_global":1},
+    "infonce": {"temperature":0.1}
+  }
+}

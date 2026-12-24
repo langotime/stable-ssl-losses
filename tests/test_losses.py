@@ -912,6 +912,24 @@ def test_shared_gaussianization_reproducible_with_generators() -> None:
     assert torch.allclose(l1, l2, atol=1e-7)
 
 
+@pytest.mark.parametrize("name", ["spherical_log_swd", "spherical_log_sigreg"])
+def test_single_group_spread_matches_full_loss_without_agreement(name):
+    criterion = build_loss(name, num_slices=16)
+    views = _make_views(v=3, b=11, d=8)
+    g = torch.Generator().manual_seed(12)
+    full = criterion(views, generator=g)
+    g.manual_seed(12)
+    grouped = torch.stack([criterion.spread(v, generator=g) for v in views])
+    z = F.normalize(views, dim=-1)
+    # Pairwise coherence averaged over all unordered view pairs and samples.
+    cos = torch.stack([(z[i] * z[j]).sum(-1) for i, j in [(0, 1), (0, 2), (1, 2)]]).mean()
+    expected = -torch.log((1 + cos) / 2) + 0.5 * (grouped + 0.01).log().mean()
+    torch.testing.assert_close(full, expected)
+    torch.testing.assert_close(torch.autograd.grad(full, views)[0], torch.autograd.grad(expected, views)[0])
+    with pytest.raises(ValueError, match="samples"):
+        criterion.spread(views[:1])
+
+
 def test_sigreg_zero_stationarity_and_local_minimum() -> None:
     # 1. Exact stationarity at Z = 0 and along centered dispersion at any constant c != 0.
     zeros = torch.zeros(2, 16, 8, requires_grad=True)
