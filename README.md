@@ -40,7 +40,7 @@ Changing a modality, batch size, or dataset routinely breaks tuned self-supervis
 
 Here, **"zero-sweep"** means running a fixed `(loss, paired training projector)` recipe without tuning loss weights for each new experiment. This repository pairs untuned starting recipes with PyTorch reference implementations, formal Lean 4 proofs over the reals, open Hugging Face embedding banks for testing new probes and hypotheses on CPU (no GPU or PyTorch required), and an AI-agent routing skill ([`SKILL.md`](SKILL.md)).
 
-**Experimental scope:** All first-hand benchmarks cover **single-GPU (`1× GPU`)** small- and medium-scale research setups across images, text, and 1D time series — not multi-GPU/DDP or frontier `ImageNet-1K/22K` / billion-parameter pretraining. For large-scale distributed pretraining, start from published recipes (`LeJEPA`, `DINOv2`) and use this repo as a diagnostic checklist.
+**Experimental scope:** All first-hand benchmarks cover **single-GPU (`1× GPU`)** small- and medium-scale research setups across images, text, and 1D time series — not multi-GPU/DDP or frontier `ImageNet-1K/22K` / billion-parameter pretraining.
 
 ---
 
