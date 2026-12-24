@@ -24,7 +24,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/ssl_loss_hero_dark.png">
   <source media="(prefers-color-scheme: light)" srcset="assets/ssl_loss_hero_light.png">
-  <img alt="Absolute vs Relative SSL comparison: On Absolute SoTA pretraining (balanced ImageNette BN, 2 seeds), MMSE-LW leaves about 2 pp on the table vs SIGReg (88.9% vs 91.0%). On Relative fast research iteration, MMSE-LW stays stable untuned while fragile objectives drop or flip conclusions: New domain Text BN at fixed lambda 0.02 (99.6% vs Fixed SIGReg 52%), Small batch B=32 scratch text with LN heads (96% vs Half SIGReg 28%), 1D time-series UCR mixing synthetic and real (+3.7 pp vs Angular Log-MMD -2.1 pp), and swapping the training head BN to LN on ImageNette (-1.6 pp vs Shared Gaussianization -20.1 pp)." src="assets/ssl_loss_hero_light.png" width="100%">
+  <img alt="Absolute vs Relative SSL comparison: On Absolute SoTA pretraining (balanced ImageNette BN, 2 seeds), MMSE-LW leaves about 2 pp on the table vs tuned SIGReg (89% vs 91%). On Relative fast research, before-to-after arrows show what happens when changing one axis without tuning: 1. Change domain (Images to Text, BN, lambda 0.02): MMSE-LW 89% to 99.6% vs Fixed-lambda SIGReg 91% to 52%; 2. Change batch size (B=128 to 32, scratch text D=1024): CC-PR exact_b1 96% to 96% vs CC-PR 1/D 68% to 53%; 3. Change data mix (Real to Real+Synth, 1D UCR, 2 seeds): MMSE-LW 87% to 91% (+3.7 pp) vs Angular Log-MMD 87% to 85% (-2.1 pp)." src="assets/ssl_loss_hero_light.png" width="100%">
 </picture>
 
 ---

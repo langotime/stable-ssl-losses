@@ -5,6 +5,12 @@
         font-family: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Display", "Segoe UI", Helvetica, Arial, sans-serif;
       }
     </style>
+    <marker id="arr-good" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#2DD4BF"/>
+    </marker>
+    <marker id="arr-bad" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#F87171"/>
+    </marker>
   </defs>
 
   <!-- Outer Canvas -->
@@ -16,85 +22,78 @@
   <!-- Main Title -->
   <text x="48" y="68" font-size="33" font-weight="800" letter-spacing="-0.6" fill="#F0F6FC">Chasing peak score, or testing an idea?</text>
 
-  <!-- LEFT PANEL: ABSOLUTE (SoTA pretraining) -->
-  <rect x="48.0" y="98.0" width="356.0" height="502.0" rx="16" fill="#0D1117" stroke="#30363D" stroke-width="1.6"/>
-  <text x="74.0" y="142.0" font-size="26" font-weight="900" letter-spacing="0.4" fill="#F59E0B">ABSOLUTE</text>
-  <text x="74.0" y="170.0" font-size="17" font-weight="600" fill="#9BA3AE">SoTA pretraining</text>
+  <!-- LEFT PANEL: SoTA Pretraining (Absolute) -->
+  <rect x="48.0" y="96.0" width="356.0" height="504.0" rx="16" fill="#0D1117" stroke="#30363D" stroke-width="1.6"/>
+  <text x="74.0" y="138.0" font-size="25" font-weight="900" letter-spacing="0.3" fill="#F59E0B">ABSOLUTE</text>
+  <text x="74.0" y="166.0" font-size="17" font-weight="600" fill="#9BA3AE">SoTA pretraining</text>
 
-  <!-- Giant 2 pp callout -->
-  <text x="226.0" y="284.0" text-anchor="middle" font-size="76" font-weight="900" letter-spacing="-2.0" fill="#F0F6FC">~2 pp</text>
-  <text x="226.0" y="316.0" text-anchor="middle" font-size="18" font-weight="600" fill="#9BA3AE">left on the table</text>
+  <!-- Giant ~2 pp callout -->
+  <text x="226.0" y="280.0" text-anchor="middle" font-size="76" font-weight="900" letter-spacing="-2.0" fill="#F0F6FC">~2 pp</text>
+  <text x="226.0" y="312.0" text-anchor="middle" font-size="18" font-weight="600" fill="#9BA3AE">left on the table</text>
 
   <!-- Balanced ImageNette BN comparison -->
-  <text x="74.0" y="370.0" font-size="14.5" font-weight="600" fill="#9BA3AE">Balanced ImageNette (BN · 2 seeds)</text>
+  <text x="74.0" y="366.0" font-size="14.5" font-weight="600" fill="#9BA3AE">Balanced ImageNette (BN · 2 seeds)</text>
 
-  <text x="74.0" y="402.0" font-size="15.5" font-weight="700" fill="#F0F6FC">SIGReg (λ = 0.02)</text>
-  <text x="378.0" y="402.0" text-anchor="end" font-size="17" font-weight="800" fill="#F59E0B">91.0%</text>
-  <rect x="74.0" y="412.0" width="304.0" height="16" rx="5" fill="#21262D"/>
-  <rect x="74.0" y="412.0" width="276.7" height="16" rx="5" fill="#F59E0B"/>
+  <text x="74.0" y="398.0" font-size="15.5" font-weight="700" fill="#F0F6FC">Tuned SIGReg (λ = 0.02)</text>
+  <text x="378.0" y="398.0" text-anchor="end" font-size="17" font-weight="800" fill="#F59E0B">91%</text>
+  <rect x="74.0" y="408.0" width="304.0" height="16" rx="5" fill="#21262D"/>
+  <rect x="74.0" y="408.0" width="276.7" height="16" rx="5" fill="#F59E0B"/>
 
-  <text x="74.0" y="460.0" font-size="15.5" font-weight="700" fill="#F0F6FC">MMSE-LW (no λ)</text>
-  <text x="378.0" y="460.0" text-anchor="end" font-size="17" font-weight="800" fill="#2DD4BF">88.9%</text>
-  <rect x="74.0" y="470.0" width="304.0" height="16" rx="5" fill="#21262D"/>
-  <rect x="74.0" y="470.0" width="270.2" height="16" rx="5" fill="#2DD4BF"/>
+  <text x="74.0" y="456.0" font-size="15.5" font-weight="700" fill="#F0F6FC">MMSE-LW (no λ)</text>
+  <text x="378.0" y="456.0" text-anchor="end" font-size="17" font-weight="800" fill="#2DD4BF">89%</text>
+  <rect x="74.0" y="466.0" width="304.0" height="16" rx="5" fill="#21262D"/>
+  <rect x="74.0" y="466.0" width="270.2" height="16" rx="5" fill="#2DD4BF"/>
 
   <!-- Left Action Strip -->
-  <rect x="68.0" y="532.0" width="316.0" height="48.0" rx="10" fill="#21262D"/>
-  <text x="226.0" y="562.0" text-anchor="middle" font-size="15.5" font-weight="700" fill="#E6EDF3">Worth tuning λ once the design is set</text>
+  <rect x="68.0" y="534.0" width="316.0" height="46.0" rx="10" fill="#21262D"/>
+  <text x="226.0" y="563.0" text-anchor="middle" font-size="15.5" font-weight="700" fill="#E6EDF3">Worth tuning λ once the design is set</text>
 
-  <!-- RIGHT PANEL: RELATIVE (Fast research iteration) -->
-  <rect x="424.0" y="98.0" width="808.0" height="502.0" rx="16" fill="#0B1F1E" stroke="#115E59" stroke-width="2.0"/>
-  <text x="446.0" y="142.0" font-size="26" font-weight="900" letter-spacing="0.4" fill="#2DD4BF">RELATIVE</text>
-  <text x="446.0" y="170.0" font-size="17" font-weight="600" fill="#9BA3AE">Fast research iteration — don't let the loss break your comparison</text>
+  <!-- RIGHT PANEL: Research (Relative) -->
+  <rect x="424.0" y="96.0" width="808.0" height="504.0" rx="16" fill="#0B1F1E" stroke="#115E59" stroke-width="2.0"/>
+  <text x="446.0" y="138.0" font-size="25" font-weight="900" letter-spacing="0.3" fill="#2DD4BF">RELATIVE</text>
+  <text x="446.0" y="166.0" font-size="17" font-weight="600" fill="#9BA3AE">Fast research — what happens when you change one axis without tuning</text>
 
-  <!-- Four Compact Stress-Test Cards -->
-  <rect x="444.0" y="196.0" width="376.0" height="148.0" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
-  <text x="462.0" y="224.0" font-size="18.5" font-weight="800" letter-spacing="-0.2" fill="#F0F6FC">New domain (Text)</text>
-  <text x="462.0" y="246.0" font-size="14" font-weight="500" fill="#9BA3AE">λ kept at 0.02 · BN (retuned: 94%)</text>
-  <text x="584.0" y="284.0" text-anchor="end" font-size="14.5" font-weight="700" fill="#F0F6FC">MMSE-LW</text>
-  <rect x="594.0" y="270.0" width="140.0" height="18.0" rx="5" fill="#21262D"/>
-  <rect x="594.0" y="270.0" width="139.4" height="18.0" rx="5" fill="#2DD4BF"/>
-  <text x="802.0" y="285.0" text-anchor="end" font-size="17" font-weight="800" fill="#2DD4BF">99.6%</text>
-  <text x="584.0" y="320.0" text-anchor="end" font-size="14.5" font-weight="600" fill="#9BA3AE">Fixed SIGReg</text>
-  <rect x="594.0" y="306.0" width="140.0" height="18.0" rx="5" fill="#21262D"/>
-  <rect x="594.0" y="306.0" width="73.4" height="18.0" rx="5" fill="#F87171"/>
-  <text x="802.0" y="321.0" text-anchor="end" font-size="17" font-weight="800" fill="#F87171">52%</text>
-  <rect x="836.0" y="196.0" width="376.0" height="148.0" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
-  <text x="854.0" y="224.0" font-size="18.5" font-weight="800" letter-spacing="-0.2" fill="#F0F6FC">Small batch (B = 32)</text>
-  <text x="854.0" y="246.0" font-size="14" font-weight="500" fill="#9BA3AE">Scratch text · LN heads · 1 seed</text>
-  <text x="976.0" y="284.0" text-anchor="end" font-size="14.5" font-weight="700" fill="#F0F6FC">MMSE-LW</text>
-  <rect x="986.0" y="270.0" width="140.0" height="18.0" rx="5" fill="#21262D"/>
-  <rect x="986.0" y="270.0" width="134.8" height="18.0" rx="5" fill="#2DD4BF"/>
-  <text x="1194.0" y="285.0" text-anchor="end" font-size="17" font-weight="800" fill="#2DD4BF">96%</text>
-  <text x="976.0" y="320.0" text-anchor="end" font-size="14.5" font-weight="600" fill="#9BA3AE">Half SIGReg</text>
-  <rect x="986.0" y="306.0" width="140.0" height="18.0" rx="5" fill="#21262D"/>
-  <rect x="986.0" y="306.0" width="38.7" height="18.0" rx="5" fill="#F87171"/>
-  <text x="1194.0" y="321.0" text-anchor="end" font-size="17" font-weight="800" fill="#F87171">28%</text>
-  <rect x="444.0" y="360.0" width="376.0" height="148.0" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
-  <text x="462.0" y="388.0" font-size="18.5" font-weight="800" letter-spacing="-0.2" fill="#F0F6FC">Mix synthetic + real?</text>
-  <text x="462.0" y="410.0" font-size="14" font-weight="500" fill="#9BA3AE">1D time series UCR · 2 seeds</text>
-  <rect x="594.0" y="434.0" width="130.0" height="18.0" rx="5" fill="#21262D"/>
-  <rect x="594.0" y="470.0" width="130.0" height="18.0" rx="5" fill="#21262D"/>
-  <rect x="646.0" y="434.0" width="64.8" height="18.0" rx="4" fill="#2DD4BF"/>
-  <rect x="610.0" y="470.0" width="36.0" height="18.0" rx="4" fill="#F87171"/>
-  <line x1="646.0" y1="428.0" x2="646.0" y2="494.0" stroke="#6E7681" stroke-width="2"/>
-  <text x="584.0" y="448.0" text-anchor="end" font-size="14.5" font-weight="700" fill="#F0F6FC">MMSE-LW</text>
-  <text x="584.0" y="484.0" text-anchor="end" font-size="14.5" font-weight="600" fill="#9BA3AE">Angular MMD</text>
-  <text x="802.0" y="448.5" text-anchor="end" font-size="16" font-weight="800" fill="#2DD4BF">+3.7 pp</text>
-  <text x="802.0" y="484.5" text-anchor="end" font-size="16" font-weight="800" fill="#F87171">−2.1 pp</text>
-  <rect x="836.0" y="360.0" width="376.0" height="148.0" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
-  <text x="854.0" y="388.0" font-size="18.5" font-weight="800" letter-spacing="-0.2" fill="#F0F6FC">Swap head (BN → LN)</text>
-  <text x="854.0" y="410.0" font-size="14" font-weight="500" fill="#9BA3AE">ImageNette drop · 2 seeds</text>
-  <text x="976.0" y="448.0" text-anchor="end" font-size="14.5" font-weight="700" fill="#F0F6FC">MMSE-LW</text>
-  <rect x="986.0" y="434.0" width="130.0" height="18.0" rx="5" fill="#21262D"/>
-  <rect x="986.0" y="434.0" width="8.6" height="18.0" rx="5" fill="#2DD4BF"/>
-  <text x="1194.0" y="448.5" text-anchor="end" font-size="16" font-weight="800" fill="#2DD4BF">−1.6 pp</text>
-  <text x="976.0" y="484.0" text-anchor="end" font-size="14.5" font-weight="600" fill="#9BA3AE">Shared Gauss.</text>
-  <rect x="986.0" y="470.0" width="130.0" height="18.0" rx="5" fill="#21262D"/>
-  <rect x="986.0" y="470.0" width="109.0" height="18.0" rx="5" fill="#F87171"/>
-  <text x="1194.0" y="484.5" text-anchor="end" font-size="16" font-weight="800" fill="#F87171">−20.1 pp</text>
+  <!-- Three Stacked Before -> After Change Cards -->
+  <rect x="444.0" y="190.0" width="768.0" height="104.0" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
+  <text x="466.0" y="217.0" font-size="18" font-weight="800" letter-spacing="-0.2" fill="#F0F6FC">1. Change domain</text>
+  <text x="1190.0" y="216.0" text-anchor="end" font-size="14" font-weight="500" fill="#9BA3AE">Images → Text · BN · λ kept at 0.02</text>
+  <text x="612.0" y="249.0" text-anchor="end" font-size="15.5" font-weight="700" fill="#F0F6FC">MMSE-LW</text>
+  <line x1="626.0" y1="244.0" x2="986.0" y2="244.0" stroke="#21262D" stroke-width="6" stroke-linecap="round"/>
+  <line x1="913.2" y1="244.0" x2="978.1" y2="244.0" stroke="#2DD4BF" stroke-width="4.5" stroke-linecap="round" marker-end="url(#arr-good)"/>
+  <circle cx="913.2" cy="244.0" r="5.5" fill="#161B22" stroke="#2DD4BF" stroke-width="2.6"/>
+  <text x="1190.0" y="249.5" text-anchor="end" font-size="16" font-weight="800" fill="#2DD4BF">89% → 99.6%  (stable)</text>
+  <text x="612.0" y="279.0" text-anchor="end" font-size="15.5" font-weight="600" fill="#9BA3AE">Fixed-λ SIGReg</text>
+  <line x1="626.0" y1="274.0" x2="986.0" y2="274.0" stroke="#21262D" stroke-width="6" stroke-linecap="round"/>
+  <line x1="927.3" y1="274.0" x2="679.5" y2="274.0" stroke="#F87171" stroke-width="4.5" stroke-linecap="round" marker-end="url(#arr-bad)"/>
+  <circle cx="927.3" cy="274.0" r="5.5" fill="#161B22" stroke="#F87171" stroke-width="2.6"/>
+  <text x="1190.0" y="279.5" text-anchor="end" font-size="16" font-weight="800" fill="#F87171">91% → 52%  (needs λ)</text>
+  <rect x="444.0" y="306.0" width="768.0" height="104.0" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
+  <text x="466.0" y="333.0" font-size="18" font-weight="800" letter-spacing="-0.2" fill="#F0F6FC">2. Change batch size</text>
+  <text x="1190.0" y="332.0" text-anchor="end" font-size="14" font-weight="500" fill="#9BA3AE">B = 128 → 32 · scratch text (D = 1024)</text>
+  <text x="612.0" y="365.0" text-anchor="end" font-size="15.5" font-weight="700" fill="#F0F6FC">CC-PR (exact_b1)</text>
+  <line x1="626.0" y1="360.0" x2="986.0" y2="360.0" stroke="#21262D" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="957.9" cy="360.0" r="7.5" fill="#2DD4BF" stroke="#161B22" stroke-width="2.2"/>
+  <text x="1190.0" y="365.5" text-anchor="end" font-size="16" font-weight="800" fill="#2DD4BF">96% → 96%  (flat)</text>
+  <text x="612.0" y="395.0" text-anchor="end" font-size="15.5" font-weight="600" fill="#9BA3AE">CC-PR (naive 1/D)</text>
+  <line x1="626.0" y1="390.0" x2="986.0" y2="390.0" stroke="#21262D" stroke-width="6" stroke-linecap="round"/>
+  <line x1="777.3" y1="390.0" x2="681.0" y2="390.0" stroke="#F87171" stroke-width="4.5" stroke-linecap="round" marker-end="url(#arr-bad)"/>
+  <circle cx="777.3" cy="390.0" r="5.5" fill="#161B22" stroke="#F87171" stroke-width="2.6"/>
+  <text x="1190.0" y="395.5" text-anchor="end" font-size="16" font-weight="800" fill="#F87171">68% → 53%  (−16 pp)</text>
+  <rect x="444.0" y="422.0" width="768.0" height="104.0" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
+  <text x="466.0" y="449.0" font-size="18" font-weight="800" letter-spacing="-0.2" fill="#F0F6FC">3. Change data mix</text>
+  <text x="1190.0" y="448.0" text-anchor="end" font-size="14" font-weight="500" fill="#9BA3AE">Real → Real + Synth · 1D UCR (2 seeds)</text>
+  <text x="612.0" y="481.0" text-anchor="end" font-size="15.5" font-weight="700" fill="#F0F6FC">MMSE-LW</text>
+  <line x1="626.0" y1="476.0" x2="986.0" y2="476.0" stroke="#21262D" stroke-width="6" stroke-linecap="round"/>
+  <line x1="786.3" y1="476.0" x2="903.5" y2="476.0" stroke="#2DD4BF" stroke-width="4.5" stroke-linecap="round" marker-end="url(#arr-good)"/>
+  <circle cx="786.3" cy="476.0" r="5.5" fill="#161B22" stroke="#2DD4BF" stroke-width="2.6"/>
+  <text x="1190.0" y="481.5" text-anchor="end" font-size="16" font-weight="800" fill="#2DD4BF">87% → 91%  (+3.7 pp)</text>
+  <text x="612.0" y="511.0" text-anchor="end" font-size="15.5" font-weight="600" fill="#9BA3AE">Angular Log-MMD</text>
+  <line x1="626.0" y1="506.0" x2="986.0" y2="506.0" stroke="#21262D" stroke-width="6" stroke-linecap="round"/>
+  <line x1="800.4" y1="506.0" x2="737.5" y2="506.0" stroke="#F87171" stroke-width="4.5" stroke-linecap="round" marker-end="url(#arr-bad)"/>
+  <circle cx="800.4" cy="506.0" r="5.5" fill="#161B22" stroke="#F87171" stroke-width="2.6"/>
+  <text x="1190.0" y="511.5" text-anchor="end" font-size="16" font-weight="800" fill="#F87171">87% → 85%  (−2.1 pp)</text>
 
   <!-- Right Action Strip -->
-  <rect x="444.0" y="532.0" width="768.0" height="48.0" rx="10" fill="#115E59"/>
-  <text x="828.0" y="562.0" text-anchor="middle" font-size="16" font-weight="700" fill="#F0FDFA">Start with MMSE-LW + paired head — zero λ to tune, then check if conclusions hold</text>
+  <rect x="444.0" y="534.0" width="768.0" height="46.0" rx="10" fill="#115E59"/>
+  <text x="828.0" y="563.0" text-anchor="middle" font-size="16" font-weight="700" fill="#F0FDFA">Start with a zero-sweep loss + paired head — then check if conclusions hold</text>
 </svg>
