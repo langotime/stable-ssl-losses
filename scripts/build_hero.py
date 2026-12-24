@@ -217,60 +217,32 @@ def _fmt_pct(v: float) -> str:
     return f"{v:.1f}%" if v >= 99.5 else f"{round(v)}%"
 
 
-def _arrow_row(
+def _text_row(
     theme: Theme,
     y: float,
     label: str,
-    before: float,
-    after: float,
-    bar_x: float,
-    bar_w: float,
-    text_right_x: float,
-    v_min: float,
-    v_max: float,
+    value_str: str,
+    note: str,
+    label_x: float,
+    val_x: float,
+    note_x: float,
     color: str,
-    marker_id: str,
     bold_label: bool,
-    value_override: str | None = None,
 ) -> str:
-    def x_of(val: float) -> float:
-        clamped = max(v_min, min(v_max, val))
-        return bar_x + (clamped - v_min) / (v_max - v_min) * bar_w
-
-    xb = x_of(before)
-    xa = x_of(after)
     lbl_col = theme.label if bold_label else theme.muted
     lbl_wt = "700" if bold_label else "600"
 
     parts = [
-        f'<text x="{bar_x - 16:.1f}" y="{y + 6:.1f}" text-anchor="end" font-size="16" '
+        f'<text x="{label_x:.1f}" y="{y:.1f}" font-size="17" '
         f'font-weight="{lbl_wt}" fill="{lbl_col}">{escape(label)}</text>',
-        f'<line x1="{bar_x:.1f}" y1="{y:.1f}" x2="{bar_x + bar_w:.1f}" y2="{y:.1f}" '
-        f'stroke="{theme.track}" stroke-width="6.5" stroke-linecap="round"/>',
+        f'<text x="{val_x:.1f}" y="{y:.1f}" font-size="20" '
+        f'font-weight="800" fill="{color}">{escape(value_str)}</text>',
     ]
-
-    if abs(xa - xb) >= 8.0:
-        sign = 1.0 if xa > xb else -1.0
-        x_end = xa - sign * 5.0
+    if note:
         parts.append(
-            f'<line x1="{xb:.1f}" y1="{y:.1f}" x2="{x_end:.1f}" y2="{y:.1f}" '
-            f'stroke="{color}" stroke-width="5" stroke-linecap="round" marker-end="url(#{marker_id})"/>'
+            f'<text x="{note_x:.1f}" y="{y - 0.5:.1f}" font-size="15.5" '
+            f'font-weight="600" fill="{color}" fill-opacity="0.88">({escape(note)})</text>'
         )
-        parts.append(
-            f'<circle cx="{xb:.1f}" cy="{y:.1f}" r="5.5" fill="{theme.card_bg}" '
-            f'stroke="{color}" stroke-width="2.8"/>'
-        )
-    else:
-        parts.append(
-            f'<circle cx="{xa:.1f}" cy="{y:.1f}" r="7.5" fill="{color}" '
-            f'stroke="{theme.dot_stroke}" stroke-width="2.4"/>'
-        )
-
-    val_str = value_override if value_override is not None else f"{_fmt_pct(before)} → {_fmt_pct(after)}"
-    parts.append(
-        f'<text x="{text_right_x:.1f}" y="{y + 6:.1f}" text-anchor="end" font-size="17" '
-        f'font-weight="800" fill="{color}">{escape(val_str)}</text>'
-    )
     return "\n  ".join(parts)
 
 
@@ -282,62 +254,27 @@ def _change_card(
     h: float,
     title: str,
     tag: str,
-    good_row: tuple[str, float, float, str | None],
-    bad_row: tuple[str, float, float, str | None],
-    v_min: float,
-    v_max: float,
+    good_row: tuple[str, str, str],
+    bad_row: tuple[str, str, str],
 ) -> str:
-    pad = 24.0
-    label_w = 162.0
-    val_w = 158.0
-    bar_x = x + pad + label_w
-    bar_w = w - 2 * pad - label_w - val_w
-    right_x = x + w - pad
+    pad = 26.0
+    label_x = x + pad
+    val_x = x + pad + 215.0
+    note_x = x + pad + 405.0
 
-    y1 = y + 55.0
-    y2 = y + 85.0
+    y1 = y + 60.0
+    y2 = y + 90.0
 
-    r1 = _arrow_row(
-        theme,
-        y1,
-        good_row[0],
-        good_row[1],
-        good_row[2],
-        bar_x,
-        bar_w,
-        right_x,
-        v_min,
-        v_max,
-        theme.good,
-        "arr-good",
-        bold_label=True,
-        value_override=good_row[3],
-    )
-    r2 = _arrow_row(
-        theme,
-        y2,
-        bad_row[0],
-        bad_row[1],
-        bad_row[2],
-        bar_x,
-        bar_w,
-        right_x,
-        v_min,
-        v_max,
-        theme.bad,
-        "arr-bad",
-        bold_label=False,
-        value_override=bad_row[3],
-    )
+    r1 = _text_row(theme, y1, good_row[0], good_row[1], good_row[2], label_x, val_x, note_x, theme.good, True)
+    r2 = _text_row(theme, y2, bad_row[0], bad_row[1], bad_row[2], label_x, val_x, note_x, theme.bad, False)
 
     return "\n  ".join(
         [
             f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="12" '
             f'fill="{theme.card_bg}" stroke="{theme.card_border}" stroke-width="1.2"/>',
             f'<text x="{x + pad:.1f}" y="{y + 29:.1f}" font-size="19" font-weight="800" '
-            f'letter-spacing="-0.2" fill="{theme.label}">{escape(title)}</text>',
-            f'<text x="{right_x:.1f}" y="{y + 28:.1f}" text-anchor="end" font-size="14.5" '
-            f'font-weight="600" fill="{theme.muted}">{escape(tag)}</text>',
+            f'letter-spacing="-0.2" fill="{theme.label}">{escape(title)}'
+            f'<tspan dx="12" font-size="15.5" font-weight="600" fill="{theme.muted}">·  {escape(tag)}</tspan></text>',
             r1,
             r2,
         ]
@@ -348,8 +285,8 @@ def build_svg(theme: Theme, d: HeroData) -> str:
     w, h = 1280, 640
 
     # Left-to-right workflow: Research first (left), SoTA Pretraining second (right)
-    rel_x, rel_y, rel_w, rel_h = 48.0, 92.0, 808.0, 508.0
-    abs_x, abs_y, abs_w, abs_h = 876.0, 92.0, 356.0, 508.0
+    rel_x, rel_y, rel_w, rel_h = 48.0, 92.0, 756.0, 508.0
+    abs_x, abs_y, abs_w, abs_h = 824.0, 92.0, 408.0, 508.0
 
     card_x = rel_x + 20.0
     card_w = rel_w - 40.0
@@ -365,10 +302,12 @@ def build_svg(theme: Theme, d: HeroData) -> str:
         card_h,
         title="1. Change domain",
         tag="Images → Text",
-        good_row=("MMSE-LW", d.img_mmse_bn, d.dom_mmse_after, None),
-        bad_row=("Fixed-λ SIGReg", d.img_sigreg_bn, d.dom_sigreg_after, None),
-        v_min=45.0,
-        v_max=100.0,
+        good_row=("MMSE-LW", f"{_fmt_pct(d.img_mmse_bn)} → {_fmt_pct(d.dom_mmse_after)}", "stable"),
+        bad_row=(
+            "Fixed-λ SIGReg",
+            f"{_fmt_pct(d.img_sigreg_bn)} → {_fmt_pct(d.dom_sigreg_after)}",
+            "partial collapse",
+        ),
     )
     c2 = _change_card(
         theme,
@@ -378,10 +317,16 @@ def build_svg(theme: Theme, d: HeroData) -> str:
         card_h,
         title="2. Change batch size",
         tag="128 → 32",
-        good_row=("CC-PR (exact_b1)", d.bs_exact_before, d.bs_exact_after, None),
-        bad_row=("CC-PR (1/D)", d.bs_invd_before, d.bs_invd_after, None),
-        v_min=45.0,
-        v_max=100.0,
+        good_row=(
+            "CC-PR (exact_b1)",
+            f"{_fmt_pct(d.bs_exact_before)} → {_fmt_pct(d.bs_exact_after)}",
+            "stable",
+        ),
+        bad_row=(
+            "CC-PR (1/D)",
+            f"{_fmt_pct(d.bs_invd_before)} → {_fmt_pct(d.bs_invd_after)}",
+            "rank collapse",
+        ),
     )
     c3 = _change_card(
         theme,
@@ -391,20 +336,12 @@ def build_svg(theme: Theme, d: HeroData) -> str:
         card_h,
         title="3. Change data mix",
         tag="Real → Mixed",
-        good_row=(
-            "MMSE-LW",
-            d.ts_mmse_before,
-            d.ts_mmse_after,
-            f"+{d.ts_mmse_after - d.ts_mmse_before:.1f} pp",
-        ),
+        good_row=("MMSE-LW", f"+{d.ts_mmse_after - d.ts_mmse_before:.1f} pp", "helps"),
         bad_row=(
             "Angular Log-MMD",
-            d.ts_ang_before,
-            d.ts_ang_after,
             f"{d.ts_ang_after - d.ts_ang_before:+.1f} pp".replace("-", "−"),
+            "flipped conclusion",
         ),
-        v_min=82.0,
-        v_max=93.0,
     )
 
     abs_card_x = abs_x + 20.0
@@ -437,7 +374,7 @@ def build_svg(theme: Theme, d: HeroData) -> str:
   <rect x="20" y="18" width="{w - 40}" height="{h - 36}" rx="20" fill="{theme.frame_bg}" stroke="{theme.frame_border}" stroke-width="1.5"/>
 
   <!-- Main Title -->
-  <text x="48" y="66" font-size="33" font-weight="800" letter-spacing="-0.6" fill="{theme.title}">Testing an idea, or chasing peak score?</text>
+  <text x="48" y="66" font-size="34" font-weight="800" letter-spacing="-0.6" fill="{theme.title}">Different goals — different losses</text>
 
   <!-- LEFT PANEL: Research -->
   <rect x="{rel_x:.1f}" y="{rel_y:.1f}" width="{rel_w:.1f}" height="{rel_h:.1f}" rx="16" fill="{theme.rel_bg}" stroke="{theme.rel_border}" stroke-width="2.0"/>
