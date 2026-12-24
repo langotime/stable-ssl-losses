@@ -125,7 +125,7 @@ See [`transfer_iff` and `transfer`](../lean/StableSSL/Projectors/Transfer.lean) 
 - `[Paper result]` [SimCSE, Table 6](https://arxiv.org/pdf/2104.08821#page=8): unsupervised BERT-base STS-B Spearman × 100 was `80.9` without an MLP, `81.7` with the MLP retained (`Z`), and `82.5` with it removed after training (`H`).
 - `[Paper result]` [Bordes et al., Fig. 6](https://arxiv.org/pdf/2206.13378#page=9): changing how positive pairs are constructed can reverse whether `H` or `Z` leads downstream.
 - `[Paper result]` [Garrido et al., Table S5](https://arxiv.org/pdf/2206.02574#page=26): widening VICReg's hidden layers (`256 → 2048 → 8192`) improved ImageNet probe accuracy even at fixed `D = 256`.
-- `[Paper result]` [LeNEPA, Table 5](https://arxiv.org/pdf/2607.00958#page=7): adding a BatchNorm+ReLU head (`D=64`) helped in 22 of 24 time-series probe comparisons.
+- `[Paper result]` [LeNEPA, Table 5](https://arxiv.org/pdf/2607.00958#page=7): adding a BatchNorm+ReLU head (`D=64`) helped in 22 of 24 time-series probe comparisons, with no further gain from increasing its capacity.
 - `[Paper result]` [Barlow Twins, Table 1](https://arxiv.org/pdf/2103.03230#page=5) and [Richemond et al., Table 1](https://arxiv.org/pdf/2010.10241#page=3): hidden normalization vs. embedding standardization act differently across objectives.
 
 ## When the head looks healthy but the encoder does not
