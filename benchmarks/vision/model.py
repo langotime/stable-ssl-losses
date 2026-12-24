@@ -24,6 +24,7 @@ class VisionJEPAEncoder(nn.Module):
         img_size: int = 128,
         drop_path_rate: float = 0.1,
         activation_checkpointing: bool = False,
+        proj_module: nn.Module | None = None,
     ) -> None:
         super().__init__()
         import timm
@@ -69,13 +70,19 @@ class VisionJEPAEncoder(nn.Module):
 
         self.embed_dim = int(self.backbone.embed_dim)
         self.proj_dim = int(proj_dim)
-        self.proj_hidden_dim = hidden
         self.depth = int(len(self.backbone.blocks))
-        self.proj = MLP(
-            self.embed_dim,
-            [hidden, hidden, self.proj_dim],
-            norm_layer=norm_layer,
-        )
+        self._has_custom_proj = proj_module is not None
+        if proj_module is not None:
+            self.proj: nn.Module = proj_module
+            self.proj_hidden_dim = 0
+            self.proj_norm = "custom"
+        else:
+            self.proj_hidden_dim = hidden
+            self.proj = MLP(
+                self.embed_dim,
+                [hidden, hidden, self.proj_dim],
+                norm_layer=norm_layer,
+            )
 
     def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Forward pass on ``x`` of shape ``(B, V, 3, H, W)`` -> ``(emb [B*V, D_bb], proj [V, B, D_p])``."""
@@ -125,6 +132,11 @@ def save_encoder_safetensors(
     metadata: dict[str, Any] | None = None,
 ) -> Path:
     """Save sanitized encoder-only weights (including BN buffers, no optimizer state) as safetensors."""
+    if getattr(encoder, "_has_custom_proj", False):
+        raise NotImplementedError(
+            "save_encoder_safetensors only supports default 3-layer MLP VisionJEPAEncoder "
+            "checkpoints (custom proj_module cannot round-trip via load_encoder_safetensors)."
+        )
     from safetensors.torch import save_file
 
     out_dir = Path(output_dir)
