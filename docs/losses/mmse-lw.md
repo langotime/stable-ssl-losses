@@ -12,7 +12,7 @@
 | **Provenance** | `[Our formulation]` combining classical MANOVA **Pillai's trace** (Pillai 1955; DeepLDA, ICLR 2016) with object-clustered **Ledoit–Wolf (2004)** shrinkage on $\Sigma_W$ |
 | **Implementation** | [`losses/covariance_snr.py`](../../losses/covariance_snr.py) · `MMSELWLoss` · `build_loss("mmse_lw")` |
 | **Upstream / Related** | Classical MANOVA / DeepLDA (Dorfer et al. ICLR 2016) · W-MSE ([arXiv:2007.06346](https://arxiv.org/abs/2007.06346)) · CorInfoMax ([arXiv:2209.07999](https://arxiv.org/abs/2209.07999)) · Fisher Contrastive Learning ([arXiv:2610.40162](https://arxiv.org/abs/2610.40162)) |
-| **Precision & Cost** | **`fp64`** (`@compiler_disable`, AMP disabled) · $O(B V D^2 + B V^2 D + D^3)$ · keep projector $D \le 512$ |
+| **Precision & Cost** | **`fp64`** (`@compiler_disable`, AMP disabled) · $O(B V D^2 + B V^2 D + D^3)$ · `[Tested]` 1× H100 80GB (`B=128, V=2, sync_dist=False`, fwd+bwd): `1.90–4.96 ms` up to $D = 2048$, `11.74 ms` at $D = 4096$ (`sync_dist=True` for DDP); keep $D \le 512$ on consumer GPUs or small $B$ |
 
 ---
 
@@ -20,7 +20,7 @@
 
 - **Best for:** A **single zero-sweep default** when iterating fast across architectures, normalizations (`BatchNorm` or `LayerNorm`), pretrained warm-starts, tokenized text, 1D time series (UCR classification and in-range sine-frequency regression; tested at `D = 64`), or small batches ($B \le 32$, even when $B \cdot V \le D$) — with zero `λ` tuning and `0.00%` gradient clipping on text.
 - **Avoid when:**
-  - Projector width **`D ≥ 1024`** ($O(D^3)$ `fp64` Cholesky becomes expensive — use [`CC-PR`](cc-pr.md) or sliced losses).
+  - Projector width **`D ≥ 1024`** on **consumer GPUs** (1/64 `fp64` rate `[Extrapolated]`) or when global batch size $B_{\text{glob}}$ does not scale with $D$ (rank floor $1 - (B-1)/D$); on 1× H100 80GB (`B=128, V=2, sync_dist=False`), single-Cholesky `MMSE-LW` is `[Tested]` fast across $D = 1024\text{–}4096$ (`2.93–11.74 ms`), though downstream quality at $D \ge 1024$ remains `[Extrapolated]`. For $O(D)$ cost, use [`CC-PR`](cc-pr.md) or sliced losses.
   - You are optimizing **peak final accuracy on balanced from-scratch images** (`400`-epoch `ViT-S/8` trails `SIGReg` by `-2.00 pp` linear / `-3.52 pp` raw k-NN and develops pre-LN patch-norm outlier tails).
 
 ---
@@ -181,6 +181,18 @@ If $R$ has full row rank, $G^{-1}$ stays bounded as $\varepsilon\downarrow0$, so
 
 At $B = 32, V = 8, D = 256$ ($BV - 1 = 255 < D$), unshrunk MMSE is numerically close to the limiting constant $225/256 = 0.878906$. In the [small-batch text comparison](../../benchmarks/experiments/text-scratch-b32-singularity/summary.md) with LN, recall was 0.98% without shrinkage and 65.72% with cluster shrinkage.
 
+### Multi-GPU / DDP Synchronization (`sync_dist=True`)
+
+Both `MMSELWLoss(sync_dist=True, process_group=None)` and `LogDetSNRLoss(sync_dist=True, process_group=None)` support exact cross-rank covariance and cluster Ledoit–Wolf synchronization when `torch.distributed` is initialized with `world_size > 1` (if uninitialized or `world_size == 1`, `sync_dist=True` falls back cleanly to single-process execution; passing a `process_group` to which the current rank does not belong raises `ValueError`).
+
+- **Contract:** All $V$ views of each object reside on the same rank; local batches may be unequal ($B_r \ge 1$, global $B_{\text{glob}} = \sum_r B_r \ge 2$); every rank evaluates the same global loss with equal weight under standard DDP (`1/W` parameter gradient averaging). First-order autograd only — calling `backward` with `create_graph=True` raises `RuntimeError` explicitly when `sync_dist=True` is active.
+- **Per-step metadata check + zero backward collectives:** Each synchronized step first exchanges a tiny 5-int metadata tensor `(ndim, V, B_r, D, shrink)` via `all_gather_into_tensor` (with one host `.tolist()` read) so invalid local inputs or mismatched `(V, D, shrink)` raise simultaneously on every rank without stranding peers. Both non-Woodbury paths also broadcast a detached `D`-element reference view from group rank 0 to shift views before any mean reduction, preserving exact `S_B = 0` on constant nonzero inputs across ranks and SIMD widths. Data collectives use custom forward-only `autograd.Function` wrappers around `dist.all_reduce(..., op=SUM)` and `dist.all_gather_into_tensor`, whose backward scales local gradients by `W` without a second network collective (canceled by DDP's `1/W` average, exact even for unequal $B_r$, and avoiding deprecated `torch.distributed.nn.functional` APIs).
+- **Communication paths:**
+  1. *Unshrunk Woodbury (`MMSELWLoss(shrink=False)` with $V B_{\text{glob}} - 1 \le D$):* casts local views to `float64` and gathers global `(V, B_glob, D)` views directly into `_unshrunk_mmse_woodbury` (for unequal local batches, padded to `W * V * max(B_r) * D` elements during transfer, `V * B_glob * D` retained).
+  2. *Hybrid (`MMSELWLoss`, all non-Woodbury $B_{\text{glob}}$):* one fused forward-only SUM `all_reduce` of packed upper-triangle $\sum E_b^\top E_b$ plus detached $\sum \|W_b\|_F^2$ ($D(D+1)/2 + 1$ `fp64` scalars) and one `all_gather` of centroids $\bar{z}$ ($B_{\text{glob}} D$ retained `fp64` scalars; padded to $W \max_r B_r D$ during transfer for unequal $B_r$), preserving the exact single-Cholesky `_NoiseFraction` path (and $T$-only `chol_retry_count` semantics) for both $B_{\text{glob}} \le D$ and $B_{\text{glob}} > D$.
+  3. *Packed Chan (`LogDetSNRLoss`, all shapes):* one fused forward-only SUM `all_reduce` of packed $\sum E_b^\top E_b$, packed locally centered $M_r$, and detached $\sum \|W_b\|_F^2$ ($D(D+1) + 1$ `fp64` scalars) plus fixed-size `all_gather` of shifted rank means $\mu_r$ ($W D$ `fp64` scalars, no padding), forming $S_B = \frac{1}{B_{\text{glob}}}(\sum_r M_r + \sum_r B_r (\mu_r - \bar{z})(\mu_r - \bar{z})^\top)$ (PSD up to rounding).
+- **Verification scope:** Multi-rank numerical parity (including unequal $B_r$, $B_r = 1$, constant nonzero collapse, ill-conditioned `B_glob > D`, subgroups via `process_group`, `inference_mode()` followed by training, Woodbury, and `DistributedDataParallel` parameter gradients) is `[Tested]` on CPU Gloo in [`tests/test_distributed_covariance.py`](../../tests/test_distributed_covariance.py); multi-GPU NCCL throughput and training quality remain `[Extrapolated]`.
+
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
 - Replaced additive invariance + covariance penalties (`VICReg` / `Barlow Twins` / `CorInfoMax`) with a **single bounded, globally scale-invariant Pillai-trace SNR ratio** — **removing balance weight `λ`**.
 - Added **analytical object-clustered Ledoit–Wolf shrinkage** on $\Sigma_W$ — replacing a tuned statistical ridge while retaining numerical Cholesky safeguards.
@@ -228,7 +240,9 @@ For warm LN, 99.41% of technical descriptions retrieved the matching plain descr
 
 ## 5. Known Failure Modes & Limitations
 
-1. **`O(D³)` Cholesky scaling:** Practical at $D = 256$ (live 400-ep `ViT-S/8` wall-clock `8.36 s/ep` matches `SIGReg` `8.46 s/ep`; text loss step overhead `~4.5 ms/step`, though an unamortized single-step image pilot measured `39 ms/step` at `B=256, V=4`), but prohibitive for wide projectors $D \ge 1024$.
+1. **`O(D³)` Cholesky scaling & hardware/batch limits:**
+   - **Measured on 1× NVIDIA H100 80GB HBM3 (`torch 2.10.0+cu128`, `git_sha=b036d33`, `sync_dist=False`, `mmse_timing.py` `[Tested]`; JSONs in [`benchmarks/reference/mmse_h100_timing/`](../../benchmarks/reference/mmse_h100_timing/), superseding an earlier unamortized `39 ms/step` single-step pilot):** With `B=128, V=2` (256 images, 30 repeats; isolated `bf16` backbone fwd+bwd `103.3 ms` for `ViT-B/16` and `288.2 ms` for `ViT-L/16`), single-Cholesky `MMSE-LW` runs in **`1.90 ms`** at $D=256$ (`1.8%` / `0.7%` of backbone, `1.13×` vs two-Cholesky), **`2.20 ms`** at $D=512$ (`2.1%` / `0.8%`, `1.22×`), **`2.93 ms`** at $D=1024$ (`2.8%` / `1.0%`, `1.55×`), **`4.96 ms`** at $D=2048$ (`4.8%` / `1.7%`, `2.14×`), **`11.74 ms`** at $D=4096$ (`11.4%` / `4.1%`, `3.04×`), and **`34.70 ms`** at $D=8192$ (10 repeats; `5.30×` vs `184.03 ms` two-Cholesky). At `B=256, V=4` (30 repeats), times are `1.69 ms` ($D=64$), `1.87 ms` ($D=256$), `2.30 ms` ($D=512$), `2.96 ms` ($D=1024$), `5.43 ms` ($D=2048$), and `13.50 ms` ($D=4096$).
+   - **Where wide $D$ still hurts:** Consumer GPUs with `1/64` `fp64` throughput (e.g. RTX 4090) become compute-bound much earlier (`[Extrapolated]`), and statistically the rank floor $1 - (B-1)/D$ requires scaling global batch size $B_{\text{glob}}$ with $D$ (e.g. via `sync_dist=True` in DDP). Live 400-ep `ViT-S/8` wall-clock at $D=256$ (`8.36 s/ep`) matched `SIGReg` (`8.46 s/ep`).
 2. **Late image plateau & pre-LN patch spikes:** Plateaus from `L9 → L12` on 400-epoch balanced `BN` images (`-2.00 pp` behind `SIGReg`) and develops `>3×` pre-LN patch-norm tails (`4–159 / 3,925` images on `ImageNette` `BN`; `0/2` on `Galaxy10` `BN` and `ImageNette` `LN B=256`).
 3. **Late `alpha_lw` saturation on images:** Shrinkage climbs to `~0.999` by epoch 400 on `ImageNette`, turning $\widetilde{\Sigma}_W$ nearly isotropic.
 4. **Lexical overlap.** Even an untrained small encoder averaged 85.50% for technical-to-plain retrieval over two seeds. Include a lexical control.
@@ -244,7 +258,7 @@ import torch
 from losses import MMSELWLoss
 
 views = torch.randn(4, 64, 256, requires_grad=True)    # (V, B, D), D <= 512
-criterion = MMSELWLoss()                               # zero tunable weights
+criterion = MMSELWLoss()                               # zero tunable weights (sync_dist=True for DDP)
 loss, metrics = criterion(views, return_metrics=True)  # metrics: mu_w, alpha_lw, chol_retry_count
 loss.backward()
 ```
@@ -267,7 +281,7 @@ loss.backward()
   - *External diagnostics to compute in trainer:* backbone/projector `RankMe` & `PR_c`, intermediate-layer dev probes, and pre-LN (`norm=False`) ViT patch-norm `max/p50`.
 - **Conditional symptom → action triage:**
   - `chol_retry_count > 0` repeatedly → check for NaN/Inf inputs, extreme projector norm collapse (`mu_w -> 0`), or accidental `shrink=False` *(note: for `MMSE-LW`, retries reflect factoring $\widetilde{\Sigma}_T$ only, whereas `Log-Det SNR` factors both $\widetilde{\Sigma}_W$ and $\widetilde{\Sigma}_T$)*.
-  - `D >= 1024` step-time bottleneck → switch to `CCPRLoss` or a sliced loss (`O(D)`).
+  - `D >= 1024` step-time bottleneck (especially on consumer GPUs) or small $B_{\text{glob}} \ll D$ → enable `sync_dist=True` across DDP ranks if $B_{\text{glob}}$ is the bottleneck, or switch to `CCPRLoss` / a sliced loss (`O(D)`).
   - Late-epoch balanced-image plateau vs. early lead → compare against `SharedGaussianizationLoss` or `SIGRegLoss` (`BN`, large batch).
 
 </details>

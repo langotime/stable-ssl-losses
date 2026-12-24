@@ -32,11 +32,11 @@ Do **not** guess per-loss math, floor formulas, or numerical edge cases from mem
 
 ### 2. Per-Loss Precision & Compiler Policy (Enforce Strictly)
 
-All losses in [`losses/`](losses/) accept `(V, B, D)` (`V ≥ 2, B ≥ 2`), disable AMP autocast internally, and return an `fp32` scalar. Never apply a blanket `fp32` or `fp64` rule:
+All losses in [`losses/`](losses/) accept `(V, B, D)` (`V ≥ 2, B ≥ 2`, or `B_loc ≥ 1` with global `B_glob ≥ 2` when `sync_dist=True` on covariance losses), disable AMP autocast internally, and return an `fp32` scalar. Never apply a blanket `fp32` or `fp64` rule:
 
 | Loss (`build_loss` name) | Internal Precision | `@torch.compiler.disable` | Scaling & Practical Limit |
 | :--- | :---: | :---: | :--- |
-| **`MMSE-LW`** (`mmse_lw`), **`Log-Det SNR`** (`logdet_snr`) | **`fp64`** | **Yes** | $O(BVD^2 + BV^2D + D^3)$ — keep $D \le 512$ |
+| **`MMSE-LW`** (`mmse_lw`), **`Log-Det SNR`** (`logdet_snr`) | **`fp64`** | **Yes** | $O(BVD^2 + BV^2D + D^3)$ — 1× H100 `MMSE-LW` (`B=128, V=2, sync_dist=False`): `1.90–4.96 ms` up to $D=2048$, `11.74 ms` at $D=4096$ (`sync_dist=True` for DDP); keep $D \le 512$ on consumer GPUs or small $B$ |
 | **`Shared Gaussianization`** (`shared_gaussianization`) | **`fp64`** | **Yes** | $O(VBD + BDM + BMK)$ — linear in $D$; chunk slices |
 | **`Angular Log-MMD`** (`angular_log_mmd`) | **Mixed `fp64` / `fp32`** (`fp64` Gram, `exp`, `_0F_1`; `fp32` coherence/log) | **Yes** (forward) | $O(VB^2D)$ — practical for $B \le 256$ |
 | **`CC-PR`** (`cc_pr`) | **`fp32`** | No | $O(VBD\min(B, D))$ — fast at $D \ge 1024$ |

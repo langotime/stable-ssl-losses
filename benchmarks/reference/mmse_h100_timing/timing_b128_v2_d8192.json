@@ -1,0 +1,17 @@
+{
+  "device": "NVIDIA H100 80GB HBM3",
+  "torch": "2.10.0+cu128",
+  "batch": 128,
+  "views": 2,
+  "repeats": 10,
+  "encoder_ms": {},
+  "rows": [
+    {
+      "dim": 8192,
+      "mmse_lw_ms": 34.69772249999892,
+      "two_cholesky_ms": 184.03063150000776,
+      "speedup": 5.30382452335347,
+      "loss_to_backbone_ratio": {}
+    }
+  ]
+}

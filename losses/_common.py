@@ -3,7 +3,8 @@
 All objectives in this package accept a 3D tensor of projected views
 ``views`` with shape ``(V, B, D)``:
   - ``V >= 2`` augmented views per example
-  - ``B >= 2`` distinct examples in the batch
+  - ``B >= 2`` distinct examples in the batch (or ``B_loc >= 1`` with global
+    ``B_glob >= 2`` when ``sync_dist=True`` on covariance losses)
   - ``D >= 1`` projector output width (typically without a final norm layer)
 
 Every objective disables AMP autocast internally and returns a ``float32``

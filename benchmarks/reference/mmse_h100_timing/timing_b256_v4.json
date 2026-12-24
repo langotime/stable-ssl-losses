@@ -1,0 +1,52 @@
+{
+  "device": "NVIDIA H100 80GB HBM3",
+  "torch": "2.10.0+cu128",
+  "batch": 256,
+  "views": 4,
+  "repeats": 30,
+  "encoder_ms": {},
+  "rows": [
+    {
+      "dim": 64,
+      "mmse_lw_ms": 1.6943569999909869,
+      "two_cholesky_ms": 1.8702739999980622,
+      "speedup": 1.103825226919717,
+      "loss_to_backbone_ratio": {}
+    },
+    {
+      "dim": 256,
+      "mmse_lw_ms": 1.8681695000140053,
+      "two_cholesky_ms": 2.1275964999887265,
+      "speedup": 1.138866949692079,
+      "loss_to_backbone_ratio": {}
+    },
+    {
+      "dim": 512,
+      "mmse_lw_ms": 2.2961355000035155,
+      "two_cholesky_ms": 2.726695499987386,
+      "speedup": 1.1875150660678393,
+      "loss_to_backbone_ratio": {}
+    },
+    {
+      "dim": 1024,
+      "mmse_lw_ms": 2.959082500012755,
+      "two_cholesky_ms": 4.543620000006854,
+      "speedup": 1.5354827045164399,
+      "loss_to_backbone_ratio": {}
+    },
+    {
+      "dim": 2048,
+      "mmse_lw_ms": 5.43300999999019,
+      "two_cholesky_ms": 10.923712999996837,
+      "speedup": 2.0106189754880925,
+      "loss_to_backbone_ratio": {}
+    },
+    {
+      "dim": 4096,
+      "mmse_lw_ms": 13.503381999981912,
+      "two_cholesky_ms": 37.08755799999608,
+      "speedup": 2.746538459775911,
+      "loss_to_backbone_ratio": {}
+    }
+  ]
+}
