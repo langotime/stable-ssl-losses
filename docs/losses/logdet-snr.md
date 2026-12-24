@@ -12,7 +12,7 @@
 | **Provenance** | `[Our formulation]` combining classical MANOVA **Wilks' $\Lambda$** (Wilks 1932; W-MSE / CorInfoMax lineage) with object-clustered **Ledoit–Wolf (2004)** shrinkage on $\Sigma_W$ |
 | **Implementation** | [`losses/covariance_snr.py`](../../losses/covariance_snr.py) · `LogDetSNRLoss` · `build_loss("logdet_snr")` |
 | **Upstream / Related** | Classical Wilks' $\Lambda$ (1932) · W-MSE ([arXiv:2007.06346](https://arxiv.org/abs/2007.06346)) · CorInfoMax ([arXiv:2209.07999](https://arxiv.org/abs/2209.07999)) |
-| **Precision & Cost** | **`fp64`** (`@compiler_disable`, AMP disabled) · $O(B V D^2 + B V^2 D + D^3)$ · skips triangular solve (`~4.4–4.7 ms/step` at $D=256$ on Text; `8.27 s/ep` on `ViT-S/8`) |
+| **Precision & Cost** | **`fp64`** (`@compiler_disable`, AMP disabled) · $O(B V D^2 + B V^2 D + D^3)$ · skips triangular solve (`~4.4–4.7 ms/step` at $D=256$ on Text; `8.27 s/ep` on `ViT-S/8`; supports `sync_dist=True` for DDP) |
 
 ---
 
@@ -112,7 +112,7 @@ Because unbounded log-det SNR rewards strong directions logarithmically without 
 2. **Severe raw k-NN anisotropy:** Requires train-fitted z-scoring or $C_w$ whitening on frozen image features (`+5.30` to `+5.50 pp` on `ImageNette`; `+1.89 pp` on `Galaxy10`).
 3. **Heaviest pre-LN patch spikes on balanced images:** Up to `206 / 3,925` images `>3×` and `19` `>5×` (max `6.45×`) on `ImageNette` `L12` (note: `0 / 1,774` on `Galaxy10`).
 4. **OOD projector directional concentration:** On real-only 1D time-series pretraining evaluated on an OOD 256-sine slice, projector variance concentrated almost entirely in one direction (`~99.5%` top-eigenvalue share, `Proj RankMe ≈ 3.5`) while backbone `RankMe` stayed `≈ 50` and 1-NN stayed `91–93%` (real-input geometry was not measured separately) — see [Silent Failure #7](../../README.md#5-silent-failures-that-can-invalidate-an-experiment-and-how-to-catch-them).
-5. **`O(D³)` Cholesky scaling:** Fast at $D \le 512$ (`4.4–4.7 ms/step` on Text at $D=256$), prohibitive at $D \ge 1024$.
+5. **`O(D³)` Cholesky scaling:** Fast at $D \le 512$ (`4.4–4.7 ms/step` on Text at $D=256$); for wide $D \ge 1024$, `LogDetSNRLoss` still factors both $\widetilde{\Sigma}_W$ and $\widetilde{\Sigma}_T$ (see [`MMSE-LW` H100 timings](mmse-lw.md#5-known-failure-modes--limitations) and [`sync_dist=True` DDP support](mmse-lw.md#multi-gpu--ddp-synchronization-sync_disttrue)).
 6. **Untested regimes:** Long-horizon (`10k+`) text, wide $D \ge 1024$, and `BN` / `B ≤ 32` / `D > 64` time series remain `[Extrapolated]`.
 
 ---
@@ -124,7 +124,7 @@ import torch
 from losses import LogDetSNRLoss
 
 views = torch.randn(4, 128, 256, requires_grad=True)   # (V, B, D), D <= 512
-criterion = LogDetSNRLoss()                            # zero tunable weights
+criterion = LogDetSNRLoss()                            # zero tunable weights (sync_dist=True for DDP)
 loss, metrics = criterion(views, return_metrics=True)  # metrics: mu_w, alpha_lw, chol_retry_count
 loss.backward()
 ```
