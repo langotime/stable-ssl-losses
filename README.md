@@ -38,7 +38,7 @@ Changing a modality, batch size, or dataset routinely breaks tuned self-supervis
 - **Absolute (SoTA pretraining):** chases peak downstream scores — every last 1–2 percentage points matters, and sweeping a task-specific loss is worth the budget once the design is settled.
 - **Relative (fast research iteration):** compares architectures, data mixtures, views, and hypotheses. **Leaving ~2 pp on the table is fine** while exploring — you can specialize the objective later. What breaks research is an anti-collapse loss that silently collapses or flips which hypothesis looks better.
 
-Here, **"zero-sweep"** means running a fixed `(loss, paired training projector)` recipe without tuning loss weights for each new experiment. This repository pairs untuned starting recipes with PyTorch reference implementations, formal Lean 4 proofs over the reals, open Hugging Face embedding banks for testing new probes and hypotheses on CPU (no GPU or PyTorch required), and an AI-agent routing skill ([`SKILL.md`](SKILL.md)).
+Here, **"zero-sweep"** means running a fixed `(loss, paired training projector)` recipe without tuning loss weights for each new experiment. This repository pairs these zero-sweep recipes with PyTorch reference implementations, formal Lean 4 proofs over the reals, open Hugging Face embedding banks for testing new probes and hypotheses on CPU (no GPU or PyTorch required), and an AI-agent routing skill ([`SKILL.md`](SKILL.md)).
 
 **Experimental scope:** All first-hand benchmarks cover **single-GPU (`1× GPU`)** small- and medium-scale research setups across images, text, and 1D time series.
 
