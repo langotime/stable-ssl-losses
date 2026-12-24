@@ -1,0 +1,124 @@
+{
+  "hf_revision": "53502ab92bae5375090b689fc39a7a0243109328",
+  "manifest_path": "projector-study/manifest.json",
+  "manifest_sha256": "92921751a0684fdd6d78bd5bfd3e2cfb111ec635fc9e2ec951911928c5301b23",
+  "prefix": "projector-study",
+  "repo_id": "langotime/stable-ssl-losses-text-embeddings",
+  "stages": [
+    {
+      "bytes": 1619970532,
+      "kind": "stage1",
+      "n_files": 31,
+      "name": "stage1_audit",
+      "path_in_repo": "projector-study/stage1_audit",
+      "stage_commit_sha": "d14f69309a49dc43d268228ac764a36c504d735a"
+    },
+    {
+      "bytes": 572314738,
+      "kind": "text",
+      "n_files": 48,
+      "name": "stage2_h3a_s74",
+      "path_in_repo": "projector-study/stage2_h3a_s74",
+      "stage_commit_sha": "4d710479e39f97258748eff45ae9ba8079cac345"
+    },
+    {
+      "bytes": 496000131,
+      "kind": "text",
+      "n_files": 42,
+      "name": "stage2_h3a_s75",
+      "path_in_repo": "projector-study/stage2_h3a_s75",
+      "stage_commit_sha": "ff41837abd58315688461e5a1277acdb1c98617c"
+    },
+    {
+      "bytes": 744321862,
+      "kind": "text",
+      "n_files": 64,
+      "name": "stage2_h3b_sigreg",
+      "path_in_repo": "projector-study/stage2_h3b_sigreg",
+      "stage_commit_sha": "a52bae604ab872893953cbcec29fe45a5cf4daf9"
+    },
+    {
+      "bytes": 767109841,
+      "kind": "text",
+      "n_files": 64,
+      "name": "stage2_h4a_mmse",
+      "path_in_repo": "projector-study/stage2_h4a_mmse",
+      "stage_commit_sha": "ff5efbe9248d6685260e4eca6ad5d46f95103c99"
+    },
+    {
+      "bytes": 265586430,
+      "kind": "text",
+      "n_files": 22,
+      "name": "stage2_h4b_sigreg",
+      "path_in_repo": "projector-study/stage2_h4b_sigreg",
+      "stage_commit_sha": "790007a978e23c0115972471c266300067e1f5be"
+    },
+    {
+      "bytes": 230378468,
+      "kind": "text",
+      "n_files": 16,
+      "name": "stage2_sigreg_diag",
+      "path_in_repo": "projector-study/stage2_sigreg_diag",
+      "stage_commit_sha": "45be276bf0687473becceb50d5f38d6de64a9532"
+    },
+    {
+      "bytes": 393451885,
+      "kind": "text",
+      "n_files": 24,
+      "name": "stage4_bge_s81",
+      "path_in_repo": "projector-study/stage4_bge_s81",
+      "stage_commit_sha": "e5e84d017662ab2e9f1d779172aad4a65f022732"
+    },
+    {
+      "bytes": 393452109,
+      "kind": "text",
+      "n_files": 24,
+      "name": "stage4_bge_s82",
+      "path_in_repo": "projector-study/stage4_bge_s82",
+      "stage_commit_sha": "96eec124fbffabde291cc2bef47e25d5f8ff2ecf"
+    },
+    {
+      "bytes": 237061983,
+      "kind": "text",
+      "n_files": 36,
+      "name": "stage4_scr384",
+      "path_in_repo": "projector-study/stage4_scr384",
+      "stage_commit_sha": "0a46fd7060186e2f37de81b3565fa74be0622f70"
+    },
+    {
+      "bytes": 36115,
+      "kind": "vision",
+      "n_files": 14,
+      "name": "stage4_vis_s81",
+      "path_in_repo": "projector-study/stage4_vis_s81",
+      "stage_commit_sha": "b83cbb7b1191590cc6d4d19a420135b0b51243c6"
+    },
+    {
+      "bytes": 35759,
+      "kind": "vision",
+      "n_files": 14,
+      "name": "stage4_vis_s82",
+      "path_in_repo": "projector-study/stage4_vis_s82",
+      "stage_commit_sha": "06f2f351986e0694e9800d232978eb7a0b1081f4"
+    },
+    {
+      "bytes": 38584,
+      "kind": "vision",
+      "n_files": 12,
+      "name": "h6_vis_s81",
+      "path_in_repo": "projector-study/h6_vis_s81",
+      "stage_commit_sha": "244ceec06a225071173c6e34b179ba662c981316"
+    },
+    {
+      "bytes": 38494,
+      "kind": "vision",
+      "n_files": 12,
+      "name": "h6_vis_s82",
+      "path_in_repo": "projector-study/h6_vis_s82",
+      "stage_commit_sha": "ca0aa7d74193efbe688b2abdc8fe25fe9b3c1511"
+    }
+  ],
+  "total_bytes": 5719796931,
+  "total_files": 423,
+  "wall_seconds": 165.1
+}

@@ -2,6 +2,9 @@
 
 This archive records the empirical results, controls, caveats, and Panel Reviews #1–#7 behind [`losses/projector_design.py`](../../../losses/projector_design.py) and [`lean/StableSSL/Projectors/ConstructorLaws.lean`](../../../lean/StableSSL/Projectors/ConstructorLaws.lean).
 
+- **Local JSON archives:** [`stage1_metrics.json`](stage1_metrics.json), [`stage2_metrics.json`](stage2_metrics.json), [`stage4_metrics.json`](stage4_metrics.json), [`h6_vision_metrics.json`](h6_vision_metrics.json), and [`hf_manifest.json`](hf_manifest.json).
+- **Open Hugging Face artifacts (`53502ab92bae5375090b689fc39a7a0243109328`):** [`langotime/stable-ssl-losses-text-embeddings/projector-study/`](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings/tree/53502ab92bae5375090b689fc39a7a0243109328/projector-study) ([SHA-256 `manifest.json`](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings/blob/53502ab92bae5375090b689fc39a7a0243109328/projector-study/manifest.json), `423` files / `5.33 GiB`: zero-PyTorch FP16 `.safetensors` text embeddings + `row_credits.npz` + `train_meta/*.json` for `Stage 1`, `Stage 2`, and `Stage 4` text, plus `stage4_vision_eval.json` and `vision_credits.npz` for `Stage 4.2b` and `H6a/H6b` vision; model weight checkpoints and Vision image embeddings were not retained).
+
 ## 1. Protocol & Split Hygiene
 
 - **Zero-pair neural training:** Strictly `0` TS–text pairs were used during neural training in all runs.
