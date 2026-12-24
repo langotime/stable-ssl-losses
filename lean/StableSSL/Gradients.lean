@@ -349,6 +349,43 @@ theorem mmse_slope (hn : ∀ i j, HasDerivAt (fun a => N a i j) (P i j) t)
   rw [sol]
   exact (HasDerivAt.fun_sum fun i _ => slope i i).div_const _
 
+/-- Separated directional trace derivative of MMSE with respect to N and S_B for T = N + S_B.
+For symmetric N and S_B, the Frobenius gradients are dL/dN = T⁻¹ S_B T⁻¹ / D and
+dL/dS_B = -T⁻¹ N T⁻¹ / D. -/
+theorem mmse_split_slope {S : ℝ → Mat D} {R : Mat D}
+    (hn : ∀ i j, HasDerivAt (fun a => N a i j) (P i j) t)
+    (hs : ∀ i j, HasDerivAt (fun a => S a i j) (R i j) t)
+    (hT : (N t + S t).det ≠ 0) :
+    let T := N t + S t
+    HasDerivAt (fun a => mmse (N a) (N a + S a))
+      ((trace (T⁻¹ * S t * T⁻¹ * P) - trace (T⁻¹ * N t * T⁻¹ * R)) / D) t := by
+  intro T
+  have ht : ∀ i j, HasDerivAt (fun a => (N a + S a) i j) ((P + R) i j) t :=
+    fun i j => (hn i j).add (hs i j)
+  have hunit : IsUnit T.det := isUnit_iff_ne_zero.mpr hT
+  have hsub : (1 : Mat D) - T⁻¹ * N t = T⁻¹ * S t := by
+    have h1 : T⁻¹ * T = 1 := nonsing_inv_mul _ hunit
+    have h2 : T⁻¹ * (N t + S t) = T⁻¹ * N t + T⁻¹ * S t := Matrix.mul_add _ _ _
+    dsimp only [T] at h1 h2 ⊢
+    rw [h2] at h1
+    rw [← h1, add_sub_cancel_left]
+  convert mmse_slope hn ht hT using 1
+  congr 1
+  rw [Matrix.add_mul, sub_add_eq_sub_sub, Matrix.mul_sub, Matrix.mul_sub, trace_sub, trace_sub]
+  have hP : trace (T⁻¹ * P) - trace (T⁻¹ * (P * (T⁻¹ * N t))) =
+      trace (T⁻¹ * S t * T⁻¹ * P) := by
+    rw [← Matrix.mul_assoc T⁻¹ P (T⁻¹ * N t), trace_mul_comm (T⁻¹ * P) (T⁻¹ * N t),
+      ← Matrix.mul_assoc (T⁻¹ * N t) T⁻¹ P, ← trace_sub, ← Matrix.sub_mul]
+    have hmid : T⁻¹ - T⁻¹ * N t * T⁻¹ = T⁻¹ * S t * T⁻¹ := by
+      calc T⁻¹ - T⁻¹ * N t * T⁻¹
+        _ = (1 - T⁻¹ * N t) * T⁻¹ := by rw [Matrix.sub_mul, Matrix.one_mul]
+        _ = T⁻¹ * S t * T⁻¹ := by rw [hsub]
+    rw [hmid]
+  have hR : trace (T⁻¹ * (R * (T⁻¹ * N t))) = trace (T⁻¹ * N t * T⁻¹ * R) := by
+    rw [← Matrix.mul_assoc T⁻¹ R (T⁻¹ * N t), trace_mul_comm (T⁻¹ * R) (T⁻¹ * N t)]
+    simp only [Matrix.mul_assoc]
+  rw [hP, hR]
+
 /-- The trace target remains live. The noise path holds shrinkage fixed,
 but can include a differentiable jitter path. -/
 theorem noise_slope (ha : ∀ i j, HasDerivAt (fun a => A a i j) (H i j) t)

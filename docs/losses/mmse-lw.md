@@ -11,7 +11,7 @@
 | **Family** | Covariance SNR (bounded, scale-free, single-term) |
 | **Provenance** | `[Our formulation]` combining classical MANOVA **Pillai's trace** (Pillai 1955; DeepLDA, ICLR 2016) with object-clustered **Ledoit–Wolf (2004)** shrinkage on $\Sigma_W$ |
 | **Implementation** | [`losses/covariance_snr.py`](../../losses/covariance_snr.py) · `MMSELWLoss` · `build_loss("mmse_lw")` |
-| **Upstream / Related** | Classical MANOVA / DeepLDA (Dorfer et al. ICLR 2016) · W-MSE ([arXiv:2007.06346](https://arxiv.org/abs/2007.06346)) · CorInfoMax ([arXiv:2209.07999](https://arxiv.org/abs/2209.07999)) |
+| **Upstream / Related** | Classical MANOVA / DeepLDA (Dorfer et al. ICLR 2016) · W-MSE ([arXiv:2007.06346](https://arxiv.org/abs/2007.06346)) · CorInfoMax ([arXiv:2209.07999](https://arxiv.org/abs/2209.07999)) · Fisher Contrastive Learning ([arXiv:2610.40162](https://arxiv.org/abs/2610.40162)) |
 | **Precision & Cost** | **`fp64`** (`@compiler_disable`, AMP disabled) · $O(B V D^2 + B V^2 D + D^3)$ · keep projector $D \le 512$ |
 
 ---
@@ -50,19 +50,19 @@ $$\alpha_{\text{LW}} = \mathrm{clip}\left(\mathrm{sg}\left(\frac{\hat{\pi}_{\tex
 
 with $\alpha_{\text{LW}}$ detached and $\mu_W$ **differentiable**. Set $\alpha_{\text{LW}}=1$ if $\delta^2 \le \max(10^{-24}D\mu_W^2,10^{-60})$ or $\mu_W \le a$, where $a=$ `chol_floor_abs` (default $10^{-30}$). Disabling shrinkage overrides both rules with $\alpha_{\text{LW}}=0$.
 
-The shared Cholesky path starts with $\varepsilon = r\max(\mu_W,a)$, where $r=$ `chol_floor_rel` (default $10^{-12}$). If either Cholesky factorization fails, multiply $r$ by ten and retry both, up to eight retries by default. The last fallback uses $\varepsilon=10^{-4}\max(\mu_W,a)+10^{-6}$. The unshrunk MMSE Woodbury branch uses the same schedule for one reduced Gram factorization.
+The shared Cholesky path starts with $\varepsilon = r\max(\mu_W,a)$, where $r=$ `chol_floor_rel` (default $10^{-12}$). `MMSE-LW` factors only $\widetilde{\Sigma}_T$, while `Log-Det SNR` factors both matrices. If a required factorization fails, multiply $r$ by ten and retry, up to eight retries by default. The last fallback uses $\varepsilon=10^{-4}\max(\mu_W,a)+10^{-6}$. The unshrunk MMSE Woodbury branch uses the same schedule for one reduced Gram factorization.
 
 > **Lean** · [`StableSSL.Covariance.scatter_psd`, `StableSSL.Covariance.regularized_posDef`](../../lean/StableSSL/Covariance.lean) prove that normalized scatters with positive divisors are positive semidefinite and both regularized matrices are positive definite for $0\le\alpha_{\text{LW}}\le1$ and $\varepsilon>0$. Rounding and retries are numerical concerns.
 
 ### Shared spectrum
 
-Write $N=\widetilde{\Sigma}_W=L_W L_W^\top$ and $T=\widetilde{\Sigma}_T=L_T L_T^\top$. Both losses use the eigenvalues $\gamma_i$ of $L_W^{-1} S_B L_W^{-\top}$. MMSE-LW computes a triangular solve.
+Write $N=\widetilde{\Sigma}_W=L_W L_W^\top$ and $T=\widetilde{\Sigma}_T=L_T L_T^\top$. Both losses use the eigenvalues $\gamma_i$ of $L_W^{-1} S_B L_W^{-\top}$. `MMSE-LW` factors only $T$, forms the whitened centroid factor $Y = L_T^{-1} C^\top$ ($S_B = C^\top C / B$), and evaluates $1 - \|Y\|_F^2 / (BD)$ (falling back to the symmetric PSD trace $\mathrm{tr}(L_T^{-1} N L_T^{-\top})/D$ only when the rank floor $1 - (B-1)/D$ allows values below $2\times10^{-3}$ and the Pillai estimate dips below $10^{-3}$, avoiding high-SNR cancellation).
 
-$$\mathcal{L}_{\text{MMSE-LW}} = \frac{1}{D}\mathrm{tr}(\widetilde{\Sigma}_T^{-1}\widetilde{\Sigma}_W) = \frac{1}{D}\|L_T^{-1} L_W\|_F^2 = \frac{1}{D}\sum_{i=1}^{D}\frac{1}{1 + \gamma_i} \in (0, 1],$$
+$$\mathcal{L}_{\text{MMSE-LW}} = \frac{1}{D}\mathrm{tr}(\widetilde{\Sigma}_T^{-1}\widetilde{\Sigma}_W) = \frac{1}{D}\|L_T^{-1} L_W\|_F^2 = 1 - \frac{1}{BD}\|L_T^{-1} C^\top\|_F^2 = \frac{1}{D}\sum_{i=1}^{D}\frac{1}{1 + \gamma_i} \in (0, 1],$$
 
 Equivalently, the loss is $1 - \mathrm{tr}(T^{-1} S_B)/D$ by **Pillai's trace** (Pillai 1955). When all object centroids coincide, $S_B=0$. Then MMSE-LW is exactly $1$ and [Log-Det SNR](logdet-snr.md#2-exact-mathematics--symmetry) is $0$, even with nonzero within-object noise.
 
-> **Lean** · [`StableSSL.Covariance.mmse_cholesky`, `StableSSL.Covariance.pillai`](../../lean/StableSSL/Covariance.lean) connect the solve and trace formulas. [`StableSSL.Covariance.spectrum`, `StableSSL.Covariance.bounds`, `StableSSL.Covariance.no_signal`](../../lean/StableSSL/Covariance.lean) cover both objectives over the reals for invertible $L_W$, positive semidefinite $S_B$ and $D>0$. The [Woodbury proof](#woodbury-and-rank-boundaries) below covers the reduced trace and its triangular solve.
+> **Lean** · [`StableSSL.Covariance.mmse_cholesky`, `StableSSL.Covariance.pillai`, `StableSSL.Covariance.pillai_factor`](../../lean/StableSSL/Covariance.lean) connect the solve, trace, and low-rank centroid factor formulas. [`StableSSL.Covariance.spectrum`, `StableSSL.Covariance.bounds`, `StableSSL.Covariance.no_signal`](../../lean/StableSSL/Covariance.lean) cover both objectives over the reals for invertible $L_W$, positive semidefinite $S_B$ and $D>0$. The [Woodbury proof](#woodbury-and-rank-boundaries) below covers the reduced trace and its triangular solve.
 
 ### Selecting a linear subspace
 
@@ -79,13 +79,21 @@ Along a smooth path of regularized noise $N$ and total $T=N+S_B$, let $P=dN$, $Q
 $$dL_{\rm MMSE}=\frac{\mathrm{tr}(T^{-1}(P-QX))}{D},\qquad
 dL_{\rm LogDet}=\frac{\mathrm{tr}(N^{-1}P)-\mathrm{tr}(T^{-1}Q)}{2D}.$$
 
+For MMSE, substitute $Q=P+dS_B$ and $I-X=T^{-1}S_B$ to separate the two covariances (and with $S_B = C^\top C / B$, $U = T^{-1} C^\top$):
+
+$$\frac{\partial L_{\rm MMSE}}{\partial N}=\frac{T^{-1}S_BT^{-1}}{D}=\frac{UU^\top}{BD},\qquad
+\frac{\partial L_{\rm MMSE}}{\partial S_B}=-\frac{T^{-1}NT^{-1}}{D},\qquad
+\frac{\partial L_{\rm MMSE}}{\partial C}=-\frac{2}{BD}\left(T^{-1}NU\right)^\top.$$
+
+The backward pass evaluates these closed-form expressions directly instead of differentiating through Cholesky factors. `_NoiseFraction` computes $U = L_T^{-\top} Y$ from the saved forward solve $Y = L_T^{-1} C^\top$ and forms $\partial L/\partial N = U U^\top / (BD)$ directly from the un-squared centroid factor; for $\partial L/\partial C$, it uses $-(2/(BD))(T^{-1} N U)^\top$ when $B \le D$ ($O(BD^2)$, with no extra $D \times D$ factorization in first-order backward) and $(2/B)\,C(-L_T^{-\top}(L_T^{-1} N L_T^{-\top})L_T^{-1}/D)$ when $B > D$. Avoiding explicit $T^{-1}$, `cholesky_inverse`, squared-$S_B$ solves for $\partial L/\partial N$, and subtractive `I - F` or `grad_n - T^{-1}` expressions eliminates those specific cancellation and roundoff-amplification paths, though numerical accuracy still depends on $\mathrm{cond}(T)$ (including at extreme rank-deficient SNR). Under `create_graph=True`, $L_T$ is refactored differentiably from the symmetrized total covariance. Measure step time on your hardware with the [timing script](../../benchmarks/examples/mmse_timing.py).
+
 These formulas allow repeated eigenvalues. The abstract MMSE solve needs invertible $T$. The Cholesky paths use positive definite $N,T$, and the log-ratio formula assumes inactive diagonal clamps. Lean's real log also extends to negative arguments via absolute value. On a fixed numerical branch PyTorch freezes $\alpha$ while differentiating the trace target and jitter $\varepsilon$.
 
 $$P=(1-\alpha)dW+\left(\alpha\mathrm{tr}(dW)/D+d\varepsilon\right)I,\qquad W=\Sigma_W.$$
 
 For relative jitter $j\max(\mu_W,a)$, $d\varepsilon=j\,d\mu_W$ above the floor and zero below it. Finite differences that recompute $\alpha$ can disagree with backward. If all centroids coincide, $S_B=dS_B=0$ because the centered scatter is quadratic. Then $T=N$, $Q=P$ and both slopes vanish.
 
-> **Lean** · [`StableSSL.Covariance.det_slope`, `StableSSL.Covariance.mmse_slope`, `StableSSL.Covariance.snr_slope`, `StableSSL.Covariance.noise_slope`, `StableSSL.Covariance.mode_slopes`, `StableSSL.Covariance.zero_scatter_slope`, `StableSSL.Covariance.no_signal_slope`](../../lean/StableSSL/Gradients.lean). The [CPU tests](../../tests/test_losses.py) use independent solves and log determinants with the same frozen shrinkage convention.
+> **Lean** · [`StableSSL.Covariance.det_slope`, `StableSSL.Covariance.mmse_slope`, `StableSSL.Covariance.mmse_split_slope`, `StableSSL.Covariance.snr_slope`, `StableSSL.Covariance.noise_slope`, `StableSSL.Covariance.mode_slopes`, `StableSSL.Covariance.zero_scatter_slope`, `StableSSL.Covariance.no_signal_slope`](../../lean/StableSSL/Gradients.lean) ($\partial L/\partial C$ follows from `mmse_split_slope` via the chain rule on $S_B = C^\top C / B$). The [CPU tests](../../tests/test_losses.py) check value and first derivatives across normal, high-SNR, near-collapse, ill-conditioned, and linearly dependent cases, plus `gradgradcheck` and Hessian-vector products on both $B \le D$ and $B > D$.
 
 ### What shrinkage cannot fix
 
@@ -96,6 +104,14 @@ $$1-\frac{\min(D,B-1)}{D}\le 1-\frac{q}{D}\le\mathcal L_{\mathrm{MMSE}}\le 1.$$
 At $B=32,D=256$ the entire range fits in $[0.87890625,1]$. More views can improve the noise estimate but cannot widen this interval. To widen it, increase the number of distinct objects or reduce the projector width.
 
 > **Lean** · [`StableSSL.Covariance.centroid_rank`, `StableSSL.Covariance.mmse_rank_floor`](../../lean/StableSSL/Shrinkage.lean).
+
+**Reading logs relative to the pure-noise baseline ($V/(V+1)$ in population).** Under full-rank pure i.i.d. noise (zero object signal, $z_{v,b} \stackrel{\text{i.i.d.}}{\sim} (0, \Sigma)$), averaging $V$ views leaves $\mathbb{E}[S_B] = \frac{B-1}{B}\frac{\Sigma}{V}$ of noise leakage inside $S_B$. In the idealized zero-jitter population limit ($B \gg D$) where $S_B \to \Sigma/V$ and $\widetilde{\Sigma}_W \to \Sigma$, every generalized eigenvalue is $\gamma_i = 1/V$, giving
+
+$$\mathcal{L}_{\mathrm{MMSE}}^{\text{pure noise, } B\gg D} = \frac{V}{V + 1}$$
+
+(with relative jitter $r$ on isotropic noise, the exact population value is $V(1+r)/(V(1+r)+1)$, e.g. `0.800` at $V=4$, `0.889` at $V=8$) — **not `1.0`**, which occurs only when all centroids coincide ($S_B = 0$). **Finite-batch caveat:** under the default shrunk (`shrink=True`) configuration on isotropic Gaussian noise at finite $B \sim D$ or $B < D$, eigenvalue dispersion in $S_B$ and rank truncation $\mathrm{rank}(S_B) \le B-1$ lift the empirical pure-noise baseline **above** $V/(V+1)$: we measure `~0.829` at $(V=4, B=256, D=256)$, `~0.908` at $(V=8, B=128, D=256)$, and `~0.942` at $(V=8, B=32, D=256)$. *(This upward shift is specific to near-isotropic shrunk noise; with `shrink=False` and small $B \approx D$, sampling noise in $\Sigma_W$ can push the mean below $V/(V+1)$, e.g. `~0.594` vs `0.667` at $V=2, B=32, D=32$.)* Read training loss curves relative to the matched finite-batch pure-noise baseline rather than `1.0`.
+
+> **Lean** · [`StableSSL.Covariance.pure_noise_baseline`](../../lean/StableSSL/Covariance.lean) proves the exact idealized identity $\mathrm{mmse}(N, N + V^{-1} N) = V/(V+1)$ for invertible $N$ and $V > 0$. [`test_mmse_pure_noise_baseline`](../../tests/test_losses.py) checks both the $B \gg D$ limit and the shrunk finite-$B/D$ upward shift.
 
 **Check the product $\alpha_{\mathrm{LW}}\mu_W$.** A positive product makes $N$ invertible even at zero jitter. With `shrink=True` it can still vanish in two ways.
 
@@ -166,8 +182,9 @@ If $R$ has full row rank, $G^{-1}$ stays bounded as $\varepsilon\downarrow0$, so
 At $B = 32, V = 8, D = 256$ ($BV - 1 = 255 < D$), unshrunk MMSE is numerically close to the limiting constant $225/256 = 0.878906$. In the [small-batch text comparison](../../benchmarks/experiments/text-scratch-b32-singularity/summary.md) with LN, recall was 0.98% without shrinkage and 65.72% with cluster shrinkage.
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
-- Replaced additive invariance + covariance penalties (`VICReg` / `Barlow Twins` / `CorInfoMax`) with a **single bounded dimensionless SNR ratio** — **removing balance weight `λ`**.
+- Replaced additive invariance + covariance penalties (`VICReg` / `Barlow Twins` / `CorInfoMax`) with a **single bounded, globally scale-invariant Pillai-trace SNR ratio** — **removing balance weight `λ`**.
 - Added **analytical object-clustered Ledoit–Wolf shrinkage** on $\Sigma_W$ — replacing a tuned statistical ridge while retaining numerical Cholesky safeguards.
+- **Closely related concurrent work — Fisher Contrastive Learning (FCL, Wu et al., [arXiv:2610.40162](https://arxiv.org/abs/2610.40162)):** minimizes $-\log\mathrm{tr}((\Sigma_W + \lambda_{\mathrm{F}} I_d)^{-1}\Sigma_B)$ (a negative-log Hotelling–Lawley trace with a grid-searched ridge $\lambda_{\mathrm{F}} > 0$, whose scale depends on $\lambda_{\mathrm{F}}$; note also for two views FCL divides within-scatter by $2B$, so $\Sigma_W^{\text{repo}} = 2\Sigma_W^{\text{FCL}}$). `MMSE-LW` instead uses the bounded Pillai trace in $(0, 1]$ with analytical cluster shrinkage on $\Sigma_W$ and no ridge grid search.
 
 ---
 
@@ -242,14 +259,14 @@ loss.backward()
   - Compute $\hat{\pi}_{\text{cluster}}$ in $O(B V^2 D)$ via `torch.bmm(e_bvd, e_bvd.transpose(1, 2))` (never materialize $B$ separate $D \times D$ matrices).
   - **Detach `alpha_lw`**, keep **`mu_w = diag(Sigma_W).mean()` differentiable**, and **never shrink `S_B`**.
   - Use the degeneracy checks in section 2 before dividing by `delta_sq`.
-  - Use `torch.linalg.cholesky_ex` with a `10×` relative jitter retry ladder (`chol_floor_rel = 1e-12`, up to 8 retries) + `torch.linalg.solve_triangular(L_T, L_W, upper=False)`.
+  - Use `torch.linalg.cholesky_ex` with a `10×` relative jitter retry ladder (`chol_floor_rel = 1e-12`, up to 8 retries) on $\widetilde{\Sigma}_T$ only. Keep the closed-form backward in `_NoiseFraction` (un-squared centroid factor $U = T^{-1} C^\top$ for $\partial L/\partial N$; avoid explicit $T^{-1}$, `cholesky_inverse`, and `I - F` / `grad_n - T^{-1}` subtractions).
   - Keep `shrink=True` in real training (`shrink=False` uses the reduced-row Helmert Woodbury branch when `B * V - 1 <= D` for singularity ablations only).
 - **Minimal regression check:** Verify finite loss/grad at `B=32, V=8, D=256` (`shrink=True`), global scale invariance `loss(c * views) == loss(views)` for `c = 10.0`, and `loss ∈ (0, 1]` with `chol_retry_count == 0`.
 - **Returned metrics vs. external diagnostics:**
   - *Returned by `criterion(..., return_metrics=True)`:* `mu_w`, `alpha_lw`, `chol_retry_count`.
   - *External diagnostics to compute in trainer:* backbone/projector `RankMe` & `PR_c`, intermediate-layer dev probes, and pre-LN (`norm=False`) ViT patch-norm `max/p50`.
 - **Conditional symptom → action triage:**
-  - `chol_retry_count > 0` repeatedly → check for NaN/Inf inputs, extreme projector norm collapse (`mu_w -> 0`), or accidental `shrink=False`.
+  - `chol_retry_count > 0` repeatedly → check for NaN/Inf inputs, extreme projector norm collapse (`mu_w -> 0`), or accidental `shrink=False` *(note: for `MMSE-LW`, retries reflect factoring $\widetilde{\Sigma}_T$ only, whereas `Log-Det SNR` factors both $\widetilde{\Sigma}_W$ and $\widetilde{\Sigma}_T$)*.
   - `D >= 1024` step-time bottleneck → switch to `CCPRLoss` or a sliced loss (`O(D)`).
   - Late-epoch balanced-image plateau vs. early lead → compare against `SharedGaussianizationLoss` or `SIGRegLoss` (`BN`, large batch).
 

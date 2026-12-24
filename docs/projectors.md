@@ -1,6 +1,6 @@
 # Choosing a projection head for self-supervised learning
 
-See [projector theory](projector-theory.md) for formal transfer bounds, Lean 4 proofs, and counterexamples, and the [projector-constructor archive](../benchmarks/experiments/projector-constructor/summary.md) for full per-seed results, unfavorable controls, and generalization boundaries. All first-hand empirical numbers below come from **single-GPU (`1× GPU`)** setups across a limited set of models, datasets, and tasks; multi-GPU / distributed behavior is `[Extrapolated]` (contributions, extensions, and compute/token support are welcome — see [README](../README.md#9-contributing-extensions-and-compute-support)).
+See [projector theory](projector-theory.md) for formal transfer bounds, Lean 4 proofs, and counterexamples, and the [projector-constructor archive](../benchmarks/experiments/projector-constructor/summary.md) for full per-seed results, unfavorable controls, and generalization boundaries. All first-hand empirical numbers below come from **single-GPU (`1× GPU`)** setups across a limited set of models, datasets, and tasks; multi-GPU / distributed behavior is `[Extrapolated]` (contributions, extensions, and compute/token support are welcome — see [README](../README.md#10-contributing-extensions-and-compute-support)).
 
 ## Why a training projector exists (the shock-absorber model)
 

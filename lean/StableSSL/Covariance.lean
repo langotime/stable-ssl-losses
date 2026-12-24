@@ -88,6 +88,38 @@ theorem pillai (N S : Mat D) (ht : IsUnit (N + S).det) (hd : 0 < D) :
   rw [Matrix.mul_add, trace_add, trace_one, Fintype.card_fin] at eq
   rw [mmse, eq_sub_of_add_eq eq, sub_div, div_self (by positivity : (D : ℝ) ≠ 0)]
 
+/-- Pillai centroid-factor identity used by MMSE-LW:
+1 - ||R⁻¹ Cᵀ||_F² / (B D) = tr((R Rᵀ)⁻¹ N) / D for R Rᵀ = N + Cᵀ C / B. -/
+theorem pillai_factor {C : Matrix (Fin B) (Fin D) ℝ} {N R : Mat D}
+    (ht : R * Rᵀ = N + scatter C B) (hr : IsUnit R.det) (hb : 0 < B) (hd : 0 < D) :
+    mmse N (N + scatter C B) = 1 - frobSq (R⁻¹ * Cᵀ) / ((B : ℝ) * D) := by
+  have hunit : IsUnit (N + scatter C B).det := by
+    rw [← ht, det_mul, det_transpose]
+    exact hr.mul hr
+  have htr : trace ((R * Rᵀ)⁻¹ * (Cᵀ * C)) = frobSq (R⁻¹ * Cᵀ) := by
+    rw [frobSq_trace, transpose_mul, transpose_transpose, Matrix.mul_inv_rev,
+      transpose_nonsing_inv, Matrix.mul_assoc, trace_mul_comm (Rᵀ)⁻¹]
+    simp only [Matrix.mul_assoc]
+  rw [pillai N (scatter C B) hunit hd, ← ht, scatter, Matrix.mul_smul, trace_smul, smul_eq_mul,
+    htr]
+  field_simp [hb.ne', hd.ne']
+
+/-- Population pure-noise level: when S_B = V⁻¹ N (view-noise leakage only),
+MMSE equals V / (V + 1) rather than 1. -/
+theorem pure_noise_baseline {N : Mat D} (hn : IsUnit N.det) {V : ℕ} (hv : 0 < V) (hd : 0 < D) :
+    mmse N (N + (V : ℝ)⁻¹ • N) = (V : ℝ) / ((V : ℝ) + 1) := by
+  have hV : (0 : ℝ) < V := by positivity
+  have hc : (1 + (V : ℝ)⁻¹) ≠ 0 := by positivity
+  have heq : N + (V : ℝ)⁻¹ • N = (1 + (V : ℝ)⁻¹) • N := by
+    rw [add_smul, one_smul]
+  have hinv : ((1 + (V : ℝ)⁻¹) • N)⁻¹ = (1 + (V : ℝ)⁻¹)⁻¹ • N⁻¹ := by
+    apply Matrix.inv_eq_right_inv
+    rw [Matrix.smul_mul, Matrix.mul_smul, mul_nonsing_inv _ hn, smul_smul, mul_inv_cancel₀ hc,
+      one_smul]
+  rw [mmse, heq, hinv, Matrix.smul_mul, nonsing_inv_mul _ hn, trace_smul,
+    trace_one, Fintype.card_fin, smul_eq_mul]
+  field_simp [hV.ne', hd.ne']
+
 theorem mmse_cholesky (L R : Mat D) :
     mmse (L * Lᵀ) (R * Rᵀ) = frobSq (R⁻¹ * L) / D := by
   rw [mmse, frobSq_trace, Matrix.mul_inv_rev, transpose_mul, transpose_nonsing_inv,

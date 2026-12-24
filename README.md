@@ -15,7 +15,7 @@ In our [warm text comparison](benchmarks/experiments/text-paramfree-sweep/summar
 This guide is what I wish I had when I started: **untuned starting configurations so the loss stops confounding fast experiments, concrete failure modes that can invalidate a conclusion, and cheap diagnostics to catch them early.**
 
 > [!NOTE]
-> **Current scope & community extensions:** This release covers **single-GPU (`1× GPU`) setups** and a **limited set of models, datasets, and tasks** — it is not a frontier pretraining leaderboard. If you are pretraining across multiple GPUs/nodes or at `ImageNet-1K/22K` / billion-parameter scale, start from published large-scale recipes such as `LeJEPA` or `DINOv2` and use this guide as a debugging checklist. We welcome **contributions and extensions of this research** (new models, datasets, tasks, modalities, or multi-GPU/DDP studies), as well as **donations of token credits and GPU time** to run more experiments — see [Section 9](#9-contributing-extensions-and-compute-support).
+> **Current scope, open artifacts & community extensions:** This release covers **single-GPU (`1× GPU`) setups** and a **limited set of models, datasets, and tasks** — it is not a frontier pretraining leaderboard. If you are pretraining across multiple GPUs/nodes or at `ImageNet-1K/22K` / billion-parameter scale, start from published large-scale recipes such as `LeJEPA` or `DINOv2` and use this guide as a debugging checklist. Published vision and text checkpoints, embedding banks, and our synthetic text dataset are openly hosted on Hugging Face for CPU-only replay without PyTorch — see [Section 9](#9-open-artifacts-reproducibility-and-verification). We welcome **contributions and extensions of this research** (new models, datasets, tasks, modalities, or multi-GPU/DDP studies), as well as **donations of token credits and GPU time** to run more experiments — see [Section 10](#10-contributing-extensions-and-compute-support).
 
 ---
 
@@ -140,7 +140,7 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 
 - **Use when:** Tokenized text, adapting pretrained encoders (`warm-start`), `LayerNorm` projectors, small batches (`B ≤ 32`), or any setup where you frequently switch architecture/normalization and want zero balance-weight tuning.
 - **How it works:** Estimates two batch covariances — variation *across views of the same example* (augmentation noise) versus variation *across different examples* (signal) — and minimizes the average noise-to-total-variance fraction across embedding dimensions. Because each direction's contribution is bounded in `(0, 1]`, easy high-SNR directions saturate naturally instead of dominating gradients, and no manual trade-off weight `λ` is needed. We apply object-clustered Ledoit–Wolf shrinkage to the within-view covariance only.
-- **Reading the loss at small batches.** With 32 objects and 256 features, MMSE has a lower bound of $1-31/256\approx0.879$, even with `shrink=True`. More crops leave this bound unchanged. A loss near 0.9 alone tells you little about collapse. [Check centroid spread, `alpha_lw` and `mu_w`](docs/losses/mmse-lw.md#what-shrinkage-cannot-fix).
+- **Reading the loss at small batches and pure noise.** With 32 objects and 256 features, MMSE has a lower bound of $1-31/256\approx0.879$, even with `shrink=True`. More crops leave this bound unchanged. Moreover, on pure i.i.d. noise (zero object signal), centroid noise leakage ($\sim\Sigma_W/V$) puts the idealized population ($B \gg D$) baseline at $V/(V+1)$ (`0.80` for $V=4$), not `1.0`; under default `shrink=True` on isotropic Gaussian noise, finite $B/D$ shifts it higher still (`~0.83` at $V=4, B=256, D=256$; `~0.94` at $V=8, B=32, D=256$). A loss near `0.8–0.9` alone tells you little about collapse; [check centroid spread, `alpha_lw` and `mu_w`](docs/losses/mmse-lw.md#what-shrinkage-cannot-fix).
 - **Why it helps fast iteration:**
   - **Projector normalization.** [Tested] On warm text, `MMSE-LW` stayed flat across `BN` and `LN` (`73.8%` vs. `73.2%`), while half-range `SIGReg` dropped by `23.4 pp`. On `ImageNette` with a **`LayerNorm` projector (`B = 256`)**, `MMSE-LW` leads clearly (`85.6%` L2, `86.4%` raw k-NN — ahead of `SIGReg` by `+2.5 pp`, `CC-PR` by `+5.0 pp`, and `Shared Gaussianization` by `+14.1 pp`).
   - **Low gradient clipping:** `0%` on text, `<0.01%` on `ImageNette`, and `16%` on 1D time series (`LN`, `D = 64`).
@@ -154,7 +154,7 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 <details>
 <summary>Math & Literature Provenance (Pillai's Trace + Object-Clustered Shrinkage)</summary>
 
-- **Classical ancestor:** Algebraically $\mathcal{L}_{\text{MMSE}} = \frac{1}{D}\mathrm{tr}((\tilde{\Sigma}_W + S_B)^{-1}\tilde{\Sigma}_W) = 1 - \frac{1}{D}\mathrm{tr}((\tilde{\Sigma}_W + S_B)^{-1}S_B)$, a normalized **Pillai-type trace** (Pillai 1955, classical MANOVA; note normalized covariances differ from raw scatter matrices by $V/(V-1)$, and $S_B$ retains $\sim \Sigma_W/V$ view-noise leakage). Using generalized within/between eigenvalues as a neural loss also appears in **DeepLDA** (Dorfer, Kelz & Widmer, ICLR 2016) and connects to W-MSE (`arXiv:2007.06346`) and CorInfoMax (`arXiv:2209.07999`).
+- **Classical ancestor & related work:** Algebraically $\mathcal{L}_{\text{MMSE}} = \frac{1}{D}\mathrm{tr}((\tilde{\Sigma}_W + S_B)^{-1}\tilde{\Sigma}_W) = 1 - \frac{1}{D}\mathrm{tr}((\tilde{\Sigma}_W + S_B)^{-1}S_B)$, a normalized **Pillai-type trace** (Pillai 1955, classical MANOVA; note normalized covariances differ from raw scatter matrices by $V/(V-1)$, and $S_B$ retains $\sim \Sigma_W/V$ view-noise leakage). Using generalized within/between eigenvalues as a neural loss also appears in **DeepLDA** (Dorfer, Kelz & Widmer, ICLR 2016) and connects to W-MSE (`arXiv:2007.06346`), CorInfoMax (`arXiv:2209.07999`), and **Fisher Contrastive Learning** (Wu et al., [arXiv:2610.40162](https://arxiv.org/abs/2610.40162), which minimizes $-\log\mathrm{tr}((\Sigma_W + \lambda_{\mathrm{F}} I_d)^{-1}\Sigma_B)$ — a Hotelling–Lawley trace form with a grid-searched ridge $\lambda_{\mathrm{F}}$ and $2B$-normalized two-view within-scatter $\Sigma_W^{\text{repo}} = 2\Sigma_W^{\text{FCL}}$, rather than a bounded Pillai trace with analytical shrinkage).
 - **Our synthesis:** Treating each object + its $V$ views as one statistical cluster for Ledoit–Wolf-style shrinkage on $\Sigma_W$ only ($S_B$ never shrunk; $\alpha_{\text{LW}}$ detached; $\mu_w = \mathrm{tr}(\Sigma_W)/D$ kept differentiable; $O(BV^2D)$ Gram computation; `fp64` Cholesky retry ladder).
 - **Symmetry:** With invertible total covariance, the idealized unshrunk zero-jitter MMSE is $\mathrm{GL}(D)$-invariant (plus common translations); adding isotropic shrinkage $\mu_w I$ breaks full $\mathrm{GL}(D)$ while keeping translation, $O(D)$, and global scale invariance of the scalar loss (via scale-equivariant shrinkage, while absolute floors remain inactive; `global_rad_frac ≈ 0`, `per_sample_rad_frac > 0`).
 - **Two rank boundaries:** $\mathrm{rank}(\Sigma_W) \le B(V-1)$, $\mathrm{rank}(S_B) \le B-1$ (this upper bound is independent of the number of views), and $\mathrm{rank}(\Sigma_{T,\text{raw}}) \le BV-1$ (singular for $BV-1 < D$). As jitter vanishes with shrinkage disabled, full row rank of the stacked contrasts gives the [MMSE limit](docs/losses/mmse-lw.md#woodbury-and-rank-boundaries) $1-(B-1)/D$. The [ideal Log-Det loss](docs/losses/logdet-snr.md#rank-gain-and-divergence) diverges exactly when adding $S_B$ increases rank.
@@ -292,6 +292,7 @@ Before trusting a new SSL run, log:
 - **MMCR / Centered Spherical MMCR / Centroid Spectral Coupling** ([arXiv:2303.03307](https://arxiv.org/abs/2303.03307), [arXiv:2406.09366](https://arxiv.org/abs/2406.09366), [arXiv:2611.22158](https://arxiv.org/abs/2611.22158)) — relies on GPU SVD (slower and numerically trickier near repeated singular values than Cholesky) and hits a simplex false-negative regime when `B ≤ D + 1`.
 - **SADL / SACReg** ([arXiv:2611.21596](https://arxiv.org/abs/2611.21596), [arXiv:2609.35288](https://arxiv.org/abs/2609.35288)) — directly target backbone collapse behind `BatchNorm` projectors, at the cost of extra tuning weights and backbone covariance overhead.
 - **DINO / DINOv2** ([arXiv:2104.14294](https://arxiv.org/abs/2104.14294), [arXiv:2304.07193](https://arxiv.org/abs/2304.07193)) — strong large-scale vision standard, but relies on EMA/Sinkhorn/temperature schedules and is reported to collapse on severe long-tail data (`ImageNet-LT` in [arXiv:2606.02572](https://arxiv.org/abs/2606.02572)).
+- **Fisher Contrastive Learning (FCL)** (Wu et al., [arXiv:2610.40162](https://arxiv.org/abs/2610.40162)) — minimizes $-\log\mathrm{tr}((\Sigma_W + \lambda_{\mathrm{F}} I_d)^{-1}\Sigma_B)$ with a grid-searched ridge $\lambda_{\mathrm{F}} > 0$ (Hotelling–Lawley trace form whose scale depends on $\lambda_{\mathrm{F}}$; two-view $\Sigma_W^{\text{repo}} = 2\Sigma_W^{\text{FCL}}$); closely related to `MMSE-LW` (bounded Pillai trace + analytical cluster shrinkage), not yet benchmarked head-to-head here.
 - **VICReg & Barlow Twins** ([arXiv:2105.04906](https://arxiv.org/abs/2105.04906), [arXiv:2103.03230](https://arxiv.org/abs/2103.03230)) — classic `O(BD²)` 2nd-order baselines with multiple sensitive loss weights; we did not run matched comparisons against them here.
 
 ---
@@ -350,11 +351,29 @@ pytest tests/
 
 ---
 
-The [benchmark guide](benchmarks/README.md) lists 12 experiments covering 62 vision and 175 text runs. Use the [CPU replay script](benchmarks/examples/cpu_analysis.py) to analyze the published banks without PyTorch. The [synthetic text benchmark](benchmarks/text/dataset.md) includes six additional text controls.
+## 9. Open Artifacts, Reproducibility, and Verification
+
+Published vision and text benchmark checkpoints, extracted embedding banks, and our synthetic text dataset are openly hosted on Hugging Face with commit- and SHA-256-pinned manifests in [`benchmarks/experiments/`](benchmarks/experiments/) (see [`benchmarks/README.md`](benchmarks/README.md) for current catalog coverage, pinned revisions, and which companion or newly added studies are not yet packaged into the bank):
+
+- **Vision:** [Checkpoints](https://huggingface.co/langotime/stable-ssl-losses-vision-checkpoints) · [Embedding banks (`fp32`)](https://huggingface.co/datasets/langotime/stable-ssl-losses-embeddings)
+- **Text:** [Synthetic dataset](https://huggingface.co/datasets/langotime/stable-ssl-losses-text) · [Checkpoints](https://huggingface.co/langotime/stable-ssl-losses-text-checkpoints) · [Embedding banks](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings)
+
+Reproduce published tables on a laptop CPU (zero PyTorch) or retrain on a single GPU:
+
+```bash
+# Laptop CPU replay from published embedding banks (zero PyTorch)
+pip install --group analysis
+python -m benchmarks.examples.cpu_analysis --experiments imagenette-400ep text-paramfree-sweep
+
+# Inspect or retrain a benchmark preset on 1 GPU
+python -m benchmarks.run text --preset paramfree-sweep --dry-run
+```
+
+**Verification:** Alongside automated CPU tests (`pytest`), SHA-256-verified embedding banks, and formal Lean 4 proofs over the reals, our experiment designs, implementations, and verdicts are independently audited by a **multi-family AI review panel** (frontier models from distinct labs — Anthropic, OpenAI, and Google) checking for split leakage, missing baselines, bugs, and overclaiming.
 
 ---
 
-## 9. Contributing, Extensions, and Compute Support
+## 10. Contributing, Extensions, and Compute Support
 
 The current release evaluates **single-GPU (`1× GPU`) setups** and a **limited set of models, datasets, and tasks**. Many important regimes remain open — including multi-GPU/DDP training (`all_gather` vs. per-rank statistics and `SyncBatchNorm`), larger backbones and datasets, additional modalities (audio, video, graphs, multimodal), and predictive/world-model objectives.
 
