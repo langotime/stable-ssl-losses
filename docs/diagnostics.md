@@ -18,11 +18,11 @@ Eight views of one example are still one example. With `B = 32` distinct objects
 
 *Check:* Compare `B × V` and `B` against `D`; use object-clustered shrinkage (`MMSE-LW`), spherical `CC-PR` (`floor="exact_b1"`), or shrink `D`.
 
-### Conflicting projector gradients (`BN` vs. `LN`)
+### Mismatched loss and projector head (`BN` vs. `LN`)
 
-A healthy projector can send conflicting gradients back into the encoder. In our [warm-start `BERT-base` gradient diagnostics](../benchmarks/reference/text_diagnostics.csv) ([script](../benchmarks/examples/text_diagnostics.py); `B = 128`, `V = 8`, `n_global = 2`, step 500, 8-batch mean across seeds `42/43`), `Spherical log-SIGReg` and `Spherical log-SWD` kept nearly unchanged projector `tan_r` (`~3.0–3.2`) yet flipped Layer-12 invariance descent $S_{\text{inv}} = 1 + \rho c$ from positive under `BN` (`+0.51` to `+0.61`) to **negative** under `LN` (`-0.74` to `-0.37`); half-range `SIGReg` also flipped (`+0.17–0.20` → `-0.70` to `-0.46`, with `tan_r` rising `4.35–4.39 → 5.90–6.10`), while symmetric `SIGReg` (`λ = 0.02`) stayed near zero (`BN +0.05/+0.08`, `LN -0.01/+0.03`). `CC-PR (exact_b1)` ran at lower `tan_r` (`0.97`) and — after a negative `LN` start at step 100 (`-0.63/-0.61`) — reached positive `S_inv` at step 500 under both norms (`+0.41–+0.42` `BN`, `+0.21–+0.26` `LN`).
+Swapping the training projector's hidden normalization changes the effective objective the encoder sees — a healthy projector can send conflicting gradients back into the encoder when paired with the wrong head norm. In our [warm-start `BERT-base` gradient diagnostics](../benchmarks/reference/text_diagnostics.csv) ([script](../benchmarks/examples/text_diagnostics.py); `B = 128`, `V = 8`, `n_global = 2`, step 500, 8-batch mean across seeds `42/43`), `Spherical log-SIGReg` and `Spherical log-SWD` kept nearly unchanged projector `tan_r` (`~3.0–3.2`) yet flipped Layer-12 invariance descent $S_{\text{inv}} = 1 + \rho c$ from positive under `BN` (`+0.51` to `+0.61`) to **negative** under `LN` (`-0.74` to `-0.37`); half-range `SIGReg` also flipped (`+0.17–0.20` → `-0.70` to `-0.46`, with `tan_r` rising `4.35–4.39 → 5.90–6.10`), while symmetric `SIGReg` (`λ = 0.02`) stayed near zero (`BN +0.05/+0.08`, `LN -0.01/+0.03`). `CC-PR (exact_b1)` ran at lower `tan_r` (`0.97`) and — after a negative `LN` start at step 100 (`-0.63/-0.61`) — reached positive `S_inv` at step 500 under both norms (`+0.41–+0.42` `BN`, `+0.21–+0.26` `LN`).
 
-*Check:* Always verify `BN` vs. `LN` explicitly, or log top-layer invariance descent $S_{\text{inv}}$.
+*Check:* Use the paired projector head from [`losses.design_projector`](../losses/projector_design.py); whenever you deviate from the paired head norm, log top-layer invariance descent $S_{\text{inv}}$ and re-validate.
 
 ### Effective rank and early-layer plateaus
 

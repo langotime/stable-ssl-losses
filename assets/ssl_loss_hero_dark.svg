@@ -11,73 +11,90 @@
   <rect width="1280" height="640" fill="#0D1117"/>
 
   <!-- Inner Frame -->
-  <rect x="24" y="20" width="1232" height="600" rx="20" fill="#161B22" stroke="#30363D" stroke-width="1.5"/>
+  <rect x="20" y="18" width="1240" height="604" rx="20" fill="#161B22" stroke="#30363D" stroke-width="1.5"/>
 
-  <!-- Header -->
-  <text x="56" y="74" font-size="34" font-weight="800" letter-spacing="-0.6" fill="#F0F6FC">Zero tuning. Stable answers across stress tests.</text>
-  <text x="56" y="108" font-size="17" font-weight="500" fill="#8B949E">When you change domain, batch size, data mix, or horizon without re-tuning λ</text>
+  <!-- Main Title -->
+  <text x="48" y="68" font-size="33" font-weight="800" letter-spacing="-0.6" fill="#F0F6FC">Chasing peak score, or testing an idea?</text>
 
-  <!-- Legend (top right) -->
-  <circle cx="928" cy="102" r="6" fill="#2DD4BF"/>
-  <text x="941" y="108" font-size="15" font-weight="700" fill="#2DD4BF">Stable zero-sweep</text>
-  <circle cx="1102" cy="102" r="6" fill="#F87171"/>
-  <text x="1115" y="108" font-size="15" font-weight="700" fill="#F87171">Fixed SIGReg</text>
+  <!-- LEFT PANEL: ABSOLUTE (SoTA pretraining) -->
+  <rect x="48.0" y="98.0" width="356.0" height="502.0" rx="16" fill="#0D1117" stroke="#30363D" stroke-width="1.6"/>
+  <text x="74.0" y="142.0" font-size="26" font-weight="900" letter-spacing="0.4" fill="#F59E0B">ABSOLUTE</text>
+  <text x="74.0" y="170.0" font-size="17" font-weight="600" fill="#9BA3AE">SoTA pretraining</text>
 
-  <!-- 2x2 Stress Test Cards -->
-  <rect x="56.0" y="148.0" width="574.0" height="182.0" rx="14" fill="#0D1117" stroke="#30363D" stroke-width="1.4"/>
-  <text x="80.0" y="182.0" font-size="20" font-weight="800" letter-spacing="-0.3" fill="#F0F6FC">Domain shift</text>
-  <text x="80.0" y="204.0" font-size="13.5" font-weight="500" fill="#8B949E">Images → Text · same λ = 0.02 · both BN</text>
-  <rect x="433.8" y="166.0" width="172.2" height="26.0" rx="13.0" fill="#134E4A"/><text x="519.9" y="183.9" text-anchor="middle" font-size="13.5" font-weight="700" fill="#5EEAD4">+47 pp · no λ sweep</text>
-  <text x="210.0" y="250.0" text-anchor="end" font-size="14.5" font-weight="700" fill="#F0F6FC">Stable losses</text>
-  <rect x="222.0" y="234.0" width="318.0" height="22.0" rx="6" fill="#21262D"/>
-  <rect x="222.0" y="234.0" width="314.9" height="22.0" rx="6" fill="#2DD4BF"/>
-  <text x="606.0" y="251.0" text-anchor="end" font-size="19" font-weight="800" fill="#2DD4BF">99%</text>
-  <text x="210.0" y="294.0" text-anchor="end" font-size="14.5" font-weight="600" fill="#8B949E">Fixed SIGReg</text>
-  <rect x="222.0" y="278.0" width="318.0" height="22.0" rx="6" fill="#21262D"/>
-  <rect x="222.0" y="278.0" width="166.7" height="22.0" rx="6" fill="#F87171"/>
-  <text x="606.0" y="295.0" text-anchor="end" font-size="19" font-weight="800" fill="#F87171">52%</text>
-  <rect x="650.0" y="148.0" width="574.0" height="182.0" rx="14" fill="#0D1117" stroke="#30363D" stroke-width="1.4"/>
-  <text x="674.0" y="182.0" font-size="20" font-weight="800" letter-spacing="-0.3" fill="#F0F6FC">Small batch (B = 32)</text>
-  <text x="674.0" y="204.0" font-size="13.5" font-weight="500" fill="#8B949E">From-scratch text · 5-attr exact match</text>
-  <rect x="1020.0" y="166.0" width="180.0" height="26.0" rx="13.0" fill="#134E4A"/><text x="1110.0" y="183.9" text-anchor="middle" font-size="13.5" font-weight="700" fill="#5EEAD4">+66 pp · no collapse</text>
-  <text x="804.0" y="250.0" text-anchor="end" font-size="14.5" font-weight="700" fill="#F0F6FC">Stable losses</text>
-  <rect x="816.0" y="234.0" width="318.0" height="22.0" rx="6" fill="#21262D"/>
-  <rect x="816.0" y="234.0" width="300.1" height="22.0" rx="6" fill="#2DD4BF"/>
-  <text x="1200.0" y="251.0" text-anchor="end" font-size="19" font-weight="800" fill="#2DD4BF">94%</text>
-  <text x="804.0" y="294.0" text-anchor="end" font-size="14.5" font-weight="600" fill="#8B949E">Fixed SIGReg</text>
-  <rect x="816.0" y="278.0" width="318.0" height="22.0" rx="6" fill="#21262D"/>
-  <rect x="816.0" y="278.0" width="87.9" height="22.0" rx="6" fill="#F87171"/>
-  <text x="1200.0" y="295.0" text-anchor="end" font-size="19" font-weight="800" fill="#F87171">28%</text>
-  <rect x="56.0" y="348.0" width="574.0" height="182.0" rx="14" fill="#0D1117" stroke="#30363D" stroke-width="1.4"/>
-  <text x="80.0" y="382.0" font-size="20" font-weight="800" letter-spacing="-0.3" fill="#F0F6FC">Data hypothesis</text>
-  <text x="80.0" y="404.0" font-size="13.5" font-weight="500" fill="#8B949E">Does mixing synthetic + real help UCR?</text>
-  <rect x="465.0" y="366.0" width="141.0" height="26.0" rx="13.0" fill="#450A0A"/><text x="535.5" y="383.9" text-anchor="middle" font-size="13.5" font-weight="700" fill="#FCA5A5">Opposite answer</text>
-  <rect x="222.0" y="434.0" width="292.0" height="22.0" rx="6" fill="#21262D"/>
-  <rect x="222.0" y="478.0" width="292.0" height="22.0" rx="6" fill="#21262D"/>
-  <rect x="303.8" y="434.0" width="164.8" height="22.0" rx="5" fill="#2DD4BF"/>
-  <rect x="288.5" y="478.0" width="15.3" height="22.0" rx="5" fill="#F87171"/>
-  <line x1="303.8" y1="426.0" x2="303.8" y2="508.0" stroke="#6E7681" stroke-width="2"/>
-  <text x="303.8" y="522.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#8B949E">0</text>
-  <text x="210.0" y="450.0" text-anchor="end" font-size="14.5" font-weight="700" fill="#F0F6FC">Stable losses</text>
-  <text x="210.0" y="494.0" text-anchor="end" font-size="14.5" font-weight="600" fill="#8B949E">Fixed SIGReg</text>
-  <text x="606.0" y="450.5" text-anchor="end" font-size="15.5" font-weight="800" fill="#2DD4BF">+4 pp · YES</text>
-  <text x="606.0" y="494.5" text-anchor="end" font-size="15.5" font-weight="800" fill="#F87171">−0.4 pp · NO</text>
-  <rect x="650.0" y="348.0" width="574.0" height="182.0" rx="14" fill="#0D1117" stroke="#30363D" stroke-width="1.4"/>
-  <text x="674.0" y="382.0" font-size="20" font-weight="800" letter-spacing="-0.3" fill="#F0F6FC">Long horizon (20k steps)</text>
-  <text x="674.0" y="404.0" font-size="13.5" font-weight="500" fill="#8B949E">18 runs each · paraphrase R@1</text>
-  <rect x="1082.4" y="366.0" width="117.6" height="26.0" rx="13.0" fill="#134E4A"/><text x="1141.2" y="383.9" text-anchor="middle" font-size="13.5" font-weight="700" fill="#5EEAD4">18 / 18 runs</text>
-  <text x="804.0" y="450.0" text-anchor="end" font-size="14.5" font-weight="700" fill="#F0F6FC">Sph. log-SWD</text>
-  <rect x="816.0" y="434.0" width="318.0" height="22.0" rx="6" fill="#21262D"/>
-  <rect x="816.0" y="434.0" width="160.9" height="22.0" rx="6" fill="#2DD4BF"/>
-  <text x="1200.0" y="451.0" text-anchor="end" font-size="19" font-weight="800" fill="#2DD4BF">51%</text>
-  <text x="804.0" y="494.0" text-anchor="end" font-size="14.5" font-weight="600" fill="#8B949E">Sph. log-SIGReg</text>
-  <rect x="816.0" y="478.0" width="318.0" height="22.0" rx="6" fill="#21262D"/>
-  <rect x="816.0" y="478.0" width="42.8" height="22.0" rx="6" fill="#F87171"/>
-  <text x="1200.0" y="495.0" text-anchor="end" font-size="19" font-weight="800" fill="#F87171">13%</text>
+  <!-- Giant 2 pp callout -->
+  <text x="226.0" y="284.0" text-anchor="middle" font-size="76" font-weight="900" letter-spacing="-2.0" fill="#F0F6FC">~2 pp</text>
+  <text x="226.0" y="316.0" text-anchor="middle" font-size="18" font-weight="600" fill="#9BA3AE">left on the table</text>
 
-  <!-- Bottom Punchline Bar (Absolute vs Relative) -->
-  <rect x="56" y="550.0" width="1168" height="52" rx="12" fill="#0D1117"/>
-  <text x="640" y="581.5" text-anchor="middle" font-size="15.5" font-weight="600" fill="#C9D1D9">
-    <tspan fill="#5EEAD4" font-weight="800">Chasing SoTA?</tspan> Tune λ for the last 2 pp.   ·   <tspan fill="#5EEAD4" font-weight="800">Testing research ideas?</tspan> Start with a zero-sweep loss that won't flip your answer.
-  </text>
+  <!-- Balanced ImageNette BN comparison -->
+  <text x="74.0" y="370.0" font-size="14.5" font-weight="600" fill="#9BA3AE">Balanced ImageNette (BN · 2 seeds)</text>
+
+  <text x="74.0" y="402.0" font-size="15.5" font-weight="700" fill="#F0F6FC">SIGReg (λ = 0.02)</text>
+  <text x="378.0" y="402.0" text-anchor="end" font-size="17" font-weight="800" fill="#F59E0B">91.0%</text>
+  <rect x="74.0" y="412.0" width="304.0" height="16" rx="5" fill="#21262D"/>
+  <rect x="74.0" y="412.0" width="276.7" height="16" rx="5" fill="#F59E0B"/>
+
+  <text x="74.0" y="460.0" font-size="15.5" font-weight="700" fill="#F0F6FC">MMSE-LW (no λ)</text>
+  <text x="378.0" y="460.0" text-anchor="end" font-size="17" font-weight="800" fill="#2DD4BF">88.9%</text>
+  <rect x="74.0" y="470.0" width="304.0" height="16" rx="5" fill="#21262D"/>
+  <rect x="74.0" y="470.0" width="270.2" height="16" rx="5" fill="#2DD4BF"/>
+
+  <!-- Left Action Strip -->
+  <rect x="68.0" y="532.0" width="316.0" height="48.0" rx="10" fill="#21262D"/>
+  <text x="226.0" y="562.0" text-anchor="middle" font-size="15.5" font-weight="700" fill="#E6EDF3">Worth tuning λ once the design is set</text>
+
+  <!-- RIGHT PANEL: RELATIVE (Fast research iteration) -->
+  <rect x="424.0" y="98.0" width="808.0" height="502.0" rx="16" fill="#0B1F1E" stroke="#115E59" stroke-width="2.0"/>
+  <text x="446.0" y="142.0" font-size="26" font-weight="900" letter-spacing="0.4" fill="#2DD4BF">RELATIVE</text>
+  <text x="446.0" y="170.0" font-size="17" font-weight="600" fill="#9BA3AE">Fast research iteration — don't let the loss break your comparison</text>
+
+  <!-- Four Compact Stress-Test Cards -->
+  <rect x="444.0" y="196.0" width="376.0" height="148.0" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
+  <text x="462.0" y="224.0" font-size="18.5" font-weight="800" letter-spacing="-0.2" fill="#F0F6FC">New domain (Text)</text>
+  <text x="462.0" y="246.0" font-size="14" font-weight="500" fill="#9BA3AE">λ kept at 0.02 · BN (retuned: 94%)</text>
+  <text x="584.0" y="284.0" text-anchor="end" font-size="14.5" font-weight="700" fill="#F0F6FC">MMSE-LW</text>
+  <rect x="594.0" y="270.0" width="140.0" height="18.0" rx="5" fill="#21262D"/>
+  <rect x="594.0" y="270.0" width="139.4" height="18.0" rx="5" fill="#2DD4BF"/>
+  <text x="802.0" y="285.0" text-anchor="end" font-size="17" font-weight="800" fill="#2DD4BF">99.6%</text>
+  <text x="584.0" y="320.0" text-anchor="end" font-size="14.5" font-weight="600" fill="#9BA3AE">Fixed SIGReg</text>
+  <rect x="594.0" y="306.0" width="140.0" height="18.0" rx="5" fill="#21262D"/>
+  <rect x="594.0" y="306.0" width="73.4" height="18.0" rx="5" fill="#F87171"/>
+  <text x="802.0" y="321.0" text-anchor="end" font-size="17" font-weight="800" fill="#F87171">52%</text>
+  <rect x="836.0" y="196.0" width="376.0" height="148.0" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
+  <text x="854.0" y="224.0" font-size="18.5" font-weight="800" letter-spacing="-0.2" fill="#F0F6FC">Small batch (B = 32)</text>
+  <text x="854.0" y="246.0" font-size="14" font-weight="500" fill="#9BA3AE">Scratch text · LN heads · 1 seed</text>
+  <text x="976.0" y="284.0" text-anchor="end" font-size="14.5" font-weight="700" fill="#F0F6FC">MMSE-LW</text>
+  <rect x="986.0" y="270.0" width="140.0" height="18.0" rx="5" fill="#21262D"/>
+  <rect x="986.0" y="270.0" width="134.8" height="18.0" rx="5" fill="#2DD4BF"/>
+  <text x="1194.0" y="285.0" text-anchor="end" font-size="17" font-weight="800" fill="#2DD4BF">96%</text>
+  <text x="976.0" y="320.0" text-anchor="end" font-size="14.5" font-weight="600" fill="#9BA3AE">Half SIGReg</text>
+  <rect x="986.0" y="306.0" width="140.0" height="18.0" rx="5" fill="#21262D"/>
+  <rect x="986.0" y="306.0" width="38.7" height="18.0" rx="5" fill="#F87171"/>
+  <text x="1194.0" y="321.0" text-anchor="end" font-size="17" font-weight="800" fill="#F87171">28%</text>
+  <rect x="444.0" y="360.0" width="376.0" height="148.0" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
+  <text x="462.0" y="388.0" font-size="18.5" font-weight="800" letter-spacing="-0.2" fill="#F0F6FC">Mix synthetic + real?</text>
+  <text x="462.0" y="410.0" font-size="14" font-weight="500" fill="#9BA3AE">1D time series UCR · 2 seeds</text>
+  <rect x="594.0" y="434.0" width="130.0" height="18.0" rx="5" fill="#21262D"/>
+  <rect x="594.0" y="470.0" width="130.0" height="18.0" rx="5" fill="#21262D"/>
+  <rect x="646.0" y="434.0" width="64.8" height="18.0" rx="4" fill="#2DD4BF"/>
+  <rect x="610.0" y="470.0" width="36.0" height="18.0" rx="4" fill="#F87171"/>
+  <line x1="646.0" y1="428.0" x2="646.0" y2="494.0" stroke="#6E7681" stroke-width="2"/>
+  <text x="584.0" y="448.0" text-anchor="end" font-size="14.5" font-weight="700" fill="#F0F6FC">MMSE-LW</text>
+  <text x="584.0" y="484.0" text-anchor="end" font-size="14.5" font-weight="600" fill="#9BA3AE">Angular MMD</text>
+  <text x="802.0" y="448.5" text-anchor="end" font-size="16" font-weight="800" fill="#2DD4BF">+3.7 pp</text>
+  <text x="802.0" y="484.5" text-anchor="end" font-size="16" font-weight="800" fill="#F87171">−2.1 pp</text>
+  <rect x="836.0" y="360.0" width="376.0" height="148.0" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
+  <text x="854.0" y="388.0" font-size="18.5" font-weight="800" letter-spacing="-0.2" fill="#F0F6FC">Swap head (BN → LN)</text>
+  <text x="854.0" y="410.0" font-size="14" font-weight="500" fill="#9BA3AE">ImageNette drop · 2 seeds</text>
+  <text x="976.0" y="448.0" text-anchor="end" font-size="14.5" font-weight="700" fill="#F0F6FC">MMSE-LW</text>
+  <rect x="986.0" y="434.0" width="130.0" height="18.0" rx="5" fill="#21262D"/>
+  <rect x="986.0" y="434.0" width="8.6" height="18.0" rx="5" fill="#2DD4BF"/>
+  <text x="1194.0" y="448.5" text-anchor="end" font-size="16" font-weight="800" fill="#2DD4BF">−1.6 pp</text>
+  <text x="976.0" y="484.0" text-anchor="end" font-size="14.5" font-weight="600" fill="#9BA3AE">Shared Gauss.</text>
+  <rect x="986.0" y="470.0" width="130.0" height="18.0" rx="5" fill="#21262D"/>
+  <rect x="986.0" y="470.0" width="109.0" height="18.0" rx="5" fill="#F87171"/>
+  <text x="1194.0" y="484.5" text-anchor="end" font-size="16" font-weight="800" fill="#F87171">−20.1 pp</text>
+
+  <!-- Right Action Strip -->
+  <rect x="444.0" y="532.0" width="768.0" height="48.0" rx="10" fill="#115E59"/>
+  <text x="828.0" y="562.0" text-anchor="middle" font-size="16" font-weight="700" fill="#F0FDFA">Start with MMSE-LW + paired head — zero λ to tune, then check if conclusions hold</text>
 </svg>

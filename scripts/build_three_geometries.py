@@ -13,11 +13,14 @@ SVG_PATH = ASSETS_DIR / "ssl_three_geometries.svg"
 TITLE = "Three Families of Anti-Collapse SSL Objectives"
 SUBTITLE = "All multi-view losses pull views together — they differ on how they constrain vector length & feature scales"
 
-INSIGHT_LABEL = "Why this matters:"
-INSIGHT_TEXT = (
-    "In high dimensions, a standard Gaussian cloud and a sphere have nearly the same static shape. "
-    "The real split is radial gradients: pulling on vector length helps from-scratch BN image encoders, "
-    "but fights LayerNorm and pretrained representations."
+INSIGHT_LABEL = "Loss + head together:"
+INSIGHT_LINE_1 = (
+    "Every objective ships with its paired training projector (design_projector). "
+    "Direct radial pull (SIGReg/VISReg) expects a BN head,"
+)
+INSIGHT_LINE_2 = (
+    "yet *Shared Gaussianization has zero per-view radial grad and still drops ~20 pp under an LN head — "
+    "evaluate the loss and head together."
 )
 
 
@@ -253,7 +256,7 @@ def build_svg() -> str:
         rows=[
             ("WHAT IT CONTROLS", "Between-example signal vs. within-view noise"),
             ("VECTOR LENGTH", "Global scale-invariant (small per-sample radial grad)"),
-            ("PRACTICAL SWEET SPOT", "BN or LN, warm-starts, small batches (D ≤ 512)"),
+            ("PRACTICAL SWEET SPOT", "General default across text, images, small B, and 1D TS"),
         ],
         examples=["MMSE-LW", "Log-Det SNR"],
     )
@@ -272,9 +275,9 @@ def build_svg() -> str:
         rows=[
             ("WHAT IT CONTROLS", "Directions on the unit sphere (‖u‖ = 1)"),
             ("VECTOR LENGTH", "Normalized out before loss (zero radial pull)"),
-            ("PRACTICAL SWEET SPOT", "Wide D ≥ 1024, long-tail images, 10k+ runs"),
+            ("PRACTICAL SWEET SPOT", "Cheapest O(D) baseline, long-tail images, wide D"),
         ],
-        examples=["CC-PR", "Spherical log-SWD", "log-SIGReg"],
+        examples=["CC-PR", "log-SWD", "log-SIGReg", "Ang-MMD"],
     )
 
     x2 = x1 + card_w + gap
@@ -291,7 +294,7 @@ def build_svg() -> str:
         rows=[
             ("WHAT IT CONTROLS", "Full batch distribution toward isotropic N(0, I)"),
             ("VECTOR LENGTH", "Direct pull (SIGReg/VISReg); SG uses unit-view centroids"),
-            ("PRACTICAL SWEET SPOT", "Balanced images from scratch (BN, large batch)"),
+            ("PRACTICAL SWEET SPOT", "Balanced images from scratch (large B + BN head)"),
         ],
         examples=["SIGReg", "VISReg", "Shared Gauss.*"],
     )
@@ -334,8 +337,8 @@ def build_svg() -> str:
   <!-- Bottom Key Insight Strip -->
   <rect x="56" y="632" width="1328" height="62" rx="12" fill="#1E293B"/>
   <text x="80" y="658" font-size="14" font-weight="700" fill="#5EEAD4">{escape(INSIGHT_LABEL)}</text>
-  <text x="208" y="658" font-size="14" font-weight="400" fill="#F1F5F9">Direct radial pull (SIGReg/VISReg) often conflicts with LayerNorm &amp; pretrained features, while *Shared Gaussianization</text>
-  <text x="80" y="679" font-size="14" font-weight="400" fill="#E2E8F0">normalizes raw views first (zero per-sample radial grad) and still matches SIGReg on images while failing on text — proving radial pull is not the whole story.</text>
+  <text x="234" y="658" font-size="14" font-weight="400" fill="#F1F5F9">{escape(INSIGHT_LINE_1)}</text>
+  <text x="80" y="679" font-size="14" font-weight="400" fill="#E2E8F0">{escape(INSIGHT_LINE_2)}</text>
 </svg>
 """
 

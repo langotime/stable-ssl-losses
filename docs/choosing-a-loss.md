@@ -4,7 +4,7 @@ This guide collects the full routing tree, capability matrices, loss-family geom
 
 > **Prerequisite:** Multi-view invariance assumes your augmentations or views preserve the information your downstream task needs. When augmentations distort target semantics *(forecasting, video, world models, or waveforms whose views drop the target signal)*, skip multi-view invariance and start with masked or future latent prediction (**`I-JEPA`**, **`V-JEPA`**, **`LeWorldModel`** [`arXiv:2603.19312`], or shifted-pair predictive JEPA) or **`MAE`** `[Paper | Extrapolated]` — in our 1D time-series benchmark, fixed final-layer probes on all 60 masked multi-view encoders failed to beat last-value persistence on 64-step forecasting `[Tested]` *(caveat: heavy-tailed test queries)*. *(If you have clean known negatives for instance retrieval, start with [**`InfoNCE`** / **`SimCLR`**](losses/infonce.md).)*
 
-**Conventions:** `BN` and `LN` refer to the **hidden layers** of the MLP projector (`BatchNorm1d` vs. `LayerNorm`); the final linear output of the projector is unnormalized. "Zero-sweep" means running a fixed objective configuration without tuning loss weights for the new experiment (view construction, architecture, normalization, optimizer recipe, and readout still matter). See [`docs/glossary.md`](glossary.md) for metric definitions (`RankMe`, `PR_c`, `C_w` whitening, `last4`, `tan_r`, `S_inv`, etc.).
+**Loss + projector harness:** `BN` and `LN` refer to the **hidden layers** of the MLP training projector (`BatchNorm1d` vs. `LayerNorm`; the final linear output is unnormalized). The training projector is **part of the SSL loss harness**, chosen together with the loss via [`losses.design_projector`](../losses/projector_design.py) — not a fixed property of your backbone (a `LayerNorm` Transformer can train with a `BatchNorm1d` projector). Only real systems or data constraints (tiny per-GPU batch, gradient accumulation, non-i.i.d. grouped batches, or strict `train == eval` on `Z`) rule out `BatchNorm1d` inside the head. "Zero-sweep" means running a fixed `(loss, paired head)` configuration without tuning loss weights for each new experiment. See [`docs/glossary.md`](glossary.md) for metric definitions (`RankMe`, `PR_c`, `C_w` whitening, `last4`, `tan_r`, `S_inv`, etc.).
 
 **Provenance & evidence tags:**
 - **Provenance:** `[Paper]` original published loss · `[Adapted]` published loss with our disclosed changes · `[Our formulation]` our combination of established mathematical components · `[Classical]` pre-SSL statistical baseline · `[Experimental]` ablation.
@@ -24,19 +24,21 @@ This guide collects the full routing tree, capability matrices, loss-family geom
 
 **Legend:** `✅` strong / reliable · `~` works with caveat (see numbered notes below & individual loss pages) · `❌` avoid / known failure · `?` no valid run here *(for the contrastive baseline, see [`InfoNCE`](losses/infonce.md))*.
 
-### Training & Architecture Constraints
+### Training Constraints & Projector Head Compatibility
 
-| Loss *(general → specialized)* | Zero-Sweep | `BN` | `LN` | `B ≤ 32` | `D ≥ 1024` (cost) [6] |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| [**`MMSE-LW`**](losses/mmse-lw.md) | ✅ | ✅ | ✅ | ✅ | `~` [6] |
-| [**`CC-PR`**](losses/cc-pr.md) | `~` [3] | `~` [2] | ✅ [2] | `~` [2] | ✅ |
-| [**`Log-Det SNR`**](losses/logdet-snr.md) | ✅ | ✅ | ✅ | ✅ | ❌ |
-| [**`Spherical log-SWD`**](losses/spherical-log-swd.md) | `~` [4] | ✅ | `~` [4] | ✅ | ✅ |
-| [**`Spherical log-SIGReg`**](losses/spherical-log-sigreg.md) | `~` [4] | ✅ | `~` | `~` [4] | ✅ |
-| [**`Shared Gaussianization`**](losses/shared-gaussianization.md) | ✅ | `~` | ❌ [7] | ❌ | ✅ |
-| [**`SIGReg`**](losses/sigreg.md) | ❌ | ✅ | ❌ | ❌ | ✅ |
-| [**`VISReg`**](losses/visreg.md) | ❌ | `~` [5] | `~` [5] | `~` [5] | ✅ |
-| [**`Angular Log-MMD`**](losses/angular-log-mmd.md) | `~` | ✅ | ❌ | `~` | `~` [6] |
+Columns `BN head` and `LN head` report **robustness when swapping the projector's hidden normalization** — not external backbone requirements. Use `Paired head` (`design_projector`) by default, and switch away from `BatchNorm1d` only when systems constraints forbid head-level batch mixing.
+
+| Loss *(general → specialized)* | Zero-Sweep | Paired Head | `BN` Head | `LN` Head | `B ≤ 32` | `D ≥ 1024` (cost) [6] |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| [**`MMSE-LW`**](losses/mmse-lw.md) | ✅ | `BN+GELU` / `none` | ✅ | ✅ | ✅ | `~` [6] |
+| [**`CC-PR`**](losses/cc-pr.md) | `~` [3] | `none` | `~` [2] | ✅ [2] | `~` [2] | ✅ |
+| [**`Log-Det SNR`**](losses/logdet-snr.md) | ✅ | `BN+GELU` / `none` | ✅ | ✅ | ✅ | ❌ |
+| [**`Spherical log-SWD`**](losses/spherical-log-swd.md) | `~` [4] | `none` *(`BN` tested)* | ✅ | `~` [4] | ✅ | ✅ |
+| [**`Spherical log-SIGReg`**](losses/spherical-log-sigreg.md) | `~` [4] | `none` *(`BN` tested)* | ✅ | `~` | `~` [4] | ✅ |
+| [**`Shared Gaussianization`**](losses/shared-gaussianization.md) | ✅ | `BN+GELU` | `~` | ❌ [7] | ❌ | ✅ |
+| [**`SIGReg`**](losses/sigreg.md) | ❌ | `BN+GELU` | ✅ | ❌ | ❌ | ✅ |
+| [**`VISReg`**](losses/visreg.md) | ❌ | `BN+GELU` | `~` [5] | `~` [5] | `~` [5] | ✅ |
+| [**`Angular Log-MMD`**](losses/angular-log-mmd.md) | `~` | `BN+GELU` | ✅ | ❌ | `~` | `~` [6] |
 
 ### Domains, Tasks & Readouts
 
@@ -85,9 +87,9 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 
 ## Zero-Sweep Starting Profiles
 
-### [`MMSE-LW`](losses/mmse-lw.md) `[Our formulation]` — General Default (Text, Warm-Starts, `LayerNorm`, Small Batches, Time Series)
+### [`MMSE-LW`](losses/mmse-lw.md) `[Our formulation]` — General Starting Default (Text, Images, Small Batches, Time Series)
 
-- **Use when:** You want one safe untuned starting point across norms (`BN` and `LN`), pretrained warm-starts, small batches (`B ≤ 32`), and 1D time-series classification / in-range frequency regression. Works smoothly up to `D = 2048` on datacenter GPUs (`1.9 / 2.9 / 5.0 / 11.7 ms` at `D = 256 / 1024 / 2048 / 4096` on 1× H100, `B = 128, V = 2`; keep `D ≤ 512` on consumer GPUs or small `B` where $B \ll D$ hits the $1-(B-1)/D$ rank floor).
+- **Use when:** Almost any multi-view SSL experiment where you want one untuned starting recipe with **no `λ` to sweep** — pretrained or from-scratch text, images, small batches (`B ≤ 32`), and 1D time-series classification / in-range frequency regression. Pair with `BN + GELU` by default, or `norm="none"` (`allow_batch_mixing=False`) when head-level `BatchNorm1d` conflicts with systems constraints. Runs smoothly up to `D = 2048` on datacenter GPUs (`1.9 / 2.9 / 5.0 / 11.7 ms` at `D = 256 / 1024 / 2048 / 4096` on 1× H100, `B = 128, V = 2`; keep `D ≤ 512` on consumer GPUs or small `B` where $B \ll D$ hits the $1-(B-1)/D$ rank floor).
 - **How it works:** Estimates within-view (augmentation noise) and between-example (signal) batch covariances, applies object-clustered Ledoit–Wolf shrinkage to the within-view covariance only, and minimizes the average noise-to-total-variance fraction across embedding dimensions (normalized Pillai-type trace). Because each direction is bounded in `(0, 1]`, high-SNR directions saturate naturally and no balance weight `λ` is needed.
 - **Reading the loss at small batches and pure noise:** With 32 objects and 256 features, MMSE has a lower bound of $1-31/256\approx0.879$ even with `shrink=True` (more crops leave this bound unchanged). On pure i.i.d. noise, centroid noise leakage ($\sim\Sigma_W/V$) puts the idealized population ($B \gg D$) baseline at $V/(V+1)$ (`0.80` for $V=4$), not `1.0`, and default shrunk isotropic Gaussian finite-$B/D$ configs sit higher still (`~0.83` at $V=4, B=256, D=256$; `~0.94` at $V=8, B=32, D=256$). Always [check centroid spread, `alpha_lw`, and `mu_w`](losses/mmse-lw.md#what-shrinkage-cannot-fix).
 - **Key tested evidence:**
@@ -108,9 +110,9 @@ Every multi-view SSL objective pulls augmented views together while blocking two
   - **Avoid `BatchNorm` on scratch runs at `D/B = 8` under `floor="inv_d"`** (collapsed at `B = 32, D = 256` and degraded sharply at `B = 128, D = 1024`, seed 42; use `LN` or verify `"exact_b1"`).
   - **Check centered / whitened k-NN:** on `BN` images (`floor=1/D`), raw cosine k-NN lagged `SIGReg` (`82.5%` vs. `88.9%`), **but train-fitted $C_w$ whitening recovered `+6.6 pp` to `89.1%`** without retraining.
 
-### [`Shared Gaussianization`](losses/shared-gaussianization.md) `[Adapted]` — Zero-Sweep Default for Balanced From-Scratch `BN` Images
+### [`Shared Gaussianization`](losses/shared-gaussianization.md) `[Adapted]` — Zero-Sweep Alternative for Balanced From-Scratch Images
 
-- **Use when:** Training an image encoder (`ViT` / CNN) from scratch on balanced images with large batch (`B ≥ 256`) and `BatchNorm`, wanting `SIGReg`-grade accuracy with zero `λ` tuning.
+- **Use when:** Training an image encoder (`ViT` / CNN) from scratch on balanced images with large batch (`B ≥ 256`), wanting `SIGReg`-grade accuracy with zero `λ` tuning. **Paired head:** `BatchNorm1d + GELU` (required).
 - **How it works:** L2-normalizes each augmented view and averages the views per image without re-normalizing the centroid (length equals `1` iff all views agree), multiplies by an independent $\chi_D$ radius, and applies a 1D Epps–Pulley normality test via an unclamped off-diagonal U-statistic.
 - **Key tested evidence:** Matches `SIGReg` (`λ = 0.02`) on 400-epoch `ImageNette` (`90.8%` vs. `91.0%` frozen L2; `89.3%` vs. `88.9%` raw k-NN; `91.1%` last4 on extended grid), with near-zero clipping and zero pre-LN patch-norm spikes. Runs cleanly on `Galaxy10` (`79.1%` L2, `76.4%` Macro-F1).
 - **Watch-outs:** Requires `BatchNorm` + large batch on images and text — switching `ImageNette` from `BN` to `LN` drops linear accuracy by **`19.2 pp`** (`90.8% → 71.5%`, or `−20.1 pp` on the extended last4 grid) and drops further at `B = 32` (`59.6%`). [Check view agreement and rank separately](losses/shared-gaussianization.md#diagnosing-view-disagreement-and-collapse) and keep the U-statistic unclamped.
@@ -120,7 +122,7 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 ## When Specialized or Tuned Objectives Are Worth It
 
 ### Peak Balanced From-Scratch Images → [`SIGReg`](losses/sigreg.md) (LeJEPA, `λ = 0.02`) `[Paper | Tested]`
-- **When to switch:** Balanced natural images, `BatchNorm`, high batch (`B ≥ 256`), and you want peak frozen linear (`91.0%`), MLP (`91.6%`), and $C_w$-whitened k-NN (`90.8%`) with zero patch-norm outliers.
+- **When to switch:** Balanced natural images, high batch (`B ≥ 256`), and you want peak frozen linear (`91.0%`), MLP (`91.6%`), and $C_w$-whitened k-NN (`90.8%`) with zero patch-norm outliers. **Paired head:** `BatchNorm1d + GELU` (swapping to `LayerNorm` drops `8.0 pp` on `ImageNette`).
 - **Why:** All-order 1D-sliced Gaussian regularization keeps the top-layer spectrum compact (`L12 PR ≈ 35` vs. `92` for `MMSE-LW`), aligning well with coarse object classes; `λ = 0.02` worked out-of-the-box on `ImageNette`.
 - **Why not universal:** Scales its penalty by batch size `B` (shifting optimal `λ` across batch sizes and risking zero-norm collapse at small `B`), drops **`8.0 pp` under `LayerNorm` on `ImageNette`** (`91.0% → 83.1%`, and `80.4%` at `B = 32`), and watch integration range across codebases (`[-3, 3]` vs. `[0, 3]` differs by `2×`).
 

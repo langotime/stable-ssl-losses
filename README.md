@@ -1,7 +1,7 @@
 <h1 align="center">Your SSL Loss Can Change the Answer to Your Research Question</h1>
 
 <p align="center">
-  <em>Zero-sweep anti-collapse SSL defaults for fast research — stop retuning <code>λ</code> every time you change domain, batch size, or dataset.</em>
+  <em>Zero-sweep SSL losses and paired training projectors for fast research — stop retuning <code>λ</code> every time you change domain, batch size, or dataset.</em>
 </p>
 
 <p align="center">
@@ -24,55 +24,46 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/ssl_loss_hero_dark.png">
   <source media="(prefers-color-scheme: light)" srcset="assets/ssl_loss_hero_light.png">
-  <img alt="Four stress-test comparisons of stable zero-sweep SSL losses vs. fixed SIGReg: Domain shift on BN text paraphrase R@1 (99% vs 52%, +47 pp), Small batch B=32 scratch text 5-attr exact match (94% vs 28%, +66 pp), Data hypothesis on 1D time-series UCR mixing synthetic and real (+4 pp YES vs -0.4 pp NO), and Long horizon 20k-step text paraphrase R@1 (Spherical log-SWD 51% vs Spherical log-SIGReg 13% across 18/18 runs)" src="assets/ssl_loss_hero_light.png" width="100%">
+  <img alt="Absolute vs Relative SSL comparison: On Absolute SoTA pretraining (balanced ImageNette BN, 2 seeds), MMSE-LW leaves about 2 pp on the table vs SIGReg (88.9% vs 91.0%). On Relative fast research iteration, MMSE-LW stays stable untuned while fragile objectives drop or flip conclusions: New domain Text BN at fixed lambda 0.02 (99.6% vs Fixed SIGReg 52%), Small batch B=32 scratch text with LN heads (96% vs Half SIGReg 28%), 1D time-series UCR mixing synthetic and real (+3.7 pp vs Angular Log-MMD -2.1 pp), and swapping the training head BN to LN on ImageNette (-1.6 pp vs Shared Gaussianization -20.1 pp)." src="assets/ssl_loss_hero_light.png" width="100%">
 </picture>
-
-<p align="center">
-  <sub>
-    Sources:
-    <a href="benchmarks/experiments/text-paramfree-sweep/summary.md">Domain shift</a> ·
-    <a href="benchmarks/experiments/text-scratch-b32-singularity/summary.md">Small batch</a> ·
-    <a href="benchmarks/timeseries/results/summary.md">Time-series UCR</a> ·
-    <a href="benchmarks/experiments/text-scratch-20k-ln/summary.md">20k-step study</a> ·
-    <a href="scripts/build_hero.py">Generator</a>
-  </sub>
-</p>
-
-> **Experimental scope:** All first-hand benchmarks cover **single-GPU (`1× GPU`)** small- and medium-scale research setups across images, text, and 1D time series — not multi-GPU/DDP or frontier `ImageNet-1K/22K` / billion-parameter pretraining. For large-scale distributed pretraining, start from published recipes (`LeJEPA`, `DINOv2`) and use this repo as a diagnostic checklist.
 
 ---
 
 ## Why This Exists
 
-> **Before concluding that your research idea failed, check whether your SSL objective changed what the encoder was learning.**
+**Before concluding that your research idea failed, check whether your SSL objective changed what the encoder was learning.**
 
-I got tired of tuning self-supervised loss weights every time I changed the modality, batch size, normalization layer, or dataset while iterating fast on cross-modal Platonic reasoning.
+Changing a modality, batch size, or dataset routinely breaks tuned self-supervised loss weights, turning fast research iteration into endless `λ` sweeps.
 
-- **Large-scale SoTA pretraining** optimizes **absolute** downstream scores — every last 1–2 percentage points matters, and tuning a task-specific loss is worth the sweep budget.
-- **Fast research iteration** optimizes **relative ranking** across architectures, data mixtures, views, and hypotheses. **Leaving 2–3 pp on the table is fine** because you can always reclaim it later by specializing the loss once the design is settled. What actually breaks research is an anti-collapse term that silently collapses or flips which idea looks better.
+- **Absolute (SoTA pretraining):** chases peak downstream scores — every last 1–2 percentage points matters, and sweeping a task-specific loss is worth the budget once the design is settled.
+- **Relative (fast research iteration):** compares architectures, data mixtures, views, and hypotheses. **Leaving ~2 pp on the table is fine** while exploring — you can specialize the objective later. What breaks research is an anti-collapse loss that silently collapses or flips which hypothesis looks better.
 
-Here, **"zero-sweep"** means running a fixed objective configuration without tuning loss weights for each new experiment. This repository pairs untuned starting defaults with PyTorch reference implementations, formal Lean 4 proofs over the reals, CPU-replayable Hugging Face embedding banks, and an AI-agent routing skill ([`SKILL.md`](SKILL.md)).
+Here, **"zero-sweep"** means running a fixed `(loss, paired training projector)` recipe without tuning loss weights for each new experiment. This repository pairs untuned starting recipes with PyTorch reference implementations, formal Lean 4 proofs over the reals, CPU-replayable Hugging Face embedding banks, and an AI-agent routing skill ([`SKILL.md`](SKILL.md)).
+
+**Experimental scope:** All first-hand benchmarks cover **single-GPU (`1× GPU`)** small- and medium-scale research setups across images, text, and 1D time series — not multi-GPU/DDP or frontier `ImageNet-1K/22K` / billion-parameter pretraining. For large-scale distributed pretraining, start from published recipes (`LeJEPA`, `DINOv2`) and use this repo as a diagnostic checklist.
 
 ---
 
 ## Which Loss Should I Use?
 
-Start here when your views or augmentations preserve target semantics. The same defaults cover **both classification and centered / $C_w$-whitened retrieval** ([cross-task study](benchmarks/task-vs-modality.md)).
-
-| Your setup | Start with | Know this first |
-| :--- | :--- | :--- |
-| **Default** — `LayerNorm`, warm-start text, small batch (`B ≤ 32`), or time-series classification / in-range frequency | [**`MMSE-LW`**](docs/losses/mmse-lw.md) `[Our formulation]` | **No `λ` to tune.** Runs smoothly up to `D = 2048` on datacenter GPUs (keep `D ≤ 512` on consumer GPUs or small `B`). Leaves `~2 pp` to `SIGReg` on balanced `BN` images. |
-| Cheapest deterministic `O(D)` baseline (or very wide `D` on small `B` / consumer GPUs) | [**`CC-PR`**](docs/losses/cc-pr.md) `[Adapted]` | Use `floor="exact_b1"` and `p = 0.5`. Center features before judging raw cosine k-NN. |
-| Balanced images from scratch (`BN`, `B ≥ 256`) with zero `λ` tuning | [**`Shared Gaussianization`**](docs/losses/shared-gaussianization.md) `[Adapted]` | Matches tuned [`SIGReg`](docs/losses/sigreg.md) (`λ = 0.02`) on `BN` images; drops `~19–20 pp` under `LayerNorm`. |
-| Imbalanced / long-tail images | [**`Spherical log-SWD`**](docs/losses/spherical-log-swd.md) `[Our formulation]` | Zero `λ` and zero online probe drawdowns > 10 pp. [`VISReg`](docs/losses/visreg.md) is the tuned alternative. |
-| Clean known negatives / instance-level retrieval | [**`InfoNCE`**](docs/losses/infonce.md) `[Paper / Adapted]` | Degrades when random negatives frequently share the same class. |
-| Augmentations distort target semantics *(forecasting, video, world models)* | Skip multi-view invariance → **`I-JEPA`**, **`V-JEPA`**, **`LeWorldModel`**, **`MAE`** `[Extrapolated]` | `[Tested]` `0/60` masked multi-view time-series encoders beat persistence on 64-step forecasting. |
-
-`BN` / `LN` refer to the **hidden layers** of the MLP projector (the final linear output is unnormalized). For the full decision tree, capability matrices, three-family geometry diagram, and specialized objectives (`SIGReg`, `VISReg`, `Spherical log-SIGReg`, `Log-Det SNR`, `Angular Log-MMD`), see **[`docs/choosing-a-loss.md`](docs/choosing-a-loss.md)**.
-
 ### Choosing a training projector
 
-Compute the SSL loss on the projector output `Z`, keep the encoder representation `H` for evaluation, and pick the head using downstream performance of the deployed features. Start from [`losses.design_projector`](losses/projector_design.py) (`d → max(2048, 2*d) → D_out` with hidden `BatchNorm1d + GELU` for covariance/Gaussianizer losses or `norm="none"` for spherical losses; switch to `MMSE-LW` + `norm="none"` if `BatchNorm1d` conflicts with your setup, or `preserve_encoder_geometry=True` when rigid unwhitened `H` angles matter). See **[`docs/projectors.md`](docs/projectors.md)** and the Lean-verified **[`docs/projector-theory.md`](docs/projector-theory.md)**.
+**The training projector — including its hidden normalization (`BatchNorm1d`, `LayerNorm`, or `norm="none"`) — is part of the SSL loss harness, not a fixed property of your backbone.** A `LayerNorm` Transformer (`ViT`, `BERT`, etc.) can still train with a `BatchNorm1d` projector head; compute the SSL loss on the projector output `Z`, keep encoder features `H` for evaluation, and build both together with [`losses.design_projector`](losses/projector_design.py). Drop `BatchNorm1d` from the head (`allow_batch_mixing=False`) only when real systems or data constraints conflict with batch mixing (tiny per-GPU micro-batch, gradient accumulation, non-i.i.d. grouped batches, or strict `train == eval` on `Z`), or set `preserve_encoder_geometry=True` when rigid unwhitened `H` angles matter. See **[`docs/projectors.md`](docs/projectors.md)** and the Lean-verified **[`docs/projector-theory.md`](docs/projector-theory.md)**.
+
+### Starting recipes
+
+Start with **`MMSE-LW` + its paired projector** for almost everything when your views preserve target semantics. The same defaults cover **both classification and centered / $C_w$-whitened retrieval** ([cross-task study](benchmarks/task-vs-modality.md)):
+
+| Goal / constraint | Start with | Paired head (`design_projector`) | Know this first |
+| :--- | :--- | :--- | :--- |
+| **General default** — text (pretrained or from scratch), images, small batches (`B ≤ 32`), 1D time-series classification & in-range frequency | [**`MMSE-LW`**](docs/losses/mmse-lw.md) `[Our formulation]` | `BN + GELU` *(or `norm="none"` if `BatchNorm1d` is unavailable)* | **No `λ` to tune.** Runs smoothly up to `D = 2048` on datacenter GPUs (keep `D ≤ 512` on consumer GPUs or small `B`). Leaves `~2 pp` to `SIGReg` on balanced images; untested on `10k+` text. |
+| Cheapest deterministic `O(D)` baseline (or very wide `D` on consumer GPUs / small `B`) | [**`CC-PR`**](docs/losses/cc-pr.md) `[Adapted]` | `norm="none"` *(spherical)* | Use `floor="exact_b1"` and `p = 0.5`. Center features before judging raw cosine k-NN. |
+| Balanced images from scratch (`B ≥ 256`), chasing that last `~2 pp` without `λ` | [**`Shared Gaussianization`**](docs/losses/shared-gaussianization.md) `[Adapted]` | `BN + GELU` *(required)* | Matches tuned [`SIGReg`](docs/losses/sigreg.md) (`λ = 0.02`) on balanced images; drops `~19–20 pp` if you swap the head to `LayerNorm`. |
+| Imbalanced / long-tail images *(optional alternative to `MMSE-LW`)* | [**`Spherical log-SWD`**](docs/losses/spherical-log-swd.md) `[Our formulation]` | `norm="none"` *(spherical; `BN` tested on images)* | Zero `λ` and zero online probe drawdowns > 10 pp; [`VISReg`](docs/losses/visreg.md) is the tuned alternative. |
+| Clean known negatives / instance-level retrieval | [**`InfoNCE`**](docs/losses/infonce.md) `[Paper / Adapted]` | `norm="none"` | Degrades when random negatives frequently share the same class. |
+| Augmentations distort target semantics *(forecasting, video, world models)* | Skip multi-view invariance → **`I-JEPA`**, **`V-JEPA`**, **`LeWorldModel`**, **`MAE`** `[Extrapolated]` | Predictive head | `[Tested]` `0/60` masked multi-view time-series encoders beat persistence on 64-step forecasting. |
+
+For the full decision tree, capability matrices, loss-family geometry diagram, and specialized objectives (`SIGReg`, `VISReg`, `Spherical log-SIGReg`, `Log-Det SNR`, `Angular Log-MMD`), see **[`docs/choosing-a-loss.md`](docs/choosing-a-loss.md)**.
 
 ---
 
@@ -81,10 +72,10 @@ Compute the SSL loss on the projector output `Z`, keep the encoder representatio
 Collapse prevention, semantic preservation, and downstream readout accessibility regularly decouple and move in opposite directions. Before acting on a new SSL comparison, check:
 
 1. **Always run `random_init` + a simple lexical/classical baseline** on the *same* unclipped probe/Ridge grid (expand regularization whenever validation optima hit a grid boundary).
-2. **Verify `BN` vs. `LN` explicitly** — a healthy projector can send conflicting gradients back into the encoder when hidden normalization changes.
+2. **Keep the loss and its projector head paired** — swapping hidden projector normalization changes the effective objective the encoder sees; if you deviate from the paired head, log $S_{\text{inv}}$ and re-validate.
 3. **Compare `B` and `B × V` against `D`** — small-batch covariance degeneracy and rank floors fail silently without `NaN`s.
 4. **Test train-mean centering (and $C_w$ whitening / task-matched pooling) before blaming the encoder** — centering alone recovers most of `CC-PR` and `Log-Det SNR`'s raw k-NN gap, and `max-abs` pooling lifted rare-spike detection by `+18–20 pp`.
-5. **Log `RankMe` and top-eigenvector share separately for backbone and projector** (plus intermediate layers and pre-LN patch/token norms) — a 1D-concentrated projector can hide behind `>90%` 1-NN accuracy.
+5. **Log `RankMe` and top-eigenvector share separately for backbone and projector** (plus intermediate layers and pre-final-LayerNorm **encoder** patch/token norms) — a 1D-concentrated projector can hide behind `>90%` 1-NN accuracy.
 
 Full evidence and failure-mode analyses live in **[`docs/diagnostics.md`](docs/diagnostics.md)**; tested alternatives, negative results, and unbenchmarked baselines live in **[`docs/alternatives.md`](docs/alternatives.md)**; shared notation and metrics live in **[`docs/glossary.md`](docs/glossary.md)**.
 
@@ -96,9 +87,9 @@ All checkpoints, extracted embedding banks, and synthetic datasets live in one *
 
 | Benchmark | What was tested (`1× GPU`) | Hugging Face Artifacts |
 | :--- | :--- | :--- |
-| **Vision** | `ViT-S/8` (`128×128`) on `ImageNette` (`BN`, `LN`, `B=32`) & imbalanced `Galaxy10 DECaLS` (`400 ep`) | [Checkpoints](https://huggingface.co/langotime/stable-ssl-losses-vision-checkpoints) · [Embedding banks (`fp32`)](https://huggingface.co/datasets/langotime/stable-ssl-losses-embeddings) |
+| **Vision** | `ViT-S/8` (`128×128`) on `ImageNette` (`BN`/`LN` head ablations, `B=256/32`) & imbalanced `Galaxy10 DECaLS` (`400 ep`) | [Checkpoints](https://huggingface.co/langotime/stable-ssl-losses-vision-checkpoints) · [Embedding banks (`fp32`)](https://huggingface.co/datasets/langotime/stable-ssl-losses-embeddings) |
 | **Text** | `BERT-base` warm-start & `BERT-small` scratch on synthetic TS–description benchmark (`Recall@10` to frozen `MantisV2`) | [Synthetic dataset](https://huggingface.co/datasets/langotime/stable-ssl-losses-text) · [Checkpoints](https://huggingface.co/langotime/stable-ssl-losses-text-checkpoints) · [Embeddings & projector study](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings) |
-| **1D Time Series** | `ViT-XS` (`LN`, `D=64`, `V=3`, 72 runs) across UCR classification, frequency regression, rare spikes & forecasting | [Checkpoints](https://huggingface.co/langotime/stable-ssl-losses-timeseries-checkpoints) · [Embeddings (`timeseries-p0/`)](https://huggingface.co/datasets/langotime/stable-ssl-losses-embeddings/tree/main/timeseries-p0) · [Protocol](benchmarks/timeseries/P0.md) |
+| **1D Time Series** | `ViT-XS` (`LN` head, `D=64`, `V=3`, 72 runs) across UCR classification, frequency regression, rare spikes & forecasting | [Checkpoints](https://huggingface.co/langotime/stable-ssl-losses-timeseries-checkpoints) · [Embeddings (`timeseries-p0/`)](https://huggingface.co/datasets/langotime/stable-ssl-losses-embeddings/tree/main/timeseries-p0) · [Protocol](benchmarks/timeseries/P0.md) |
 
 Replay published tables on a laptop CPU with **zero PyTorch** (requires `pip >= 25.1` or `uv`):
 
@@ -160,12 +151,16 @@ pip install git+https://github.com/langotime/stable-ssl-losses.git
 
 ```python
 import torch
-from losses import build_loss
+from losses import build_loss, build_projector, design_projector
 
-views = torch.randn(4, 128, 256, requires_grad=True)  # (V, B, D)
+# Build the loss and its paired training projector together
+spec = design_projector("mmse_lw", d_encoder=768, batch_size=128, n_views=4)
+head = build_projector(spec)
+criterion = build_loss("mmse_lw")
 
-criterion = build_loss("mmse_lw")                     # or build_loss("cc_pr", floor="exact_b1")
-loss, metrics = criterion(views, return_metrics=True) # metrics: alpha_lw, chol_retry_count, ...
+h = torch.randn(4, 128, 768, requires_grad=True)        # (V, B, d_encoder)
+views = head(h.flatten(0, 1)).unflatten(0, h.shape[:2]) # (V, B, D_out)
+loss, metrics = criterion(views, return_metrics=True)   # metrics: alpha_lw, chol_retry_count, ...
 loss.backward()
 ```
 

@@ -13,7 +13,7 @@ SVG_PATH = ASSETS_DIR / "ssl_loss_decision_tree.svg"
 # Editable content specification — change any label here and re-run!
 # ---------------------------------------------------------------------------
 TITLE = "SSL Anti-Collapse Loss Decision Tree"
-SUBTITLE = "Practical routing from zero-sweep defaults to specialized objectives"
+SUBTITLE = "Start with MMSE-LW + its paired training projector (design_projector) — specialize only when needed"
 
 ROOT_QUESTION = "Step 0: Do your augmentations preserve target semantics?"
 
@@ -24,20 +24,20 @@ SKIP_BOX = {
     "note": "e.g., forecasting, video, world models, or label-distorting views",
 }
 
-STEP1_QUESTION = "Start with a general default, or target a specific regime?"
+STEP1_QUESTION = "Start with the default recipe, or specialize?"
 
 # (condition_text, pill_label, pill_width)
 ZERO_SWEEP_ROWS: list[tuple[str, str, int]] = [
-    ("Default: norms, small B, TS class./freq. (D ≤ 512)", "MMSE-LW", 118),
-    ("Wide projector (D ≥ 1024) or cheapest baseline", "CC-PR (exact_b1)", 148),
-    ("Balanced images from scratch (BN, large batch)", "Shared Gaussianization", 204),
+    ("General default (text, images, small B, 1D TS)", "MMSE-LW + design_projector", 216),
+    ("Cheapest O(D) baseline or wide D on small B", "CC-PR (exact_b1)", 148),
+    ("Balanced images from scratch (large B, zero λ)", "Shared Gauss. + BN head", 204),
 ]
 
 SPECIALIZED_ROWS: list[tuple[str, str, int]] = [
-    ("Imbalanced / long-tail images", "Spherical log-SWD (no λ) / VISReg*", 280),
-    ("Long scratch text (20k, LN; check controls)", "Spherical log-SWD (no λ)", 214),
-    ("Peak balanced images (BN, large batch)", "SIGReg (tuned λ)", 152),
+    ("Imbalanced / long-tail images (optional alt.)", "Spherical log-SWD / VISReg*", 236),
+    ("Peak balanced images (large B, tune λ)", "SIGReg (λ=0.02) + BN head", 216),
     ("Clean known negatives (instance retrieval)", "InfoNCE / SimCLR*", 168),
+    ("Head BN unavailable (tiny micro-batch / grad accum)", "MMSE-LW + norm='none'", 198),
 ]
 
 
