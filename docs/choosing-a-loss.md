@@ -115,16 +115,16 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 - **Use when:** Training an image encoder (`ViT` / CNN) from scratch on balanced images with large batch (`B ≥ 256`), wanting `SIGReg`-grade accuracy with zero `λ` tuning. **Paired head:** `BatchNorm1d + GELU` (required).
 - **How it works:** L2-normalizes each augmented view and averages the views per image without re-normalizing the centroid (length equals `1` iff all views agree), multiplies by an independent $\chi_D$ radius, and applies a 1D Epps–Pulley normality test via an unclamped off-diagonal U-statistic.
 - **Key tested evidence:** Matches `SIGReg` (`λ = 0.02`) on 400-epoch `ImageNette` (`90.8%` vs. `91.0%` frozen L2; `89.3%` vs. `88.9%` raw k-NN; `91.1%` last4 on extended grid), with near-zero clipping and zero pre-LN patch-norm spikes. Runs cleanly on `Galaxy10` (`79.1%` L2, `76.4%` Macro-F1).
-- **Watch-outs:** Requires `BatchNorm` + large batch on images and text — switching `ImageNette` from `BN` to `LN` drops linear accuracy by **`19.2 pp`** (`90.8% → 71.5%`, or `−20.1 pp` on the extended last4 grid) and drops further at `B = 32` (`59.6%`). [Check view agreement and rank separately](losses/shared-gaussianization.md#diagnosing-view-disagreement-and-collapse) and keep the U-statistic unclamped.
+- **Watch-outs:** Requires large batch (`B ≥ 256`) and a `BatchNorm1d` head; trailed `MMSE-LW` on text and small batches (`59.6%` at `B = 32` on `ImageNette`). [Check view agreement and rank separately](losses/shared-gaussianization.md#diagnosing-view-disagreement-and-collapse) and keep the U-statistic unclamped.
 
 ---
 
 ## When Specialized or Tuned Objectives Are Worth It
 
 ### Peak Balanced From-Scratch Images → [`SIGReg`](losses/sigreg.md) (LeJEPA, `λ = 0.02`) `[Paper | Tested]`
-- **When to switch:** Balanced natural images, high batch (`B ≥ 256`), and you want peak frozen linear (`91.0%`), MLP (`91.6%`), and $C_w$-whitened k-NN (`90.8%`) with zero patch-norm outliers. **Paired head:** `BatchNorm1d + GELU` (swapping to `LayerNorm` drops `8.0 pp` on `ImageNette`).
+- **When to switch:** Balanced natural images, high batch (`B ≥ 256`), and you want peak frozen linear (`91.0%`), MLP (`91.6%`), and $C_w$-whitened k-NN (`90.8%`) with zero patch-norm outliers. **Paired head:** `BatchNorm1d + GELU`.
 - **Why:** All-order 1D-sliced Gaussian regularization keeps the top-layer spectrum compact (`L12 PR ≈ 35` vs. `92` for `MMSE-LW`), aligning well with coarse object classes; `λ = 0.02` worked out-of-the-box on `ImageNette`.
-- **Why not universal:** Scales its penalty by batch size `B` (shifting optimal `λ` across batch sizes and risking zero-norm collapse at small `B`), drops **`8.0 pp` under `LayerNorm` on `ImageNette`** (`91.0% → 83.1%`, and `80.4%` at `B = 32`), and watch integration range across codebases (`[-3, 3]` vs. `[0, 3]` differs by `2×`).
+- **Why not universal:** Scales its penalty by batch size `B` (shifting optimal `λ` across batch sizes and risking zero-norm collapse at small `B`), relies on a `BatchNorm1d` head, and watch integration range across codebases (`[-3, 3]` vs. `[0, 3]` differs by `2×`).
 
 ### Long-Tail Images (Tuned) → [`VISReg`](losses/visreg.md) (`λ = 0.6`) `[Paper | Tested]`
 - **What it is:** A Euclidean Gaussian-matching objective (Wu et al., `arXiv:2606.02572`) splitting regularization into per-dimension centering, scale restoration, and 1D Sliced 2-Wasserstein shape matching with `stop_grad(σ)` (`scale : shape : center` = `1:1:1` or shape-heavy `0.5:2:0.5`).
