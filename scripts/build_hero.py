@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Generate light and dark README hero figures (1280x640 cross-domain dumbbell chart)
-comparing SIGReg (LeJEPA) and MMSE-LW across Vision, Small Batch, 1D Time Series, and Text.
+"""Generate clean, minimal light and dark README hero figures (1280x600)
+comparing SIGReg (LeJEPA) and zero-sweep MMSE-LW across Images, Time Series, and Text.
 
 All plotted scores are read directly from archived benchmark files in benchmarks/.
 """
@@ -41,22 +41,19 @@ class Theme:
     bg: str
     card_bg: str
     card_border: str
-    row_alt: str
+    panel_bg: str
+    panel_border: str
+    bar_track: str
     title: str
     subtitle: str
-    label_main: str
-    label_sub: str
-    grid: str
-    tick: str
+    label: str
+    muted: str
     mmse_color: str
     mmse_pill_bg: str
     mmse_pill_fg: str
     sigreg_color: str
     sigreg_pill_bg: str
     sigreg_pill_fg: str
-    footer_fg: str
-    footer_brand: str
-    dot_stroke: str
 
 
 LIGHT = Theme(
@@ -64,22 +61,19 @@ LIGHT = Theme(
     bg="#F8FAFC",
     card_bg="#FFFFFF",
     card_border="#E2E8F0",
-    row_alt="#F8FAFC",
+    panel_bg="#F8FAFC",
+    panel_border="#E2E8F0",
+    bar_track="#E2E8F0",
     title="#0F172A",
     subtitle="#475569",
-    label_main="#0F172A",
-    label_sub="#64748B",
-    grid="#E2E8F0",
-    tick="#64748B",
+    label="#0F172A",
+    muted="#64748B",
     mmse_color="#0D9488",
     mmse_pill_bg="#CCFBF1",
     mmse_pill_fg="#0F766E",
     sigreg_color="#D97706",
     sigreg_pill_bg="#FEF3C7",
     sigreg_pill_fg="#B45309",
-    footer_fg="#475569",
-    footer_brand="#64748B",
-    dot_stroke="#FFFFFF",
 )
 
 DARK = Theme(
@@ -87,43 +81,28 @@ DARK = Theme(
     bg="#0D1117",
     card_bg="#161B22",
     card_border="#30363D",
-    row_alt="#1C2128",
+    panel_bg="#0D1117",
+    panel_border="#30363D",
+    bar_track="#21262D",
     title="#F0F6FC",
     subtitle="#8B949E",
-    label_main="#F0F6FC",
-    label_sub="#8B949E",
-    grid="#21262D",
-    tick="#8B949E",
+    label="#F0F6FC",
+    muted="#8B949E",
     mmse_color="#2DD4BF",
     mmse_pill_bg="#134E4A",
     mmse_pill_fg="#5EEAD4",
     sigreg_color="#F59E0B",
     sigreg_pill_bg="#78350F",
     sigreg_pill_fg="#FDE68A",
-    footer_fg="#8B949E",
-    footer_brand="#6E7681",
-    dot_stroke="#161B22",
 )
 
 
 @dataclass(frozen=True)
-class RegimeRow:
-    title: str
-    subtitle: str
-    sigreg_seeds: tuple[float, ...]
-    mmse_seeds: tuple[float, ...]
-
-    @property
-    def sigreg_mean(self) -> float:
-        return sum(self.sigreg_seeds) / len(self.sigreg_seeds)
-
-    @property
-    def mmse_mean(self) -> float:
-        return sum(self.mmse_seeds) / len(self.mmse_seeds)
-
-    @property
-    def mmse_minus_sigreg(self) -> float:
-        return self.mmse_mean - self.sigreg_mean
+class DomainCard:
+    domain: str
+    metric_label: str
+    sigreg: float
+    mmse: float
 
 
 def _load_vision() -> dict[str, float]:
@@ -156,54 +135,43 @@ def _load_ts_ucr() -> dict[str, float]:
     return out
 
 
-def load_rows() -> tuple[RegimeRow, ...]:
+def load_cards() -> tuple[DomainCard, ...]:
     vision = _load_vision()
     text = _load_text()
     ts = _load_ts_ucr()
 
-    def req(mapping: dict[str, float], keys: tuple[str, ...]) -> tuple[float, ...]:
+    def mean_of(mapping: dict[str, float], keys: tuple[str, ...]) -> float:
         missing = [k for k in keys if k not in mapping]
         if missing:
             raise ValueError(f"Missing expected benchmark keys: {missing}")
-        return tuple(mapping[k] for k in keys)
+        return sum(mapping[k] for k in keys) / len(keys)
 
     return (
-        RegimeRow(
-            title="Vision · Balanced (BN, B = 256)",
-            subtitle="ImageNette · ViT-S/8 · linear acc (2 seeds)",
-            sigreg_seeds=req(
+        DomainCard(
+            domain="Images",
+            metric_label="ImageNette · linear acc",
+            sigreg=mean_of(
                 vision,
                 ("imagenette-400ep/sigreg-l0p02-s42", "imagenette-400ep/sigreg-l0p02-s43"),
             ),
-            mmse_seeds=req(
+            mmse=mean_of(
                 vision,
                 ("imagenette-400ep/mmse-lw-s42", "imagenette-400ep/mmse-lw-s43"),
             ),
         ),
-        RegimeRow(
-            title="Vision · Small Batch (LN, B = 32)",
-            subtitle="ImageNette · B·V − 1 < D · linear acc (s42)",
-            sigreg_seeds=req(vision, ("imagenette-ln-and-small-batch/ln-b32-sigreg-l0p02-s42",)),
-            mmse_seeds=req(vision, ("imagenette-ln-and-small-batch/ln-b32-mmse-lw-s42",)),
+        DomainCard(
+            domain="Time Series",
+            metric_label="12 UCR datasets · acc",
+            sigreg=mean_of(ts, ("42-sigreg-mixed", "43-sigreg-mixed")),
+            mmse=mean_of(ts, ("42-mmse_lw-mixed", "43-mmse_lw-mixed")),
         ),
-        RegimeRow(
-            title="1D Time Series · Mixed UCR (LN)",
-            subtitle="12 official UCR sets · ViT-XS · acc (2 seeds)",
-            sigreg_seeds=req(ts, ("42-sigreg-mixed", "43-sigreg-mixed")),
-            mmse_seeds=req(ts, ("42-mmse_lw-mixed", "43-mmse_lw-mixed")),
-        ),
-        RegimeRow(
-            title="Text · Cross-Modal (BN, B = 128)*",
-            subtitle="BERT-base → MantisV2 · R@10 (s42; LN: +35.4 pp)",
-            sigreg_seeds=req(text, ("text-paramfree-sweep/warm-sigreg-hist-bn-b128-s42",)),
-            mmse_seeds=req(text, ("text-paramfree-sweep/warm-mmse-lw-bn-b128-s42",)),
+        DomainCard(
+            domain="Text",
+            metric_label="Cross-modal · Recall@10",
+            sigreg=mean_of(text, ("text-paramfree-sweep/warm-sigreg-hist-bn-b128-s42",)),
+            mmse=mean_of(text, ("text-paramfree-sweep/warm-mmse-lw-bn-b128-s42",)),
         ),
     )
-
-
-def _diamond(cx: float, cy: float, r: float, fill: str, stroke: str, stroke_w: float = 2.4) -> str:
-    pts = f"{cx:.1f},{cy - r:.1f} {cx + r:.1f},{cy:.1f} {cx:.1f},{cy + r:.1f} {cx - r:.1f},{cy:.1f}"
-    return f'<polygon points="{pts}" fill="{fill}" stroke="{stroke}" stroke-width="{stroke_w}"/>'
 
 
 def _pill(
@@ -214,7 +182,7 @@ def _pill(
     text: str,
     bg: str,
     fg: str,
-    font_size: float = 15.0,
+    font_size: float = 16.0,
 ) -> str:
     cx = x + w / 2
     cy = y + h / 2 + font_size * 0.35
@@ -225,141 +193,86 @@ def _pill(
     )
 
 
-def build_svg(theme: Theme, rows: tuple[RegimeRow, ...]) -> str:
-    w, h = 1280, 640
+def _render_card(theme: Theme, card: DomainCard, x: float, y: float, w: float, h: float) -> str:
+    mmse_wins = card.mmse >= card.sigreg
+    accent = theme.mmse_color if mmse_wins else theme.sigreg_color
+    pill_bg = theme.mmse_pill_bg if mmse_wins else theme.sigreg_pill_bg
+    pill_fg = theme.mmse_pill_fg if mmse_wins else theme.sigreg_pill_fg
+    delta = abs(card.mmse - card.sigreg)
+    winner_txt = f"MMSE-LW  +{delta:.1f} pp" if mmse_wins else f"SIGReg  +{delta:.1f} pp"
 
-    # Horizontal score axis [55%, 95%]
-    x_min = 435.0
-    x_max = 1005.0
-    v_min = 55.0
-    v_max = 95.0
+    # Put the winner bar first inside each card so visual hierarchy is effortless
+    if mmse_wins:
+        bars = [
+            ("MMSE-LW", card.mmse, theme.mmse_color, True),
+            ("SIGReg", card.sigreg, theme.sigreg_color, False),
+        ]
+    else:
+        bars = [
+            ("SIGReg", card.sigreg, theme.sigreg_color, True),
+            ("MMSE-LW", card.mmse, theme.mmse_color, False),
+        ]
 
-    def x_of(val: float) -> float:
-        return x_min + (val - v_min) / (v_max - v_min) * (x_max - x_min)
+    pad = 28.0
+    bar_w = w - 2 * pad
+    bar_h = 16.0
+    clip_id = f"clip_{card.domain.lower().replace(' ', '_')}"
 
-    row_y0 = 190.0
-    row_step = 94.0
-
-    # Top legend (cleanly right-aligned to the chart edge)
-    legend_y = 142.0
-    legend = [
-        _diamond(x_min + 10, legend_y - 5, 8.0, theme.sigreg_color, theme.dot_stroke, 2.0),
-        f'<text x="{x_min + 26:.1f}" y="{legend_y:.1f}" font-size="16" font-weight="700" '
-        f'fill="{theme.sigreg_color}">SIGReg</text>',
-        f'<text x="{x_min + 89:.1f}" y="{legend_y:.1f}" font-size="15" font-weight="500" '
-        f'fill="{theme.label_sub}">(LeJEPA, fixed λ)</text>',
-        f'<circle cx="{x_min + 258:.1f}" cy="{legend_y - 5:.1f}" r="7.5" fill="{theme.mmse_color}" '
-        f'stroke="{theme.dot_stroke}" stroke-width="2.0"/>',
-        f'<text x="{x_min + 274:.1f}" y="{legend_y:.1f}" font-size="16" font-weight="700" '
-        f'fill="{theme.mmse_color}">MMSE-LW</text>',
-        f'<text x="{x_min + 358:.1f}" y="{legend_y:.1f}" font-size="15" font-weight="500" '
-        f'fill="{theme.label_sub}">(zero-sweep default)</text>',
+    parts = [
+        f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="16" '
+        f'fill="{theme.panel_bg}" stroke="{theme.panel_border}" stroke-width="1.5"/>',
+        f'<clipPath id="{clip_id}"><rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="16"/></clipPath>',
+        f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="6" fill="{accent}" clip-path="url(#{clip_id})"/>',
+        # Domain title & metric
+        f'<text x="{x + pad:.1f}" y="{y + 52:.1f}" font-size="26" font-weight="800" '
+        f'letter-spacing="-0.4" fill="{theme.label}">{escape(card.domain)}</text>',
+        f'<text x="{x + pad:.1f}" y="{y + 78:.1f}" font-size="15" font-weight="500" '
+        f'fill="{theme.muted}">{escape(card.metric_label)}</text>',
     ]
 
-    # Grid lines & top/bottom axis labels
-    y_grid_top = row_y0 - 30.0
-    y_grid_bot = row_y0 + row_step * (len(rows) - 1) + 42.0
-    grid_parts: list[str] = []
-    for tick in (60, 70, 80, 90):
-        gx = x_of(float(tick))
-        grid_parts.append(
-            f'<line x1="{gx:.1f}" y1="{y_grid_top:.1f}" x2="{gx:.1f}" y2="{y_grid_bot:.1f}" '
-            f'stroke="{theme.grid}" stroke-width="1.3" stroke-dasharray="5 5"/>'
+    by = y + 132.0
+    for name, val, col, is_winner in bars:
+        fill_w = max(8.0, bar_w * (val / 100.0))
+        val_weight = "800" if is_winner else "600"
+        name_fill = theme.label if is_winner else theme.muted
+        bar_opacity = "1.0" if is_winner else "0.55"
+
+        parts.append(
+            f'<text x="{x + pad:.1f}" y="{by:.1f}" font-size="17" font-weight="700" '
+            f'fill="{name_fill}">{escape(name)}</text>'
         )
-        grid_parts.append(
-            f'<text x="{gx:.1f}" y="{y_grid_bot + 22:.1f}" text-anchor="middle" font-size="14" '
-            f'font-weight="600" fill="{theme.tick}">{tick}%</text>'
+        parts.append(
+            f'<text x="{x + w - pad:.1f}" y="{by:.1f}" text-anchor="end" font-size="22" '
+            f'font-weight="{val_weight}" fill="{col}">{val:.1f}%</text>'
         )
-
-    # Alternating row background bands (drawn behind grid lines)
-    band_parts: list[str] = []
-    for idx in range(len(rows)):
-        cy = row_y0 + idx * row_step
-        if idx % 2 == 1:
-            band_parts.append(
-                f'<rect x="52" y="{cy - 40:.1f}" width="{w - 104}" height="80" rx="12" fill="{theme.row_alt}"/>'
-            )
-
-    # Rows
-    row_parts: list[str] = []
-    pill_x = 1042.0
-    pill_w = 178.0
-
-    for idx, r in enumerate(rows):
-        cy = row_y0 + idx * row_step
-
-        # Left regime title & subtitle
-        row_parts.append(
-            f'<text x="68" y="{cy - 3:.1f}" font-size="18.5" font-weight="700" '
-            f'fill="{theme.label_main}">{escape(r.title)}</text>'
+        # Track & filled bar
+        parts.append(
+            f'<rect x="{x + pad:.1f}" y="{by + 12:.1f}" width="{bar_w:.1f}" height="{bar_h:.1f}" '
+            f'rx="{bar_h / 2:.1f}" fill="{theme.bar_track}"/>'
         )
-        row_parts.append(
-            f'<text x="68" y="{cy + 20:.1f}" font-size="13.5" font-weight="500" '
-            f'fill="{theme.label_sub}">{escape(r.subtitle)}</text>'
+        parts.append(
+            f'<rect x="{x + pad:.1f}" y="{by + 12:.1f}" width="{fill_w:.1f}" height="{bar_h:.1f}" '
+            f'rx="{bar_h / 2:.1f}" fill="{col}" fill-opacity="{bar_opacity}"/>'
         )
+        by += 82.0
 
-        x_sig = x_of(r.sigreg_mean)
-        x_mmse = x_of(r.mmse_mean)
-        mmse_wins = r.mmse_mean >= r.sigreg_mean
-        bar_col = theme.mmse_color if mmse_wins else theme.sigreg_color
+    # Winner pill at bottom of card
+    parts.append(_pill(x + pad, y + h - 62, bar_w, 38, winner_txt, pill_bg, pill_fg, font_size=16.5))
+    return "\n  ".join(parts)
 
-        # Connecting dumbbell line
-        row_parts.append(
-            f'<line x1="{x_sig:.1f}" y1="{cy:.1f}" x2="{x_mmse:.1f}" y2="{cy:.1f}" '
-            f'stroke="{bar_col}" stroke-width="5.5" stroke-linecap="round" stroke-opacity="0.88"/>'
-        )
 
-        # Individual seed dots (slightly offset vertically when 2 seeds exist)
-        if len(r.sigreg_seeds) > 1:
-            for s_idx, sval in enumerate(r.sigreg_seeds):
-                dy = -14.0 if s_idx == 0 else 14.0
-                row_parts.append(
-                    f'<circle cx="{x_of(sval):.1f}" cy="{cy + dy:.1f}" r="3.4" '
-                    f'fill="{theme.sigreg_color}" fill-opacity="0.55"/>'
-                )
-        if len(r.mmse_seeds) > 1:
-            for s_idx, sval in enumerate(r.mmse_seeds):
-                dy = -14.0 if s_idx == 0 else 14.0
-                row_parts.append(
-                    f'<circle cx="{x_of(sval):.1f}" cy="{cy + dy:.1f}" r="3.4" '
-                    f'fill="{theme.mmse_color}" fill-opacity="0.55"/>'
-                )
+def build_svg(theme: Theme, cards: tuple[DomainCard, ...]) -> str:
+    w, h = 1280, 580
+    card_w = 368.0
+    card_h = 376.0
+    gap = 24.0
+    x0 = (w - (3 * card_w + 2 * gap)) / 2
+    y0 = 152.0
 
-        # Endpoint markers
-        row_parts.append(_diamond(x_sig, cy, 9.5, theme.sigreg_color, theme.dot_stroke, 2.4))
-        row_parts.append(
-            f'<circle cx="{x_mmse:.1f}" cy="{cy:.1f}" r="8.5" fill="{theme.mmse_color}" '
-            f'stroke="{theme.dot_stroke}" stroke-width="2.4"/>'
-        )
-
-        # Direct value labels on the outer sides of the dumbbell
-        if mmse_wins:
-            sig_lx, sig_anchor = x_sig - 16.0, "end"
-            mmse_lx, mmse_anchor = x_mmse + 15.0, "start"
-        else:
-            mmse_lx, mmse_anchor = x_mmse - 15.0, "end"
-            sig_lx, sig_anchor = x_sig + 16.0, "start"
-
-        row_parts.append(
-            f'<text x="{sig_lx:.1f}" y="{cy + 6:.1f}" text-anchor="{sig_anchor}" font-size="16.5" '
-            f'font-weight="700" fill="{theme.sigreg_color}">{r.sigreg_mean:.1f}%</text>'
-        )
-        row_parts.append(
-            f'<text x="{mmse_lx:.1f}" y="{cy + 6:.1f}" text-anchor="{mmse_anchor}" font-size="16.5" '
-            f'font-weight="700" fill="{theme.mmse_color}">{r.mmse_mean:.1f}%</text>'
-        )
-
-        # Right-column winner pill
-        if mmse_wins:
-            pill_txt = f"MMSE-LW +{r.mmse_minus_sigreg:.1f} pp"
-            row_parts.append(
-                _pill(pill_x, cy - 16, pill_w, 32, pill_txt, theme.mmse_pill_bg, theme.mmse_pill_fg)
-            )
-        else:
-            pill_txt = f"SIGReg +{-r.mmse_minus_sigreg:.1f} pp"
-            row_parts.append(
-                _pill(pill_x, cy - 16, pill_w, 32, pill_txt, theme.sigreg_pill_bg, theme.sigreg_pill_fg)
-            )
+    rendered_cards = [
+        _render_card(theme, card, x0 + idx * (card_w + gap), y0, card_w, card_h)
+        for idx, card in enumerate(cards)
+    ]
 
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}">
   <defs>
@@ -373,29 +286,21 @@ def build_svg(theme: Theme, rows: tuple[RegimeRow, ...]) -> str:
   <!-- Outer Canvas -->
   <rect width="{w}" height="{h}" fill="{theme.bg}"/>
 
-  <!-- Inner Card -->
-  <rect x="24" y="20" width="{w - 48}" height="{h - 40}" rx="18" fill="{theme.card_bg}" stroke="{theme.card_border}" stroke-width="1.5"/>
+  <!-- Inner Frame -->
+  <rect x="24" y="20" width="{w - 48}" height="{h - 40}" rx="20" fill="{theme.card_bg}" stroke="{theme.card_border}" stroke-width="1.5"/>
 
   <!-- Header -->
-  <text x="64" y="74" font-size="33" font-weight="800" letter-spacing="-0.6" fill="{theme.title}">Same losses. Different regimes. Opposite winners.</text>
-  <text x="64" y="106" font-size="16.5" font-weight="500" fill="{theme.subtitle}">SIGReg (LeJEPA) leads on balanced BN images, but loses to zero-sweep MMSE-LW on small batches, time series, and text</text>
+  <text x="64" y="78" font-size="36" font-weight="800" letter-spacing="-0.7" fill="{theme.title}">No single SSL loss wins everywhere.</text>
+  <text x="64" y="114" font-size="18.5" font-weight="500" fill="{theme.subtitle}">SIGReg (LeJEPA) vs. zero-sweep MMSE-LW across modalities</text>
 
-  <!-- Legend -->
-  {chr(10).join("  " + s for s in legend)}
+  <!-- Minimal Color Key (top right) -->
+  <circle cx="{w - 282}" cy="108" r="6.5" fill="{theme.sigreg_color}"/>
+  <text x="{w - 268}" y="114" font-size="16" font-weight="700" fill="{theme.sigreg_color}">SIGReg</text>
+  <circle cx="{w - 178}" cy="108" r="6.5" fill="{theme.mmse_color}"/>
+  <text x="{w - 164}" y="114" font-size="16" font-weight="700" fill="{theme.mmse_color}">MMSE-LW</text>
 
-  <!-- Alternating Row Bands -->
-  {chr(10).join("  " + s for s in band_parts)}
-
-  <!-- Grid -->
-  {chr(10).join("  " + s for s in grid_parts)}
-
-  <!-- Regime Dumbbell Rows -->
-  {chr(10).join("  " + s for s in row_parts)}
-
-  <!-- Footer Strip -->
-  <line x1="64" y1="576" x2="{w - 64}" y2="576" stroke="{theme.grid}" stroke-width="1.2"/>
-  <text x="64" y="600" font-size="13" font-weight="500" fill="{theme.footer_fg}">*Text uses half-range SIGReg (λ=0.5, matched opt; fixed-scale λ=0.02: 53.5%). Metrics vary by task (Acc / R@10); small dots = seeds.</text>
-  <text x="{w - 64}" y="600" text-anchor="end" font-size="13" font-weight="600" fill="{theme.footer_brand}">langotime/stable-ssl-losses</text>
+  <!-- Three Domain Cards -->
+  {chr(10).join("  " + c for c in rendered_cards)}
 </svg>
 """
 
@@ -416,8 +321,8 @@ def render_png(svg_path: Path, png_path: Path) -> None:
         raise RuntimeError("No Chrome/Chromium binary found to rasterize SVG to PNG.")
     html = (
         "<!doctype html><html><head><meta charset='utf-8'>"
-        "<style>html,body{margin:0;padding:0;width:1280px;height:640px;overflow:hidden;background:transparent;}"
-        "img{display:block;width:1280px;height:640px;}</style></head>"
+        "<style>html,body{margin:0;padding:0;width:1280px;height:580px;overflow:hidden;background:transparent;}"
+        "img{display:block;width:1280px;height:580px;}</style></head>"
         f"<body><img src='{svg_path.resolve().as_uri()}'></body></html>"
     )
     with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False, encoding="utf-8") as tmp:
@@ -431,7 +336,7 @@ def render_png(svg_path: Path, png_path: Path) -> None:
                 "--disable-gpu",
                 "--hide-scrollbars",
                 "--force-device-scale-factor=2",
-                "--window-size=1280,640",
+                "--window-size=1280,580",
                 f"--screenshot={png_path.resolve()}",
                 tmp_path.resolve().as_uri(),
             ],
@@ -443,19 +348,16 @@ def render_png(svg_path: Path, png_path: Path) -> None:
 
 
 def main() -> None:
-    rows = load_rows()
+    cards = load_cards()
     for theme, svg_path, png_path in (
         (LIGHT, LIGHT_SVG, LIGHT_PNG),
         (DARK, DARK_SVG, DARK_PNG),
     ):
-        svg_path.write_text(build_svg(theme, rows), encoding="utf-8")
+        svg_path.write_text(build_svg(theme, cards), encoding="utf-8")
         render_png(svg_path, png_path)
         print(f"Wrote {svg_path.relative_to(ROOT)} and {png_path.relative_to(ROOT)}")
-    for r in rows:
-        print(
-            f"  {r.title:38s} | SIGReg={r.sigreg_mean:5.2f}% | "
-            f"MMSE-LW={r.mmse_mean:5.2f}% | delta={r.mmse_minus_sigreg:+6.2f} pp"
-        )
+    for c in cards:
+        print(f"  {c.domain:12s} | SIGReg={c.sigreg:5.2f}% | MMSE-LW={c.mmse:5.2f}% | delta={c.mmse - c.sigreg:+6.2f} pp")
 
 
 if __name__ == "__main__":

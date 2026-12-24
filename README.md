@@ -25,13 +25,13 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/ssl_loss_hero_dark.png">
   <source media="(prefers-color-scheme: light)" srcset="assets/ssl_loss_hero_light.png">
-  <img alt="Cross-domain comparison of SIGReg (LeJEPA) and zero-sweep MMSE-LW: SIGReg leads on balanced BN ImageNette (+2.2 pp, 91.0% vs 88.9%), while MMSE-LW leads on small-batch LN ImageNette (+7.4 pp, 87.8% vs 80.4%), 1D time-series mixed UCR (+3.7 pp, 90.6% vs 86.9%), and pretrained BN text retrieval (+12.2 pp, 73.8% vs 61.6%)" src="assets/ssl_loss_hero_light.png" width="100%">
+  <img alt="Three-card comparison of SIGReg (LeJEPA) vs. zero-sweep MMSE-LW across modalities: Images (ImageNette linear acc: SIGReg 91.0% vs MMSE-LW 88.9%, +2.2 pp), Time Series (12 UCR datasets: MMSE-LW 90.6% vs SIGReg 86.9%, +3.7 pp), and Text (cross-modal Recall@10: MMSE-LW 73.8% vs SIGReg 61.6%, +12.2 pp)" src="assets/ssl_loss_hero_light.png" width="100%">
 </picture>
 
 <p align="center">
   <sub>
-    <code>[Tested]</code> <code>SIGReg</code> (<code>LeJEPA</code>) wins on balanced <code>BN</code> images, while zero-sweep <code>MMSE-LW</code> wins on small batches (<code>B=32</code>), 1D time series (12 official UCR sets), and pretrained text (<code>BN</code> shown; under <code>LN</code> the text gap widens to +35.4 pp). Vision uses extended-grid <code>last4</code> linear accuracy (<code>BN</code> pre-release <code>SIGReg</code> config records <code>n_global=2</code> vs. <code>LN</code> <code>n_global=4</code>); text uses matched-optimizer half-range <code>SIGReg</code> (<code>λ=0.5</code>).
-    <a href="benchmarks/experiments/imagenette-ln-and-small-batch/summary.md">Vision</a> ·
+    <code>[Tested]</code> <code>Images</code>: <code>ViT-S/8</code> <code>ImageNette</code> (<code>BN</code>, <code>B=256</code>, 2 seeds, extended-grid <code>last4</code>; under <code>LN B=32</code>, <code>MMSE-LW</code> leads +7.4 pp). <code>Time Series</code>: <code>ViT-XS</code> mixed 12-dataset UCR (<code>LN</code>, 2 seeds). <code>Text</code>: warm <code>BERT-base</code> → frozen <code>MantisV2</code> (<code>BN</code>, <code>B=128</code>, matched-optimizer half-range <code>SIGReg</code>; under <code>LN</code> the gap widens to +35.4 pp).
+    <a href="benchmarks/experiments/imagenette-400ep/summary.md">Images</a> ·
     <a href="benchmarks/timeseries/results/summary.md">Time Series</a> ·
     <a href="benchmarks/experiments/text-paramfree-sweep/summary.md">Text</a> ·
     <a href="scripts/build_hero.py">Generator</a>
