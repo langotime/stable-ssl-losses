@@ -11,6 +11,7 @@ For projector design rules and the label-free [`losses.design_projector`](../../
 | Loss (`build_loss` key) | Deep Dive | Module & Class | Provenance | Precision | Official / Upstream Reference Repo |
 | :--- | :--- | :--- | :--- | :---: | :--- |
 | **`MMSE-LW`** (`mmse_lw`) | [Full analysis →](mmse-lw.md) | [`losses/covariance_snr.py`](../../losses/covariance_snr.py) · `MMSELWLoss` | `[Our formulation]` | `fp64` | Classical MANOVA Pillai's trace + cluster LW *(no single upstream repo)* |
+| **`Nested MMSE-LW`** (`nested_mmse_lw`) | [Nested section →](mmse-lw.md#nested-mmse-lw--ema-shrinkage-variants) | [`losses/covariance_snr.py`](../../losses/covariance_snr.py) · `NestedMMSELWLoss` | `[Our formulation]` | `fp64` | Single-Cholesky prefix Pillai trace + per-block cluster LW |
 | **`Log-Det SNR`** (`logdet_snr`) | [Full analysis →](logdet-snr.md) | [`losses/covariance_snr.py`](../../losses/covariance_snr.py) · `LogDetSNRLoss` | `[Our formulation]` | `fp64` | Classical Wilks' $\Lambda$ + cluster LW *(no single upstream repo)* |
 | **`CC-PR`** (`cc_pr`) | [Full analysis →](cc-pr.md) | [`losses/spherical.py`](../../losses/spherical.py) · `CCPRLoss` | `[Adapted]` | `fp32` | [Sharpe (2026)](https://coherence.greenloom.org/papers/the-platonic-manifold.pdf); FroSSL link: [OFSkean/frossl](https://github.com/OFSkean/frossl) |
 | **`Spherical log-SWD`** (`spherical_log_swd`) | [Full analysis →](spherical-log-swd.md) | [`losses/spherical.py`](../../losses/spherical.py) · `SphericalLogSWDLoss` | `[Our formulation]` | `fp32` | Uses 1D SWD from [altoslabs/visreg](https://github.com/altoslabs/visreg) |
@@ -45,7 +46,7 @@ For projector design rules and the label-free [`losses.design_projector`](../../
 Mathematical properties of the objectives and projector constructor are machine-checked over the reals in the optional [`lean/`](../../lean/StableSSL.lean) package (CI-verified with `axiom-audit`, zero `sorry`, zero project axioms):
 
 - **Losses & estimators:** [CC-PR and coherence](cc-pr.md#2-exact-mathematics--symmetry) · [Angular Log-MMD](angular-log-mmd.md#uniform-reference) · [InfoNCE](infonce.md#2-exact-mathematics--asymptotic-geometry) · [SIGReg and quadrature](sigreg.md#what-the-implementation-computes) · [U-statistics](shared-gaussianization.md#removing-self-pairs) · [SWD](spherical-log-swd.md#why-sorting-works) · [MMSE-LW shared spectrum](mmse-lw.md#shared-spectrum) & [Helmert contrasts](mmse-lw.md#helmert-contrasts-and-direct-centering) · [Log-Det SNR](logdet-snr.md#2-exact-mathematics--symmetry) · [Spherical log coupling](../glossary.md#spherical-log-coupling).
-- **Projectors:** [`ConstructorLaws.lean`](../../lean/StableSSL/Projectors/ConstructorLaws.lean) and the full formal chapters in [`docs/projector-theory.md`](../projector-theory.md).
+- **Projectors:** [`ConstructorLaws.lean`](../../lean/StableSSL/Projectors/ConstructorLaws.lean), [`NestedMMSE.lean`](../../lean/StableSSL/NestedMMSE.lean) (single-Cholesky prefix Pillai trace, block-orthogonal invariance, and conditional residual-isometric Gram bound), and the full formal chapters in [`docs/projector-theory.md`](../projector-theory.md).
 
 Python users can skip Lean completely. To verify the proofs locally with [Elan](https://lean-lang.org/install/):
 
