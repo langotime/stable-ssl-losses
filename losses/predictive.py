@@ -11,6 +11,9 @@ Classical & literature lineage:
   - Wiskott & Sejnowski (2002), Slow Feature Analysis (SFA)
   - Andrew et al. (2013), Deep Canonical Correlation Analysis (Deep CCA)
   - Mardt et al. (2018), VAMPnets; Clark et al. (2019), Dynamical Components Analysis (DCA)
+  - Liu et al. (2026), TC-LeWM (`arXiv:2607.26924`) — contemporary motivation for
+    within-trajectory residual regularization (`target_cov_mode="within"`) to prevent
+    persistent-identity variance domination in predictive JEPAs
 
 API & precision contract:
   - Separate two-argument predictive objective family registered in
