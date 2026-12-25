@@ -888,12 +888,414 @@ class BlockTriangularMLP(nn.Module):
         return self.net(x)
 
 
+def _build_matched_trunk(
+    d_in: int,
+    d_out: int,
+    *,
+    hidden_dim: int | None,
+    n_hidden: int,
+    norm: NormKind,
+    activation: Literal["gelu", "relu", "none"],
+    seed: int,
+) -> tuple[nn.Module, nn.Linear]:
+    """Build a uniform bias-free hidden MLP trunk + raw linear output with CPU-isolated init.
+
+    All Track A comparator heads (``SimplicialHellingerProjector``, ``BlockL2Projector``,
+    ``BN+MLP``, ``none+MLP``) share this exact trunk layout and initialization rule so
+    hidden biases or RNG drift never confound head comparisons.
+    """
+    if n_hidden < 0:
+        raise ValueError(f"Expected n_hidden >= 0, got {n_hidden}")
+    if norm not in ("none", "batch", "layer"):
+        raise ValueError(f"Expected norm in ('none', 'batch', 'layer'), got {norm!r}")
+    if activation not in ("gelu", "relu", "none"):
+        raise ValueError(f"Expected activation in ('gelu', 'relu', 'none'), got {activation!r}")
+    if n_hidden > 0 and (hidden_dim is None or hidden_dim < 1):
+        raise ValueError(f"Expected hidden_dim >= 1 when n_hidden > 0, got {hidden_dim!r}")
+
+    def _make_norm(width: int) -> nn.Module | None:
+        if norm == "batch":
+            return nn.BatchNorm1d(width)
+        if norm == "layer":
+            return nn.LayerNorm(width)
+        return None
+
+    def _make_act() -> nn.Module | None:
+        if activation == "gelu":
+            return nn.GELU()
+        if activation == "relu":
+            return nn.ReLU()
+        return None
+
+    cuda_devices = list(range(torch.cuda.device_count())) if torch.cuda.is_available() else []
+    with torch.random.fork_rng(devices=cuda_devices):
+        torch.manual_seed(int(seed))
+        layers: list[nn.Module] = []
+        in_w = int(d_in)
+        for _ in range(int(n_hidden)):
+            assert hidden_dim is not None
+            layers.append(nn.Linear(in_w, int(hidden_dim), bias=False))
+            n_mod = _make_norm(int(hidden_dim))
+            if n_mod is not None:
+                layers.append(n_mod)
+            a_mod = _make_act()
+            if a_mod is not None:
+                layers.append(a_mod)
+            in_w = int(hidden_dim)
+        out_linear = nn.Linear(in_w, int(d_out), bias=True)
+        layers.append(out_linear)
+        trunk = _ShapePreservingSequential(*layers)
+    return trunk, out_linear
+
+
+@torch.no_grad()
+def compute_simplicial_diagnostics(
+    logits: Tensor,
+    *,
+    num_blocks: int,
+    tau: float = 1.0,
+    mode: Literal["hellinger", "softmax"] = "hellinger",
+    corner_thresh_strict: float = 0.99,
+    corner_thresh_warn: float = 0.95,
+    views_logits: Tensor | None = None,
+) -> dict[str, float]:
+    """Compute anti-cheating diagnostics for grouped simplicial embeddings (NaN-safe).
+
+    Detects corner-freeze discrete-hash collapse, dead categories, vanishing logit
+    Jacobians, and cross-view argmax lock-in.
+
+    Args:
+        logits: Pre-softmax logits of shape ``(..., L * K)``.
+        num_blocks: Number of simplex blocks ``L >= 1``.
+        tau: Softmax temperature ``tau > 0``.
+        mode: ``"hellinger"`` (``2 * exp(0.5 * log_softmax)``) or ``"softmax"`` (``exp(log_softmax)``).
+        corner_thresh_strict: Strict one-hot saturation threshold on ``max_k p``.
+        corner_thresh_warn: Early-warning saturation threshold on ``max_k p``.
+        views_logits: Optional multi-view logits of shape ``(V, B, L * K)`` for cross-view
+            argmax agreement across views of the same object.
+    """
+    if num_blocks < 1:
+        raise ValueError(f"Expected num_blocks >= 1, got {num_blocks}")
+    if not (math.isfinite(tau) and tau > 0.0):
+        raise ValueError(f"Expected finite tau > 0, got {tau!r}")
+    if mode not in ("hellinger", "softmax"):
+        raise ValueError(f"Expected mode in ('hellinger', 'softmax'), got {mode!r}")
+
+    d_total = int(logits.shape[-1])
+    if d_total % num_blocks != 0:
+        raise ValueError(f"Last dim D={d_total} not divisible by num_blocks={num_blocks}")
+    block_dim = d_total // num_blocks
+    if block_dim < 2:
+        raise ValueError(f"Simplex block_dim must be >= 2, got {block_dim}")
+
+    flat = logits.detach().to(dtype=torch.float64).reshape(-1, num_blocks, block_dim)
+    centered = flat - flat.mean(dim=-1, keepdim=True)
+    scaled = centered / float(tau)
+    log_p = nn.functional.log_softmax(scaled, dim=-1)
+    p = torch.exp(log_p)
+
+    # Conditional entropy H(p) per block (NaN-safe at p == 0)
+    neg_plogp = torch.where((p > 0.0) & torch.isfinite(log_p), -p * log_p, torch.zeros_like(p))
+    h_cond = neg_plogp.sum(dim=-1)  # (N, L)
+    log_k = math.log(float(block_dim))
+    norm_h_cond = float((h_cond / log_k).mean().item())
+    eff_support = float(torch.exp(h_cond).mean().item())
+
+    # Marginal category distribution p_bar = mean_n p_{n,l,k}
+    p_marg = p.mean(dim=0)  # (L, K)
+    log_p_marg = torch.where(p_marg > 0.0, torch.log(p_marg.clamp_min(1e-300)), torch.zeros_like(p_marg))
+    h_marg = (-p_marg * log_p_marg).sum(dim=-1)  # (L,)
+    norm_h_marg = float((h_marg / log_k).mean().item())
+    mi_nats = float((h_marg.mean() - h_cond.mean()).item())
+    mi_norm = mi_nats / log_k
+
+    # Category utilization
+    active_thresh = 1.0 / (10.0 * float(block_dim))
+    active_mask = p_marg > active_thresh
+    active_cats_mean = float(active_mask.to(torch.float64).sum(dim=-1).mean().item())
+    dead_cat_frac = float((~active_mask).to(torch.float64).mean().item())
+
+    # Corner saturation
+    max_p = p.max(dim=-1).values  # (N, L)
+    corner_gt99 = float((max_p > float(corner_thresh_strict)).to(torch.float64).mean().item())
+    corner_gt95 = float((max_p > float(corner_thresh_warn)).to(torch.float64).mean().item())
+    mean_max_p = float(max_p.mean().item())
+
+    # Exact Jacobian squared Frobenius norm wrt pre-softmax logits a:
+    #   hellinger: d(2*sqrt(p_i))/da_j = (sqrt(p_i)/tau)*(delta_ij - p_j) => ||J||_F^2 = (1 - sum p_i^2)/tau^2
+    #   softmax:   dp_i/da_j = (p_i/tau)*(delta_ij - p_j) => ||J||_F^2 = (sum p_i^2 - 2 sum p_i^3 + (sum p_i^2)^2)/tau^2
+    sum_p2 = p.square().sum(dim=-1)
+    if mode == "hellinger":
+        jac_frob_sq = (1.0 - sum_p2).clamp_min(0.0) / (float(tau) ** 2)
+        z_blk = 2.0 * torch.exp(0.5 * log_p)
+    else:
+        sum_p3 = (p * p * p).sum(dim=-1)
+        jac_frob_sq = (sum_p2 - 2.0 * sum_p3 + sum_p2.square()).clamp_min(0.0) / (float(tau) ** 2)
+        z_blk = p
+
+    # Per-block sum variance Var_n(sum_k z_{n,l,k}): drops to 0 under one-hot corner collapse
+    blk_sum = z_blk.sum(dim=-1)  # (N, L)
+    block_sum_var_mean = float(blk_sum.var(dim=0, unbiased=False).mean().item())
+
+    # Centered logit scale and top-2 gap
+    top2 = torch.topk(scaled, k=2, dim=-1).values
+    top2_gap = float((top2[..., 0] - top2[..., 1]).mean().item())
+
+    out: dict[str, float] = {
+        "norm_entropy_cond": norm_h_cond,
+        "norm_entropy_marg": norm_h_marg,
+        "code_diversity_mi_nats": mi_nats,
+        "code_diversity_mi_norm": mi_norm,
+        "active_categories_mean": active_cats_mean,
+        "dead_category_frac": dead_cat_frac,
+        "corner_frac_gt99": corner_gt99,
+        "corner_frac_gt95": corner_gt95,
+        "mean_max_prob": mean_max_p,
+        "eff_support_mean": eff_support,
+        "jacobian_frob_sq_mean": float(jac_frob_sq.mean().item()),
+        "block_sum_var_mean": block_sum_var_mean,
+        "logit_scaled_abs_mean": float(scaled.abs().mean().item()),
+        "logit_scaled_std": float(scaled.std(unbiased=False).item()),
+        "logit_top2_gap_mean": top2_gap,
+    }
+
+    if views_logits is not None and views_logits.ndim == 3 and views_logits.shape[0] >= 2:
+        v_n, b_n, d_n = views_logits.shape
+        if d_n == d_total:
+            v_arg = views_logits.detach().reshape(v_n, b_n, num_blocks, block_dim).argmax(dim=-1)
+            # Pairwise agreement between view 0 and views 1..V-1
+            agree = (v_arg[1:] == v_arg[:1]).to(torch.float64).mean().item()
+            out["cross_view_argmax_agree"] = float(agree)
+    return out
+
+
+class SimplicialHellingerProjector(nn.Module):
+    """[Adapted] Grouped Simplicial Chordal-Hellinger / Local Fisher-Rao projector head.
+
+    Maps encoder features ``H`` through a bias-free hidden MLP trunk to logits ``a`` of
+    width ``D = num_blocks * block_dim``, reshapes into ``L = num_blocks`` simplex blocks
+    of size ``K = block_dim``, and outputs:
+      - ``mode="hellinger"`` (default): ``psi(p) = 2 * exp(0.5 * log_softmax(a / tau))``,
+        mapping each probability simplex ``Delta^{K-1}`` onto the positive orthant of the
+        radius-2 sphere (squared block norm ``4``, total squared norm ``4L``) with finite
+        gradients everywhere (no ``sqrt(softmax)`` singularity at ``0``).
+      - ``mode="softmax"`` (ablation): plain grouped probability simplex ``exp(log_softmax(a / tau))``
+        (original Lavoie et al., ICLR 2023 [arXiv:2204.00616] SEM without the square-root map).
+
+    Algebraic relation: ``2 * sqrt(softmax(a / tau)) = 2 * BlockL2(exp(a / (2 * tau)))``.
+    """
+
+    def __init__(
+        self,
+        d_in: int,
+        *,
+        num_blocks: int,
+        block_dim: int,
+        hidden_dim: int | None = None,
+        n_hidden: int = 1,
+        norm: NormKind = "batch",
+        activation: Literal["gelu", "relu", "none"] = "gelu",
+        tau: float = 1.0,
+        mode: Literal["hellinger", "softmax"] = "hellinger",
+        seed: int = 0,
+    ) -> None:
+        super().__init__()
+        if num_blocks < 1:
+            raise ValueError(f"Expected num_blocks >= 1, got {num_blocks}")
+        if block_dim < 2:
+            raise ValueError(f"Expected block_dim >= 2, got {block_dim}")
+        if not (math.isfinite(tau) and tau > 0.0):
+            raise ValueError(f"Expected finite tau > 0, got {tau!r}")
+        if mode not in ("hellinger", "softmax"):
+            raise ValueError(f"Expected mode in ('hellinger', 'softmax'), got {mode!r}")
+
+        self.d_in = int(d_in)
+        self.num_blocks = int(num_blocks)
+        self.block_dim = int(block_dim)
+        self.d_out = self.num_blocks * self.block_dim
+        self.hidden_dim = int(hidden_dim) if hidden_dim is not None else None
+        self.n_hidden = int(n_hidden)
+        self.norm: NormKind = norm
+        self.activation: Literal["gelu", "relu", "none"] = activation
+        self.tau = float(tau)
+        self.mode: Literal["hellinger", "softmax"] = mode
+        self.seed = int(seed)
+
+        self.trunk, _ = _build_matched_trunk(
+            self.d_in,
+            self.d_out,
+            hidden_dim=self.hidden_dim,
+            n_hidden=self.n_hidden,
+            norm=self.norm,
+            activation=self.activation,
+            seed=self.seed,
+        )
+
+    @property
+    def out_linear(self) -> nn.Linear:
+        last = self.trunk.net[-1]
+        assert isinstance(last, nn.Linear)
+        return last
+
+    def to_config(self) -> dict[str, object]:
+        return {
+            "kind": "simplicial_hellinger",
+            "d_in": self.d_in,
+            "num_blocks": self.num_blocks,
+            "block_dim": self.block_dim,
+            "hidden_dim": self.hidden_dim,
+            "n_hidden": self.n_hidden,
+            "norm": self.norm,
+            "activation": self.activation,
+            "tau": self.tau,
+            "mode": self.mode,
+            "seed": self.seed,
+        }
+
+    @classmethod
+    def from_config(cls, cfg: dict[str, object]) -> SimplicialHellingerProjector:
+        return cls(
+            d_in=int(cfg["d_in"]),  # type: ignore[arg-type]
+            num_blocks=int(cfg["num_blocks"]),  # type: ignore[arg-type]
+            block_dim=int(cfg["block_dim"]),  # type: ignore[arg-type]
+            hidden_dim=int(cfg["hidden_dim"]) if cfg.get("hidden_dim") is not None else None,  # type: ignore[arg-type]
+            n_hidden=int(cfg["n_hidden"]),  # type: ignore[arg-type]
+            norm=str(cfg["norm"]),  # type: ignore[arg-type]
+            activation=str(cfg["activation"]),  # type: ignore[arg-type]
+            tau=float(cfg["tau"]),  # type: ignore[arg-type]
+            mode=str(cfg.get("mode", "hellinger")),  # type: ignore[arg-type]
+            seed=int(cfg.get("seed", 0)),  # type: ignore[arg-type]
+        )
+
+    def forward_logits(self, x: Tensor) -> Tensor:
+        return self.trunk(x)
+
+    def map_logits(self, logits: Tensor) -> Tensor:
+        lead = logits.shape[:-1]
+        a = logits.to(dtype=torch.float32).reshape(*lead, self.num_blocks, self.block_dim)
+        log_p = nn.functional.log_softmax(a / self.tau, dim=-1)
+        if self.mode == "hellinger":
+            z = 2.0 * torch.exp(0.5 * log_p)
+        else:
+            z = torch.exp(log_p)
+        return z.reshape(*lead, self.d_out)
+
+    def forward(self, x: Tensor) -> Tensor:
+        return self.map_logits(self.forward_logits(x))
+
+
+class BlockL2Projector(nn.Module):
+    """Product-of-spheres geometric control (``L`` blocks of dimension ``K``, L2-normalized).
+
+    Uses the exact same bias-free hidden MLP trunk and deterministic initialization as
+    ``SimplicialHellingerProjector``, replacing the grouped simplicial map with per-block
+    L2 normalization onto spheres of radius ``radius`` (default ``1.0``, unit spheres).
+    """
+
+    def __init__(
+        self,
+        d_in: int,
+        *,
+        num_blocks: int,
+        block_dim: int,
+        hidden_dim: int | None = None,
+        n_hidden: int = 1,
+        norm: NormKind = "batch",
+        activation: Literal["gelu", "relu", "none"] = "gelu",
+        radius: float = 1.0,
+        eps: float = 1e-8,
+        seed: int = 0,
+    ) -> None:
+        super().__init__()
+        if num_blocks < 1:
+            raise ValueError(f"Expected num_blocks >= 1, got {num_blocks}")
+        if block_dim < 2:
+            raise ValueError(f"Expected block_dim >= 2, got {block_dim}")
+        if not (math.isfinite(radius) and radius > 0.0):
+            raise ValueError(f"Expected finite radius > 0, got {radius!r}")
+        if not (math.isfinite(eps) and eps > 0.0):
+            raise ValueError(f"Expected finite eps > 0, got {eps!r}")
+
+        self.d_in = int(d_in)
+        self.num_blocks = int(num_blocks)
+        self.block_dim = int(block_dim)
+        self.d_out = self.num_blocks * self.block_dim
+        self.hidden_dim = int(hidden_dim) if hidden_dim is not None else None
+        self.n_hidden = int(n_hidden)
+        self.norm: NormKind = norm
+        self.activation: Literal["gelu", "relu", "none"] = activation
+        self.radius = float(radius)
+        self.eps = float(eps)
+        self.seed = int(seed)
+
+        self.trunk, _ = _build_matched_trunk(
+            self.d_in,
+            self.d_out,
+            hidden_dim=self.hidden_dim,
+            n_hidden=self.n_hidden,
+            norm=self.norm,
+            activation=self.activation,
+            seed=self.seed,
+        )
+
+    @property
+    def out_linear(self) -> nn.Linear:
+        last = self.trunk.net[-1]
+        assert isinstance(last, nn.Linear)
+        return last
+
+    def to_config(self) -> dict[str, object]:
+        return {
+            "kind": "block_l2",
+            "d_in": self.d_in,
+            "num_blocks": self.num_blocks,
+            "block_dim": self.block_dim,
+            "hidden_dim": self.hidden_dim,
+            "n_hidden": self.n_hidden,
+            "norm": self.norm,
+            "activation": self.activation,
+            "radius": self.radius,
+            "eps": self.eps,
+            "seed": self.seed,
+        }
+
+    @classmethod
+    def from_config(cls, cfg: dict[str, object]) -> BlockL2Projector:
+        return cls(
+            d_in=int(cfg["d_in"]),  # type: ignore[arg-type]
+            num_blocks=int(cfg["num_blocks"]),  # type: ignore[arg-type]
+            block_dim=int(cfg["block_dim"]),  # type: ignore[arg-type]
+            hidden_dim=int(cfg["hidden_dim"]) if cfg.get("hidden_dim") is not None else None,  # type: ignore[arg-type]
+            n_hidden=int(cfg["n_hidden"]),  # type: ignore[arg-type]
+            norm=str(cfg["norm"]),  # type: ignore[arg-type]
+            activation=str(cfg["activation"]),  # type: ignore[arg-type]
+            radius=float(cfg.get("radius", 1.0)),  # type: ignore[arg-type]
+            eps=float(cfg.get("eps", 1e-8)),  # type: ignore[arg-type]
+            seed=int(cfg.get("seed", 0)),  # type: ignore[arg-type]
+        )
+
+    def forward_logits(self, x: Tensor) -> Tensor:
+        return self.trunk(x)
+
+    def map_logits(self, logits: Tensor) -> Tensor:
+        lead = logits.shape[:-1]
+        a = logits.to(dtype=torch.float32).reshape(*lead, self.num_blocks, self.block_dim)
+        z = self.radius * nn.functional.normalize(a, p=2, dim=-1, eps=self.eps)
+        return z.reshape(*lead, self.d_out)
+
+    def forward(self, x: Tensor) -> Tensor:
+        return self.map_logits(self.forward_logits(x))
+
+
 __all__ = [
+    "BlockL2Projector",
     "BlockTriangularMLP",
     "OrthonormalProjection",
     "ProjectorSpec",
     "SemiOrthogonalOutMLP",
     "ShieldedResidualIsometricHead",
+    "SimplicialHellingerProjector",
     "build_projector",
+    "compute_simplicial_diagnostics",
     "design_projector",
 ]

@@ -43,9 +43,15 @@ text = [
     "datasets>=3.0",
     "pyarrow>=17.0",
 ]
+timeseries = [
+    { include-group = "benchmark" },
+    "pyarrow>=17.0",
+    "pycatch22>=0.4",
+]
 all-benchmarks = [
     { include-group = "vision" },
     { include-group = "text" },
+    { include-group = "timeseries" },
 ]
 dev = [
     "pytest>=8.0",

@@ -13,13 +13,21 @@ from torch import nn
 from .contrastive import InfoNCELoss
 from .covariance_snr import LogDetSNRLoss, MMSELWLoss, NestedMMSELWLoss
 from .gaussian import SharedGaussianizationLoss, SIGRegLoss, VISRegLoss
+from .predictive import (
+    PREDICTIVE_LOSS_REGISTRY,
+    PredPillaiLWLoss,
+    build_predictive_loss,
+)
 from .projector_design import (
+    BlockL2Projector,
     BlockTriangularMLP,
     OrthonormalProjection,
     ProjectorSpec,
     SemiOrthogonalOutMLP,
     ShieldedResidualIsometricHead,
+    SimplicialHellingerProjector,
     build_projector,
+    compute_simplicial_diagnostics,
     design_projector,
 )
 from .spherical import (
@@ -56,7 +64,9 @@ def build_loss(name: str, **kwargs: Any) -> nn.Module:
 
 __all__ = [
     "LOSS_REGISTRY",
+    "PREDICTIVE_LOSS_REGISTRY",
     "AngularLogMMDLoss",
+    "BlockL2Projector",
     "BlockTriangularMLP",
     "CCPRLoss",
     "InfoNCELoss",
@@ -64,16 +74,20 @@ __all__ = [
     "MMSELWLoss",
     "NestedMMSELWLoss",
     "OrthonormalProjection",
+    "PredPillaiLWLoss",
     "ProjectorSpec",
     "SIGRegLoss",
     "SemiOrthogonalOutMLP",
     "SharedGaussianizationLoss",
     "ShieldedResidualIsometricHead",
+    "SimplicialHellingerProjector",
     "SphericalLogSIGRegLoss",
     "SphericalLogSWDLoss",
     "VISRegLoss",
     "build_loss",
+    "build_predictive_loss",
     "build_projector",
+    "compute_simplicial_diagnostics",
     "design_projector",
     "resolve_cc_floor",
 ]

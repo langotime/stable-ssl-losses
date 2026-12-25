@@ -28,3 +28,5 @@ public import StableSSL.Projectors.RatioTrace
 public import StableSSL.Projectors.Losses
 public import StableSSL.Projectors.ConstructorLaws
 public import StableSSL.NestedMMSE
+public import StableSSL.FisherRao
+public import StableSSL.PredPillai

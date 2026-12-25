@@ -27,7 +27,7 @@ Read `SKILL.md` (and the relevant `docs/losses/` deep-dive page) before choosing
 
 ## Invariants for Maintaining or Extending This Repo
 
-1. **Unified PyTorch API & zero extra deps:** Every loss in `losses/` must depend only on PyTorch + Python stdlib, accept `views` of shape `(V, B, D)` (`V >= 2`, `B >= 2`), disable AMP autocast internally, return a `float32` scalar (or `(loss, metrics)` when `return_metrics=True`), be registered in `LOSS_REGISTRY`, and have CPU test coverage in `tests/`.
+1. **Unified PyTorch API & zero extra deps:** Every multi-view loss in `losses/` must depend only on PyTorch + Python stdlib, accept `views` of shape `(V, B, D)` (`V >= 2`, `B >= 2`), disable AMP autocast internally, return a `float32` scalar (or `(loss, metrics)` when `return_metrics=True`), be registered in `LOSS_REGISTRY`, and have CPU test coverage in `tests/`. Two-argument predictive losses (accepting `(pred, target)` of shape `(M, N_traj, D)` with `M >= 2`, `N_traj >= 1`) follow the same PyTorch-only, AMP-disabled, `float32` scalar/metrics, and CPU-tested contract in `losses/predictive.py`, registered separately in `PREDICTIVE_LOSS_REGISTRY` / `build_predictive_loss` so single-argument `LOSS_REGISTRY` callers remain unaffected.
 2. **Per-loss precision & compiler policy:** Never apply a blanket `fp32` or `fp64` rule. Follow the per-loss precision table in `SKILL.md` (keep `fp64` + `@compiler_disable` strictly on numerically sensitive kernels such as Cholesky / `_0F_1` / unclamped U-stat EP, and `fp32` on the rest).
 3. **Provenance, attribution & honesty:**
    - Tag every loss `[Paper]`, `[Adapted]`, or `[Our formulation]` and every empirical claim `[Tested]` / `[Extrapolated]` / `[Paper result]`.

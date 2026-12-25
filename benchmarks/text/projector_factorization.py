@@ -34,12 +34,16 @@ from torch import Tensor, nn
 
 from benchmarks.common.runtime import compute_rankme_and_pr
 from losses import (
+    BlockL2Projector,
     SemiOrthogonalOutMLP,
     ShieldedResidualIsometricHead,
+    SimplicialHellingerProjector,
     build_loss,
     build_projector,
+    compute_simplicial_diagnostics,
     design_projector,
 )
+from losses.projector_design import _build_matched_trunk
 
 from .constructor_gallery import fresh_stage2_gallery, gallery_sha256
 from .evaluate import _l2_normalize
@@ -210,6 +214,67 @@ def build_stage2_head(
     if head_spec == "semi_orth_w2":
         hidden_dim = int(hidden_dim_override) if hidden_dim_override is not None else (2048 if d_in >= 256 else 64)
         return SemiOrthogonalOutMLP(d_in, hidden_dim, d_out, norm="batch", seed=seed + 17000)
+    if head_spec.startswith("sem_hellinger_tau") or head_spec == "sem_softmax_tau1" or head_spec == "block_l2":
+        hidden_dim = int(hidden_dim_override) if hidden_dim_override is not None else (2048 if d_in >= 256 else 64)
+        block_dim = 4 if d_out < 32 else 16
+        if d_out % block_dim != 0:
+            block_dim = 4
+        num_blocks = d_out // block_dim
+        if head_spec == "block_l2":
+            return BlockL2Projector(
+                d_in,
+                num_blocks=num_blocks,
+                block_dim=block_dim,
+                hidden_dim=hidden_dim,
+                n_hidden=1,
+                norm="batch",
+                activation="gelu",
+                radius=1.0,
+                seed=seed + 17000,
+            )
+        if head_spec == "sem_softmax_tau1":
+            return SimplicialHellingerProjector(
+                d_in,
+                num_blocks=num_blocks,
+                block_dim=block_dim,
+                hidden_dim=hidden_dim,
+                n_hidden=1,
+                norm="batch",
+                activation="gelu",
+                tau=1.0,
+                mode="softmax",
+                seed=seed + 17000,
+            )
+        tau_map = {"tau05": 0.5, "tau1": 1.0, "tau2": 2.0}
+        tau_tok = head_spec.split("sem_hellinger_")[-1]
+        if tau_tok not in tau_map:
+            raise ValueError(f"Unknown tau token in {head_spec!r}")
+        return SimplicialHellingerProjector(
+            d_in,
+            num_blocks=num_blocks,
+            block_dim=block_dim,
+            hidden_dim=hidden_dim,
+            n_hidden=1,
+            norm="batch",
+            activation="gelu",
+            tau=tau_map[tau_tok],
+            mode="hellinger",
+            seed=seed + 17000,
+        )
+    if head_spec in ("matched_bn_mlp", "matched_none_mlp", "matched_wide_linear"):
+        hidden_dim = int(hidden_dim_override) if hidden_dim_override is not None else (2048 if d_in >= 256 else 64)
+        norm_k = "batch" if head_spec == "matched_bn_mlp" else "none"
+        act_k = "none" if head_spec == "matched_wide_linear" else "gelu"
+        trunk, _ = _build_matched_trunk(
+            d_in,
+            d_out,
+            hidden_dim=hidden_dim,
+            n_hidden=1,
+            norm=norm_k,
+            activation=act_k,
+            seed=seed + 17000,
+        )
+        return trunk
 
     gen = torch.Generator(device="cpu").manual_seed(seed + 23000)
     if head_spec == "linear":
@@ -632,6 +697,34 @@ def p1b_scr384_jobs(smoke: bool = False, *, sigreg_lamb_b128: float = 0.05) -> l
     return jobs
 
 
+def fisher_rao_scr384_jobs(smoke: bool = False, *, sigreg_lamb_b128: float = 0.05) -> list[dict[str, Any]]:
+    """Track A Text (H10b): SEM-Hellinger vs Block-L2 & SEM-Softmax on scratch 384d BERT (fresh seeds 91, 92)."""
+    d_out = 16 if smoke else 192
+    h_dim = 64 if smoke else 768
+    bsz = 8 if smoke else 128
+    steps = 2 if smoke else 2000
+    seeds = (91,) if smoke else (91, 92)
+    jobs: list[dict[str, Any]] = []
+    for seed in seeds:
+        common = {
+            "seed": seed, "loss": "mmse_lw", "sigreg_lamb_b128": sigreg_lamb_b128,
+            "batch": bsz, "d_out": d_out, "hidden_dim": h_dim, "steps": steps,
+            "backbone_lr": 3e-4, "head_lr": 3e-4, "weight_decay": 5e-2, "warmup_steps": 200,
+        }
+        for arm_id, head_spec in [
+            ("sem_hellinger_tau1", "sem_hellinger_tau1"),
+            ("sem_hellinger_tau05", "sem_hellinger_tau05"),
+            ("sem_hellinger_tau2", "sem_hellinger_tau2"),
+            ("sem_softmax_tau1", "sem_softmax_tau1"),
+            ("block_l2", "block_l2"),
+            ("bn_mlp", "matched_bn_mlp"),
+            ("none_mlp", "matched_none_mlp"),
+            ("wide_linear", "matched_wide_linear"),
+        ]:
+            jobs.append({**common, "id": f"s{seed}-fr-scr384-{arm_id}", "head": head_spec})
+    return jobs
+
+
 def _job_fingerprint(suite: str, job: dict[str, Any], smoke: bool) -> dict[str, Any]:
     return {
         "schema": STAGE2_SCHEMA_VERSION,
@@ -659,6 +752,8 @@ def _select_jobs(args: argparse.Namespace) -> list[dict[str, Any]]:
         jobs = p1b_bge_jobs(args.smoke, sigreg_lamb_b128=args.sigreg_lamb_b128)
     elif args.suite == "p1b_scr384":
         jobs = p1b_scr384_jobs(args.smoke, sigreg_lamb_b128=args.sigreg_lamb_b128)
+    elif args.suite == "fisher_rao_scr384":
+        jobs = fisher_rao_scr384_jobs(args.smoke, sigreg_lamb_b128=args.sigreg_lamb_b128)
     else:
         raise ValueError(f"Unknown suite: {args.suite!r}")
 
@@ -761,6 +856,23 @@ def _extract_compact_features(
         out_bundle["val_hp_1"] = _apply_hp(val_1).half()
         out_bundle["fresh_hp_0"] = _apply_hp(fresh_0).half()
         out_bundle["fresh_hp_1"] = _apply_hp(fresh_1).half()
+    if isinstance(head, SimplicialHellingerProjector):
+        def _apply_logits(x_cpu: Tensor) -> Tensor:
+            chunks = []
+            for i in range(0, len(x_cpu), 256):
+                chunks.append(head.forward_logits(x_cpu[i : i + 256].to(device)).float().cpu())
+            return torch.cat(chunks, dim=0)
+
+        val_log_0 = _apply_logits(val_0)
+        val_log_1 = _apply_logits(val_1)
+        out_bundle["_meta"]["simplicial_val_diag"] = compute_simplicial_diagnostics(
+            val_log_0,
+            num_blocks=head.num_blocks,
+            tau=head.tau,
+            mode=head.mode,
+            views_logits=torch.stack([val_log_0, val_log_1], dim=0),
+        )
+        out_bundle["_meta"]["out_weight_frob"] = float(head.out_linear.weight.detach().float().norm().item())
     return out_bundle
 
 
@@ -796,7 +908,7 @@ def run_train(args: argparse.Namespace) -> None:
         "fresh_1": [r["plain"] for r in fresh_gal],
     }
 
-    is_scratch_384 = args.suite in ("stage4_scratch_text384", "p1b_scr384")
+    is_scratch_384 = args.suite in ("stage4_scratch_text384", "p1b_scr384", "fisher_rao_scr384")
     is_bge = args.suite in ("stage4_ood_bge", "p1b_bge")
     model_id = "BAAI/bge-large-en-v1.5" if is_bge else MODEL_ID
     model_rev = "d4aa6901d3a41ba39fb536a557fa166f842b0e09" if is_bge else MODEL_REV
@@ -1030,7 +1142,14 @@ def run_train(args: argparse.Namespace) -> None:
                 ):
                     parts.append(encoder(*pair).float())
             h = torch.cat(parts).detach().requires_grad_()
-            y = head(h)
+            if hasattr(head, "forward_logits") and hasattr(head, "map_logits"):
+                logits_step = head.forward_logits(h)
+                if logits_step.requires_grad:
+                    logits_step.retain_grad()
+                y = head.map_logits(logits_step)
+            else:
+                logits_step = None
+                y = head(h)
             loss, loss_metrics = criterion(
                 y.reshape(TRAIN_DEFAULTS["n_views"], batch_size, -1), return_metrics=True
             )
@@ -1039,6 +1158,11 @@ def run_train(args: argparse.Namespace) -> None:
                 break
 
             loss.backward()
+            logit_grad_norm_step = (
+                float(logits_step.grad.detach().float().norm().item())
+                if logits_step is not None and logits_step.grad is not None
+                else None
+            )
             after_state = (
                 torch.get_rng_state(),
                 torch.cuda.get_rng_state() if device.type == "cuda" else None,
@@ -1085,9 +1209,36 @@ def run_train(args: argparse.Namespace) -> None:
                     "proj_norm_mean": round(pr_n, 4),
                     "proj_rms": round(pr_rms, 4),
                 }
+                if logit_grad_norm_step is not None:
+                    rec["logit_grad_norm"] = logit_grad_norm_step
                 for mk, mv in loss_metrics.items():
                     rec[mk] = float(mv.item()) if hasattr(mv, "item") else float(mv)
+                if isinstance(head, SimplicialHellingerProjector) and logits_step is not None:
+                    lg = logits_step.detach().reshape(TRAIN_DEFAULTS["n_views"], batch_size, -1)
+                    rec["simplicial"] = compute_simplicial_diagnostics(
+                        lg[0],
+                        num_blocks=head.num_blocks,
+                        tau=head.tau,
+                        mode=head.mode,
+                        views_logits=lg,
+                    )
+                    rec["out_weight_frob"] = float(head.out_linear.weight.detach().float().norm().item())
                 loss_history.append(rec)
+                if args.suite == "fisher_rao_scr384" and (step_num in (100, 250, 500, 1000, 1500, 2000) or step_num == total_steps):
+                    import os
+
+                    from safetensors.torch import save_file
+
+                    snap_dir = out_dir / "checkpoints" / job_id / f"step{step_num:04d}"
+                    snap_dir.mkdir(parents=True, exist_ok=True)
+                    enc_state = {f"encoder.{k}": v.detach().cpu().contiguous() for k, v in encoder.state_dict().items()}
+                    head_state = {f"head.{k}": v.detach().cpu().contiguous() for k, v in head.state_dict().items()}
+                    w_path = snap_dir / "model.safetensors"
+                    w_tmp = snap_dir / "model.safetensors.tmp"
+                    save_file({**enc_state, **head_state}, str(w_tmp))
+                    os.replace(w_tmp, w_path)
+                    csha = hashlib.sha256(w_path.read_bytes()).hexdigest()
+                    _atomic_write_json(snap_dir / "config.json", {"job": job, "step": step_num, "checkpoint_sha256": csha})
 
             # Optional forced interruption for unit-test resume parity
             if args.interrupt_after_step and step_num == args.interrupt_after_step:
@@ -1199,6 +1350,7 @@ def run_eval(args: argparse.Namespace) -> None:
         "stage4_scratch_text384",
         "p1b_bge",
         "p1b_scr384",
+        "fisher_rao_scr384",
     )
     c22_fit, c22_meta = compute_catch22_fft_features(arrays["fit_signal"][:fit_n], require_pycatch22=not args.smoke)
     c22_val, _ = compute_catch22_fft_features(arrays["val_signal"][:val_n], require_pycatch22=not args.smoke)
@@ -1373,6 +1525,16 @@ def run_eval(args: argparse.Namespace) -> None:
             }
         fit_h_zca = apply_zca(fit_0, zca_mu, zca_w)
         val_h_zca = apply_zca(val_0, zca_mu, zca_w)
+        # Damped Tikhonov-ZCA(H) with eta=0.7 (H7c universal sweet spot)
+        tikh_mu = ssl_all.astype(np.float64).mean(axis=0, keepdims=True)
+        xc_ssl = ssl_all.astype(np.float64) - tikh_mu
+        cov_ssl = (xc_ssl.T @ xc_ssl) / max(len(xc_ssl) - 1, 1)
+        eig_vals, eig_vecs = np.linalg.eigh(0.5 * (cov_ssl + cov_ssl.T))
+        tr_avg = max(float(np.mean(np.maximum(eig_vals, 0.0))), 1e-12)
+        lam_tikh = 0.7 * tr_avg
+        tikh_w = (eig_vecs * (1.0 / np.sqrt(np.maximum(eig_vals, 0.0) + lam_tikh))[None, :]) @ eig_vecs.T
+        fit_h_tikh = ((fit_0.astype(np.float64) - tikh_mu) @ tikh_w).astype(np.float32)
+        val_h_tikh = ((val_0.astype(np.float64) - tikh_mu) @ tikh_w).astype(np.float32)
         t2ts_std = "y" if inner_ts_std else "none"
         ts2t_std = "x" if inner_ts_std else "none"
         for aname, (y_fit, y_val) in anchors.items():
@@ -1401,6 +1563,23 @@ def run_eval(args: argparse.Namespace) -> None:
             t2ts_hzca = _evaluate_cross_modal_pair(
                 fit_h_zca, val_h_zca, y_fit, y_val, fit_groups, val_scopes, standardize_side=t2ts_std
             )
+            t2ts_htikh = _evaluate_cross_modal_pair(
+                fit_h_tikh, val_h_tikh, y_fit, y_val, fit_groups, val_scopes, standardize_side=t2ts_std
+            )
+            # Matched common-rank TS subspace (r = head_dim) on fit-standardized anchor (no PC-whitening)
+            y_fit_s, y_val_s = std_anchors[aname]
+            r_match = min(int(fit_h0.shape[1]), int(fit_0.shape[1]), int(y_fit_s.shape[1]))
+            y_mu_s = y_fit_s.astype(np.float64).mean(axis=0, keepdims=True)
+            _, _, vt_y = np.linalg.svd(y_fit_s.astype(np.float64) - y_mu_s, full_matrices=False)
+            proj_y = vt_y[:r_match].T
+            y_fit_r = ((y_fit_s.astype(np.float64) - y_mu_s) @ proj_y).astype(np.float32)
+            y_val_r = ((y_val_s.astype(np.float64) - y_mu_s) @ proj_y).astype(np.float32)
+            t2ts_h_matched_r = _evaluate_cross_modal_pair(
+                fit_0, val_0, y_fit_r, y_val_r, fit_groups, val_scopes, standardize_side="none"
+            )
+            t2ts_z_matched_r = _evaluate_cross_modal_pair(
+                fit_h0, val_h0, y_fit_r, y_val_r, fit_groups, val_scopes, standardize_side="none"
+            )
             t2ts_hp = (
                 _evaluate_cross_modal_pair(
                     fit_hp0, val_hp0, y_fit, y_val, fit_groups, val_scopes, standardize_side=t2ts_std
@@ -1423,6 +1602,9 @@ def run_eval(args: argparse.Namespace) -> None:
                 row_store[name]["mantis_tech_proc"] = t2ts_h["procrustes"]["_csls_credit10"]
                 row_store[name]["mantis_ts2tech_proc"] = ts2t_h["procrustes"]["_csls_credit10"]
                 row_store[name]["mantis_hzca_tech_proc"] = t2ts_hzca["procrustes"]["_csls_credit10"]
+                row_store[name]["mantis_htikh_tech_proc"] = t2ts_htikh["procrustes"]["_csls_credit10"]
+                row_store[name]["mantis_h_matched_r_proc"] = t2ts_h_matched_r["procrustes"]["_csls_credit10"]
+                row_store[name]["mantis_z_matched_r_proc"] = t2ts_z_matched_r["procrustes"]["_csls_credit10"]
                 row_store[name]["mantis_head_tech_ridge"] = t2ts_z["ridge"]["_csls_credit10"]
                 row_store[name]["mantis_head_tech_proc"] = t2ts_z["procrustes"]["_csls_credit10"]
                 row_store[name]["mantis_head_ts2tech_ridge"] = ts2t_z["ridge"]["_csls_credit10"]
@@ -1444,6 +1626,10 @@ def run_eval(args: argparse.Namespace) -> None:
                 "encoder_ts_to_tech": _strip_private(ts2t_h),
                 "encoder_ts_to_plain": _strip_private(ts2p_h),
                 "encoder_zca_tech_to_ts": _strip_private(t2ts_hzca),
+                "encoder_tikhonov_zca_eta07_tech_to_ts": _strip_private(t2ts_htikh),
+                "encoder_matched_rank_tech_to_ts": _strip_private(t2ts_h_matched_r),
+                "head_matched_rank_tech_to_ts": _strip_private(t2ts_z_matched_r),
+                "matched_rank_r": int(r_match),
                 "head_tech_to_ts": _strip_private(t2ts_z),
                 "head_plain_to_ts": _strip_private(p2ts_z),
                 "head_ts_to_tech": _strip_private(ts2t_z),
@@ -1512,6 +1698,7 @@ def main() -> None:
                 "stage4_scratch_text384",
                 "p1b_bge",
                 "p1b_scr384",
+                "fisher_rao_scr384",
             ],
             required=True,
         )
