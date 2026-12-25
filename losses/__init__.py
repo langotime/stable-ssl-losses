@@ -1,4 +1,4 @@
-"""Drop-in PyTorch reference implementations for anti-collapse SSL losses.
+"""Drop-in PyTorch reference implementations for complete multi-view SSL losses.
 
 All losses share one unified input contract:
     ``loss = criterion(views)``  where ``views`` has shape ``(V, B, D)``.
@@ -52,7 +52,7 @@ LOSS_REGISTRY: dict[str, type[nn.Module]] = {
 
 
 def build_loss(name: str, **kwargs: Any) -> nn.Module:
-    """Instantiate any SSL anti-collapse loss by canonical name."""
+    """Instantiate any multi-view SSL loss by canonical name."""
     key = name.strip().lower()
     if key not in LOSS_REGISTRY:
         valid = ", ".join(sorted(LOSS_REGISTRY))

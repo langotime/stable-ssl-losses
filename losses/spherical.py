@@ -1,4 +1,4 @@
-"""Family 2 — Spherical log-coupled anti-collapse losses.
+"""Family 2 — Spherical log-coupled multi-view SSL losses.
 
 Above the normalization floor, each embedding projects onto the unit hypersphere
 ``||u|| = 1`` and per-sample radial gradients vanish wherever differentiable. Alignment and

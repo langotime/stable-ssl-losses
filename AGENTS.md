@@ -1,6 +1,6 @@
 # AGENTS.md — `stable-ssl-losses`
 
-Practical anti-collapse self-supervised learning (SSL) losses — a human practitioner guide, an AI agent playbook, and drop-in PyTorch reference implementations for fast research iteration.
+Practical multi-view self-supervised learning (SSL) losses — a human practitioner guide, an AI agent playbook, and drop-in PyTorch reference implementations for fast research iteration.
 
 > **Scope:** Practical defaults and PyTorch implementations for fast **single-GPU (`1× GPU`)** small- and medium-scale SSL research across a limited set of models, datasets, and tasks — **not** validated on multi-GPU/DDP setups or at frontier `ImageNet-1K/22K` or billion-parameter pretraining scale.
 

@@ -114,7 +114,7 @@ This published limit concerns an expected loss. The finite-batch proofs above al
 1. **Alignment:** pulling positive views $u, u^+$ together on the unit sphere (zero per-sample radial gradient above the normalization floor).
 2. **Uniformity:** spreading embeddings uniformly on $S^{D-1}$ under the Gaussian potential $e^{\langle u, u'\rangle / \tau} = e^{1/\tau} e^{-\|u - u'\|^2 / (2\tau)}$ with effective bandwidth $t = 1/(2\tau)$ *(Wang & Isola's standalone uniformity surrogate $\log\mathbb{E}[e^{-2\|u - u'\|^2}]$ sets $t = 2$, directly paralleling our deterministic [`Angular Log-MMD`](angular-log-mmd.md) loss at $t = 2/3$)*.
 
-### Key Trade-Offs vs. Non-Contrastive Anti-Collapse Losses
+### Key Trade-Offs vs. Non-Contrastive Multi-View SSL Losses
 - **Temperature `τ` controls hardness & uniformity:** Small `τ` (`0.05–0.1`) focuses strongly on hard negatives (good for fine-grained instance discrimination, harsher on false negatives); large `τ` softens repulsion.
 - **False-negative & idealized simplex boundary:** When batch size $B \le D + 1$, pushing every negative pair apart makes a regular simplex ($\langle u_i, u_j\rangle = -1/(B-1)$) the idealized optimum, amplifying false-negative repulsion when class count is small.
 - **Projector head dichotomy:** In image contrastive SSL (`SimCLR`, `MoCo v2/v3`), a discarded 2–3-layer MLP projector is crucial (`~+10 pp` ImageNet gain in Chen et al. 2020, `[Paper result]`) to insulate the backbone from over-invariance; in text bi-encoders (`BGE`, `E5`, `SimCSE`), InfoNCE is commonly applied directly on L2-normalized backbone outputs.

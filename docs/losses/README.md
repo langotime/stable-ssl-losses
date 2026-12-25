@@ -1,6 +1,6 @@
 # Reference Losses, Formulation Changes & Lean 4 Proofs
 
-All reference objectives live in [`losses/`](../../losses/) with **PyTorch as the only runtime dependency** and one unified API: pass `views` of shape `(V, B, D)` (`V ≥ 2`, `B ≥ 2`, unnormalized final projector output; `D ≥ 2` for `AngularLogMMDLoss`) and receive a `float32` scalar loss (AMP autocast is disabled internally where needed).
+All reference objectives live in [`losses/`](../../losses/) as **complete multi-view SSL losses** (combining view invariance and anti-collapse in one callable) with **PyTorch as the only runtime dependency** and one unified API: pass `views` of shape `(V, B, D)` (`V ≥ 2`, `B ≥ 2`, unnormalized final projector output; `D ≥ 2` for `AngularLogMMDLoss`) and receive a `float32` scalar loss (AMP autocast is disabled internally where needed).
 
 For projector design rules and the label-free [`losses.design_projector`](../../losses/projector_design.py) constructor, see [`docs/projectors.md`](../projectors.md) and [`docs/projector-theory.md`](../projector-theory.md).
 

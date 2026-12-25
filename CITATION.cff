@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this software, its benchmarks, or its original loss formulations, please cite it alongside the relevant upstream papers."
 type: software
-title: "stable-ssl-losses: Practical Anti-Collapse Losses for Self-Supervised Learning"
+title: "stable-ssl-losses: Zero-Sweep Multi-View JEPA and SSL Losses"
 authors:
   - family-names: Chemeris
     given-names: Alexander
@@ -15,5 +15,6 @@ keywords:
   - representation learning
   - pytorch
   - jepa
+  - lejepa
   - anti-collapse
   - lean4
