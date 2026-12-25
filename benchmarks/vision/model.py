@@ -32,11 +32,15 @@ class VisionJEPAEncoder(nn.Module):
 
         norm_key = str(proj_norm).strip().lower()
         if norm_key == "batch":
-            norm_layer: type[nn.Module] = nn.BatchNorm1d
+            norm_layer: type[nn.Module] | None = nn.BatchNorm1d
         elif norm_key == "layer":
             norm_layer = nn.LayerNorm
+        elif norm_key == "none":
+            norm_layer = None
         else:
-            raise ValueError(f"Unsupported proj_norm={proj_norm!r}; expected 'batch' or 'layer'")
+            raise ValueError(
+                f"Unsupported proj_norm={proj_norm!r}; expected 'batch', 'layer', or 'none'"
+            )
 
         self.arch = arch
         self.img_size = int(img_size)

@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
+import inspect
 import math
 import os
 import random
+import time
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -124,9 +127,12 @@ def run_vision_benchmark(
     save_checkpoint_dir: str | Path | None = None,
     save_checkpoint_epochs: Sequence[int] = (),
     telemetry_interval_epochs: int = 50,
+    telemetry_epochs: Sequence[int] = (),
     resume_state_path: str | Path | None = None,
     resume_save_every_epochs: int = 25,
     replay_checkpoint_dir: str | Path | None = None,
+    extended_c_grid: bool = False,
+    val_predictions_path: str | Path | None = None,
     smoke: bool = False,
 ) -> dict[str, Any]:
     """Train a ViT-S/8 SSL encoder (or replay a frozen safetensors checkpoint) and run readout forensics."""
@@ -137,6 +143,7 @@ def run_vision_benchmark(
     amp_enabled = bool(use_bf16 and device.type == "cuda")
     ckpt_epochs_set = {int(e) for e in save_checkpoint_epochs if int(e) > 0}
     telemetry_every = int(telemetry_interval_epochs)
+    telemetry_epochs_set = {int(e) for e in telemetry_epochs if int(e) > 0}
 
     if smoke:
         img_size = 32
@@ -195,6 +202,7 @@ def run_vision_benchmark(
         "loss_name": loss_name,
         "loss_kwargs": dict(loss_kwargs or {}),
         "proj_norm": str(proj_norm).strip().lower(),
+        "proj_dim": int(proj_dim),
         "seed": int(seed),
         "epochs": int(epochs),
         "batch_size": int(batch_size),
@@ -241,6 +249,22 @@ def run_vision_benchmark(
                 [{"params": decay, "weight_decay": weight_decay}, {"params": no_decay, "weight_decay": 0.0}],
                 lr=lr,
             )
+            # Re-seed after model/head/criterion creation so arms with different proj_dim/proj_norm
+            # see identical DataLoader shuffle & GPU augmentation streams.
+            seed_everything(seed + 1000)
+            resume_fp = {
+                "dataset": dataset_name,
+                "loss_name": loss_name,
+                "loss_kwargs": dict(loss_kwargs or {}),
+                "proj_norm": str(proj_norm).strip().lower(),
+                "proj_dim": int(proj_dim),
+                "epochs": int(epochs),
+                "batch_size": int(batch_size),
+                "lr": float(lr),
+                "weight_decay": float(weight_decay),
+                "seed": int(seed),
+                "smoke": bool(smoke),
+            }
 
             train_loader = DataLoader(
                 train_ds,
@@ -264,8 +288,11 @@ def run_vision_benchmark(
 
             resume_path = Path(resume_state_path) if resume_state_path is not None else None
             resume_every = max(1, int(resume_save_every_epochs))
+            diverged_reason: str | None = None
             if resume_path is not None and resume_path.is_file():
                 state = torch.load(resume_path, map_location=device, weights_only=False)
+                if state.get("fingerprint") is not None and state["fingerprint"] != resume_fp:
+                    raise RuntimeError(f"Resume fingerprint mismatch in {resume_path}")
                 encoder.load_state_dict(state["encoder"], strict=True)
                 optimizer.load_state_dict(state["optimizer"])
                 start_epoch = int(state["epoch"])
@@ -292,11 +319,17 @@ def run_vision_benchmark(
                     flush=True,
                 )
 
+            crit_sig = inspect.signature(criterion.forward).parameters
+            has_radius_gen = "radius_generator" in crit_sig and "slice_generator" in crit_sig
+            has_gen = "generator" in crit_sig
+            step_times_ms: list[float] = []
+
             encoder.train()
             for ep_idx in range(start_epoch, epochs):
                 ep = ep_idx + 1
                 for vs, _ in train_loader:
                     step += 1
+                    t0 = time.perf_counter()
                     if step <= warmup_steps:
                         lr_now = lr * (step / warmup_steps)
                     else:
@@ -313,17 +346,39 @@ def run_vision_benchmark(
                     optimizer.zero_grad(set_to_none=True)
                     with torch.amp.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=amp_enabled):
                         _, proj = encoder(vs)
-                    loss = criterion(proj)
+                    # Isolate loss RNG from global CUDA stream so every arm sees identical data/aug streams.
+                    if has_radius_gen:
+                        r_gen = torch.Generator(device=proj.device).manual_seed(seed * 1000003 + step * 2 + 1)
+                        s_gen = torch.Generator(device=proj.device).manual_seed(seed * 1000003 + step * 2 + 2)
+                        loss = criterion(proj, radius_generator=r_gen, slice_generator=s_gen)
+                    elif has_gen:
+                        l_gen = torch.Generator(device=proj.device).manual_seed(seed * 1000003 + step)
+                        loss = criterion(proj, generator=l_gen)
+                    else:
+                        loss = criterion(proj)
+                    if not bool(torch.isfinite(loss).item()):
+                        diverged_reason = f"non-finite loss at ep={ep} step={step}"
+                        break
                     loss.backward()
                     gn = float(torch.nn.utils.clip_grad_norm_(encoder.parameters(), 1.0))
+                    if not math.isfinite(gn):
+                        diverged_reason = f"non-finite grad norm at ep={ep} step={step}"
+                        break
                     if gn > 1.0:
                         clipped += 1
                         win_clipped += 1
                     optimizer.step()
+                    if len(step_times_ms) < 200 and step > 5:
+                        if device.type == "cuda":
+                            torch.cuda.synchronize(device)
+                        step_times_ms.append((time.perf_counter() - t0) * 1e3)
                     loss_val = float(loss.detach().cpu().item())
                     last_loss = loss_val
                     win_loss_sum += loss_val
                     win_steps += 1
+                if diverged_reason is not None:
+                    print(f"[vision:{dataset_name}:{loss_name}:s{seed}] DIVERGED: {diverged_reason}", flush=True)
+                    break
 
                 if ep == 1 or (ep in ckpt_epochs_set and ep < epochs):
                     print(
@@ -348,7 +403,10 @@ def run_vision_benchmark(
                             }
                         )
 
-                if telemetry_every > 0 and (ep % telemetry_every == 0 or ep == epochs):
+                should_tel = (telemetry_every > 0 and (ep % telemetry_every == 0 or ep == epochs)) or (
+                    ep in telemetry_epochs_set
+                )
+                if should_tel:
                     snap = _run_online_telemetry(
                         encoder,
                         train_eval_loader,
@@ -378,11 +436,12 @@ def run_vision_benchmark(
                     win_steps = 0
                     win_clipped = 0
 
-                if resume_path is not None and ep < epochs and (ep % resume_every == 0 or ep in ckpt_epochs_set):
+                if resume_path is not None and (ep == epochs or ep % resume_every == 0 or ep in ckpt_epochs_set):
                     resume_path.parent.mkdir(parents=True, exist_ok=True)
                     tmp_res = resume_path.with_name(resume_path.name + ".tmp")
                     torch.save(
                         {
+                            "fingerprint": resume_fp,
                             "epoch": ep,
                             "step": step,
                             "clipped": clipped,
@@ -405,12 +464,20 @@ def run_vision_benchmark(
                     os.replace(tmp_res, resume_path)
 
             out["training"] = {
+                "status": "diverged" if diverged_reason is not None else "ok",
+                "diverged_reason": diverged_reason,
                 "total_steps": step,
                 "final_loss": last_loss,
                 "clip_rate": clipped / max(1, step),
+                "step_ms_median": float(np.median(step_times_ms)) if step_times_ms else None,
                 "online_telemetry": online_telemetry,
                 "saved_checkpoints": saved_checkpoints,
             }
+            if diverged_reason is not None:
+                if resume_path is not None and resume_path.is_file():
+                    resume_path.unlink(missing_ok=True)
+                out["forensics"] = {}
+                return out
         else:
             out["training"] = {
                 "total_steps": 0,
@@ -428,6 +495,7 @@ def run_vision_benchmark(
                 metadata={**base_meta, "epoch": int(epochs), "step": int(out["training"]["total_steps"])},
             )
 
+    val_preds: dict[str, np.ndarray] | None = {} if val_predictions_path is not None else None
     out["forensics"] = run_vision_readout_forensics(
         encoder,
         train_eval_loader,
@@ -436,5 +504,50 @@ def run_vision_benchmark(
         device=device,
         use_bf16=amp_enabled,
         seed=seed,
+        extended_c_grid=bool(extended_c_grid),
+        val_predictions_out=val_preds,
     )
+    rel_paths = getattr(test_eval_ds, "rel_paths", None)
+    if rel_paths is not None:
+        order_sha = hashlib.sha256("\n".join(rel_paths).encode("utf-8")).hexdigest()
+        out["forensics"]["val_image_order_sha256"] = order_sha
+    if val_preds is not None and val_predictions_path is not None:
+        vp = Path(val_predictions_path)
+        vp.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(vp, **val_preds)
+    # Also log projector Z geometry (raw & standardized RankMe/PR_c) and channel-variance health.
+    encoder.eval()
+    zs: list[np.ndarray] = []
+    with torch.no_grad():
+        for x, _ in test_eval_loader:
+            if x.ndim == 5:
+                x = x[:, 0]
+            x = x.to(device, non_blocking=True)
+            with torch.amp.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=amp_enabled):
+                emb = encoder.backbone(x)
+            z_out = encoder.proj(emb.float())
+            zs.append(z_out.float().cpu().numpy())
+    z_all = np.concatenate(zs, axis=0).astype(np.float64)
+    out["forensics"]["proj_geometry"] = compute_rankme_and_pr(z_all)
+    z_c = z_all - z_all.mean(axis=0, keepdims=True)
+    ch_var = np.mean(z_c * z_c, axis=0)
+    mean_var = float(np.mean(ch_var))
+    z_std = z_c / np.sqrt(ch_var + 1e-4 * mean_var + 1e-16)
+    out["forensics"]["proj_geometry_std"] = compute_rankme_and_pr(z_std)
+    rel_var = ch_var / max(mean_var, 1e-30)
+    ch_stats: dict[str, Any] = {
+        "mean_var": mean_var,
+        "var_rel_min": float(np.min(rel_var)),
+        "var_rel_p10": float(np.percentile(rel_var, 10)),
+        "var_rel_median": float(np.median(rel_var)),
+        "var_rel_max": float(np.max(rel_var)),
+        "frac_near_floor_1e3": float(np.mean(rel_var < 1e-3)),
+    }
+    last_lin = [m for m in encoder.proj.modules() if isinstance(m, torch.nn.Linear)]
+    if last_lin:
+        row_norms = last_lin[-1].weight.detach().float().norm(dim=1).cpu().numpy()
+        ch_stats["w_out_row_norm_min"] = float(np.min(row_norms))
+        ch_stats["w_out_row_norm_median"] = float(np.median(row_norms))
+        ch_stats["w_out_row_norm_max"] = float(np.max(row_norms))
+    out["forensics"]["proj_channel_stats"] = ch_stats
     return out

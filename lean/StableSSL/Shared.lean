@@ -213,5 +213,95 @@ theorem pairs (hv : 0 < V) :
   simp only [← sum_inner, ← inner_sum, real_inner_self_eq_norm_sq, total u hv,
     norm_smul, Real.norm_eq_abs, Nat.abs_cast, mul_pow]
 
+/-- Shared all-view batch mean subtracted by SharedGaussianizationLoss(center_views=True). -/
+def allViewMean {B : ℕ} (z : Fin V → Fin B → F) : F :=
+  ((V : ℝ) * (B : ℝ))⁻¹ • ∑ v, ∑ b, z v b
+
+def centerAllViews {B : ℕ} (z : Fin V → Fin B → F) (v : Fin V) (b : Fin B) : F :=
+  z v b - allViewMean z
+
+/-- Adding any constant offset c to all views and objects cancels identically under center_views=True. -/
+theorem centered_shift_invariant {B : ℕ} (z : Fin V → Fin B → F) (c : F)
+    (hv : 0 < V) (hb : 0 < B) (v : Fin V) (b : Fin B) :
+    centerAllViews (fun v' b' => z v' b' + c) v b = centerAllViews z v b := by
+  have hvb : (V : ℝ) * (B : ℝ) ≠ 0 := by positivity
+  have hm : allViewMean (fun v' b' => z v' b' + c) = allViewMean z + c := by
+    unfold allViewMean
+    simp only [sum_add_distrib, sum_const, card_univ, Fintype.card_fin,
+      ← Nat.cast_smul_eq_nsmul ℝ, smul_add, smul_smul]
+    rw [inv_mul_cancel₀ hvb, one_smul]
+  simp only [centerAllViews, hm, add_sub_add_right_eq_sub]
+
+/-- A constant collapse z(v, b) = c centers identically to zero, eliminating nonzero constant fixed points. -/
+theorem centered_constant_zero {B : ℕ} (c : F)
+    (hv : 0 < V) (hb : 0 < B) (v : Fin V) (b : Fin B) :
+    centerAllViews (fun (_ : Fin V) (_ : Fin B) => c) v b = 0 := by
+  have h := centered_shift_invariant (fun (_ : Fin V) (_ : Fin B) => (0 : F)) c hv hb v b
+  simpa [centerAllViews, allViewMean] using h
+
+/-- Shared all-view centering preserves view agreement: identical views of object b stay identical. -/
+theorem centered_preserves_agreement {B : ℕ} (z : Fin V → Fin B → F) (b : Fin B) (x : F)
+    (h : ∀ v, z v b = x) (v : Fin V) :
+    centerAllViews z v b = x - allViewMean z := by
+  simp [centerAllViews, h v]
+
 end Centroids
+
+section CoordinateStandardization
+
+variable {V B D : ℕ}
+
+/-- Coordinate-wise all-view batch mean for tensors `Fin V → Fin B → Fin D → ℝ`. -/
+def coordMean (z : Fin V → Fin B → Fin D → ℝ) (j : Fin D) : ℝ :=
+  ((V : ℝ) * (B : ℝ))⁻¹ * ∑ v, ∑ b, z v b j
+
+/-- Coordinate-wise centered views. -/
+def coordCenter (z : Fin V → Fin B → Fin D → ℝ) (v : Fin V) (b : Fin B) (j : Fin D) : ℝ :=
+  z v b j - coordMean z j
+
+/-- Coordinate-wise all-view batch variance. -/
+def coordVar (z : Fin V → Fin B → Fin D → ℝ) (j : Fin D) : ℝ :=
+  ((V : ℝ) * (B : ℝ))⁻¹ * ∑ v, ∑ b, (coordCenter z v b j) ^ 2
+
+/-- Idealized zero-epsilon per-channel all-view standardization. -/
+def coordStandardize (z : Fin V → Fin B → Fin D → ℝ) (v : Fin V) (b : Fin B) (j : Fin D) : ℝ :=
+  coordCenter z v b j / Real.sqrt (coordVar z j)
+
+/-- Idealized (zero-epsilon) all-view per-channel standardization is strictly invariant to
+per-channel positive affine transforms `z v b j ↦ a j * z v b j + c j` (a j > 0).
+In PyTorch, adding `std_eps_rel * mean(var) + 1e-16` makes global positive scaling
+approximately invariant when `mean(var) ≫ 1e-16` and alters the shared floor under
+independent per-channel scaling. -/
+theorem standardized_affine_invariant (z : Fin V → Fin B → Fin D → ℝ)
+    (a c : Fin D → ℝ) (ha : ∀ j, 0 < a j) (hv : 0 < V) (hb : 0 < B)
+    (v : Fin V) (b : Fin B) (j : Fin D) :
+    coordStandardize (fun v' b' j' => a j' * z v' b' j' + c j') v b j =
+      coordStandardize z v b j := by
+  have hvb : (V : ℝ) * (B : ℝ) ≠ 0 := by positivity
+  have hm : coordMean (fun v' b' j' => a j' * z v' b' j' + c j') j = a j * coordMean z j + c j := by
+    unfold coordMean
+    simp only [Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin,
+      nsmul_eq_mul, ← Finset.mul_sum]
+    field_simp [hvb]
+  have hc : ∀ v' b', coordCenter (fun v'' b'' j' => a j' * z v'' b'' j' + c j') v' b' j =
+      a j * coordCenter z v' b' j := by
+    intro v' b'
+    unfold coordCenter
+    rw [hm]
+    ring
+  have hvar : coordVar (fun v' b' j' => a j' * z v' b' j' + c j') j = (a j) ^ 2 * coordVar z j := by
+    unfold coordVar
+    simp only [hc, mul_pow, ← Finset.mul_sum]
+    ring
+  unfold coordStandardize
+  rw [hc v b, hvar, Real.sqrt_mul (sq_nonneg (a j)), Real.sqrt_sq (le_of_lt (ha j))]
+  exact mul_div_mul_left (coordCenter z v b j) (Real.sqrt (coordVar z j)) (ne_of_gt (ha j))
+
+/-- Identical views of object b remain identical after per-channel standardization. -/
+theorem standardized_preserves_agreement (z : Fin V → Fin B → Fin D → ℝ) (b : Fin B)
+    (x : Fin D → ℝ) (h : ∀ v, z v b = x) (v : Fin V) (j : Fin D) :
+    coordStandardize z v b j = (x j - coordMean z j) / Real.sqrt (coordVar z j) := by
+  simp [coordStandardize, coordCenter, h v]
+
+end CoordinateStandardization
 end StableSSL.Shared

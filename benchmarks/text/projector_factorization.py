@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import inspect
 import json
 import math
 import time
@@ -254,6 +255,28 @@ def build_stage2_criterion(
         return build_loss("mmse_lw", shrink=True), {"loss_name": "mmse_lw", "shrink": True}
     if loss_name == "mmse_unshrunk":
         return build_loss("mmse_lw", shrink=False), {"loss_name": "mmse_lw", "shrink": False}
+    if loss_name == "randblock_mmse_lw_16":
+        return build_loss("randblock_mmse_lw", block_dim=16, shrink=True), {
+            "loss_name": "randblock_mmse_lw",
+            "block_dim": 16,
+            "shrink": True,
+        }
+    if loss_name == "randblock_mmse_lw_32":
+        return build_loss("randblock_mmse_lw", block_dim=32, shrink=True), {
+            "loss_name": "randblock_mmse_lw",
+            "block_dim": 32,
+            "shrink": True,
+        }
+    if loss_name == "shared_gaussianization":
+        return build_loss("shared_gaussianization", center_views=False), {
+            "loss_name": "shared_gaussianization",
+            "center_views": False,
+        }
+    if loss_name == "shared_gaussianization_centered":
+        return build_loss("shared_gaussianization", center_views=True), {
+            "loss_name": "shared_gaussianization",
+            "center_views": True,
+        }
     if loss_name == "sigreg":
         ref_ratio = sigreg_lamb_b128 * 128.0 / (1.0 - sigreg_lamb_b128)
         lamb = ref_ratio / (float(batch_size) + ref_ratio)
@@ -632,6 +655,51 @@ def p1b_scr384_jobs(smoke: bool = False, *, sigreg_lamb_b128: float = 0.05) -> l
     return jobs
 
 
+def frontier_v2_scr384_jobs(smoke: bool = False, *, sigreg_lamb_b128: float = 0.05) -> list[dict[str, Any]]:
+    """Frontier-v2 scr384 (H12a RandBlock-MMSE-LW & H12b deconfounded 2x2+BN Centered SG, B=32, seeds 91-92)."""
+    h_dim = 64 if smoke else 2048
+    bsz = 8 if smoke else 32
+    steps = 2 if smoke else 2000
+    seeds = (91,) if smoke else (91, 92)
+    jobs: list[dict[str, Any]] = []
+    for seed in seeds:
+        common = {
+            "seed": seed,
+            "sigreg_lamb_b128": sigreg_lamb_b128,
+            "batch": bsz,
+            "hidden_dim": h_dim,
+            "steps": steps,
+            "backbone_lr": 3e-4,
+            "head_lr": 3e-4,
+            "weight_decay": 5e-2,
+            "warmup_steps": 200,
+        }
+        arms = [
+            # H12a: small-batch B=32 at D=32 (matched-width control), D=256, D=1024
+            ("mmse_d32_ln", "mmse_lw", 16 if smoke else 32, "mlp1_ln_gelu"),
+            ("mmse_d256_ln", "mmse_lw", 32 if smoke else 256, "mlp1_ln_gelu"),
+            ("mmse_d1024_ln", "mmse_lw", 64 if smoke else 1024, "mlp1_ln_gelu"),
+            ("rb32_d256_ln", "randblock_mmse_lw_32", 32 if smoke else 256, "mlp1_ln_gelu"),
+            ("rb32_d1024_ln", "randblock_mmse_lw_32", 64 if smoke else 1024, "mlp1_ln_gelu"),
+            ("rb16_d1024_ln", "randblock_mmse_lw_16", 64 if smoke else 1024, "mlp1_ln_gelu"),
+            # H12b: deconfounded 2x2 {raw, centered} x {LN, none} + raw+BN reference at D=256
+            ("sg_raw_ln", "shared_gaussianization", 32 if smoke else 256, "mlp1_ln_gelu"),
+            ("sg_ctr_ln", "shared_gaussianization_centered", 32 if smoke else 256, "mlp1_ln_gelu"),
+            ("sg_raw_none", "shared_gaussianization", 32 if smoke else 256, "mlp1_none_gelu"),
+            ("sg_ctr_none", "shared_gaussianization_centered", 32 if smoke else 256, "mlp1_none_gelu"),
+            ("sg_raw_bn", "shared_gaussianization", 32 if smoke else 256, "mlp1_bn_gelu"),
+        ]
+        for arm_id, loss_name, d_out, head_spec in arms:
+            jobs.append({
+                **common,
+                "id": f"s{seed}-fv2-{arm_id}",
+                "loss": loss_name,
+                "d_out": d_out,
+                "head": head_spec,
+            })
+    return jobs
+
+
 def _job_fingerprint(suite: str, job: dict[str, Any], smoke: bool) -> dict[str, Any]:
     return {
         "schema": STAGE2_SCHEMA_VERSION,
@@ -659,6 +727,8 @@ def _select_jobs(args: argparse.Namespace) -> list[dict[str, Any]]:
         jobs = p1b_bge_jobs(args.smoke, sigreg_lamb_b128=args.sigreg_lamb_b128)
     elif args.suite == "p1b_scr384":
         jobs = p1b_scr384_jobs(args.smoke, sigreg_lamb_b128=args.sigreg_lamb_b128)
+    elif args.suite == "frontier_v2_scr384":
+        jobs = frontier_v2_scr384_jobs(args.smoke, sigreg_lamb_b128=args.sigreg_lamb_b128)
     else:
         raise ValueError(f"Unknown suite: {args.suite!r}")
 
@@ -796,7 +866,7 @@ def run_train(args: argparse.Namespace) -> None:
         "fresh_1": [r["plain"] for r in fresh_gal],
     }
 
-    is_scratch_384 = args.suite in ("stage4_scratch_text384", "p1b_scr384")
+    is_scratch_384 = args.suite in ("stage4_scratch_text384", "p1b_scr384", "frontier_v2_scr384")
     is_bge = args.suite in ("stage4_ood_bge", "p1b_bge")
     model_id = "BAAI/bge-large-en-v1.5" if is_bge else MODEL_ID
     model_rev = "d4aa6901d3a41ba39fb536a557fa166f842b0e09" if is_bge else MODEL_REV
@@ -988,6 +1058,10 @@ def run_train(args: argparse.Namespace) -> None:
         chunk_size = 8 if args.smoke else (64 if is_bge else 128)
         sched_den = max(total_steps - warm, 1)
         t0 = time.monotonic()
+        use_isolated_loss_rng = args.suite == "frontier_v2_scr384"
+        crit_sig = inspect.signature(criterion.forward).parameters if use_isolated_loss_rng else {}
+        crit_has_sg_gens = "radius_generator" in crit_sig and "slice_generator" in crit_sig
+        crit_has_gen = "generator" in crit_sig
 
         for it in range(start_step, total_steps):
             encoder.train()
@@ -1031,9 +1105,18 @@ def run_train(args: argparse.Namespace) -> None:
                     parts.append(encoder(*pair).float())
             h = torch.cat(parts).detach().requires_grad_()
             y = head(h)
-            loss, loss_metrics = criterion(
-                y.reshape(TRAIN_DEFAULTS["n_views"], batch_size, -1), return_metrics=True
-            )
+            views_vbd = y.reshape(TRAIN_DEFAULTS["n_views"], batch_size, -1)
+            if use_isolated_loss_rng and crit_has_sg_gens:
+                r_gen = torch.Generator(device=views_vbd.device).manual_seed(seed * 1000003 + it * 2 + 1)
+                s_gen = torch.Generator(device=views_vbd.device).manual_seed(seed * 1000003 + it * 2 + 2)
+                loss, loss_metrics = criterion(
+                    views_vbd, radius_generator=r_gen, slice_generator=s_gen, return_metrics=True
+                )
+            elif use_isolated_loss_rng and crit_has_gen:
+                l_gen = torch.Generator(device=views_vbd.device).manual_seed(seed * 1000003 + it)
+                loss, loss_metrics = criterion(views_vbd, generator=l_gen, return_metrics=True)
+            else:
+                loss, loss_metrics = criterion(views_vbd, return_metrics=True)
             if not bool(torch.isfinite(loss).item()):
                 diverged_reason = f"non-finite loss at step {it + 1}"
                 break
@@ -1199,6 +1282,7 @@ def run_eval(args: argparse.Namespace) -> None:
         "stage4_scratch_text384",
         "p1b_bge",
         "p1b_scr384",
+        "frontier_v2_scr384",
     )
     c22_fit, c22_meta = compute_catch22_fft_features(arrays["fit_signal"][:fit_n], require_pycatch22=not args.smoke)
     c22_val, _ = compute_catch22_fft_features(arrays["val_signal"][:val_n], require_pycatch22=not args.smoke)
@@ -1512,6 +1596,7 @@ def main() -> None:
                 "stage4_scratch_text384",
                 "p1b_bge",
                 "p1b_scr384",
+                "frontier_v2_scr384",
             ],
             required=True,
         )

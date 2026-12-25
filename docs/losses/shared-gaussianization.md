@@ -18,8 +18,10 @@
 
 ## 1. TL;DR — When to Use (and When to Avoid)
 
-- **Best for:** **Balanced from-scratch image pretraining (`ViT` / CNN, `BatchNorm`, large batch $B \ge 256$)** when you want **`SIGReg`-grade accuracy (`90.8%` L2, `89.3%` raw k-NN, zero pre-LN patch spikes) with zero `λ` tuning** and fast linear-$D$ scaling.
-- **Avoid when:** Using **`LayerNorm`** on vision or text — drops `19.2 pp` L2 on `ImageNette` (`B=256`), trails `MMSE-LW` by `26.5 pp` at Vision `LN B=32` (seed 42), and fails on scratch text `LN B=32` (see [text diagnostics](#what-the-text-runs-establish)). *(Nuance: it did not collapse on 1D time-series `LN`, though it still trailed `MMSE-LW` on UCR and in-range frequency regression.)*
+- **Best for:** **Balanced from-scratch image pretraining (`ViT` / CNN, large batch $B \ge 256$)** when you want **`SIGReg`-grade accuracy (`90.8%` archived legacy L2 / `90.10–90.19%` Frontier-v3 extended `last4`, zero pre-LN patch spikes) with zero `λ` tuning** and fast linear-$D$ scaling. Use a `BatchNorm1d` projector head (raw or `center_views=True`) for peak accuracy, or pass **`center_views=True`** with `LayerNorm` (`88.93%`) or unnormalized (`norm="none"`, `88.08%`) heads — leading `MMSE-LW (LN)` (`87.91%`) at 400 epochs on `ImageNette` (`B=256`, 2 reused seeds `91, 92`) after trailing at epoch 100.
+- **Avoid when:**
+  - Using **`LayerNorm`** or unnormalized (`norm="none"`) projector heads **without** `center_views=True` — default uncentered `SharedGaussianizationLoss(center_views=False)` drops `19.2 pp` L2 on 400-ep `ImageNette` (`B=256`), trails `MMSE-LW` by `26.5 pp` at Vision `LN B=32`, and collapses on scratch text `LN B=32`.
+  - Training on **small-batch scratch text (`B=32`)**, **short-horizon vision (`100 ep`)**, or **unvalidated regimes** (`B ≤ 32` vision, long-tail vision, DDP, long-horizon text): `MMSE-LW` remains the conservative general default (on `B=32` scratch text, `center_views=True` rescues collapse `3.4% → 35.2%` but still trails untrained `initial` `37.2%` and `MMSE-LW LN` `95.9%`). *(Nuance: it did not collapse on 1D time-series `LN`, though it still trailed `MMSE-LW` on UCR and in-range frequency regression.)*
 
 ---
 
@@ -90,6 +92,27 @@ Compute $Q=\frac1B\sum_b\|\bar u_b\|^2$ before drawing radii. The returned `cent
 > **Lean** · [`StableSSL.SIGReg.zero_slope`, `StableSSL.SIGReg.raw_second_deriv`](../../lean/StableSSL/Gradients.lean) · [Near-zero comparison](../glossary.md#near-zero-and-collapse-behavior).
 
 **Keep the U-statistic unclamped.** For fixed projection directions and independent, identically distributed observations, the raw estimator is unbiased for the discretized target. Clamping negative batches would bias it upward.
+
+### Loss-Side All-View Batch Centering (`center_views=True`) & Experimental Standardization (`standardize_views=True`)
+
+Default `center_views=False, standardize_views=False` preserves the published `arXiv:2610.10299` formulation and archived `BatchNorm` baselines. When pairing `SharedGaussianizationLoss` with a `LayerNorm` or unnormalized (`norm="none"`) projector head, setting **`center_views=True`** subtracts the shared all-view local batch mean before L2 normalization (after pre-shifting by a detached reference view $z_{0,0}$ for catastrophic-cancellation safety):
+
+$$\tilde{z}_{v,b} = (z_{v,b} - \mathrm{sg}(z_{0,0})) - \frac{1}{VB}\sum_{v'=1}^{V}\sum_{b'=1}^{B}(z_{v',b'} - \mathrm{sg}(z_{0,0})), \qquad u_{v,b} = \frac{\tilde{z}_{v,b}}{\max(\|\tilde{z}_{v,b}\|_2, 10^{-8})}.$$
+
+An experimental opt-in **`standardize_views=True`** (implies centering and silently overrides `center_views=False`; default `std_eps_rel = 1e-4`) further scales each coordinate by an attached scale-relative variance floor in `fp64` before L2 normalization:
+
+$$\hat{z}_{v,b,j} = \frac{\tilde{z}_{v,b,j}}{\sqrt{v_j + \varepsilon_{\text{rel}}\bar{v} + 10^{-16}}}, \qquad v_j = \frac{1}{VB}\sum_{v',b'}\tilde{z}_{v',b',j}^2, \qquad \bar{v} = \frac{1}{D}\sum_{j=1}^{D} v_j.$$
+
+> **Lean** · [`StableSSL.Shared.centered_shift_invariant`](../../lean/StableSSL/Shared.lean) and [`StableSSL.Shared.centered_preserves_agreement`](../../lean/StableSSL/Shared.lean) prove exact shift invariance under $z_{v,b} \mapsto z_{v,b} + c$ and preservation of identical views after centering. [`StableSSL.Shared.standardized_affine_invariant`](../../lean/StableSSL/Shared.lean) and [`StableSSL.Shared.standardized_preserves_agreement`](../../lean/StableSSL/Shared.lean) prove exact per-channel positive affine invariance and preservation of identical views for the **idealized zero-epsilon** standardization formula. In PyTorch, the `std_eps_rel * var.mean() + 1e-16` floor makes global positive scaling approximately invariant when $\bar{v} \gg 10^{-16}$, alters the shared floor under independent per-channel scaling, and bounds (without removing) weak-channel gradient amplification.
+
+- **100-epoch `2×2` deconfounding (`#82`, seeds `91, 92`, [`frontier-v2/summary.md`](../../benchmarks/experiments/frontier-v2/summary.md)):**
+  - **Vision (`ImageNette`, `B=256`, 100 ep):** `center_views=True` lifts `LN` from `56.59% → 75.50%` (`+18.92 pp` `last4` L2; raw k-NN `+25.60 pp`) and `norm="none"` from `56.04% → 75.21%` (`+19.17 pp`; raw k-NN `+24.47 pp`), while `MMSE-LW LN` leads at `82.66%` early in training.
+  - **Text (scratch `384d`, `B=32, V=8`, `512` novel queries):** `center_views=True` prevents collapse on both `LN` (`3.44% → 35.21%`, `+31.76 pp [+28.42, +35.03]`) and `none` (`3.56% → 36.13%`, `+32.57 pp [+29.35, +35.69]`) with `0.00%` clipping and `EncRM 34.5–35.0`. **Honest caveat:** on `B=32` scratch text, no `SharedGaussianizationLoss` arm (including `raw + BN` at `40.04%`) reliably beats untrained `initial` (`37.21%` raw / `68.55%` Ridge), whereas `MMSE-LW LN` reaches `95.85%`.
+- **400-epoch `ImageNette` suite (`#91`–`#93`, `ViT-S/8`, `B=256, V=4, D=256`, 2 reused seeds `91, 92`, [`frontier-v3/summary.md`](../../benchmarks/experiments/frontier-v3/summary.md)):**
+  - **`center_views=True` without `BN` (`#91`, supported):** Continues climbing from ep 100→400 (`+10.18 pp` / `+8.88 pp` online `L12`), reaching **`88.93%` (`LN`)** and **`88.08%` (`norm="none"`)** on extended `last4` L2 (`88.50%` / `87.50%` on legacy `last4` vs. historical unpaired `71.51%` `raw+LN` on seeds `42/43`). `LN` leads matched-seed **`MMSE-LW (LN)`** (`87.91%` ext `last4`) on all 5 reported readouts in both seeds (`+1.02 pp [+0.41, +1.62]` ext `last4`; `+1.43 pp` `L12`; `+1.48 pp` raw k-NN; note `MMSE-LW + BN` was not run in this suite). Still trails `raw + BN` (`90.10%`) by `1.17–2.03 pp`.
+  - **`center_views=True` / `standardize_views=True` with `BN` (`#92`, supported):** `ctr + BN` (`90.19%`) and `std + BN` (`90.14%`) match `raw + BN` (`90.10%`) within `±0.24 pp` across all 5 readouts with `0` pre-LN spikes `>3×` and comparable step time (`254–257 ms/step`).
+  - **`standardize_views=True` vs. `center_views=True` (`#93`, inconclusive):** Accelerates early ramp (`~+1.5 pp` online `L12` at ep 100 across 4/4 pairs), but gives no reliable 400-ep gain across readouts (`LN` ext `last4 +0.17 pp [-0.39, +0.71]` with opposite seed signs `-0.46 / +0.79`; `none` ext `last4 +0.76 pp [+0.19, +1.31]` driven by seed 92 and offset by `-0.41 pp` raw k-NN) and does **not** close the remaining `1.01–1.26 pp` gap to hidden `BatchNorm1d`. Prefer `center_views=True` first; keep `standardize_views=True` as an experimental opt-in only.
+- **Operational & scope limits:** Both options use **local-rank** batch statistics (coupling samples within the local batch and not synchronized across DDP ranks). `[Tested]` applies only to 1-GPU `ViT-S/8` 128px `ImageNette` (`B=256, V=4, D=256`, 2 reused seeds `91, 92`); small-batch vision, long-tail vision, DDP, and long-horizon text remain untested.
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
 - Extended Zhao et al. (`arXiv:2610.10299`) from `V = 2` to **arbitrary `V ≥ 2` views**.
