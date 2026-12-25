@@ -12,7 +12,7 @@ SVG_PATH = ASSETS_DIR / "ssl_loss_decision_tree.svg"
 # ---------------------------------------------------------------------------
 # Editable content specification — change any label here and re-run!
 # ---------------------------------------------------------------------------
-TITLE = "SSL Anti-Collapse Loss Decision Tree"
+TITLE = "SSL Loss Decision Tree"
 SUBTITLE = "Start with MMSE-LW + its paired training projector (design_projector) — specialize only when needed"
 
 ROOT_QUESTION = "Step 0: Do your augmentations preserve target semantics?"

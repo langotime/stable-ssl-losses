@@ -1,4 +1,4 @@
-"""CPU smoke & mathematical invariant regression tests for all SSL anti-collapse losses."""
+"""CPU smoke & mathematical invariant regression tests for all multi-view SSL losses."""
 
 from __future__ import annotations
 

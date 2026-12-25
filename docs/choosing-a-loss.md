@@ -1,4 +1,4 @@
-# Choosing an Anti-Collapse SSL Loss
+# Choosing an SSL Loss
 
 This guide collects the full routing tree, capability matrices, loss-family geometry, and regime-specific trade-offs behind the concise summary in [`README.md`](../README.md).
 
@@ -14,7 +14,7 @@ This guide collects the full routing tree, capability matrices, loss-family geom
 
 ## Decision Tree
 
-![SSL Anti-Collapse Loss Decision Tree](../assets/ssl_loss_decision_tree.png)
+![SSL Loss Decision Tree](../assets/ssl_loss_decision_tree.png)
 
 *[Editable vector SVG](../assets/ssl_loss_decision_tree.svg) · [Generator script](../scripts/build_decision_tree.py)*
 
@@ -69,9 +69,9 @@ Text and image ratings apply to **both classification and centered / $C_w$-white
 
 ---
 
-## Anti-Collapse Loss Families
+## Multi-View SSL Loss Families
 
-Every multi-view SSL objective pulls augmented views together while blocking two collapse shortcuts: **shrinking vector norms toward zero** and **collapsing directions into a low-rank subspace**. All anti-collapse objectives differ on one core choice — **what they do with vector length (`‖z‖`) and feature scales**:
+Every multi-view SSL objective pulls augmented views together while blocking two collapse shortcuts: **shrinking vector norms toward zero** and **collapsing directions into a low-rank subspace**. These non-contrastive objectives differ on one core choice — **what they do with vector length (`‖z‖`) and feature scales**:
 
 1. **Covariance SNR** (`MMSE-LW`, `Log-Det SNR`) — optimizes the ratio of between-example signal to within-view noise, with global scale invariance when the two covariances scale together and the log clamp is inactive.
 2. **Spherical** (`CC-PR`, `Spherical log-SWD`, `Spherical log-SIGReg`, `Angular Log-MMD`) — divides out vector length (`‖u‖ = 1`) before the loss, then spreads directions with zero per-sample radial gradient (above the normalization epsilon).
@@ -79,7 +79,7 @@ Every multi-view SSL objective pulls augmented views together while blocking two
 
 **Does radial pull explain the results?** Above the norm floor, `Shared Gaussianization` has zero per-sample radial gradient. It matched `SIGReg` on balanced images and trailed `MMSE-LW` on the [warm-start text task](losses/shared-gaussianization.md#what-the-text-runs-establish) with `LayerNorm`. Radial pull alone cannot explain that gap.
 
-![Three Families of Anti-Collapse SSL Objectives](../assets/ssl_three_geometries.png)
+![Three Families of Multi-View SSL Objectives](../assets/ssl_three_geometries.png)
 
 *[Editable vector SVG](../assets/ssl_three_geometries.svg) · [Generator script](../scripts/build_three_geometries.py)*
 

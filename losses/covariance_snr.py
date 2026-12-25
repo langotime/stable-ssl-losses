@@ -1,4 +1,4 @@
-"""Family 1 — Covariance SNR anti-collapse losses (fp64 Cholesky core).
+"""Family 1 — Covariance SNR multi-view SSL losses (fp64 Cholesky core).
 
 Implements:
   - ``MMSELWLoss``   [Our formulation]: Bounded Pillai-trace noise-fraction SNR

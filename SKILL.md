@@ -1,6 +1,6 @@
 ---
 name: stable-ssl-losses
-description: Practical routing, implementation invariants, precision rules, and debugging triage for anti-collapse self-supervised learning (SSL / JEPA) losses across images, text, and time series. Use when selecting, implementing, porting, or debugging multi-view SSL objectives without wasting sweeps on loss hyperparameters.
+description: Practical routing, implementation invariants, precision rules, and debugging triage for complete multi-view self-supervised learning (SSL / JEPA) losses (invariance + anti-collapse) across images, text, and time series. Use when selecting, implementing, porting, or debugging multi-view SSL objectives without wasting sweeps on loss hyperparameters.
 ---
 
 # `stable-ssl-losses` — Agent Routing Skill & Playbook

@@ -1,7 +1,7 @@
 <h1 align="center">Your SSL Loss Can Change the Answer to Your Research Question</h1>
 
 <p align="center">
-  <em>Zero-sweep SSL losses and paired training projectors for fast research — stop retuning <code>λ</code> every time you change domain, batch size, or dataset.</em>
+  <em>Zero-sweep <strong>multi-view SSL</strong> losses and paired training projectors for fast research — stop retuning <code>λ</code> every time you change domain, batch size, or dataset.</em>
 </p>
 
 <p align="center">
@@ -12,6 +12,7 @@
 </p>
 
 <p align="center">
+  <a href="#scope-symmetric-multi-view-ssl">Scope</a> ·
   <a href="#which-loss-should-i-use">Choose a Loss</a> ·
   <a href="#before-trusting-a-run">Diagnostics</a> ·
   <a href="#open-artifacts--gpu-free-experiments">🤗 HF Artifacts</a> ·
@@ -29,6 +30,14 @@
 
 ---
 
+## Scope: Symmetric Multi-View SSL
+
+This repository targets **symmetric multi-view SSL**: a single shared encoder $f_\theta$, a paired training projector $g_\phi$ (`design_projector`, discarded after training), and a **complete loss** $\mathcal{L}(Z)$ that combines **view invariance + explicit anti-collapse** in one callable on `(V, B, D)`. Collapse is prevented purely by the loss — **no EMA teacher, no stop-grad, no predictor, and no reconstruction decoder**. Asymmetric EMA/stop-grad/predictor architectures (`BYOL`, `DINO`, `I-JEPA`, `V-JEPA`, `LeWorldModel`) and reconstruction/generative objectives (`MAE`, masked LM, forecasting) are out of scope.
+
+![Scope: Symmetric Multi-View SSL](assets/ssl_multiview_architecture.png)
+
+---
+
 ## Why This Exists
 
 **Before concluding that your research idea failed, check whether your SSL objective changed what the encoder was learning.**
@@ -36,7 +45,7 @@
 Changing a modality, batch size, or dataset routinely breaks tuned self-supervised loss weights, turning fast research iteration into endless `λ` sweeps.
 
 - **Absolute (SoTA pretraining):** chases peak downstream scores — every last 1–2 percentage points matters, and sweeping a task-specific loss is worth the budget once the design is settled.
-- **Relative (fast research iteration):** compares architectures, data mixtures, views, and hypotheses. **Leaving ~2 pp on the table is fine** while exploring — you can specialize the objective later. What breaks research is an anti-collapse loss that silently collapses or flips which hypothesis looks better.
+- **Relative (fast research iteration):** compares architectures, data mixtures, views, and hypotheses. **Leaving ~2 pp on the table is fine** while exploring — you can specialize the objective later. What breaks research is an SSL loss that silently collapses or flips which hypothesis looks better.
 
 Here, **"zero-sweep"** means running a fixed `(loss, paired training projector)` recipe without tuning loss weights for each new experiment. This repository pairs these zero-sweep recipes with PyTorch reference implementations, formal Lean 4 proofs over the reals, open Hugging Face embedding banks for testing new probes and hypotheses on CPU (no GPU or PyTorch required), and an AI-agent routing skill ([`SKILL.md`](SKILL.md)).
 
@@ -57,7 +66,7 @@ Start with **`MMSE-LW` + its paired training projector** for almost everything w
 | Clean known negatives / instance-level retrieval | [**`InfoNCE`**](docs/losses/infonce.md) `[Paper / Adapted]` | `norm="none"` | Degrades when random negatives frequently share the same class. |
 | Augmentations distort target semantics *(forecasting, video, world models)* | Skip multi-view invariance → **`I-JEPA`**, **`V-JEPA`**, **`LeWorldModel`**, **`MAE`** `[Extrapolated]` | Predictive head | `[Tested]` `0/60` masked multi-view time-series encoders beat persistence on 64-step forecasting. |
 
-![SSL Anti-Collapse Loss Decision Tree](assets/ssl_loss_decision_tree.png)
+![SSL Loss Decision Tree](assets/ssl_loss_decision_tree.png)
 
 For capability matrices, the loss-family geometry diagram, and specialized objectives (`SIGReg`, `VISReg`, `Spherical log-SIGReg`, `Log-Det SNR`, `Angular Log-MMD`), see **[`docs/choosing-a-loss.md`](docs/choosing-a-loss.md)**.
 
@@ -128,7 +137,7 @@ cd lean && lake exe cache get && lake build
 
 ## Included Losses & PyTorch API
 
-Every loss in [`losses/`](losses/) depends **only on PyTorch**, accepts `(V, B, D)` unnormalized projector outputs, disables AMP autocast internally where required, and returns a differentiable `float32` scalar.
+Every loss in [`losses/`](losses/) is a **complete multi-view SSL objective** (view invariance + anti-collapse together, not just a standalone regularizer), depends **only on PyTorch**, accepts `(V, B, D)` unnormalized projector outputs, disables AMP autocast internally where required, and returns a differentiable `float32` scalar.
 
 **Provenance tags:** `[Paper]` original published loss · `[Adapted]` published loss with disclosed changes · `[Our formulation]` our combination of established components. For exact mathematical changes vs. original papers and removed hyperparameters, see **[`docs/losses/README.md`](docs/losses/README.md)** (and [`SKILL.md`](SKILL.md#2-per-loss-precision--compiler-policy-enforce-strictly) for per-loss precision rules).
 
@@ -179,7 +188,7 @@ If you use this library, its benchmarks, or its original loss formulations in yo
 ```bibtex
 @misc{chemeris2026stablessl,
   author       = {Chemeris, Alexander},
-  title        = {stable-ssl-losses: Practical Anti-Collapse Losses for Self-Supervised Learning},
+  title        = {stable-ssl-losses: Practical Multi-View Losses for Self-Supervised Learning},
   year         = {2026},
   howpublished = {\url{https://github.com/langotime/stable-ssl-losses}},
   note         = {Langotime, version 0.1.0}

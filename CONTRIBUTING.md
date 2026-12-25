@@ -1,6 +1,6 @@
 # Contributing to `stable-ssl-losses`
 
-We welcome community contributions that expand this research beyond the current single-GPU (`1× GPU`) benchmarks — including new models, datasets, tasks, modalities (audio, video, graphs, multimodal), multi-GPU/DDP studies, new anti-collapse losses, and Lean 4 proofs.
+We welcome community contributions that expand this research beyond the current single-GPU (`1× GPU`) benchmarks — including new models, datasets, tasks, modalities (audio, video, graphs, multimodal), multi-GPU/DDP studies, new multi-view SSL losses, and Lean 4 proofs.
 
 ---
 

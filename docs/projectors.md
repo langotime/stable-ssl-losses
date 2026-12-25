@@ -55,7 +55,7 @@ Suppose a training step feeds `B` distinct objects × `V` views (`B·V` encoder 
   - **Forward pass:** example `i`'s hidden activation depends directly on *which other examples landed in the same batch*.
   - **Backward pass:** because `μ_j` and `σ_j` depend on every example, the gradient at the `BatchNorm1d` input is coupled across the batch (in the zero-epsilon limit, projected to zero batch-mean and zero correlation with the normalized activations along each channel).
 
-> **Important misconception:** removing `BatchNorm1d` from the head does **not** make SSL training sample-independent or differentially private — almost every anti-collapse SSL loss (`MMSE-LW`, `SIGReg`, `InfoNCE`, `VICReg`, `CC-PR`) still computes batch-level covariances, slices, or negatives inside the loss itself. Turning off batch mixing in the head is about **head stability, distributed systems, and `train()` vs. `eval()` consistency of the head**.
+> **Important misconception:** removing `BatchNorm1d` from the head does **not** make SSL training sample-independent or differentially private — almost every multi-view SSL loss (`MMSE-LW`, `SIGReg`, `InfoNCE`, `VICReg`, `CC-PR`) still computes batch-level covariances, slices, or negatives inside the loss itself. Turning off batch mixing in the head is about **head stability, distributed systems, and `train()` vs. `eval()` consistency of the head**.
 
 ### When `BatchNorm1d` inside the head helps
 1. **Gaussianizer losses (`SIGReg`, `VISReg`, and empirically `Shared Gaussianization`):**

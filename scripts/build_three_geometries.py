@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a clean, easily editable publication-grade SVG comparing the 3 SSL anti-collapse geometries."""
+"""Generate a clean, easily editable publication-grade SVG comparing the 3 multi-view SSL geometries."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from pathlib import Path
 ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
 SVG_PATH = ASSETS_DIR / "ssl_three_geometries.svg"
 
-TITLE = "Three Families of Anti-Collapse SSL Objectives"
+TITLE = "Three Families of Multi-View SSL Objectives"
 SUBTITLE = "All multi-view losses pull views together — they differ on how they constrain vector length & feature scales"
 
 INSIGHT_LABEL = "Loss + head together:"

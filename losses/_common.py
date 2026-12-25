@@ -1,4 +1,4 @@
-"""Shared PyTorch utilities for multi-view SSL anti-collapse losses.
+"""Shared PyTorch utilities for complete multi-view SSL losses.
 
 All objectives in this package accept a 3D tensor of projected views
 ``views`` with shape ``(V, B, D)``:

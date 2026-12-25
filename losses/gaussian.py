@@ -1,4 +1,4 @@
-"""Family 3 — Gaussian distribution-matching anti-collapse losses.
+"""Family 3 — Gaussian distribution-matching multi-view SSL losses.
 
 Implements:
   - ``SharedGaussianizationLoss`` [Adapted]: Single-term zero-lambda Gaussianization

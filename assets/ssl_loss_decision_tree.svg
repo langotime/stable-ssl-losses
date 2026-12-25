@@ -26,7 +26,7 @@
   <rect width="1440" height="862" fill="#F8FAFC"/>
 
   <!-- Header -->
-  <text x="56" y="62" font-size="31" font-weight="700" letter-spacing="-0.4" fill="#0F172A">SSL Anti-Collapse Loss Decision Tree</text>
+  <text x="56" y="62" font-size="31" font-weight="700" letter-spacing="-0.4" fill="#0F172A">SSL Loss Decision Tree</text>
   <text x="56" y="92" font-size="16.5" font-weight="400" fill="#475569">Start with MMSE-LW + its paired training projector (design_projector) — specialize only when needed</text>
 
   <!-- Step 0 Root Node -->

@@ -25,7 +25,7 @@
   <rect width="1440" height="720" fill="#F8FAFC"/>
 
   <!-- Header -->
-  <text x="56" y="56" font-size="30" font-weight="700" letter-spacing="-0.4" fill="#0F172A">Three Families of Anti-Collapse SSL Objectives</text>
+  <text x="56" y="56" font-size="30" font-weight="700" letter-spacing="-0.4" fill="#0F172A">Three Families of Multi-View SSL Objectives</text>
   <text x="56" y="86" font-size="16" fill="#475569">All multi-view losses pull views together — they differ on how they constrain vector length &amp; feature scales</text>
 
   <!-- Three Geometry Cards -->
