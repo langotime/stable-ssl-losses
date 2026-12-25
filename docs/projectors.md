@@ -102,6 +102,14 @@ spec_vis = design_projector("mmse_lw", d_encoder=384, batch_size=256, n_views=4,
 
 The [text model](../benchmarks/text/model.py) supports two or three linear layers and either hidden norm (`has_projector=False` supports feature extraction through `encode_backbone()` and `extract_layers()`). The [vision model](../benchmarks/vision/model.py) supports `proj_norm="batch"`, `proj_norm="layer"`, or a custom `proj_module` (such as `build_projector(spec)`).
 
+### Exploratory simplicial output heads (`SimplicialHellingerProjector` vs. `BlockL2Projector`) `[Our formulation]` `[Tested]`
+
+[`losses/projector_design.py`](../losses/projector_design.py) also provides [`SimplicialHellingerProjector`](../losses/projector_design.py) (`mode="hellinger" | "softmax"`, numerically stable log-domain map $\psi(p) = 2\exp(\tfrac{1}{2}\log\mathrm{softmax}(a/\tau))$ onto the positive orthant of $L$ radius-2 spheres of total width $D = L \cdot K$, with [`compute_simplicial_diagnostics`](../losses/projector_design.py)) and the matched product-of-unit-spheres control [`BlockL2Projector`](../losses/projector_design.py). Key geometric identities — tangent Fisher–Rao metric pullback, block norm $4L$, chordal Hellinger identity $8 d_H^2(p, q)$, and the one-hot corner-collapse rank bound — are machine-checked in [`lean/StableSSL/FisherRao.lean`](../lean/StableSSL/FisherRao.lean).
+
+In our 2-seed `MMSE-LW` study ([`benchmarks/experiments/fisher-rao-simplicial/summary.md`](../benchmarks/experiments/fisher-rao-simplicial/summary.md), Issues `#84`–`#85`), **both primary hypotheses comparing `SEM-Hellinger` ($\tau = 1.0$) against `Block-L2` were `inconclusive`**, so `SimplicialHellingerProjector` is **not promoted over the `BN+MLP` / `norm="none"` starting default**:
+- **Imbalanced vision (`Galaxy10 DECaLS`, `ViT-S/8`, 200 ep, `n_hidden = 2` BN trunk, seeds `81, 82`):** `SEM-Hellinger` ($\tau = 1.0$) had the top point estimate among two-seed arms (`77.87% / 78.33%` vs. `Block-L2` `76.66% / 77.84%`, `bn_mlp` `77.09% / 77.45%`), but paired 95% CIs vs. `Block-L2` crossed zero on both seeds (`+1.21 [-0.63, +3.23]` / `+0.49 [-1.00, +2.05]`). Secondary contrasts cleanly favored `SEM-Hellinger` over raw `SEM-Softmax` on both seeds on `head_Z` Macro-F1, $C_w$ k-NN Macro-F1, and $C_w$ `mAP@10` macro, with rare corner saturation (`c99 ≤ 0.00021`) and zero dead categories.
+- **Synthetic text (`scr384`, `n_hidden = 1` BN trunk, seeds `91, 92`):** `SEM-Hellinger` beat `Block-L2` on seed 91 (`+3.32 [+1.66, +4.98]`) but crossed zero on seed 92 (`+0.59 [-0.98, +2.15]`), operated near the uniform simplex center (`Hc ≈ 0.977`), trailed `bn_mlp` on `H` Ridge on both seeds (`-2.05 pp`), and trailed `wide_linear` by `~11 pp` on unwhitened `H` Procrustes. Log centered `Z_pr_c` alongside `Z_RankMe` because nonnegative outputs compress uncentered `RankMe` via the constant mean mode.
+
 ---
 
 ## Diagnostic checklist (when tuning beyond the starting default) `[Extrapolated]`

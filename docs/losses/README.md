@@ -22,6 +22,14 @@ For projector design rules and the label-free [`losses.design_projector`](../../
 | **`VISReg`** (`visreg`) | [Full analysis →](visreg.md) | [`losses/gaussian.py`](../../losses/gaussian.py) · `VISRegLoss` | `[Paper]` | `fp32` | Official: [altoslabs/visreg](https://github.com/altoslabs/visreg) |
 | **`InfoNCE` / `SimCLR`** (`infonce`) | [Full analysis](infonce.md) · [`excess_loss`](infonce.md#interpreting-excess-loss) | [`losses/contrastive.py`](../../losses/contrastive.py) · `InfoNCELoss` | `[Paper]` (`V=2`) / `[Adapted]` (`V>2`) | `fp32` | Official: [google-research/simclr](https://github.com/google-research/simclr) |
 
+### Predictive Loss Catalog (`build_predictive_loss` — separate 2-arg `(y_hat, y_target)` API)
+
+Kept strictly separate from the 1-arg multi-view `LOSS_REGISTRY` because predictive objectives require `(y_hat, y_target)` of shape `(M, N_T, D)` across $M \ge 2$ spread non-overlapping `(context, future)` pairs per trajectory:
+
+| Loss (`build_predictive_loss` key) | Deep Dive | Module & Class | Provenance | Precision | Reference / Status |
+| :--- | :--- | :--- | :--- | :---: | :--- |
+| **`Pred-Pillai-LW`** (`pred_pillai_lw`) | [Full analysis →](pred-pillai-lw.md) | [`losses/predictive.py`](../../losses/predictive.py) · `PredPillaiLWLoss` | `[Our formulation]` | `fp64` | Within-trajectory Pillai SNR + LW shrinkage (`[Tested]` BOOM 64-step `#86`–`#88` inconclusive; exploratory, not a general default) |
+
 ---
 
 ## What We Changed vs. Original Formulations
@@ -38,6 +46,7 @@ For projector design rules and the label-free [`losses.design_projector`](../../
 | **`Angular Log-MMD`** | Parakhin et al. (2026) full Wristband (`λ_rad`, `λ_mom`, MC calibration) & Wang–Isola (`t = 2`, additive weight) | **Dropped the radial branch** (whose $\chi^2_D$ CDF Jacobian plausibly creates an $O(\sqrt{D})$ radial-vs-angular imbalance on the shell and vanishes as $r^{D-1}$ near zero), kept the Wang–Isola kernel at `t = 2/3` with **closed-form `${}_0F_1` uniform baseline** evaluated numerically in `fp64`, coupled in **log space**. | **Removed `λ`, `λ_rad`, `λ_mom`, slice count `M`, and MC calibration** (retaining `p = 0.5, log_eps = 0.01`). `[Tested]` At `B = 128` with warm BN it reached `70.1%` versus `46.5%` for our full Wristband reference. |
 | **`Shared Gaussianization`** | Zhao et al. (2026) 2-view Shared Gaussianization (MC frequency sampling) | Extended to **arbitrary `V ≥ 2` views**, using deterministic symmetric trapezoidal quadrature on `[-3, 3]` (`17` nonnegative knots, `fp64`), **unclamped** off-diagonal U-statistic, `batch_scale = 1.0`, and optional independent RNG generators. | **Zero `λ` by construction + removed frequency-sampling tuning.** Unnormalized centroid length couples alignment and spread inside one normality test; matches `SIGReg` (`λ = 0.02`, minimal-example default) on `ImageNette` out of the box. |
 | **`InfoNCE` (`V > 2`)** | SimCLR / NT-Xent (`V = 2`) & SupCon ([arXiv:2004.11362](https://arxiv.org/abs/2004.11362)) | Extended to **arbitrary `V ≥ 2` views** by averaging positive log-probabilities across the other `V − 1` views of each example (multi-positive contrastive form) and exposing `excess_loss` (`negative_penalty` vs. `positive_imbalance`) diagnostics. | **Supports arbitrary `V` with no extra loss weight** (retains temperature `τ`). |
+| **`Pred-Pillai-LW`** | Predictive JEPA MSE (`I-JEPA` / `V-JEPA`) & Pillai's trace | Replaced unnormalized MSE with a bounded Pillai trace ratio `(1/D) tr((Σ̃_pred + S_within)⁻¹ Σ̃_pred)` using **within-trajectory** future covariance $S_{\mathrm{within}}$ and analytical Ledoit–Wolf shrinkage (`iid` or trajectory-`cluster`), `fp64` Cholesky, live targets by default. | **Removed balance weights and ridge tuning** (retains `M ≥ 2` spread non-overlapping windows). `[Tested]` Did not beat persistence on BOOM 64-step under frozen linear residual probes (`alpha = inf`); degraded static `UCR`/frequency transfer vs. multi-view `MMSE-LW`. |
 
 ---
 
@@ -45,8 +54,8 @@ For projector design rules and the label-free [`losses.design_projector`](../../
 
 Mathematical properties of the objectives and projector constructor are machine-checked over the reals in the optional [`lean/`](../../lean/StableSSL.lean) package (CI-verified with `axiom-audit`, zero `sorry`, zero project axioms):
 
-- **Losses & estimators:** [CC-PR and coherence](cc-pr.md#2-exact-mathematics--symmetry) · [Angular Log-MMD](angular-log-mmd.md#uniform-reference) · [InfoNCE](infonce.md#2-exact-mathematics--asymptotic-geometry) · [SIGReg and quadrature](sigreg.md#what-the-implementation-computes) · [U-statistics](shared-gaussianization.md#removing-self-pairs) · [SWD](spherical-log-swd.md#why-sorting-works) · [MMSE-LW shared spectrum](mmse-lw.md#shared-spectrum) & [Helmert contrasts](mmse-lw.md#helmert-contrasts-and-direct-centering) · [Log-Det SNR](logdet-snr.md#2-exact-mathematics--symmetry) · [Spherical log coupling](../glossary.md#spherical-log-coupling).
-- **Projectors:** [`ConstructorLaws.lean`](../../lean/StableSSL/Projectors/ConstructorLaws.lean), [`NestedMMSE.lean`](../../lean/StableSSL/NestedMMSE.lean) (single-Cholesky prefix Pillai trace, block-orthogonal invariance, and conditional residual-isometric Gram bound), and the full formal chapters in [`docs/projector-theory.md`](../projector-theory.md).
+- **Losses & estimators:** [CC-PR and coherence](cc-pr.md#2-exact-mathematics--symmetry) · [Angular Log-MMD](angular-log-mmd.md#uniform-reference) · [InfoNCE](infonce.md#2-exact-mathematics--asymptotic-geometry) · [SIGReg and quadrature](sigreg.md#what-the-implementation-computes) · [U-statistics](shared-gaussianization.md#removing-self-pairs) · [SWD](spherical-log-swd.md#why-sorting-works) · [MMSE-LW shared spectrum](mmse-lw.md#shared-spectrum) & [Helmert contrasts](mmse-lw.md#helmert-contrasts-and-direct-centering) · [Log-Det SNR](logdet-snr.md#2-exact-mathematics--symmetry) · [Pred-Pillai-LW](pred-pillai-lw.md#2-exact-mathematics--lean-4-proofs) ([`PredPillai.lean`](../../lean/StableSSL/PredPillai.lean)) · [Spherical log coupling](../glossary.md#spherical-log-coupling).
+- **Projectors:** [`ConstructorLaws.lean`](../../lean/StableSSL/Projectors/ConstructorLaws.lean), [`FisherRao.lean`](../../lean/StableSSL/FisherRao.lean) (simplicial Fisher–Rao / chordal-Hellinger metric pullback, radius-2 sphere norm, and corner-collapse rank bound), [`NestedMMSE.lean`](../../lean/StableSSL/NestedMMSE.lean) (single-Cholesky prefix Pillai trace, block-orthogonal invariance, and conditional residual-isometric Gram bound), and the full formal chapters in [`docs/projector-theory.md`](../projector-theory.md).
 
 Python users can skip Lean completely. To verify the proofs locally with [Elan](https://lean-lang.org/install/):
 
