@@ -13,10 +13,12 @@ Mental model — one starting default and two physical switches:
     Scale-invariant covariance losses (``mmse_lw``, ``logdet_snr``) work cleanly without head
     normalization (``norm="none"``), avoiding small-batch ``BN`` noise, ``SyncBatchNorm``, and
     ``train``/``eval`` head drift (note: the loss itself still computes batch statistics).
-    Fixed-target Gaussianizers (``sigreg``, ``visreg``) and ``shared_gaussianization`` rely
-    empirically on hidden ``BatchNorm1d``; when head-level batch mixing is disallowed, the
-    constructor warns and sets ``spec.recommended_loss = "mmse_lw"`` (advisory: re-run
-    ``design_projector("mmse_lw", ...)`` if switching losses).
+    Fixed-target Gaussianizers (``sigreg``, ``visreg``) and default uncentered
+    ``shared_gaussianization`` rely empirically on hidden ``BatchNorm1d``; when head-level batch
+    mixing is disallowed, the constructor warns and sets ``spec.recommended_loss = "mmse_lw"``
+    (advisory: re-run ``design_projector("mmse_lw", ...)`` if switching losses — for balanced
+    long-horizon vision ``B >= 256``, ``SharedGaussianizationLoss(center_views=True)`` is also a
+    validated non-BN alternative using local-rank batch centering inside the loss).
   - **Switch 2 — Geometry preservation (``preserve_encoder_geometry``):**
     Nonlinear MLPs compress encoder effective rank to maximize view separation. Keep an MLP for
     retrieval, linear probes, and Ridge readouts; if post-hoc linear whitening on ``encoder_H`` is
@@ -437,10 +439,15 @@ def design_projector(
                 norm = "none"
                 recommended_loss = "mmse_lw"
                 warnings.append(
-                    "shared_gaussianization empirically relies on BatchNorm (dropped -19.2 pp "
-                    "under vision LayerNorm). When head-level batch mixing is disallowed, prefer "
-                    "switching to 'mmse_lw' with norm='none' (recommended_loss='mmse_lw'; "
-                    "re-call design_projector('mmse_lw', ...) after switching)."
+                    "shared_gaussianization empirically relies on BatchNorm under its default "
+                    "center_views=False (dropped -19.2 pp under vision LayerNorm). When "
+                    "head-level batch mixing is disallowed, either pass center_views=True on "
+                    "SharedGaussianizationLoss (uses local-rank batch mean inside the loss; "
+                    "reaches 88.93% LN / 88.08% norm='none' at 400-ep ImageNette B=256, leading "
+                    "MMSE-LW LN 87.91% after trailing at ep 100, while still 1.2-2.0 pp behind "
+                    "hidden BN) or switch to 'mmse_lw' with norm='none' (recommended_loss='mmse_lw'; "
+                    "re-call design_projector('mmse_lw', ...) after switching — MMSE-LW remains "
+                    "the default for text, small batches, short schedules, and unvalidated regimes)."
                 )
                 rationale.append(
                     f"Unnormalized {out_n_hidden}-hidden GELU MLP fallback for "
@@ -506,12 +513,14 @@ def design_projector(
     if loss_key == "mmse_lw":
         mmse_slope_ceiling = float(min(d_out, batch_size - 1)) / (2.0 * float(d_out))
         rationale.append(
-            f"Output width d_out={d_out} ({cmp_str}, <= 512 for Cholesky cost); "
-            f"fixed-N centroid-expansion slope ceiling min(D, B-1)/(2D) = {mmse_slope_ceiling:.3f}."
+            f"Output width d_out={d_out} ({cmp_str}; conservative statistical/rank cap <= 512 — "
+            "wider D = 1024..8192 is fast via MMSELWLoss(solver='auto') Row-Space Shrunk "
+            "Woodbury whenever V*B - 1 <= D // 2); fixed-N centroid-expansion slope ceiling "
+            f"min(D, B-1)/(2D) = {mmse_slope_ceiling:.3f}."
         )
     elif loss_key == "logdet_snr":
         rationale.append(
-            f"Output width d_out={d_out} ({cmp_str}, <= 512 for Cholesky cost; extrapolated)."
+            f"Output width d_out={d_out} ({cmp_str}, <= 512 for dense Cholesky cost; extrapolated)."
         )
     elif use_projector:
         rationale.append(f"Output width d_out={d_out} ({cmp_str}).")

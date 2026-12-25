@@ -17,11 +17,16 @@ Classical & literature lineage:
 Precision & performance notes:
   - Runs strictly in ``float64`` with AMP autocast and ``torch.compile`` disabled
     for numerical stability of the ``D x D`` Cholesky factorizations.
-  - Complexity: ``O(B V D^2 + B V^2 D + D^3)``. On full-rate ``fp64`` datacenter
-    GPUs (measured on 1x H100 80GB, ``B=128, V=2, sync_dist=False``, fwd+bwd),
-    single-Cholesky ``MMSELWLoss`` runs in ``1.90–4.96 ms`` up to ``D = 2048``
-    (``11.74 ms`` at ``D = 4096``); on consumer GPUs (1/64 ``fp64``) or when
-    keeping ``B`` small, keep ``D <= 512`` or use ``CCPRLoss`` / sliced objectives.
+  - Complexity: dense ``O(B V D^2 + B V^2 D + D^3)``, or exact **Row-Space Shrunk
+    Woodbury** ``O((B V)^2 D + (B V)^3)`` (zero ``D x D`` allocation) automatically
+    selected by ``MMSELWLoss(solver="auto")`` whenever ``ema_w_decay == 0`` and
+    ``V * B - 1 <= D // 2`` (plus DDP bandwidth check). On 1x H100 80GB (``B in {32,128},
+    V in {2,4}, sync_dist=False``, fwd+bwd), ``MMSELWLoss(solver="auto")`` runs in
+    ``2.0–3.2 ms`` flat across ``D = 256..8192`` for tested ``V * B - 1 <= 511``.
+    Note that Woodbury removes the ``O(D^3)`` compute bottleneck, not the statistical
+    rank floor ``1 - (B - 1) / D`` when ``B << D``; when both ``D >= 1024`` and
+    ``V * B - 1 > D // 2`` (especially on consumer GPUs with 1/64 ``fp64``), dense
+    fallback emits a one-time ``RuntimeWarning`` (or switch to ``CCPRLoss`` / sliced losses).
   - Optional ``sync_dist=True`` synchronizes exact global covariances and cluster
     shrinkage across DDP ranks with forward-only collectives (first-order autograd).
 """
@@ -29,6 +34,7 @@ Precision & performance notes:
 from __future__ import annotations
 
 import math
+import warnings
 from typing import Any
 
 import torch
@@ -743,15 +749,21 @@ class MMSELWLoss(nn.Module):
       - ``"auto"`` (default): uses exact ``fp64`` Row-Space Shrunk Woodbury (zero ``D x D``
         allocation) when ``ema_w_decay == 0`` and ``(V * B - 1) <= D // 2`` (or ``<= D``
         for ``shrink=False``), falling back to dense ``fp64`` Cholesky otherwise. On H100
-        80GB, Woodbury wins from ``D >= 1024`` (up to ``13.7x–16.4x`` at ``D = 8192``)
-        and adds at most ``~0.3 ms`` at ``D = 256``; pass ``solver="dense"`` to force
-        dense Cholesky or ``solver="row"`` to force row-space solves.
+        80GB (measured up to ``V * B - 1 <= 511``), Woodbury runs in ``2.00–3.20 ms`` across
+        ``D = 256..8192`` (``3.8x–16.4x`` over dense ``fp64`` at ``D = 4096–8192``). When
+        ``solver="auto"`` falls back to dense ``O(D^3)`` Cholesky at ``D >= 1024`` and
+        ``warn_dense_fallback=True`` (default), a one-time ``RuntimeWarning`` is emitted
+        on rank 0 explaining the fallback reason; pass ``solver="dense"`` or
+        ``warn_dense_fallback=False`` to silence it.
 
     Recommended default for:
       - Pretrained / warm-start encoders, tokenized text, ``LayerNorm`` projectors,
         small batches (``B <= 32``), and wide projectors (``D = 1024..8192`` via
-        Row-Space Shrunk Woodbury).
+        Row-Space Shrunk Woodbury when ``V * B - 1 <= D // 2``).
     """
+
+    warn_dense_fallback: bool = True
+    _warned_dense_fallback: bool = False
 
     def __init__(
         self,
@@ -765,6 +777,7 @@ class MMSELWLoss(nn.Module):
         ema_w_decay: float = 0.0,
         max_alpha_lw: float | None = None,
         solver: str = "auto",
+        warn_dense_fallback: bool = True,
     ) -> None:
         super().__init__()
         if not (0.0 <= float(ema_w_decay) < 1.0):
@@ -789,8 +802,76 @@ class MMSELWLoss(nn.Module):
         self.ema_w_decay = float(ema_w_decay)
         self.max_alpha_lw = None if max_alpha_lw is None else float(max_alpha_lw)
         self.solver = solver_key
+        self.warn_dense_fallback = bool(warn_dense_fallback)
+        self._warned_dense_fallback = False
         self.register_buffer("ema_shape_w", torch.empty(0, 0, dtype=torch.float64))
         self.register_buffer("ema_steps", torch.zeros((), dtype=torch.long))
+
+    def _maybe_warn_dense_fallback(
+        self,
+        *,
+        n_views: int,
+        bsz: int,
+        dim: int,
+        reason: str,
+        is_dist: bool = False,
+        rank: int = 0,
+    ) -> None:
+        """Emit a once-per-instance RuntimeWarning when solver='auto' falls back to dense at D >= 1024."""
+        if self.solver != "auto" or not self.warn_dense_fallback or self._warned_dense_fallback:
+            return
+        if dim < 1024:
+            return
+        # Gate on rank 0 in both sync_dist=True and initialized DDP sync_dist=False runs.
+        if is_dist:
+            if rank != 0:
+                return
+        elif dist.is_available() and dist.is_initialized() and dist.get_rank() != 0:
+            return
+
+        vb_m1 = n_views * bsz - 1
+        scope = "global " if is_dist else ""
+        if reason == "ema":
+            detail = f"ema_w_decay={self.ema_w_decay:g} > 0 requires dense D×D EMA tracking"
+            advice = (
+                "set ema_w_decay=0.0 to allow Row-Space Shrunk Woodbury, or pass "
+                "solver='dense' / warn_dense_fallback=False to silence this warning"
+            )
+        elif reason == "dist_bandwidth":
+            detail = (
+                f"DDP padded all-gather bandwidth exceeds packed-scatter all-reduce "
+                f"(V={n_views}, {scope}B={bsz}, V*B-1={vb_m1}, D={dim})"
+            )
+            advice = (
+                "pass solver='row' to force row-space Woodbury if compute dominates bandwidth, "
+                "or pass solver='dense' / warn_dense_fallback=False to silence this warning"
+            )
+        elif reason == "mid_range":
+            detail = (
+                f"{scope}V*B-1={vb_m1} exceeds the shrunk auto threshold D//2={dim // 2} "
+                f"(V={n_views}, {scope}B={bsz}, D={dim})"
+            )
+            advice = (
+                "you may pass solver='row' to test row-space Woodbury while V*B-1 <= D, "
+                "or pass solver='dense' / warn_dense_fallback=False to silence this warning"
+            )
+        else:
+            detail = (
+                f"{scope}V*B-1={vb_m1} > D={dim} (V={n_views}, {scope}B={bsz}), so dense O(D^3) "
+                "is asymptotically smaller than row-space O((V*B)^3)"
+            )
+            advice = (
+                "reduce projector width D or use an O(D) loss (e.g. CCPRLoss) if step time is "
+                "high, or pass solver='dense' / warn_dense_fallback=False to silence this warning"
+            )
+
+        self._warned_dense_fallback = True
+        warnings.warn(
+            f"MMSELWLoss: solver='auto' fell back to dense fp64 O(D^3) Cholesky at D={dim} "
+            f"because {detail}; {advice}.",
+            RuntimeWarning,
+            stacklevel=3,
+        )
 
     def _load_from_state_dict(
         self,
@@ -963,6 +1044,23 @@ class MMSELWLoss(nn.Module):
                     )
                     return (loss, metrics) if return_metrics else loss
 
+                if self.solver == "auto":
+                    vb_glob_m1 = n_views * b_glob - 1
+                    if self.shrink and vb_glob_m1 <= (dim // 2):
+                        dist_reason = "dist_bandwidth"
+                    elif self.shrink and vb_glob_m1 <= dim:
+                        dist_reason = "mid_range"
+                    else:
+                        dist_reason = "vb_gt_d"
+                    self._maybe_warn_dense_fallback(
+                        n_views=n_views,
+                        bsz=b_glob,
+                        dim=dim,
+                        reason=dist_reason,
+                        is_dist=True,
+                        rank=rank,
+                    )
+
                 sigma_w_base, c_bd_glob, s_b, eps_scale, metrics = _cluster_lw_covariances_dist(
                     views,
                     b_sizes=b_sizes,
@@ -1002,6 +1100,23 @@ class MMSELWLoss(nn.Module):
                 )
                 return (loss, metrics) if return_metrics else loss
 
+            if self.solver == "auto":
+                vb_m1 = n_views * bsz - 1
+                if self.ema_w_decay > 0.0:
+                    single_reason = "ema"
+                elif self.shrink and vb_m1 <= dim:
+                    single_reason = "mid_range"
+                else:
+                    single_reason = "vb_gt_d"
+                self._maybe_warn_dense_fallback(
+                    n_views=n_views,
+                    bsz=bsz,
+                    dim=dim,
+                    reason=single_reason,
+                    is_dist=False,
+                    rank=0,
+                )
+
             if self.ema_w_decay > 0.0 or self.max_alpha_lw is not None:
                 sigma_w_base, c_bd, s_b, eps_scale, metrics = self._ema_or_capped_covariances(views)
                 noise, l_t, metrics = _factor_anova_cholesky(
@@ -1040,8 +1155,13 @@ class NestedMMSELWLoss(nn.Module):
     with exact Pythagorean distance ``delta^2 = ||Sigma_W||_F^2 - sum_b d_b mu_{W,b}^2``,
     preserving single-Cholesky execution and exact block-diagonal orthogonal + per-block
     scale invariance. Setting ``shared_shrinkage=False`` evaluates independent ``MMSELWLoss``
-    per prefix.
+    per prefix (forwarding ``warn_dense_fallback``; when ``shared_shrinkage=True`` the
+    shared Cholesky path is always dense, so ``warn_dense_fallback=True`` emits a one-time
+    rank-0 warning if the largest prefix satisfies ``d_max >= 1024``).
     """
+
+    warn_dense_fallback: bool = False
+    _warned_dense_fallback: bool = False
 
     def __init__(
         self,
@@ -1054,6 +1174,7 @@ class NestedMMSELWLoss(nn.Module):
         chol_floor_rel: float = 1e-12,
         chol_floor_abs: float = 1e-30,
         max_chol_retries: int = 8,
+        warn_dense_fallback: bool = False,
     ) -> None:
         super().__init__()
         if prefixes is not None:
@@ -1080,12 +1201,15 @@ class NestedMMSELWLoss(nn.Module):
         self.chol_floor_rel = float(chol_floor_rel)
         self.chol_floor_abs = float(chol_floor_abs)
         self.max_chol_retries = int(max_chol_retries)
+        self.warn_dense_fallback = bool(warn_dense_fallback)
+        self._warned_dense_fallback = False
         self._indep_loss = (
             MMSELWLoss(
                 shrink=self.shrink,
                 chol_floor_rel=self.chol_floor_rel,
                 chol_floor_abs=self.chol_floor_abs,
                 max_chol_retries=self.max_chol_retries,
+                warn_dense_fallback=self.warn_dense_fallback,
             )
             if not self.shared_shrinkage
             else None
@@ -1137,6 +1261,20 @@ class NestedMMSELWLoss(nn.Module):
                 return (total_loss, metrics) if return_metrics else total_loss
 
             d_max = prefixes[-1]
+            if (
+                self.warn_dense_fallback
+                and not self._warned_dense_fallback
+                and d_max >= 1024
+                and (not dist.is_available() or not dist.is_initialized() or dist.get_rank() == 0)
+            ):
+                self._warned_dense_fallback = True
+                warnings.warn(
+                    f"NestedMMSELWLoss(shared_shrinkage=True) runs dense fp64 O(D^3) Cholesky "
+                    f"at largest prefix D={d_max}; pass shared_shrinkage=False to allow per-prefix "
+                    "Row-Space Woodbury (when V*B-1 <= D/2) or warn_dense_fallback=False to silence.",
+                    RuntimeWarning,
+                    stacklevel=3,
+                )
             z64 = views[:, :, :d_max].to(dtype=torch.float64)
             z64 = z64 - z64[:1, :1].detach()
             z_bar = z64.mean(dim=0)

@@ -21,19 +21,18 @@ def _l2_normalize(x: np.ndarray, eps: float = 1e-8) -> np.ndarray:
     return x / np.maximum(norms, eps)
 
 
-def _cosine_knn_acc(
+def _cosine_knn_preds(
     x_train: np.ndarray,
     y_train: np.ndarray,
     x_eval: np.ndarray,
-    y_eval: np.ndarray,
     *,
     k: int = 20,
     temperature: float = 0.07,
-) -> float:
-    """Temperature-weighted cosine k-NN classifier (standard ViT SSL protocol)."""
+) -> np.ndarray:
+    """Temperature-weighted cosine k-NN predictions (standard ViT SSL protocol)."""
     tr = _l2_normalize(x_train.astype(np.float64))
     ev = _l2_normalize(x_eval.astype(np.float64))
-    num_classes = int(max(y_train.max(), y_eval.max())) + 1
+    num_classes = int(y_train.max()) + 1
     k_eff = min(int(k), tr.shape[0])
 
     sims = ev @ tr.T
@@ -45,8 +44,65 @@ def _cosine_knn_acc(
     votes = np.zeros((ev.shape[0], num_classes), dtype=np.float64)
     for c in range(num_classes):
         votes[:, c] = (weights * (topk_labels == c)).sum(axis=1)
-    preds = votes.argmax(axis=1)
+    return votes.argmax(axis=1)
+
+
+def _cosine_knn_acc(
+    x_train: np.ndarray,
+    y_train: np.ndarray,
+    x_eval: np.ndarray,
+    y_eval: np.ndarray,
+    *,
+    k: int = 20,
+    temperature: float = 0.07,
+) -> float:
+    """Temperature-weighted cosine k-NN classifier (standard ViT SSL protocol)."""
+    preds = _cosine_knn_preds(x_train, y_train, x_eval, k=k, temperature=temperature)
     return float(accuracy_score(y_eval, preds))
+
+
+def _fit_tuned_logistic(
+    x_tr: np.ndarray,
+    y_tr: np.ndarray,
+    x_te: np.ndarray,
+    y_te: np.ndarray,
+    *,
+    inner_tr_idx: np.ndarray,
+    inner_val_idx: np.ndarray,
+    c_grid: tuple[float, ...],
+    max_iter: int,
+    seed: int,
+) -> tuple[dict[str, Any], np.ndarray]:
+    """Fit inner-val-selected L2 logistic probe and return summary + test predictions."""
+    scaler = StandardScaler()
+    x_itr = scaler.fit_transform(x_tr[inner_tr_idx])
+    x_ival = scaler.transform(x_tr[inner_val_idx])
+    best_c, best_val = c_grid[0], -1.0
+    for c_val in c_grid:
+        clf = LogisticRegression(C=c_val, max_iter=max_iter, random_state=seed)
+        clf.fit(x_itr, y_tr[inner_tr_idx])
+        acc = float(accuracy_score(y_tr[inner_val_idx], clf.predict(x_ival)))
+        if acc > best_val:
+            best_val, best_c = acc, c_val
+
+    full_scaler = StandardScaler()
+    x_tr_s = full_scaler.fit_transform(x_tr)
+    x_te_s = full_scaler.transform(x_te)
+    final_clf = LogisticRegression(C=best_c, max_iter=max_iter, random_state=seed)
+    final_clf.fit(x_tr_s, y_tr)
+    pred_te = final_clf.predict(x_te_s)
+    n_iter_arr = getattr(final_clf, "n_iter_", np.array([0]))
+    n_iter_max = int(np.max(n_iter_arr))
+    summary = {
+        "acc": float(accuracy_score(y_te, pred_te)),
+        "macro_f1": float(f1_score(y_te, pred_te, average="macro")),
+        "selected_c": float(best_c),
+        "inner_val_acc": float(best_val),
+        "bound_hit": "low" if best_c == min(c_grid) else ("high" if best_c == max(c_grid) else "none"),
+        "n_iter": n_iter_max,
+        "converged": bool(n_iter_max < max_iter),
+    }
+    return summary, pred_te
 
 
 def _fit_cw_whitener(h1: np.ndarray, h2: np.ndarray, eps_rel: float = 1e-3) -> tuple[np.ndarray, np.ndarray]:
@@ -173,6 +229,8 @@ def run_vision_readout_forensics(
     device: torch.device,
     use_bf16: bool = False,
     seed: int = 42,
+    extended_c_grid: bool = False,
+    val_predictions_out: dict[str, np.ndarray] | None = None,
 ) -> dict[str, Any]:
     """Run leak-free L2 linear probe, raw/z-std/C_w k-NN, geometry, and pre-LN outlier audit."""
     tr = _extract_features_and_outliers(encoder, train_eval_loader, device=device, use_bf16=use_bf16)
@@ -183,27 +241,65 @@ def run_vision_readout_forensics(
     splitter = StratifiedShuffleSplit(n_splits=1, test_size=0.15, random_state=seed)
     inner_tr_idx, inner_val_idx = next(splitter.split(tr["last4"], y_tr))
 
-    scaler = StandardScaler()
-    x_itr = scaler.fit_transform(tr["last4"][inner_tr_idx])
-    x_ival = scaler.transform(tr["last4"][inner_val_idx])
-    best_c, best_val = 1.0, -1.0
-    for c_val in (0.1, 1.0, 10.0):
-        clf = LogisticRegression(C=c_val, max_iter=500, random_state=seed)
-        clf.fit(x_itr, y_tr[inner_tr_idx])
-        acc = float(accuracy_score(y_tr[inner_val_idx], clf.predict(x_ival)))
-        if acc > best_val:
-            best_val, best_c = acc, c_val
+    legacy_grid = (0.1, 1.0, 10.0)
+    ext_grid = (1e-4, 1e-3, 1e-2, 1e-1, 1.0, 10.0)
+
+    legacy_l4, pred_te_legacy = _fit_tuned_logistic(
+        tr["last4"],
+        y_tr,
+        te["last4"],
+        y_te,
+        inner_tr_idx=inner_tr_idx,
+        inner_val_idx=inner_val_idx,
+        c_grid=legacy_grid,
+        max_iter=500,
+        seed=seed,
+    )
+
+    ext_metrics: dict[str, Any] = {}
+    if extended_c_grid:
+        ext_l4, pred_te_l4 = _fit_tuned_logistic(
+            tr["last4"],
+            y_tr,
+            te["last4"],
+            y_te,
+            inner_tr_idx=inner_tr_idx,
+            inner_val_idx=inner_val_idx,
+            c_grid=ext_grid,
+            max_iter=1000,
+            seed=seed,
+        )
+        ext_l12, pred_te_l12 = _fit_tuned_logistic(
+            tr["l12"],
+            y_tr,
+            te["l12"],
+            y_te,
+            inner_tr_idx=inner_tr_idx,
+            inner_val_idx=inner_val_idx,
+            c_grid=ext_grid,
+            max_iter=1000,
+            seed=seed,
+        )
+        headline_l4 = ext_l4
+        ext_metrics = {
+            "linear_l2_last4_legacy": legacy_l4,
+            "linear_l2_last4_extended": ext_l4,
+            "linear_l2_l12_extended": ext_l12,
+        }
+    else:
+        headline_l4 = legacy_l4
+        pred_te_l4 = pred_te_legacy
+        pred_te_l12 = None
 
     full_scaler = StandardScaler()
     x_tr_s = full_scaler.fit_transform(tr["last4"])
     x_te_s = full_scaler.transform(te["last4"])
-    final_clf = LogisticRegression(C=best_c, max_iter=500, random_state=seed)
-    final_clf.fit(x_tr_s, y_tr)
-    pred_te = final_clf.predict(x_te_s)
 
-    knn_raw_last4 = _cosine_knn_acc(tr["last4"], y_tr, te["last4"], y_te)
+    pred_knn_l4 = _cosine_knn_preds(tr["last4"], y_tr, te["last4"])
+    knn_raw_last4 = float(accuracy_score(y_te, pred_knn_l4))
     knn_zstd_last4 = _cosine_knn_acc(x_tr_s, y_tr, x_te_s, y_te)
-    knn_raw_l12 = _cosine_knn_acc(tr["l12"], y_tr, te["l12"], y_te)
+    pred_knn_l12 = _cosine_knn_preds(tr["l12"], y_tr, te["l12"])
+    knn_raw_l12 = float(accuracy_score(y_te, pred_knn_l12))
 
     l12_scaler = StandardScaler()
     knn_zstd_l12 = _cosine_knn_acc(
@@ -211,6 +307,7 @@ def run_vision_readout_forensics(
     )
 
     cw_metrics: dict[str, float] = {}
+    pred_knn_cw_l4: np.ndarray | None = None
     if two_crop_train_loader is not None:
         h1_l4, h2_l4, h1_l12, h2_l12 = _extract_two_crop_last4(
             encoder, two_crop_train_loader, device=device, use_bf16=use_bf16
@@ -218,7 +315,8 @@ def run_vision_readout_forensics(
         mean_cw_l4, whitener_l4 = _fit_cw_whitener(h1_l4, h2_l4)
         tr_w_l4 = (tr["last4"].astype(np.float64) - mean_cw_l4) @ whitener_l4
         te_w_l4 = (te["last4"].astype(np.float64) - mean_cw_l4) @ whitener_l4
-        knn_cw_last4 = _cosine_knn_acc(tr_w_l4, y_tr, te_w_l4, y_te)
+        pred_knn_cw_l4 = _cosine_knn_preds(tr_w_l4, y_tr, te_w_l4)
+        knn_cw_last4 = float(accuracy_score(y_te, pred_knn_cw_l4))
 
         mean_cw, whitener = _fit_cw_whitener(h1_l12, h2_l12)
         tr_w = (tr["l12"].astype(np.float64) - mean_cw) @ whitener
@@ -231,11 +329,22 @@ def run_vision_readout_forensics(
             "knn_cw_lift_l12_pp": 100.0 * (knn_cw_l12 - knn_raw_l12),
         }
 
+    if val_predictions_out is not None:
+        val_predictions_out["last4_lin_correct"] = (pred_te_l4 == y_te).astype(np.uint8)
+        val_predictions_out["last4_lin_legacy_correct"] = (pred_te_legacy == y_te).astype(np.uint8)
+        val_predictions_out["knn_raw_last4_correct"] = (pred_knn_l4 == y_te).astype(np.uint8)
+        val_predictions_out["knn_raw_l12_correct"] = (pred_knn_l12 == y_te).astype(np.uint8)
+        if pred_te_l12 is not None:
+            val_predictions_out["l12_lin_correct"] = (pred_te_l12 == y_te).astype(np.uint8)
+        if pred_knn_cw_l4 is not None:
+            val_predictions_out["knn_cw_last4_correct"] = (pred_knn_cw_l4 == y_te).astype(np.uint8)
+
     geom_l12 = compute_rankme_and_pr(te["l12"])
     return {
-        "linear_l2_last4_acc": float(accuracy_score(y_te, pred_te)),
-        "linear_l2_last4_macro_f1": float(f1_score(y_te, pred_te, average="macro")),
-        "selected_c": best_c,
+        "linear_l2_last4_acc": headline_l4["acc"],
+        "linear_l2_last4_macro_f1": headline_l4["macro_f1"],
+        "selected_c": headline_l4["selected_c"],
+        **ext_metrics,
         "knn_raw_last4": knn_raw_last4,
         "knn_zstd_last4": knn_zstd_last4,
         "knn_zstd_lift_last4_pp": 100.0 * (knn_zstd_last4 - knn_raw_last4),

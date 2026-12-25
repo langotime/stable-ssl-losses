@@ -50,24 +50,42 @@ class SharedGaussianizationLoss(nn.Module):
         frequency-sampling tuning and match
         tuned ``SIGReg`` (``lambda = 0.02``) on balanced from-scratch images untuned.
 
-    Optional loss-side batch centering (``center_views: bool = False``):
-      - Default ``False`` preserves the published ``arXiv:2610.10299`` formulation and
-        archived ``BatchNorm`` runs.
-      - Setting ``center_views=True`` subtracts the shared all-view local batch mean
-        (after pre-shifting by a detached reference view for numerical cancellation
-        safety) before L2 normalization. Use ``center_views=True`` whenever pairing
-        this loss with a ``LayerNorm`` or batch-free (``norm="none"``) projector
-        (``+18.9/+19.2 pp`` on 100-ep ``ImageNette B = 256`` and prevents collapse on
-        ``B = 32`` scratch text). Note: centering uses the local batch mean (coupling
-        samples within the local batch and not synchronized across DDP ranks),
-        ``center_views=True`` + ``BatchNorm`` was not tested, and ``MMSELWLoss``
-        remains stronger in the tested ``LayerNorm`` settings.
+    Optional loss-side batch centering & experimental per-channel standardization:
+      - Default ``center_views=False, standardize_views=False`` preserves the published
+        ``arXiv:2610.10299`` formulation and archived ``BatchNorm`` runs.
+      - ``center_views=True`` subtracts the shared all-view local batch mean (after
+        pre-shifting by a detached reference view for numerical cancellation safety)
+        before L2 normalization. Recommended whenever pairing this loss with a
+        ``LayerNorm`` or unnormalized (``norm="none"``) projector head: on 400-epoch
+        ``ViT-S/8`` ``ImageNette`` (``B = 256``, 2 reused seeds), ``center_views=True``
+        reaches ``88.93%`` (``LN``) and ``88.08%`` (``norm="none"``) on extended ``last4``
+        L2 — leading ``MMSE-LW (LN)`` (``87.91%``) while trailing ``raw + BN`` (``90.10%``)
+        by ``1.17–2.03 pp``; with ``BatchNorm``, ``center_views=True`` (``90.19%``) shows
+        no detectable degradation vs. ``raw + BN``.
+      - ``standardize_views=True`` (experimental opt-in; implies centering and silently
+        overrides ``center_views=False``) further scales each channel by
+        ``torch.rsqrt(var + std_eps_rel * var.mean() + 1e-16)`` in ``fp64``
+        (default ``std_eps_rel=1e-4``). Because of the ``1e-16`` absolute floor and the
+        shared ``var.mean()`` term, global positive scaling is approximately invariant when
+        ``var.mean() >> 1e-16`` while independent per-channel scaling changes the shared
+        floor (Lean 4's ``standardized_affine_invariant`` covers only the idealized
+        zero-epsilon formula); weak-channel gradients are amplified up to the floor. In the
+        400-epoch ``ImageNette`` suite (``#93``, inconclusive), ``standardize_views=True``
+        accelerated early training (``~+1.5 pp`` at epoch 100) without a reliable 400-epoch
+        gain across ``LN`` and ``norm="none"`` readouts, and did not close the remaining
+        ``~1.0–1.3 pp`` gap to hidden ``BatchNorm``. Prefer ``center_views=True`` first.
+      - Note: both options use **local-rank** batch statistics (coupling samples within the
+        local batch and not synchronized across DDP ranks). Small-batch vision, long-tail
+        vision, DDP, and long-horizon text remain untested for ``center_views=True``; on
+        ``B = 32`` scratch text, ``center_views=True`` prevents collapse but remains far
+        behind ``MMSELWLoss``.
 
     Recommended for:
-      - Balanced images from scratch (``BatchNorm``, large batch ``B >= 256``) where you
-        want ``SIGReg``-grade performance without tuning ``lambda``.
-      - For ``LayerNorm`` or batch-free projectors, pass ``center_views=True`` (or use
-        ``MMSELWLoss``, which leads on both ``LN`` text and 100-ep ``LN`` images).
+      - Balanced images from scratch (``B >= 256``): use ``BatchNorm`` (raw or
+        ``center_views=True``) for peak ``ImageNette`` accuracy without tuning ``lambda``,
+        or pass ``center_views=True`` with ``LayerNorm`` / ``norm="none"`` heads when
+        head-level ``BatchNorm`` is undesirable. Keep ``MMSELWLoss`` as the default for
+        text, small batches (``B <= 32``), and short training budgets.
     """
 
     def __init__(
@@ -78,13 +96,19 @@ class SharedGaussianizationLoss(nn.Module):
         t_max: float = 3.0,
         slice_chunk_size: int = 256,
         center_views: bool = False,
+        standardize_views: bool = False,
+        std_eps_rel: float = 1e-4,
     ) -> None:
         super().__init__()
+        if not (math.isfinite(float(std_eps_rel)) and float(std_eps_rel) > 0.0):
+            raise ValueError(f"std_eps_rel must be finite and > 0, got {std_eps_rel}")
         self.num_slices = int(num_slices)
         self.num_knots = int(num_knots)
         self.t_max = float(t_max)
         self.slice_chunk_size = int(slice_chunk_size)
         self.center_views = bool(center_views)
+        self.standardize_views = bool(standardize_views)
+        self.std_eps_rel = float(std_eps_rel)
         t, phi, weights = self._build_quadrature(device=None)
         self.register_buffer("_t", t, persistent=False)
         self.register_buffer("_phi", phi, persistent=False)
@@ -124,10 +148,15 @@ class SharedGaussianizationLoss(nn.Module):
 
         with torch.amp.autocast(device_type=dev_type, enabled=False):
             z64 = views.to(dtype=torch.float64)
-            if self.center_views:
+            if self.center_views or self.standardize_views:
                 # Pre-shift by a detached reference view so large constant inputs cancel identically.
                 z64 = z64 - z64[:1, :1].detach()
                 z64 = z64 - z64.mean(dim=(0, 1), keepdim=True)
+            if self.standardize_views:
+                # Attached scale-relative variance floor preserves global scale invariance above 1e-16
+                # and keeps the backward gradient orthogonal to z64 while capping dead-channel gain.
+                var = z64.square().mean(dim=(0, 1), keepdim=True)
+                z64 = z64 * torch.rsqrt(var + self.std_eps_rel * var.mean() + 1e-16)
             u_hat = z64 / z64.norm(dim=-1, keepdim=True).clamp_min(1e-8)
             u_bar = u_hat.mean(dim=0)  # (B, D)
 

@@ -247,3 +247,215 @@ def test_shrunk_woodbury_near_collapse_duplicated_object_matches_dense() -> None
     assert abs(float(z_r.grad.norm()) / float(z_d.grad.norm()) - 1.0) < 0.05
 
 
+def test_mmse_dense_fallback_warning_contract() -> None:
+    """Verify MMSELWLoss dense-fallback warning thresholds, once-per-instance latch, and tailored advice."""
+    import warnings
+
+    from losses import NestedMMSELWLoss
+
+    torch.manual_seed(61)
+    # 1. D=512 < 1024 must stay silent even when falling back to dense (V*B-1 > D)
+    z_512 = torch.randn(4, 160, 512)
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter("always")
+        MMSELWLoss(solver="auto")(z_512)
+    assert len(rec) == 0
+
+    # 2. D=1024 with V*B-1 > D emits once per instance, does NOT suggest solver='row'
+    z_gt = torch.randn(4, 260, 1024)
+    crit = MMSELWLoss(solver="auto")
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter("always")
+        crit(z_gt)
+        crit(z_gt)  # second call must stay silent
+    assert len(rec) == 1
+    msg = str(rec[0].message)
+    assert msg.startswith("MMSELWLoss:") and "D=1024" in msg
+    assert "solver='row'" not in msg
+
+    # 3. Independent instance warns independently
+    with warnings.catch_warnings(record=True) as rec2:
+        warnings.simplefilter("always")
+        MMSELWLoss(solver="auto")(z_gt)
+    assert len(rec2) == 1
+
+    # 4. Opt-out and explicit solver='dense' stay silent
+    with warnings.catch_warnings(record=True) as rec3:
+        warnings.simplefilter("always")
+        MMSELWLoss(solver="auto", warn_dense_fallback=False)(z_gt)
+        MMSELWLoss(solver="dense")(z_gt)
+    assert len(rec3) == 0
+
+    # 5. ema_w_decay > 0 warns at D=1024 and NEVER suggests solver='row'
+    z_small_b = torch.randn(2, 16, 1024)
+    with warnings.catch_warnings(record=True) as rec4:
+        warnings.simplefilter("always")
+        MMSELWLoss(solver="auto", ema_w_decay=0.9)(z_small_b)
+    assert len(rec4) == 1
+    assert "ema_w_decay" in str(rec4[0].message)
+    assert "solver='row'" not in str(rec4[0].message)
+
+    # 6. Mid-range (D//2 < V*B-1 <= D) mentions optional solver='row'
+    z_mid = torch.randn(2, 300, 1024)  # V*B-1 = 599 in (512, 1024]
+    with warnings.catch_warnings(record=True) as rec5:
+        warnings.simplefilter("always")
+        MMSELWLoss(solver="auto")(z_mid)
+    assert len(rec5) == 1
+    assert "solver='row'" in str(rec5[0].message)
+
+    # 7. NestedMMSELWLoss stays silent by default and forwards warn_dense_fallback when enabled
+    with warnings.catch_warnings(record=True) as rec6:
+        warnings.simplefilter("always")
+        NestedMMSELWLoss(prefixes=(512, 1024), shared_shrinkage=False)(z_gt)
+    assert len(rec6) == 0
+
+    with warnings.catch_warnings(record=True) as rec6b:
+        warnings.simplefilter("always")
+        NestedMMSELWLoss(
+            prefixes=(512, 1024), shared_shrinkage=True, warn_dense_fallback=True
+        )(z_gt)
+    assert len(rec6b) == 1
+    assert "shared_shrinkage=True" in str(rec6b[0].message)
+
+    # 8. dist_bandwidth fallback warning on rank 0, silent on rank > 0 (both is_dist=True and DDP sync_dist=False)
+    monkeypatch = pytest.MonkeyPatch()
+    try:
+        import torch.distributed as dist
+
+        crit_db = MMSELWLoss(solver="auto", sync_dist=True, warn_dense_fallback=True)
+        with warnings.catch_warnings(record=True) as rec7:
+            warnings.simplefilter("always")
+            crit_db._maybe_warn_dense_fallback(
+                reason="dist_bandwidth", dim=1024, n_views=2, bsz=400, is_dist=True, rank=0
+            )
+        assert len(rec7) == 1
+        assert "bandwidth" in str(rec7[0].message)
+
+        # Rank 1 stays silent when is_dist=True
+        crit_r1 = MMSELWLoss(solver="auto", sync_dist=True, warn_dense_fallback=True)
+        with warnings.catch_warnings(record=True) as rec8:
+            warnings.simplefilter("always")
+            crit_r1._maybe_warn_dense_fallback(
+                reason="dist_bandwidth", dim=1024, n_views=2, bsz=400, is_dist=True, rank=1
+            )
+        assert len(rec8) == 0
+
+        # Rank 1 stays silent when is_dist=False in initialized DDP
+        monkeypatch.setattr(dist, "is_available", lambda: True)
+        monkeypatch.setattr(dist, "is_initialized", lambda: True)
+        monkeypatch.setattr(dist, "get_rank", lambda group=None: 1)
+        crit_ddp_local = MMSELWLoss(solver="auto", sync_dist=False, warn_dense_fallback=True)
+        with warnings.catch_warnings(record=True) as rec9:
+            warnings.simplefilter("always")
+            crit_ddp_local._maybe_warn_dense_fallback(
+                reason="vb_gt_d", dim=1024, n_views=4, bsz=260, is_dist=False, rank=0
+            )
+        assert len(rec9) == 0
+    finally:
+        monkeypatch.undo()
+
+
+def test_shared_gaussianization_standardize_views_invariance_and_stability() -> None:
+    """Verify standardize_views=True scale/shift behavior, dead-channel cap, and zero-NaN edge cases."""
+    torch.manual_seed(71)
+    with pytest.raises(ValueError):
+        SharedGaussianizationLoss(standardize_views=True, std_eps_rel=0.0)
+    with pytest.raises(ValueError):
+        SharedGaussianizationLoss(standardize_views=True, std_eps_rel=float("nan"))
+
+    crit = SharedGaussianizationLoss(num_slices=64, standardize_views=True, std_eps_rel=1e-4)
+    crit_both = SharedGaussianizationLoss(
+        num_slices=64, center_views=True, standardize_views=True, std_eps_rel=1e-4
+    )
+    z = torch.randn(4, 32, 64, dtype=torch.float64)
+    shift = torch.randn(1, 1, 64, dtype=torch.float64) * 1e4
+
+    # standardize_views=True implies centering regardless of center_views flag
+    l_base = crit(
+        z,
+        radius_generator=torch.Generator().manual_seed(1),
+        slice_generator=torch.Generator().manual_seed(2),
+    )
+    l_both = crit_both(
+        z,
+        radius_generator=torch.Generator().manual_seed(1),
+        slice_generator=torch.Generator().manual_seed(2),
+    )
+    assert torch.allclose(l_base, l_both, atol=1e-12, rtol=1e-12)
+
+    # Shift invariance & approximate global positive scale invariance across 6 orders of magnitude
+    l_shift = crit(
+        z + shift,
+        radius_generator=torch.Generator().manual_seed(1),
+        slice_generator=torch.Generator().manual_seed(2),
+    )
+    l_small = crit(
+        z * 1e-3,
+        radius_generator=torch.Generator().manual_seed(1),
+        slice_generator=torch.Generator().manual_seed(2),
+    )
+    l_large = crit(
+        z * 1e3,
+        radius_generator=torch.Generator().manual_seed(1),
+        slice_generator=torch.Generator().manual_seed(2),
+    )
+    assert torch.allclose(l_base, l_shift, atol=1e-6, rtol=1e-6)
+    assert torch.allclose(l_base, l_small, atol=1e-5, rtol=1e-5)
+    assert torch.allclose(l_base, l_large, atol=1e-6, rtol=1e-6)
+
+    # Anisotropic per-channel scaling (10x / 0.1x) stays finite and close when well above floor
+    aniso = torch.ones(1, 1, 64, dtype=torch.float64)
+    aniso[:, :, :32] = 10.0
+    aniso[:, :, 32:] = 0.1
+    l_aniso = crit(
+        z * aniso,
+        radius_generator=torch.Generator().manual_seed(1),
+        slice_generator=torch.Generator().manual_seed(2),
+    )
+    assert torch.isfinite(l_aniso)
+    # With std_eps_rel=1e-4 and 100x channel ratio, shared floor perturbs weak channels slightly (<5%)
+    assert abs(float(l_aniso - l_base)) < 0.05
+
+    # Dead-channel gradient cap (8 dead channels out of 64 must stay finite and bounded << 1.0)
+    z_dead = z.clone()
+    z_dead[:, :, :8] = 3.14  # constant dead channels
+    z_dead.requires_grad_(True)
+    ld = crit(
+        z_dead,
+        radius_generator=torch.Generator().manual_seed(1),
+        slice_generator=torch.Generator().manual_seed(2),
+    )
+    assert torch.isfinite(ld)
+    ld.backward()
+    assert z_dead.grad is not None and torch.isfinite(z_dead.grad).all()
+    assert float(z_dead.grad.norm()) < 0.5
+
+    # Constant large-offset collapse -> finite loss & exact finite zero grad (no 0/0 NaN)
+    z_const = torch.full((4, 16, 32), 1e7, dtype=torch.float64, requires_grad=True)
+    lc, mc = crit(
+        z_const,
+        radius_generator=torch.Generator().manual_seed(1),
+        slice_generator=torch.Generator().manual_seed(2),
+        return_metrics=True,
+    )
+    assert torch.isfinite(lc)
+    assert float(mc["centroid_norm_mean"]) == pytest.approx(0.0, abs=1e-7)
+    lc.backward()
+    assert z_const.grad is not None and torch.isfinite(z_const.grad).all()
+    assert float(z_const.grad.abs().max()) == pytest.approx(0.0, abs=1e-6)
+
+    # Symmetric fixture so row (0, 0) has exact zero centered vector inside a non-degenerate batch
+    half = torch.randn(2, 16, 32, dtype=torch.float64)
+    z_sym = torch.cat([half, -half], dim=0)  # exact zero global mean
+    z_sym[0, 0] = 0.0
+    z_sym[2, 0] = 0.0  # preserve exact zero global mean so row (0, 0) centers to exact 0
+    assert float(z_sym.mean(dim=(0, 1)).abs().max()) < 1e-14
+    z_sym.requires_grad_(True)
+    lz = crit(
+        z_sym,
+        radius_generator=torch.Generator().manual_seed(1),
+        slice_generator=torch.Generator().manual_seed(2),
+    )
+    lz.backward()
+    assert z_sym.grad is not None and torch.isfinite(z_sym.grad).all()
+

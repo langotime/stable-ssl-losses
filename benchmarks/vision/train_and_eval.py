@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import inspect
 import math
 import os
@@ -130,6 +131,8 @@ def run_vision_benchmark(
     resume_state_path: str | Path | None = None,
     resume_save_every_epochs: int = 25,
     replay_checkpoint_dir: str | Path | None = None,
+    extended_c_grid: bool = False,
+    val_predictions_path: str | Path | None = None,
     smoke: bool = False,
 ) -> dict[str, Any]:
     """Train a ViT-S/8 SSL encoder (or replay a frozen safetensors checkpoint) and run readout forensics."""
@@ -492,6 +495,7 @@ def run_vision_benchmark(
                 metadata={**base_meta, "epoch": int(epochs), "step": int(out["training"]["total_steps"])},
             )
 
+    val_preds: dict[str, np.ndarray] | None = {} if val_predictions_path is not None else None
     out["forensics"] = run_vision_readout_forensics(
         encoder,
         train_eval_loader,
@@ -500,8 +504,18 @@ def run_vision_benchmark(
         device=device,
         use_bf16=amp_enabled,
         seed=seed,
+        extended_c_grid=bool(extended_c_grid),
+        val_predictions_out=val_preds,
     )
-    # Also log projector Z geometry (RankMe & PR_c) in fp32 (outside bf16 autocast) to detect collapse.
+    rel_paths = getattr(test_eval_ds, "rel_paths", None)
+    if rel_paths is not None:
+        order_sha = hashlib.sha256("\n".join(rel_paths).encode("utf-8")).hexdigest()
+        out["forensics"]["val_image_order_sha256"] = order_sha
+    if val_preds is not None and val_predictions_path is not None:
+        vp = Path(val_predictions_path)
+        vp.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(vp, **val_preds)
+    # Also log projector Z geometry (raw & standardized RankMe/PR_c) and channel-variance health.
     encoder.eval()
     zs: list[np.ndarray] = []
     with torch.no_grad():
@@ -513,7 +527,29 @@ def run_vision_benchmark(
                 emb = encoder.backbone(x)
             z_out = encoder.proj(emb.float())
             zs.append(z_out.float().cpu().numpy())
-    out["forensics"]["proj_geometry"] = compute_rankme_and_pr(np.concatenate(zs, axis=0))
+    z_all = np.concatenate(zs, axis=0).astype(np.float64)
+    out["forensics"]["proj_geometry"] = compute_rankme_and_pr(z_all)
+    z_c = z_all - z_all.mean(axis=0, keepdims=True)
+    ch_var = np.mean(z_c * z_c, axis=0)
+    mean_var = float(np.mean(ch_var))
+    z_std = z_c / np.sqrt(ch_var + 1e-4 * mean_var + 1e-16)
+    out["forensics"]["proj_geometry_std"] = compute_rankme_and_pr(z_std)
+    rel_var = ch_var / max(mean_var, 1e-30)
+    ch_stats: dict[str, Any] = {
+        "mean_var": mean_var,
+        "var_rel_min": float(np.min(rel_var)),
+        "var_rel_p10": float(np.percentile(rel_var, 10)),
+        "var_rel_median": float(np.median(rel_var)),
+        "var_rel_max": float(np.max(rel_var)),
+        "frac_near_floor_1e3": float(np.mean(rel_var < 1e-3)),
+    }
+    last_lin = [m for m in encoder.proj.modules() if isinstance(m, torch.nn.Linear)]
+    if last_lin:
+        row_norms = last_lin[-1].weight.detach().float().norm(dim=1).cpu().numpy()
+        ch_stats["w_out_row_norm_min"] = float(np.min(row_norms))
+        ch_stats["w_out_row_norm_median"] = float(np.median(row_norms))
+        ch_stats["w_out_row_norm_max"] = float(np.max(row_norms))
+    out["forensics"]["proj_channel_stats"] = ch_stats
     if resume_state_path is not None:
         Path(resume_state_path).unlink(missing_ok=True)
     return out
