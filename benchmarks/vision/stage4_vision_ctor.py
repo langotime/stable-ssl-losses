@@ -350,19 +350,44 @@ def _eval_h_and_z(
 
 
 def _score_subset_probe(
-    x_tr: np.ndarray, y_tr: np.ndarray, x_te: np.ndarray, y_te: np.ndarray, *, seed: int
+    x_tr: np.ndarray,
+    y_tr: np.ndarray,
+    x_te: np.ndarray,
+    y_te: np.ndarray,
+    *,
+    seed: int,
+    standardize: bool = False,
 ) -> dict[str, float]:
     geom = compute_rankme_and_pr(x_te)
+    x_tr64 = np.asarray(x_tr, dtype=np.float64)
+    x_te64 = np.asarray(x_te, dtype=np.float64)
     scaler = StandardScaler()
-    x_tr_s = scaler.fit_transform(x_tr)
-    x_te_s = scaler.transform(x_te)
-    knn_raw = _cosine_knn_acc(x_tr, y_tr, x_te, y_te)
+    x_tr_s = scaler.fit_transform(x_tr64)
+    x_te_s = scaler.transform(x_te64)
+    knn_raw = _cosine_knn_acc(x_tr64, y_tr, x_te64, y_te)
     knn_zstd = _cosine_knn_acc(x_tr_s, y_tr, x_te_s, y_te)
-    clf = LogisticRegression(C=1.0, max_iter=500, random_state=seed)
-    clf.fit(x_tr_s, y_tr)
-    lin_acc = float(accuracy_score(y_te, clf.predict(x_te_s)))
+
+    # Rotation-invariant centering + single scalar RMS scale (preserves orthogonal PCA invariance
+    # under L2-regularized LogisticRegression without tail-PC whitening).
+    mu = x_tr64.mean(axis=0, keepdims=True)
+    xc_tr = x_tr64 - mu
+    rms = float(np.sqrt(np.mean(xc_tr * xc_tr)))
+    scale = rms if rms > 1e-12 else 1.0
+    x_tr_rms = xc_tr / scale
+    x_te_rms = (x_te64 - mu) / scale
+
+    clf_rms = LogisticRegression(C=1.0, max_iter=500, random_state=seed)
+    clf_rms.fit(x_tr_rms, y_tr)
+    lin_rms = float(accuracy_score(y_te, clf_rms.predict(x_te_rms)))
+
+    clf_z = LogisticRegression(C=1.0, max_iter=500, random_state=seed)
+    clf_z.fit(x_tr_s, y_tr)
+    lin_zstd = float(accuracy_score(y_te, clf_z.predict(x_te_s)))
+
     return {
-        "linear_acc": lin_acc,
+        "linear_acc": lin_zstd if standardize else lin_rms,
+        "linear_acc_rms": lin_rms,
+        "linear_acc_zstd": lin_zstd,
         "knn_raw": float(knn_raw),
         "knn_zstd": float(knn_zstd),
         "rankme": float(geom["rankme"]),
@@ -441,7 +466,9 @@ def _eval_nested_and_b4(
             w = vec[:, np.argsort(eig)[::-1]]
             tr_p, te_p = (tr - mu) @ w, (te - mu) @ w
             return {
-                str(k): _score_subset_probe(tr_p[:, :k], y_tr, te_p[:, :k], y_te, seed=seed)
+                str(k): _score_subset_probe(
+                    tr_p[:, :k], y_tr, te_p[:, :k], y_te, seed=seed, standardize=False
+                )
                 for k in ks if k <= tr.shape[1]
             }
 
@@ -503,7 +530,9 @@ def _eval_nested_and_b4(
                 tr_p = (tr.astype(np.float64) - mu) @ p_gen
                 te_p = (te.astype(np.float64) - mu) @ p_gen
                 return {
-                    str(k): _score_subset_probe(tr_p[:, :k], y_tr, te_p[:, :k], y_te, seed=seed)
+                    str(k): _score_subset_probe(
+                        tr_p[:, :k], y_tr, te_p[:, :k], y_te, seed=seed, standardize=False
+                    )
                     for k in ks if k <= d_n
                 }
 
@@ -649,7 +678,15 @@ def run_stage4_vision(args: argparse.Namespace) -> None:
 
     for job in jobs:
         jid = job["id"]
-        fp = json.loads(json.dumps({"job": job, "smoke": bool(args.smoke), "img_size": img_size, "arch": arch}))
+        fp_dict: dict[str, Any] = {
+            "job": job,
+            "smoke": bool(args.smoke),
+            "img_size": img_size,
+            "arch": arch,
+        }
+        if job.get("eval_nested"):
+            fp_dict["nested_probe_schema"] = "rms-v2"
+        fp = json.loads(json.dumps(fp_dict))
         res_file = runs_dir / f"{jid}.json"
         cred_file = runs_dir / f"{jid}.npz"
         if res_file.exists() and cred_file.exists():

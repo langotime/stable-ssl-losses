@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 import torch
 
 from losses import (
@@ -282,3 +283,29 @@ def test_job_fingerprints_json_roundtrip_and_block_triangular_rejects_ln() -> No
 
     with pytest.raises(ValueError, match="norm='layer'"):
         BlockTriangularMLP(in_prefixes=(8, 16), out_prefixes=(4, 8), h_block=16, norm="layer")
+
+
+def test_vision_subset_probe_orthogonal_rotation_invariance() -> None:
+    """Scalar-RMS primary linear probe must be invariant under orthogonal PCA rotation."""
+    numpy = pytest.importorskip("numpy")
+    pytest.importorskip("sklearn")
+    from benchmarks.vision.stage4_vision_ctor import _score_subset_probe
+
+    rng = numpy.random.default_rng(77)
+    n_tr, n_te, d = 180, 90, 12
+    y_tr = rng.integers(0, 3, size=n_tr)
+    y_te = rng.integers(0, 3, size=n_te)
+    means = rng.normal(scale=1.5, size=(3, d))
+    x_tr = means[y_tr] + rng.normal(size=(n_tr, d))
+    x_te = means[y_te] + rng.normal(size=(n_te, d))
+    # Strongly anisotropic coordinates where StandardScaler would distort rotated tails
+    scales = numpy.array([10.0, 5.0, 2.0, 1.0, 0.5, 0.2, 0.05, 0.02, 0.01, 0.005, 0.002, 0.001])
+    x_tr = x_tr * scales[None, :]
+    x_te = x_te * scales[None, :]
+
+    q, _ = numpy.linalg.qr(rng.normal(size=(d, d)))
+    s_orig = _score_subset_probe(x_tr, y_tr, x_te, y_te, seed=0)
+    s_rot = _score_subset_probe(x_tr @ q, y_tr, x_te @ q, y_te, seed=0)
+    assert s_orig["linear_acc"] == pytest.approx(s_rot["linear_acc"], abs=1e-6)
+    assert s_orig["linear_acc_rms"] == pytest.approx(s_rot["linear_acc_rms"], abs=1e-6)
+    assert "linear_acc_zstd" in s_orig and "linear_acc_zstd" in s_rot

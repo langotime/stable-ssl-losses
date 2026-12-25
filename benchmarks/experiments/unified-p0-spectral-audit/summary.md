@@ -3,7 +3,8 @@
 - **Plan:** `#67` · **Atomic Hypotheses:** `#68` (`H7a`, **`inconclusive`**), `#69` (`H7b`, **`inconclusive`**), `#70` (`H7c`, **`supported`**)
 - **Code / Commit:** `benchmarks/text/p0_spectral_audit.py` on branch `feat/unified-projector-loss-p0-p1` (commit `3ad3501`)
 - **Pinned Inputs:** [`langotime/stable-ssl-losses-text-embeddings`](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings/tree/53502ab92bae5375090b689fc39a7a0243109328/projector-study) rev `53502ab92bae5375090b689fc39a7a0243109328` (SHA-256 verified), local CPU (`16.8 min`), real `pycatch22` (`feature_dim: 54`, `pycatch22_installed: True`).
-- **Metrics JSON:** [`p0_metrics.json`](p0_metrics.json)
+- **Metrics JSON & HF Manifest:** [`p0_metrics.json`](p0_metrics.json) · [`hf_manifest.json`](hf_manifest.json)
+- **Open Hugging Face Artifacts (`764dc6dd95d5be23787169fcf49229500b348902`):** [`langotime/stable-ssl-losses-text-embeddings/unified-study/`](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings/tree/764dc6dd95d5be23787169fcf49229500b348902/unified-study) ([SHA-256 `manifest.json`](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings/blob/764dc6dd95d5be23787169fcf49229500b348902/unified-study/manifest.json), `97` files / `692.2 MiB`, SHA-256 `7b91c1466b00196bf84500c035eff2c805b5876d7f7fae8cbfdbde03f406f20e`).
 - **Post-Run Review Panel:** Independently audited by 3 frontier model families (`Codex Astra High`, `Claude Opus High`, `agy Neon High`); all blocking and non-blocking review corrections are incorporated below.
 
 ## 1. Hygiene & Pair Accounting
@@ -15,10 +16,11 @@
 
 ## 2. `#68` (`H7a`) — Frozen Generalized-MMSE Spectral Readouts — Verdict: `inconclusive`
 
-**Provenance correction:** `bert768_initial` is MLM-pretrained `google-bert/bert-base-uncased` (0 SSL fine-tuning, loaded via `from_pretrained`), **not** randomly initialized. Only `scr384_initial` is randomly initialized (`12L 384d` BERT).
+**Provenance note:** `bert768_initial` is MLM-pretrained `google-bert/bert-base-uncased` (0 SSL fine-tuning, loaded via `from_pretrained`), whereas `bert768_random` (`stage2_h4a_mmse/features/random.safetensors`) and `scr384_initial` (`12L 384d` BERT) are truly randomly initialized.
 
 | Checkpoint (provenance) | `train_centered` Nov / Foil / Mantis Proc / Ridge | `gen_mmse_d32` Nov (Δ vs cent, 95% CI) / Foil / Mantis Proc | `gen_mmse_d256` Nov / Foil / Mantis T→TS Proc / T→TS Ridge / TS→T Ridge | Permuted-View Null d32 Nov | `centroid_pca_d32` Nov (Δ vs cent) | Plain `lw_zca` Nov |
 | --- | --- | --- | --- | ---: | --- | ---: |
+| `bert768_random` (random init, 0 SSL) | `33.79%` / `48.52%` / `43.36%` / `53.61%` | `98.14%` (`+64.36`) / `50.00%` / `40.92%` | `91.11%` / `51.37%` / `58.59%` / `58.98%` / `84.67%` | `4.30%` | `47.95%` (`+14.16 pp`) | `7.62%` |
 | `bert768_initial` (MLM pretrained, 0 SSL) | `10.94%` / `49.84%` / `22.36%` / `46.19%` | `78.52%` (`+67.58` `[+63.87,+71.39]`) / `49.96%` / `30.27%` | `49.51%` / `49.80%` / `48.93%` / `49.02%` / `65.92%` | `6.28%` | `9.96%` (`-0.98 pp`) | `12.21%` |
 | `bert768_s74_mmse_bn` (SSL trained) | `97.27%` / `54.57%` / `63.87%` / `74.90%` | `99.71%` (`+2.44` `[+1.46,+3.61]`) / `51.48%` / `33.30%` | `99.32%` / `53.63%` / `69.34%` / `72.36%` / `85.16%` | `88.35%` | `98.14%` (`+0.88 pp`) | — |
 | `scr384_initial` (random init, 0 SSL) | `37.50%` / `51.68%` / `39.65%` / `54.30%` | `97.46%` (`+59.96`) / `53.71%` / `41.89%` | `92.19%` / `53.16%` / `58.01%` / `57.52%` / `85.35%` | `4.82%` | `49.41%` (`+11.91 pp`) | `5.86%` |
@@ -26,16 +28,16 @@
 | `bge_initial` (contrastive pretrained, 0 SSL) | `65.72%` / `54.41%` / `58.50%` / `66.50%` | `98.24%` (`+32.52` `[+29.00,+36.04]`) / `55.04%` / `43.55%` | `96.19%` / `54.14%` / `69.73%` / `71.48%` / `83.59%` | `19.47%` | `71.97%` (`+6.25 pp`) | — |
 | `bge_s81_mmse_bn` (SSL trained) | `99.22%` / `58.44%` / `62.89%` / `76.07%` | `99.80%` (`+0.59` `[+0.20,+1.07]`) / `55.31%` / `38.09%` | `99.71%` / `57.19%` / `67.38%` / `75.49%` / `85.55%` | `85.19%` | `99.61%` (`+0.39 pp`) | — |
 
-- **Why `inconclusive`:** The first clause holds cleanly on true random-init `scr384_initial` (`gen_mmse_d32` Novel R@1 `97.46%` vs `4.82%` permuted-view null and `5.86%` plain `lw_zca`, proving positive text-pair structure — not whitening alone — drives the lift) and `scr384_initial` trails trained encoders on Mantis `text→TS` (`58.01%` vs `69.73%` Proc; `57.52%` vs `74.90%` Ridge). However, `bert768_initial` is MLM-pretrained rather than random-init (archived random-init BERT-768 was not evaluated), and at matched spectral readouts on `scr384_initial`, Fresh Foils (`53.71%` d32 / `53.16%` d256 vs trained `51.37%` / `52.70%`) and Mantis `TS→text` Ridge (`85.35%` vs `84.77%`) do **not** trail trained `scr384_s81_mmse_bn` (Fresh Foil has low power across `8` blocks).
+- **Why `inconclusive`:** The first clause holds cleanly on both true random-init BERTs (`bert768_random` `98.14%` vs `4.30%` null / `7.62%` `lw_zca`; `scr384_initial` `97.46%` vs `4.82%` null / `5.86%` `lw_zca`, proving positive text-pair structure — not whitening alone — drives the lift), and both trail trained encoders on Mantis `text→TS` (`bert768_random` `58.59%/58.98%` vs `69.34%/72.36%`; `scr384_initial` `58.01%/57.52%` vs `69.73%/74.90%`). However, at matched spectral readouts, Mantis `TS→text` Ridge on both random-init models (`84.67%` / `85.35%`) matches trained encoders (`85.16%` / `84.77%`), and `scr384_initial` Fresh Foils (`53.71%` d32 / `53.16%` d256) do **not** trail trained `scr384_s81_mmse_bn` (`51.37%` / `52.70%`; 8-block Fresh Foil has low statistical power).
 
 ## 3. `#69` (`H7b`) — Retained vs. Discarded Gram Distortion Decomposition — Verdict: `inconclusive`
 
-- **Pooled across all 56 evaluated rows** (`stage2_h4a_mmse` `n=30`, `stage4_bge_s81` `n=10`, `stage4_scr384` `n=16`; `stage4_bge_s82` omitted from P0 archive): Spearman correlation with unwhitened `H` Procrustes is `-0.397` for `r_retained_energy_norm` vs `-0.465` for `r_discarded_over_kh`. Within mixed-loss suites (`stage4_bge_s81`, `stage4_scr384`), cross-loss confounding (SIGReg identity/linear heads collapse `H_proc` despite low distortion) flips pooled signs (`+0.152` / `-0.056`).
+- **Pooled across all 66 evaluated rows** (`stage2_h4a_mmse` `n=30`, `stage4_bge_s81` `n=10`, `stage4_bge_s82` `n=10`, `stage4_scr384` `n=16`): Spearman correlation with unwhitened `H` Procrustes is `-0.303` for `r_retained_energy_norm` vs `-0.399` for `r_discarded_over_kh` (Pearson `+0.034` vs `-0.068`). Within mixed-loss suites (`stage4_bge_s81`, `stage4_bge_s82`, `stage4_scr384`), cross-loss confounding (SIGReg identity/linear heads collapse `H_proc` despite low distortion) flips pooled signs (`+0.152`, `+0.115`, `-0.056`).
 - **Within fixed-loss `MMSE-LW`:**
   - `stage2_h4a_mmse` (`n=30`): `r_retained_energy_norm` Pearson `-0.515` / Spearman `-0.568` vs `r_discarded_over_kh` Pearson `-0.437` / Spearman `-0.582`. The 3 `rand_orth` rows illustrate that high discarded distortion (`0.796`) with near-zero retained distortion (`0.002`) preserves `H_proc` (`68.07%`), but removing those 3 rows eliminates the Pearson edge (`-0.501` vs `-0.509`), `r_retained_over_khp` gives Pearson `-0.330`, and `r_retained_over_kh` has an inverted positive correlation (`+0.55..+0.57`) from `||K_H||_F` denominator confounding.
-  - `stage4_bge_s81` (MMSE-only `n=6`): `r_retained_energy_norm` Spearman `-0.771` vs `r_discarded_over_kh` `-0.371` (Pearson `-0.800` vs `-0.801`).
+  - `stage4_bge_s81` & `stage4_bge_s82` (MMSE-only `n=6` each): `r_retained_energy_norm` Spearman `-0.771` / `-0.886` vs `r_discarded_over_kh` `-0.371` / `-0.429` (Pearson `-0.800 / -0.859` vs `-0.801 / -0.845`).
   - `stage4_scr384` (MMSE-only `n=10`, no `rand_orth` arm): strongly collinear (`r_retained_energy_norm` Spearman `-0.552` vs `r_discarded_over_kh` `-0.794`).
-- **Why `inconclusive`:** Collinearity between retained and discarded distortion in standard head families, metric sensitivity, omission of `stage4_bge_s82`, and cross-loss confounding prevent ranking retained distortion above discarded distortion across archived families.
+- **Why `inconclusive`:** Collinearity between retained and discarded distortion in standard head families, metric sensitivity, and cross-loss confounding prevent ranking retained distortion above discarded distortion across archived families.
 
 ## 4. `#70` (`H7c`) — Train-Fit Regularized ZCA Whitening of `encoder_H` vs. Nonlinear `head_Z` — Verdict: `supported`
 

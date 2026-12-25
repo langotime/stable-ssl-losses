@@ -552,6 +552,7 @@ def main() -> None:
         ("bge_s81_mmse_prh", "projector-study/stage4_bge_s81/features/s81-bge-mmse-ctor_prh_ridge.safetensors"),
         ("bge_s81_sigreg_bn", "projector-study/stage4_bge_s81/features/s81-bge-sigreg-ctor_bn.safetensors"),
         ("bert768_initial", "projector-study/stage2_h4a_mmse/features/initial.safetensors"),
+        ("bert768_random", "projector-study/stage2_h4a_mmse/features/random.safetensors"),
         ("bert768_s74_mmse_bn", "projector-study/stage2_h4a_mmse/features/s74-mmse_lw-mlp1_bn_gelu.safetensors"),
         ("bert768_s74_wide_lin", "projector-study/stage2_h4a_mmse/features/s74-mmse_lw-mlp1_none_none.safetensors"),
     ]
@@ -581,6 +582,7 @@ def main() -> None:
     h7b_stages = [
         ("stage2_h4a_mmse", "projector-study/stage2_h4a_mmse/features/"),
         ("stage4_bge_s81", "projector-study/stage4_bge_s81/features/"),
+        ("stage4_bge_s82", "projector-study/stage4_bge_s82/features/"),
         ("stage4_scr384", "projector-study/stage4_scr384/features/"),
     ]
     if args.quick:

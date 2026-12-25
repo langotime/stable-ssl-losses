@@ -19,10 +19,15 @@ Mental model — one starting default and two physical switches:
     ``design_projector("mmse_lw", ...)`` if switching losses).
   - **Switch 2 — Geometry preservation (``preserve_encoder_geometry``):**
     Nonlinear MLPs compress encoder effective rank to maximize view separation. Keep an MLP for
-    retrieval, linear probes, and Ridge readouts; set ``preserve_encoder_geometry=True`` under
-    covariance losses for a ``wide_linear`` head (``norm="none"``, ``activation="none"``) when
-    rigid unwhitened angles on ``encoder_H`` (e.g. unwhitened Procrustes) or higher encoder
-    effective rank matter most.
+    retrieval, linear probes, and Ridge readouts; if post-hoc linear whitening on ``encoder_H`` is
+    permitted at inference, train-fit Tikhonov-damped ZCA (``eta = 0.1-0.3`` on SSL features, zero
+    extra cross-modal pairs) closed the ``+7`` to ``+11 pp`` MantisV2 Procrustes gap to ``head_Z``
+    on 7/7 archived MMSE-LW MLP checkpoints (``#70``; anchor-specific vs. ``catch22+FFT``). When strictly **unwhitened** rigid angles on
+    ``encoder_H`` or higher encoder effective rank matter most, set ``preserve_encoder_geometry=True``
+    under covariance losses for ``wide_linear`` (``norm="none"``, ``activation="none"``), or test
+    ``ShieldedResidualIsometricHead`` (``rho = 0.5``; ``#74`` recovered ``+7.9/+11.1 pp`` unwhitened
+    ``H`` Procrustes vs ``BN+MLP``, though retrieval/Ridge vs ``wide_linear`` remained inconclusive).
+    Orthogonalizing only ``W_2`` (``SemiOrthogonalOutMLP``, ``#75``) did not protect unwhitened ``H``.
 
 Mathematical constraints (mechanically checked in ``lean/StableSSL/Projectors/ConstructorLaws.lean``):
   - ``mmse_batch_slope_bound``: fixed-noise MMSE centroid-expansion slope magnitude is at most

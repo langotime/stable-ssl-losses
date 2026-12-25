@@ -4,6 +4,7 @@
 - **Code / Formal Proofs:** `losses/projector_design.py` (`ShieldedResidualIsometricHead`, `SemiOrthogonalOutMLP`), `benchmarks/text/projector_factorization.py`, and `lean/StableSSL/NestedMMSE.lean` (`residual_isometric_gram_bound`, `0 sorry`, standard axioms only).
 - **Compute:** 3 parallel Nebius Capped Preemptible Spot H100 workers (`pricingpolicy-e00rbgufmv0rowjpveokr`, max `$2.25/hr`, zero on-demand fallback), `5.99` active training GPU-h (`1.85 h` BGE s81, `1.97 h` BGE s82, `2.17 h` scr384 s81+s82). All Spot preemptions resumed cleanly via verified step checkpoints.
 - **Local JSON Archives:** [`bge_s81/stage2_eval.json`](bge_s81/stage2_eval.json), [`bge_s82/stage2_eval.json`](bge_s82/stage2_eval.json), [`scr384/stage2_eval.json`](scr384/stage2_eval.json).
+- **Open Hugging Face Artifacts (`764dc6dd95d5be23787169fcf49229500b348902`):** [`langotime/stable-ssl-losses-text-embeddings/unified-study/`](https://huggingface.co/datasets/langotime/stable-ssl-losses-text-embeddings/tree/764dc6dd95d5be23787169fcf49229500b348902/unified-study) (`p1b_bge_s81/s82`, `p1b_scr384` zero-PyTorch FP16 `.safetensors` embeddings + `row_credits.npz` + `train_meta/*.json` + `stage2_eval.json`; manifest [`hf_manifest.json`](../unified-p0-spectral-audit/hf_manifest.json)).
 - **Post-Run Review Panel:** Independently audited by 3 frontier model families (`Codex Astra High`, `Claude Opus High`, `agy Neon High`); all blocking and non-blocking review corrections are incorporated below.
 
 ## 1. Protocol, Pair Accounting & Controls
