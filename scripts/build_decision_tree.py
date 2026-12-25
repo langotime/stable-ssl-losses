@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a clean, easily editable publication-grade SVG decision tree for SSL losses."""
+"""Generate a clean, easily editable publication-grade SVG decision tree for multi-view JEPA / SSL losses."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ SVG_PATH = ASSETS_DIR / "ssl_loss_decision_tree.svg"
 # ---------------------------------------------------------------------------
 # Editable content specification — change any label here and re-run!
 # ---------------------------------------------------------------------------
-TITLE = "SSL Loss Decision Tree"
+TITLE = "Multi-View JEPA / SSL Loss Decision Tree"
 SUBTITLE = "Start with MMSE-LW + its paired training projector (design_projector) — specialize only when needed"
 
 ROOT_QUESTION = "Step 0: Do your augmentations preserve target semantics?"
@@ -28,16 +28,16 @@ STEP1_QUESTION = "Start with the default recipe, or specialize?"
 
 # (condition_text, pill_label, pill_width)
 ZERO_SWEEP_ROWS: list[tuple[str, str, int]] = [
-    ("General default (text, images, small B, 1D TS)", "MMSE-LW + design_projector", 216),
-    ("Cheapest O(D) baseline or wide D on small B", "CC-PR (exact_b1)", 148),
-    ("Balanced images from scratch (large B, zero λ)", "Shared Gauss. + BN head", 204),
+    ("General default (text, images, small B, 1D TS)", "MMSE-LW", 104),
+    ("Cheapest O(D) baseline or wide D on small B", "CC-PR", 86),
+    ("Balanced images from scratch (large B, zero λ)", "Shared Gaussianization", 184),
 ]
 
 SPECIALIZED_ROWS: list[tuple[str, str, int]] = [
     ("Imbalanced / long-tail images (optional alt.)", "Spherical log-SWD / VISReg*", 236),
-    ("Peak balanced images (large B, tune λ)", "SIGReg (λ=0.02) + BN head", 216),
+    ("Peak balanced images (large B, tune λ)", "SIGReg (LeJEPA)*", 154),
     ("Clean known negatives (instance retrieval)", "InfoNCE / SimCLR*", 168),
-    ("Head BN unavailable (tiny micro-batch / grad accum)", "MMSE-LW + norm='none'", 198),
+    ("Head BN unavailable (tiny micro-batch / grad accum)", "MMSE-LW (norm='none')", 194),
 ]
 
 
@@ -205,7 +205,7 @@ def build_svg() -> str:
   <!-- Connector: Root -> Right (YES) -->
   <path d="M 720 180 L 720 198 Q 720 208 730 208 L 948 208 Q 958 208 958 218 L 958 292"
         fill="none" stroke="#0D9488" stroke-width="2.2" marker-end="url(#arrow-teal)"/>
-  {_pill(866, 232, 184, 28, "YES (Multi-View SSL)", "#0F766E", "#FFFFFF", font_size=13, font_weight="700", rx=7)}
+  {_pill(846, 232, 224, 28, "YES (Multi-View JEPA / SSL)", "#0F766E", "#FFFFFF", font_size=13, font_weight="700", rx=7)}
 
   <!-- Left Amber Card: Skip Multi-View Invariance -->
   <g filter="url(#shadow)">
