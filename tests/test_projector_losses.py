@@ -14,7 +14,7 @@ DIRECTIONAL = {
     "spherical_log_sigreg",
     "spherical_log_swd",
 }
-COVARIANCE = {"mmse_lw", "logdet_snr"}
+COVARIANCE = {"mmse_lw", "nested_mmse_lw", "logdet_snr"}
 GAUSSIAN = {"sigreg", "visreg"}
 SLICED = GAUSSIAN | {"spherical_log_sigreg", "spherical_log_swd"}
 

@@ -1,0 +1,76 @@
+{
+  "hf_revision": "764dc6dd95d5be23787169fcf49229500b348902",
+  "manifest_path": "unified-study/manifest.json",
+  "manifest_sha256": "7b91c1466b00196bf84500c035eff2c805b5876d7f7fae8cbfdbde03f406f20e",
+  "prefix": "unified-study",
+  "repo_id": "langotime/stable-ssl-losses-text-embeddings",
+  "stages": [
+    {
+      "bytes": 516334,
+      "kind": "p0",
+      "n_files": 1,
+      "name": "p0_spectral_audit",
+      "path_in_repo": "unified-study/p0_spectral_audit",
+      "stage_commit_sha": "bd983af25c14f20b722d1ab584fd5c994d133d69"
+    },
+    {
+      "bytes": 84974,
+      "kind": "vision",
+      "n_files": 10,
+      "name": "p1a_nested_s81",
+      "path_in_repo": "unified-study/p1a_nested_s81",
+      "stage_commit_sha": "3f6a498f4f3fba0157d28d4d000a9a66f466472f"
+    },
+    {
+      "bytes": 85188,
+      "kind": "vision",
+      "n_files": 10,
+      "name": "p1a_nested_s82",
+      "path_in_repo": "unified-study/p1a_nested_s82",
+      "stage_commit_sha": "c932b843b0b195025c9bb755c6aaf96de5cb70ff"
+    },
+    {
+      "bytes": 426876,
+      "kind": "vision",
+      "n_files": 8,
+      "name": "p1a_ema_s81",
+      "path_in_repo": "unified-study/p1a_ema_s81",
+      "stage_commit_sha": "d5c67851f37af58daccdd678f11596b61a8fde68"
+    },
+    {
+      "bytes": 427070,
+      "kind": "vision",
+      "n_files": 8,
+      "name": "p1a_ema_s82",
+      "path_in_repo": "unified-study/p1a_ema_s82",
+      "stage_commit_sha": "f0a726eb9f3ad7c390ce68f7a8bf9a39976499ad"
+    },
+    {
+      "bytes": 265723166,
+      "kind": "text",
+      "n_files": 16,
+      "name": "p1b_bge_s81",
+      "path_in_repo": "unified-study/p1b_bge_s81",
+      "stage_commit_sha": "e17cc50352d54eb993bd163ad5297f3b511684cd"
+    },
+    {
+      "bytes": 265723981,
+      "kind": "text",
+      "n_files": 16,
+      "name": "p1b_bge_s82",
+      "path_in_repo": "unified-study/p1b_bge_s82",
+      "stage_commit_sha": "e6076c2d5fdc01ed06b73ba8461f10e72166841d"
+    },
+    {
+      "bytes": 192885908,
+      "kind": "text",
+      "n_files": 28,
+      "name": "p1b_scr384",
+      "path_in_repo": "unified-study/p1b_scr384",
+      "stage_commit_sha": "763b72553edf1b93f2112f345b960efec667d6c6"
+    }
+  ],
+  "total_bytes": 725873497,
+  "total_files": 97,
+  "wall_seconds": 44.7
+}
