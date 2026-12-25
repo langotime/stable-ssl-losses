@@ -66,7 +66,7 @@ EvidenceTier = Literal["tested", "extrapolated"]
 _VALID_CAPACITIES = frozenset({"standard", "compact"})
 _VALID_TARGETS = frozenset({"in_modality", "cross_modal_prh"})
 _VALID_ALIGNERS = frozenset({"cosine", "ridge", "procrustes"})
-_COVARIANCE_LOSSES = frozenset({"mmse_lw", "logdet_snr"})
+_COVARIANCE_LOSSES = frozenset({"mmse_lw", "nested_mmse_lw", "logdet_snr"})
 _FIXED_GAUSSIAN_LOSSES = frozenset({"sigreg", "visreg"})
 _SPHERICAL_OR_NORM_LOSSES = frozenset(
     {
@@ -583,9 +583,312 @@ def build_projector(spec: ProjectorSpec, *, seed: int = 0) -> nn.Module:
         return _ShapePreservingSequential(*layers)
 
 
+def _haar_semi_orthogonal(d_in: int, d_out: int, seed: int) -> Tensor:
+    """Return deterministic Haar semi-orthogonal ``P`` of shape ``(d_in, d_out)`` with ``P^T P = I``."""
+    if d_out <= 0 or d_out > d_in:
+        raise ValueError(f"Expected 1 <= d_out <= d_in, got d_out={d_out}, d_in={d_in}")
+    gen = torch.Generator(device="cpu").manual_seed(int(seed))
+    a = torch.randn(d_in, d_in, generator=gen, dtype=torch.float64)
+    q, r = torch.linalg.qr(a, mode="complete")
+    signs = torch.sign(torch.diag(r))
+    signs = torch.where(signs == 0, torch.ones_like(signs), signs)
+    q = q * signs.unsqueeze(0)
+    return q[:, :d_out].contiguous().to(torch.float32)
+
+
+class ShieldedResidualIsometricHead(nn.Module):
+    """Shielded rho-controlled residual-isometric head: ``Z = HP + rho * s * F_c(HP)``.
+
+    Row convention: ``P in R^{d_in x d_out}`` with ``P^T P = I_{d_out}`` (via Householder
+    parametrization when ``trainable_p=True`` or frozen Haar buffer when ``trainable_p=False``).
+    The nonlinear residual takes *only* ``X = HP`` (never full ``H``), preserving shielding of
+    the orthogonal complement ``H(I - P P^T)``. In ``train()``, ``F_c`` is centered across rows
+    and scaled by ``||X_c||_F / (||F_c||_F + eps)`` (differentiable through both norms so ``Z``
+    is degree-1 homogeneous in ``X`` and enforces exact relative energy ratio ``rho``); detached
+    EMA buffers ``running_f_mean`` and ``running_scale`` ensure strictly sample-independent
+    ``eval()`` outputs. When ``rho == 0.0``, short-circuits directly to ``X = HP``.
+
+    Note: when using AdamW with weight decay, place ``parametrizations.*.original`` parameters
+    in a ``weight_decay=0.0`` group so weight decay does not pull ``P`` toward its initial base.
+    """
+
+    def __init__(
+        self,
+        d_in: int,
+        d_out: int,
+        *,
+        hidden_dim: int = 2048,
+        rho: float = 0.25,
+        norm: NormKind = "batch",
+        trainable_p: bool = True,
+        seed: int = 0,
+        ema_momentum: float = 0.1,
+    ) -> None:
+        super().__init__()
+        if d_out <= 0 or d_out > d_in:
+            raise ValueError(f"Expected 1 <= d_out <= d_in, got d_out={d_out}, d_in={d_in}")
+        if float(rho) < 0.0:
+            raise ValueError(f"rho must be >= 0, got {rho}")
+        self.d_in = int(d_in)
+        self.d_out = int(d_out)
+        self.hidden_dim = int(hidden_dim)
+        self.rho = float(rho)
+        self.norm = norm
+        self.trainable_p = bool(trainable_p)
+        self.ema_momentum = float(ema_momentum)
+
+        p_init = _haar_semi_orthogonal(self.d_in, self.d_out, seed=seed)
+        if self.trainable_p:
+            lin_p = nn.Linear(self.d_in, self.d_out, bias=False)
+            self.p_proj: nn.Module = nn.utils.parametrizations.orthogonal(
+                lin_p, name="weight", orthogonal_map="householder"
+            )
+            with torch.no_grad():
+                self.p_proj.weight = p_init.T.contiguous()
+        else:
+            self.p_proj = OrthonormalProjection(self.d_in, self.d_out, seed=seed)
+
+        self.residual: nn.Module | None
+        if self.rho > 0.0:
+            cuda_devices = list(range(torch.cuda.device_count())) if torch.cuda.is_available() else []
+            with torch.random.fork_rng(devices=cuda_devices):
+                torch.manual_seed(int(seed) + 1)
+                layers: list[nn.Module] = [nn.Linear(self.d_out, self.hidden_dim, bias=False)]
+                if norm == "batch":
+                    layers.append(nn.BatchNorm1d(self.hidden_dim))
+                elif norm == "layer":
+                    layers.append(nn.LayerNorm(self.hidden_dim))
+                layers.append(nn.GELU())
+                layers.append(nn.Linear(self.hidden_dim, self.d_out, bias=False))
+                self.residual = nn.Sequential(*layers)
+        else:
+            self.residual = None
+
+        self.register_buffer("running_f_mean", torch.zeros(self.d_out, dtype=torch.float32))
+        self.register_buffer("running_scale", torch.ones((), dtype=torch.float32))
+        self.register_buffer("num_batches_tracked", torch.zeros((), dtype=torch.long))
+
+    def project_base(self, x: Tensor) -> Tensor:
+        """Compute semi-orthogonal base projection ``HP`` accepting ``(..., d_in)``."""
+        lead = x.shape[:-1]
+        x2 = x.reshape(-1, self.d_in)
+        y = self.p_proj(x2)
+        return y.reshape(*lead, self.d_out)
+
+    def forward(self, x: Tensor) -> Tensor:
+        lead = x.shape[:-1]
+        x2 = x.reshape(-1, self.d_in)
+        hp = self.p_proj(x2)
+        if self.rho == 0.0 or self.residual is None:
+            return hp.reshape(*lead, self.d_out)
+
+        f_raw = self.residual(hp)
+        if self.training:
+            hp_f = hp.float()
+            f_f = f_raw.float()
+            hp_c = hp_f - hp_f.mean(dim=0, keepdim=True)
+            f_mean = f_f.mean(dim=0)
+            f_c = f_f - f_mean.unsqueeze(0)
+            norm_hp = hp_c.norm()
+            norm_f = f_c.norm()
+            scale = norm_hp / norm_f.clamp_min(1e-8)
+            with torch.no_grad():
+                if int(self.num_batches_tracked.item()) == 0:
+                    self.running_f_mean.copy_(f_mean.detach())
+                    self.running_scale.copy_(scale.detach())
+                else:
+                    m = self.ema_momentum
+                    self.running_f_mean.mul_(1.0 - m).add_(f_mean.detach(), alpha=m)
+                    self.running_scale.mul_(1.0 - m).add_(scale.detach(), alpha=m)
+                self.num_batches_tracked.add_(1)
+            z = hp + (self.rho * scale * f_c).to(dtype=hp.dtype)
+        else:
+            f_c = f_raw.float() - self.running_f_mean.unsqueeze(0)
+            z = hp + (self.rho * self.running_scale * f_c).to(dtype=hp.dtype)
+        return z.reshape(*lead, self.d_out)
+
+
+class SemiOrthogonalOutMLP(nn.Module):
+    """Trainable nonlinear lift ``Linear -> Norm -> GELU`` + semi-orthogonal output ``W_2^T W_2 = I``.
+
+    Prevents anisotropic final-layer ``JJ^T`` distortion and shrinkage-refit hacking while
+    retaining full trainable hidden capacity. Place ``parametrizations.*.original`` in a
+    ``weight_decay=0.0`` AdamW param group.
+    """
+
+    def __init__(
+        self,
+        d_in: int,
+        hidden_dim: int,
+        d_out: int,
+        *,
+        norm: NormKind = "batch",
+        seed: int = 0,
+    ) -> None:
+        super().__init__()
+        if d_out <= 0 or d_out > hidden_dim:
+            raise ValueError(
+                f"Expected 1 <= d_out <= hidden_dim, got d_out={d_out}, hidden_dim={hidden_dim}"
+            )
+        self.d_in = int(d_in)
+        self.hidden_dim = int(hidden_dim)
+        self.d_out = int(d_out)
+        cuda_devices = list(range(torch.cuda.device_count())) if torch.cuda.is_available() else []
+        with torch.random.fork_rng(devices=cuda_devices):
+            torch.manual_seed(int(seed))
+            layers: list[nn.Module] = [nn.Linear(self.d_in, self.hidden_dim, bias=False)]
+            if norm == "batch":
+                layers.append(nn.BatchNorm1d(self.hidden_dim))
+            elif norm == "layer":
+                layers.append(nn.LayerNorm(self.hidden_dim))
+            layers.append(nn.GELU())
+            self.hidden = nn.Sequential(*layers)
+            lin_out = nn.Linear(self.hidden_dim, self.d_out, bias=False)
+            self.out_proj = nn.utils.parametrizations.orthogonal(
+                lin_out, name="weight", orthogonal_map="householder"
+            )
+            w_init = _haar_semi_orthogonal(self.hidden_dim, self.d_out, seed=int(seed) + 1)
+            with torch.no_grad():
+                self.out_proj.weight = w_init.T.contiguous()
+
+    def forward(self, x: Tensor) -> Tensor:
+        lead = x.shape[:-1]
+        h = self.hidden(x.reshape(-1, self.d_in))
+        z = self.out_proj(h)
+        return z.reshape(*lead, self.d_out)
+
+
+class _MaskedBlockLinear(nn.Module):
+    """Block-lower-triangular linear map: output block ``b`` reads only input blocks ``<= b``."""
+
+    def __init__(
+        self,
+        in_splits: tuple[int, ...],
+        out_splits: tuple[int, ...],
+        *,
+        bias: bool = False,
+    ) -> None:
+        super().__init__()
+        if len(in_splits) != len(out_splits):
+            raise ValueError(f"Mismatched block counts: {in_splits} vs {out_splits}")
+        self.in_features = int(sum(in_splits))
+        self.out_features = int(sum(out_splits))
+        self.weight = nn.Parameter(torch.empty(self.out_features, self.in_features))
+        self.bias = nn.Parameter(torch.empty(self.out_features)) if bias else None
+        mask = torch.zeros(self.out_features, self.in_features, dtype=torch.float32)
+        in_end = 0
+        out_start = 0
+        for d_in_b, d_out_b in zip(in_splits, out_splits, strict=True):
+            in_end += int(d_in_b)
+            out_end = out_start + int(d_out_b)
+            mask[out_start:out_end, :in_end] = 1.0
+            out_start = out_end
+        self.register_buffer("mask", mask)
+        self.reset_parameters(in_splits, out_splits)
+
+    def reset_parameters(
+        self, in_splits: tuple[int, ...], out_splits: tuple[int, ...]
+    ) -> None:
+        in_end = 0
+        out_start = 0
+        with torch.no_grad():
+            self.weight.zero_()
+            for d_in_b, d_out_b in zip(in_splits, out_splits, strict=True):
+                in_end += int(d_in_b)
+                out_end = out_start + int(d_out_b)
+                bound = 1.0 / math.sqrt(float(in_end))
+                self.weight[out_start:out_end, :in_end].uniform_(-bound, bound)
+                out_start = out_end
+            if self.bias is not None:
+                bound = 1.0 / math.sqrt(float(self.in_features))
+                self.bias.uniform_(-bound, bound)
+
+    def active_param_count(self) -> int:
+        n = int(self.mask.sum().item())
+        if self.bias is not None:
+            n += int(self.bias.numel())
+        return n
+
+    def forward(self, x: Tensor) -> Tensor:
+        return nn.functional.linear(x, self.weight * self.mask, self.bias)
+
+
+class BlockTriangularMLP(nn.Module):
+    """2-hidden-layer block-lower-triangular MLP so prefix ordering transfers to ``encoder_H``.
+
+    Output prefix ``z_{1:k_b}`` depends strictly on input prefix ``h_{1:d_b}`` (zero Jacobian
+    contribution from ``h_{d_b+1:}``), verified by exact masked block-lower-triangular weights.
+    """
+
+    def __init__(
+        self,
+        in_prefixes: tuple[int, ...],
+        out_prefixes: tuple[int, ...],
+        *,
+        h_block: int = 660,
+        norm: NormKind = "batch",
+        seed: int = 0,
+    ) -> None:
+        super().__init__()
+        if len(in_prefixes) != len(out_prefixes) or len(in_prefixes) < 2:
+            raise ValueError(f"Invalid prefixes: {in_prefixes} vs {out_prefixes}")
+        if norm == "layer":
+            raise ValueError(
+                "norm='layer' mixes statistics across all channels and breaks block-triangular "
+                "prefix causality; use norm='batch' or norm='none'."
+            )
+        in_splits = tuple(
+            in_prefixes[i] - (in_prefixes[i - 1] if i > 0 else 0)
+            for i in range(len(in_prefixes))
+        )
+        out_splits = tuple(
+            out_prefixes[i] - (out_prefixes[i - 1] if i > 0 else 0)
+            for i in range(len(out_prefixes))
+        )
+        hid_splits = tuple(int(h_block) for _ in in_splits)
+        hid_total = int(sum(hid_splits))
+        self.d_in = int(in_prefixes[-1])
+        self.d_out = int(out_prefixes[-1])
+        self.in_prefixes = tuple(int(x) for x in in_prefixes)
+        self.out_prefixes = tuple(int(x) for x in out_prefixes)
+
+        cuda_devices = list(range(torch.cuda.device_count())) if torch.cuda.is_available() else []
+        with torch.random.fork_rng(devices=cuda_devices):
+            torch.manual_seed(int(seed))
+            layers: list[nn.Module] = [_MaskedBlockLinear(in_splits, hid_splits, bias=False)]
+            if norm == "batch":
+                layers.append(nn.BatchNorm1d(hid_total))
+            elif norm == "layer":
+                layers.append(nn.LayerNorm(hid_total))
+            layers.append(nn.GELU())
+            layers.append(_MaskedBlockLinear(hid_splits, hid_splits, bias=False))
+            if norm == "batch":
+                layers.append(nn.BatchNorm1d(hid_total))
+            elif norm == "layer":
+                layers.append(nn.LayerNorm(hid_total))
+            layers.append(nn.GELU())
+            layers.append(_MaskedBlockLinear(hid_splits, out_splits, bias=True))
+            self.net = _ShapePreservingSequential(*layers)
+
+    def active_param_count(self) -> int:
+        total = 0
+        for m in self.modules():
+            if isinstance(m, _MaskedBlockLinear):
+                total += m.active_param_count()
+            elif isinstance(m, (nn.BatchNorm1d, nn.LayerNorm)):
+                total += sum(p.numel() for p in m.parameters())
+        return total
+
+    def forward(self, x: Tensor) -> Tensor:
+        return self.net(x)
+
+
 __all__ = [
+    "BlockTriangularMLP",
     "OrthonormalProjection",
     "ProjectorSpec",
+    "SemiOrthogonalOutMLP",
+    "ShieldedResidualIsometricHead",
     "build_projector",
     "design_projector",
 ]

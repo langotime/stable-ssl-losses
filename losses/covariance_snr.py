@@ -618,6 +618,15 @@ class MMSELWLoss(nn.Module):
     on a smooth branch with inactive log clamps.
     Positive alpha_lw * mu_w makes the noise positive definite even without jitter.
 
+    Optional experimental controls (defaults keep legacy behavior bit-for-bit):
+      - ``ema_w_decay`` (float in ``[0, 1)``, default ``0.0``): when positive, tracks a
+        detached scale-normalized EMA of ``Sigma_W / mu_W`` (updated *after* each
+        training forward pass to avoid same-batch noise contamination) and shrinks
+        ``Sigma_W`` toward the EMA anisotropic noise shape blended with a finite-step
+        variance-scaled isotropic floor ``alpha_ema``.
+      - ``max_alpha_lw`` (optional float in ``[0, 1]``): upper clamp on ``alpha_lw``
+        for diagnostic comparisons against EMA anisotropic memory.
+
     What we changed & why (hyperparameters removed):
       - Replaced additive invariance + covariance penalties (which need a balance
         weight ``lambda``) with a single dimensionless SNR ratio in ``(0, 1]`` so
@@ -641,14 +650,146 @@ class MMSELWLoss(nn.Module):
         max_chol_retries: int = 8,
         sync_dist: bool = False,
         process_group: Any | None = None,
+        ema_w_decay: float = 0.0,
+        max_alpha_lw: float | None = None,
     ) -> None:
         super().__init__()
+        if not (0.0 <= float(ema_w_decay) < 1.0):
+            raise ValueError(f"ema_w_decay must be in [0, 1), got {ema_w_decay}")
+        if max_alpha_lw is not None and not (0.0 <= float(max_alpha_lw) <= 1.0):
+            raise ValueError(f"max_alpha_lw must be in [0, 1], got {max_alpha_lw}")
+        if float(ema_w_decay) > 0.0 and sync_dist:
+            raise ValueError("ema_w_decay > 0 is not supported with sync_dist=True")
         self.shrink = bool(shrink)
         self.chol_floor_rel = float(chol_floor_rel)
         self.chol_floor_abs = float(chol_floor_abs)
         self.max_chol_retries = int(max_chol_retries)
         self.sync_dist = bool(sync_dist)
         self.process_group = process_group
+        self.ema_w_decay = float(ema_w_decay)
+        self.max_alpha_lw = None if max_alpha_lw is None else float(max_alpha_lw)
+        self.register_buffer("ema_shape_w", torch.empty(0, 0, dtype=torch.float64))
+        self.register_buffer("ema_steps", torch.zeros((), dtype=torch.long))
+
+    def _load_from_state_dict(
+        self,
+        state_dict: dict[str, torch.Tensor],
+        prefix: str,
+        local_metadata: dict[str, Any],
+        strict: bool,
+        missing_keys: list[str],
+        unexpected_keys: list[str],
+        error_msgs: list[str],
+    ) -> None:
+        key = prefix + "ema_shape_w"
+        if key in state_dict and state_dict[key].shape != self.ema_shape_w.shape:
+            self.ema_shape_w = self.ema_shape_w.new_empty(state_dict[key].shape)
+        # Backward compatibility when loading legacy MMSELWLoss checkpoints without EMA buffers.
+        steps_key = prefix + "ema_steps"
+        if key not in state_dict and steps_key not in state_dict:
+            state_dict = dict(state_dict)
+            state_dict[key] = self.ema_shape_w.detach().clone()
+            state_dict[steps_key] = self.ema_steps.detach().clone()
+        super()._load_from_state_dict(
+            state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys, error_msgs
+        )
+
+    def _ema_or_capped_covariances(
+        self,
+        views: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, dict[str, torch.Tensor]]:
+        """Scale-equivariant EMA shrinkage target and/or alpha_lw clamp path."""
+        n_views, bsz, dim = views.shape
+        z64 = views.to(dtype=torch.float64)
+        z64 = z64 - z64[:1, :1].detach()
+        z_bar = z64.mean(dim=0)
+        z_grand = z_bar.mean(dim=0, keepdim=True)
+
+        e_vbd = z64 - z_bar.unsqueeze(0)
+        e_bvd = e_vbd.transpose(0, 1).contiguous()
+        e_flat = e_bvd.reshape(bsz * n_views, dim)
+        sigma_w = (e_flat.T @ e_flat) / float(bsz * (n_views - 1))
+        sigma_w = 0.5 * (sigma_w + sigma_w.T)
+
+        c_bd = z_bar - z_grand
+        s_b = (c_bd.T @ c_bd) / float(bsz)
+        s_b = 0.5 * (s_b + s_b.T)
+
+        mu_w = torch.diagonal(sigma_w).mean()
+        mu_det = mu_w.detach()
+        eye_d = torch.eye(dim, device=sigma_w.device, dtype=torch.float64)
+        eps_scale = torch.clamp(mu_w, min=float(self.chol_floor_abs))
+
+        if self.shrink:
+            e_det = e_bvd.detach()
+            gram_b = torch.bmm(e_det, e_det.transpose(1, 2))
+            mean_wb_frob_sq = (gram_b * gram_b).sum(dim=(1, 2)).mean() / float((n_views - 1) ** 2)
+            w_frob_sq = sigma_w.detach().square().sum()
+            delta_sq = (w_frob_sq - float(dim) * mu_det.square()).clamp_min(0.0)
+            pi_cluster = (mean_wb_frob_sq - w_frob_sq).clamp_min(0.0) / float(bsz - 1)
+            delta_tol = (1e-24 * float(dim) * mu_det.square()).clamp_min(1e-60)
+            deg_mask = (delta_sq <= delta_tol) | (mu_det <= self.chol_floor_abs)
+            alpha_lw = torch.where(
+                deg_mask,
+                torch.ones((), device=sigma_w.device, dtype=torch.float64),
+                (pi_cluster / delta_sq.clamp_min(1e-60)).clamp(0.0, 1.0),
+            )
+        else:
+            pi_cluster = torch.zeros((), device=sigma_w.device, dtype=torch.float64)
+            alpha_lw = torch.zeros((), device=sigma_w.device, dtype=torch.float64)
+
+        if self.max_alpha_lw is not None:
+            alpha_lw = alpha_lw.clamp_max(self.max_alpha_lw)
+
+        alpha_ema = torch.ones((), device=sigma_w.device, dtype=torch.float64)
+        ema_drift = torch.zeros((), device=sigma_w.device, dtype=torch.float64)
+
+        if self.ema_w_decay > 0.0 and self.shrink:
+            beta = self.ema_w_decay
+            t_prev = int(self.ema_steps.item())
+            if t_prev == 0 or self.ema_shape_w.shape != (dim, dim):
+                target_shape = eye_d
+                alpha_ema = torch.ones((), device=sigma_w.device, dtype=torch.float64)
+            else:
+                bias_corr = 1.0 - (beta**t_prev)
+                s_hat = self.ema_shape_w / bias_corr
+                s_hat = 0.5 * (s_hat + s_hat.T)
+                r_ema = ((1.0 - beta) / (1.0 + beta)) * ((1.0 + (beta**t_prev)) / bias_corr)
+                delta_ema_norm_sq = (s_hat.square().sum() - float(dim)).clamp_min(0.0)
+                mu_sq_safe = mu_det.square().clamp_min(1e-60)
+                pi_norm = pi_cluster / mu_sq_safe
+                ema_deg = (delta_ema_norm_sq <= (1e-24 * float(dim))) | (mu_det <= self.chol_floor_abs)
+                alpha_ema = torch.where(
+                    ema_deg,
+                    torch.ones((), device=sigma_w.device, dtype=torch.float64),
+                    (r_ema * pi_norm / delta_ema_norm_sq.clamp_min(1e-60)).clamp(0.0, 1.0),
+                )
+                target_shape = (1.0 - alpha_ema) * s_hat + alpha_ema * eye_d
+
+            sigma_w_base = (1.0 - alpha_lw) * sigma_w + alpha_lw * mu_w * target_shape
+
+            if self.training and bool((mu_det > self.chol_floor_abs).item()):
+                cur_shape = sigma_w.detach() / mu_det
+                cur_shape = 0.5 * (cur_shape + cur_shape.T)
+                if self.ema_shape_w.shape != (dim, dim) or t_prev == 0:
+                    self.ema_shape_w = (1.0 - beta) * cur_shape
+                    self.ema_steps.fill_(1)
+                else:
+                    prev_hat = self.ema_shape_w / (1.0 - (beta**t_prev))
+                    self.ema_shape_w.mul_(beta).add_(cur_shape, alpha=(1.0 - beta))
+                    self.ema_steps.add_(1)
+                    new_hat = self.ema_shape_w / (1.0 - (beta ** int(self.ema_steps.item())))
+                    ema_drift = (new_hat - prev_hat).norm() / prev_hat.norm().clamp_min(1e-12)
+        else:
+            sigma_w_base = (1.0 - alpha_lw) * sigma_w + alpha_lw * mu_w * eye_d
+
+        metrics = {
+            "mu_w": mu_w.detach().to(dtype=torch.float32),
+            "alpha_lw": alpha_lw.detach().to(dtype=torch.float32),
+            "alpha_ema": alpha_ema.detach().to(dtype=torch.float32),
+            "ema_drift": ema_drift.detach().to(dtype=torch.float32),
+        }
+        return sigma_w_base, c_bd, s_b, eps_scale, metrics
 
     @compiler_disable
     def forward(
@@ -719,15 +860,253 @@ class MMSELWLoss(nn.Module):
                 )
                 return (loss, metrics) if return_metrics else loss
 
-            noise, c_bd, _, l_t, metrics = _cluster_lw_anova_cholesky(
-                views,
-                factor_noise=False,
+            if self.ema_w_decay > 0.0 or self.max_alpha_lw is not None:
+                sigma_w_base, c_bd, s_b, eps_scale, metrics = self._ema_or_capped_covariances(views)
+                noise, l_t, metrics = _factor_anova_cholesky(
+                    sigma_w_base,
+                    s_b,
+                    eps_scale,
+                    metrics,
+                    factor_noise=False,
+                    chol_floor_rel=self.chol_floor_rel,
+                    max_chol_retries=self.max_chol_retries,
+                )
+            else:
+                noise, c_bd, _, l_t, metrics = _cluster_lw_anova_cholesky(
+                    views,
+                    factor_noise=False,
+                    shrink=self.shrink,
+                    chol_floor_rel=self.chol_floor_rel,
+                    chol_floor_abs=self.chol_floor_abs,
+                    max_chol_retries=self.max_chol_retries,
+                )
+            loss = _NoiseFraction.apply(noise, c_bd, l_t).to(dtype=torch.float32)
+
+        return (loss, metrics) if return_metrics else loss
+
+
+class NestedMMSELWLoss(nn.Module):
+    """Single-Factorization Nested MMSE-LW with per-block isotropic cluster shrinkage.
+
+    Provenance: ``[Our formulation]`` extending ``MMSELWLoss`` via the leading-principal
+    Cholesky prefix identity (mechanically checked in ``lean/StableSSL/NestedMMSE.lean``):
+    factoring ``T = N + S_B = L L^T`` once and solving ``Y = L^{-1} C^T`` once yields
+    every prefix Pillai loss ``L_k = 1 - ||Y_{1:k}||_F^2 / (B k)`` via ``cumsum``.
+
+    To prevent cross-block variance-stealing collapse, ``shared_shrinkage=True`` uses a
+    per-block isotropic target ``T_blk = block_diag(mu_{W,1} I_{d_1}, ..., mu_{W,m} I_{d_m})``
+    with exact Pythagorean distance ``delta^2 = ||Sigma_W||_F^2 - sum_b d_b mu_{W,b}^2``,
+    preserving single-Cholesky execution and exact block-diagonal orthogonal + per-block
+    scale invariance. Setting ``shared_shrinkage=False`` evaluates independent ``MMSELWLoss``
+    per prefix.
+    """
+
+    def __init__(
+        self,
+        *,
+        prefixes: tuple[int, ...] | None = None,
+        prefix_weighting: str = "trace",
+        shared_shrinkage: bool = True,
+        per_block_target: bool = True,
+        shrink: bool = True,
+        chol_floor_rel: float = 1e-12,
+        chol_floor_abs: float = 1e-30,
+        max_chol_retries: int = 8,
+    ) -> None:
+        super().__init__()
+        if prefixes is not None:
+            if not prefixes:
+                raise ValueError("prefixes must be non-empty")
+            clean_p: tuple[int, ...] | None = tuple(int(k) for k in prefixes)
+            if any(k < 1 for k in clean_p) or any(
+                a >= b for a, b in zip(clean_p, clean_p[1:], strict=False)
+            ):
+                raise ValueError(
+                    f"prefixes must be strictly increasing positive ints, got {prefixes}"
+                )
+        else:
+            clean_p = None
+        if prefix_weighting not in ("trace", "equal"):
+            raise ValueError(
+                f"prefix_weighting must be 'trace' or 'equal', got {prefix_weighting!r}"
+            )
+        self.prefixes = clean_p
+        self.prefix_weighting = prefix_weighting
+        self.shared_shrinkage = bool(shared_shrinkage)
+        self.per_block_target = bool(per_block_target)
+        self.shrink = bool(shrink)
+        self.chol_floor_rel = float(chol_floor_rel)
+        self.chol_floor_abs = float(chol_floor_abs)
+        self.max_chol_retries = int(max_chol_retries)
+        self._indep_loss = (
+            MMSELWLoss(
                 shrink=self.shrink,
                 chol_floor_rel=self.chol_floor_rel,
                 chol_floor_abs=self.chol_floor_abs,
                 max_chol_retries=self.max_chol_retries,
             )
-            loss = _NoiseFraction.apply(noise, c_bd, l_t).to(dtype=torch.float32)
+            if not self.shared_shrinkage
+            else None
+        )
+
+    def _resolve_prefixes(self, dim: int) -> tuple[int, ...]:
+        if self.prefixes is not None:
+            if self.prefixes[-1] > dim:
+                raise ValueError(
+                    f"Largest prefix {self.prefixes[-1]} exceeds views dim D={dim}"
+                )
+            return self.prefixes
+        raw = sorted({max(1, dim // 4), max(1, dim // 2), dim})
+        return tuple(raw)
+
+    def _prefix_weights(self, prefixes: tuple[int, ...]) -> list[float]:
+        if self.prefix_weighting == "trace":
+            s = float(sum(prefixes))
+            return [float(k) / s for k in prefixes]
+        inv = 1.0 / float(len(prefixes))
+        return [inv for _ in prefixes]
+
+    @compiler_disable
+    def forward(
+        self,
+        views: torch.Tensor,
+        *,
+        return_metrics: bool = False,
+    ) -> torch.Tensor | tuple[torch.Tensor, dict[str, torch.Tensor]]:
+        """Compute nested prefix MMSE-LW on ``views`` of shape ``(V, B, D)``."""
+        dev_type = autocast_device_type(views)
+        with torch.amp.autocast(device_type=dev_type, enabled=False):
+            n_views, bsz, dim = validate_views(views)
+            prefixes = self._resolve_prefixes(dim)
+            weights = self._prefix_weights(prefixes)
+            metrics: dict[str, torch.Tensor] = {}
+
+            if not self.shared_shrinkage:
+                assert self._indep_loss is not None
+                total_loss = views.new_zeros((), dtype=torch.float32)
+                for k, w in zip(prefixes, weights, strict=True):
+                    lk, mk = self._indep_loss(views[:, :, :k], return_metrics=True)
+                    total_loss = total_loss + float(w) * lk
+                    metrics[f"loss_p{k}"] = lk.detach()
+                    if k == prefixes[-1]:
+                        metrics["alpha_lw"] = mk["alpha_lw"]
+                        metrics["mu_w"] = mk["mu_w"]
+                        metrics["chol_retry_count"] = mk["chol_retry_count"]
+                return (total_loss, metrics) if return_metrics else total_loss
+
+            d_max = prefixes[-1]
+            z64 = views[:, :, :d_max].to(dtype=torch.float64)
+            z64 = z64 - z64[:1, :1].detach()
+            z_bar = z64.mean(dim=0)
+            z_grand = z_bar.mean(dim=0, keepdim=True)
+            e_vbd = z64 - z_bar.unsqueeze(0)
+            e_bvd = e_vbd.transpose(0, 1).contiguous()
+            e_flat = e_bvd.reshape(bsz * n_views, d_max)
+            sigma_w = (e_flat.T @ e_flat) / float(bsz * (n_views - 1))
+            sigma_w = 0.5 * (sigma_w + sigma_w.T)
+
+            c_bd = z_bar - z_grand
+            s_b = (c_bd.T @ c_bd) / float(bsz)
+            s_b = 0.5 * (s_b + s_b.T)
+
+            diag_w = torch.diagonal(sigma_w)
+            mu_w = diag_w.mean()
+            mu_det = mu_w.detach()
+
+            block_bounds: list[tuple[int, int]] = []
+            prev = 0
+            for k in prefixes:
+                block_bounds.append((prev, k))
+                prev = k
+
+            if self.per_block_target:
+                target_diag = torch.empty(d_max, device=sigma_w.device, dtype=torch.float64)
+                inv_sqrt_blk = torch.empty(d_max, device=sigma_w.device, dtype=torch.float64)
+                min_mu_b_det = torch.tensor(float("inf"), device=sigma_w.device, dtype=torch.float64)
+                for b_idx, (lo, hi) in enumerate(block_bounds):
+                    mu_b = diag_w[lo:hi].mean()
+                    target_diag[lo:hi] = mu_b
+                    mu_b_det = mu_b.detach()
+                    min_mu_b_det = torch.minimum(min_mu_b_det, mu_b_det)
+                    inv_sqrt_blk[lo:hi] = torch.rsqrt(mu_b_det.clamp_min(float(self.chol_floor_abs)))
+                    metrics[f"mu_w_blk{b_idx}"] = mu_b_det.to(dtype=torch.float32)
+                target_mat = torch.diag(target_diag)
+                eps_vec = torch.clamp(target_diag, min=float(self.chol_floor_abs))
+            else:
+                target_diag = mu_w.expand(d_max)
+                inv_sqrt_blk = None
+                min_mu_b_det = mu_det
+                target_norm_sq_det = float(d_max) * mu_det.square()
+                target_mat = torch.diag(target_diag)
+                eps_vec = torch.clamp(target_diag, min=float(self.chol_floor_abs))
+
+            if self.shrink:
+                if self.per_block_target and inv_sqrt_blk is not None:
+                    # Estimate alpha_lw in block-standardized coordinates so independent positive
+                    # per-block rescaling leaves alpha_lw and the nested loss strictly invariant.
+                    e_det = e_bvd.detach() * inv_sqrt_blk.view(1, 1, d_max)
+                    sw_norm = sigma_w.detach() * (inv_sqrt_blk[:, None] * inv_sqrt_blk[None, :])
+                    gram_b = torch.bmm(e_det, e_det.transpose(1, 2))
+                    mean_wb_frob_sq = (gram_b * gram_b).sum(dim=(1, 2)).mean() / float((n_views - 1) ** 2)
+                    w_frob_sq = sw_norm.square().sum()
+                    delta_sq = (w_frob_sq - float(d_max)).clamp_min(0.0)
+                    pi_cluster = (mean_wb_frob_sq - w_frob_sq).clamp_min(0.0) / float(bsz - 1)
+                    delta_tol = max(1e-24 * float(d_max), 1e-60)
+                    deg_mask = (delta_sq <= delta_tol) | (min_mu_b_det <= self.chol_floor_abs)
+                else:
+                    e_det = e_bvd.detach()
+                    gram_b = torch.bmm(e_det, e_det.transpose(1, 2))
+                    mean_wb_frob_sq = (gram_b * gram_b).sum(dim=(1, 2)).mean() / float((n_views - 1) ** 2)
+                    w_frob_sq = sigma_w.detach().square().sum()
+                    delta_sq = (w_frob_sq - target_norm_sq_det).clamp_min(0.0)
+                    pi_cluster = (mean_wb_frob_sq - w_frob_sq).clamp_min(0.0) / float(bsz - 1)
+                    delta_tol = (1e-24 * target_norm_sq_det).clamp_min(1e-60)
+                    deg_mask = (delta_sq <= delta_tol) | (mu_det <= self.chol_floor_abs)
+                alpha_lw = torch.where(
+                    deg_mask,
+                    torch.ones((), device=sigma_w.device, dtype=torch.float64),
+                    (pi_cluster / delta_sq.clamp_min(1e-60)).clamp(0.0, 1.0),
+                )
+            else:
+                alpha_lw = torch.zeros((), device=sigma_w.device, dtype=torch.float64)
+
+            sigma_w_base = (1.0 - alpha_lw) * sigma_w + alpha_lw * target_mat
+
+            # True single-Cholesky execution: keep the first successful differentiable factor.
+            jitter_rel = float(self.chol_floor_rel)
+            n_tries = int(self.max_chol_retries) + 1
+            used_attempt = 0
+            l_t: torch.Tensor | None = None
+            for attempt in range(n_tries + 1):
+                last = attempt == n_tries
+                eps_try = (1e-4 * eps_vec + 1e-6) if last else (jitter_rel * eps_vec)
+                total = sigma_w_base + torch.diag(eps_try) + s_b
+                l_try, info = torch.linalg.cholesky_ex(
+                    0.5 * (total + total.T), check_errors=last
+                )
+                if int(info.item()) == 0 or last:
+                    l_t = l_try
+                    used_attempt = attempt
+                    break
+                jitter_rel *= 10.0
+
+            assert l_t is not None
+            y_db = torch.linalg.solve_triangular(l_t, c_bd.mT, upper=False)
+            row_energy = (y_db * y_db).sum(dim=1)
+            cum_energy = torch.cumsum(row_energy, dim=0)
+
+            loss64 = torch.zeros((), device=sigma_w.device, dtype=torch.float64)
+            for k, w in zip(prefixes, weights, strict=True):
+                lk = 1.0 - cum_energy[k - 1] / float(bsz * k)
+                loss64 = loss64 + float(w) * lk
+                metrics[f"loss_p{k}"] = lk.detach().to(dtype=torch.float32)
+
+            metrics["mu_w"] = mu_w.detach().to(dtype=torch.float32)
+            metrics["alpha_lw"] = alpha_lw.detach().to(dtype=torch.float32)
+            metrics["chol_retry_count"] = torch.tensor(
+                float(used_attempt), device=sigma_w.device, dtype=torch.float32
+            )
+            loss = loss64.to(dtype=torch.float32)
 
         return (loss, metrics) if return_metrics else loss
 

@@ -33,7 +33,13 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from torch import Tensor, nn
 
 from benchmarks.common.runtime import compute_rankme_and_pr
-from losses import build_loss, build_projector, design_projector
+from losses import (
+    SemiOrthogonalOutMLP,
+    ShieldedResidualIsometricHead,
+    build_loss,
+    build_projector,
+    design_projector,
+)
 
 from .constructor_gallery import fresh_stage2_gallery, gallery_sha256
 from .evaluate import _l2_normalize
@@ -184,6 +190,26 @@ def build_stage2_head(
         return OrthonormalDropDirectionProjection(d_in, v, seed=seed + 17000)
     if head_spec == "identity":
         return nn.Identity()
+    if head_spec.startswith("res_iso_"):
+        # Formats: res_iso_rho0, res_iso_rho025, res_iso_rho05, res_iso_frozenP_rho05
+        trainable_p = "frozenP" not in head_spec
+        rho_tok = head_spec.split("_rho")[-1]
+        rho_map = {"0": 0.0, "01": 0.1, "025": 0.25, "05": 0.5, "10": 1.0}
+        if rho_tok not in rho_map:
+            raise ValueError(f"Unknown rho token {rho_tok!r} in {head_spec!r}")
+        hidden_dim = int(hidden_dim_override) if hidden_dim_override is not None else (2048 if d_in >= 256 else 64)
+        return ShieldedResidualIsometricHead(
+            d_in,
+            d_out,
+            hidden_dim=hidden_dim,
+            rho=rho_map[rho_tok],
+            norm="batch",
+            trainable_p=trainable_p,
+            seed=seed + 17000,
+        )
+    if head_spec == "semi_orth_w2":
+        hidden_dim = int(hidden_dim_override) if hidden_dim_override is not None else (2048 if d_in >= 256 else 64)
+        return SemiOrthogonalOutMLP(d_in, hidden_dim, d_out, norm="batch", seed=seed + 17000)
 
     gen = torch.Generator(device="cpu").manual_seed(seed + 23000)
     if head_spec == "linear":
@@ -550,6 +576,62 @@ def stage4_scratch_text384_jobs(
     return jobs
 
 
+def p1b_bge_jobs(smoke: bool = False, *, sigreg_lamb_b128: float = 0.05) -> list[dict[str, Any]]:
+    """P1b-BGE (H9a/H9b): Shielded rho-controlled residual-isometric & semi-orthogonal W2 on BGE-large."""
+    d_out = 16 if smoke else 256
+    h_dim = 64 if smoke else 2048
+    bsz = 8 if smoke else 128
+    steps = 2 if smoke else 1000
+    seeds = (81,) if smoke else (81, 82)
+    jobs: list[dict[str, Any]] = []
+    for seed in seeds:
+        common = {
+            "seed": seed, "loss": "mmse_lw", "sigreg_lamb_b128": sigreg_lamb_b128,
+            "batch": bsz, "d_out": d_out, "hidden_dim": h_dim, "steps": steps,
+            "backbone_lr": 3e-5, "head_lr": 3e-4, "weight_decay": 1e-2, "warmup_steps": 100,
+        }
+        for arm_id, head_spec in [
+            ("ctrl_wide_linear", "mlp1_none_none"),
+            ("ctrl_bn_mlp", "mlp1_bn_gelu"),
+            ("res_iso_rho0", "res_iso_rho0"),
+            ("res_iso_rho025", "res_iso_rho025"),
+            ("res_iso_rho05", "res_iso_rho05"),
+            ("semi_orth_w2", "semi_orth_w2"),
+        ]:
+            jobs.append({**common, "id": f"s{seed}-p1b-bge-{arm_id}", "head": head_spec})
+    return jobs
+
+
+def p1b_scr384_jobs(smoke: bool = False, *, sigreg_lamb_b128: float = 0.05) -> list[dict[str, Any]]:
+    """P1b-scr384 (H9a/H9b): Shielded rho-controlled residual-isometric & semi-orthogonal W2 on scratch 384d BERT.
+
+    Matches exact Stage 4 scratch-384 optimization recipe: 2,000 steps, backbone_lr=3e-4,
+    head_lr=3e-4, weight_decay=5e-2, warmup_steps=200, hidden_dim=768, d_out=192.
+    """
+    d_out = 16 if smoke else 192
+    h_dim = 64 if smoke else 768
+    bsz = 8 if smoke else 128
+    steps = 2 if smoke else 2000
+    seeds = (81,) if smoke else (81, 82)
+    jobs: list[dict[str, Any]] = []
+    for seed in seeds:
+        common = {
+            "seed": seed, "loss": "mmse_lw", "sigreg_lamb_b128": sigreg_lamb_b128,
+            "batch": bsz, "d_out": d_out, "hidden_dim": h_dim, "steps": steps,
+            "backbone_lr": 3e-4, "head_lr": 3e-4, "weight_decay": 5e-2, "warmup_steps": 200,
+        }
+        for arm_id, head_spec in [
+            ("ctrl_wide_linear", "mlp1_none_none"),
+            ("ctrl_bn_mlp", "mlp1_bn_gelu"),
+            ("res_iso_rho0", "res_iso_rho0"),
+            ("res_iso_rho025", "res_iso_rho025"),
+            ("res_iso_rho05", "res_iso_rho05"),
+            ("semi_orth_w2", "semi_orth_w2"),
+        ]:
+            jobs.append({**common, "id": f"s{seed}-p1b-scr384-{arm_id}", "head": head_spec})
+    return jobs
+
+
 def _job_fingerprint(suite: str, job: dict[str, Any], smoke: bool) -> dict[str, Any]:
     return {
         "schema": STAGE2_SCHEMA_VERSION,
@@ -573,6 +655,10 @@ def _select_jobs(args: argparse.Namespace) -> list[dict[str, Any]]:
         jobs = stage4_ood_bge_jobs(args.smoke, sigreg_lamb_b128=args.sigreg_lamb_b128)
     elif args.suite == "stage4_scratch_text384":
         jobs = stage4_scratch_text384_jobs(args.smoke, sigreg_lamb_b128=args.sigreg_lamb_b128)
+    elif args.suite == "p1b_bge":
+        jobs = p1b_bge_jobs(args.smoke, sigreg_lamb_b128=args.sigreg_lamb_b128)
+    elif args.suite == "p1b_scr384":
+        jobs = p1b_scr384_jobs(args.smoke, sigreg_lamb_b128=args.sigreg_lamb_b128)
     else:
         raise ValueError(f"Unknown suite: {args.suite!r}")
 
@@ -643,7 +729,7 @@ def _extract_compact_features(
     fresh_0 = _enc_single("fresh_0", texts_bundle["fresh_0"])
     fresh_1 = _enc_single("fresh_1", texts_bundle["fresh_1"])
 
-    return {
+    out_bundle: dict[str, Any] = {
         "_meta": {**meta, "sweep_layers": list(sweep_layers)},
         "ssl_0": ssl_0.half(),
         "ssl_1": ssl_1.half(),
@@ -662,6 +748,20 @@ def _extract_compact_features(
         "fresh_head_0": _apply_head(head, fresh_0, device).half(),
         "fresh_head_1": _apply_head(head, fresh_1, device).half(),
     }
+    if hasattr(head, "project_base"):
+        def _apply_hp(x_cpu: Tensor) -> Tensor:
+            chunks = []
+            for i in range(0, len(x_cpu), 256):
+                chunks.append(head.project_base(x_cpu[i : i + 256].to(device)).float().cpu())
+            return torch.cat(chunks, dim=0)
+
+        out_bundle["fit_hp_0"] = _apply_hp(fit_0).half()
+        out_bundle["fit_hp_1"] = _apply_hp(fit_1).half()
+        out_bundle["val_hp_0"] = _apply_hp(val_0).half()
+        out_bundle["val_hp_1"] = _apply_hp(val_1).half()
+        out_bundle["fresh_hp_0"] = _apply_hp(fresh_0).half()
+        out_bundle["fresh_hp_1"] = _apply_hp(fresh_1).half()
+    return out_bundle
 
 
 def run_train(args: argparse.Namespace) -> None:
@@ -696,10 +796,11 @@ def run_train(args: argparse.Namespace) -> None:
         "fresh_1": [r["plain"] for r in fresh_gal],
     }
 
-    is_scratch_384 = args.suite == "stage4_scratch_text384"
-    model_id = "BAAI/bge-large-en-v1.5" if args.suite == "stage4_ood_bge" else MODEL_ID
-    model_rev = "d4aa6901d3a41ba39fb536a557fa166f842b0e09" if args.suite == "stage4_ood_bge" else MODEL_REV
-    sweep_layers = (8, 16, 24) if args.suite == "stage4_ood_bge" else BERT_SWEEP_LAYERS
+    is_scratch_384 = args.suite in ("stage4_scratch_text384", "p1b_scr384")
+    is_bge = args.suite in ("stage4_ood_bge", "p1b_bge")
+    model_id = "BAAI/bge-large-en-v1.5" if is_bge else MODEL_ID
+    model_rev = "d4aa6901d3a41ba39fb536a557fa166f842b0e09" if is_bge else MODEL_REV
+    sweep_layers = (8, 16, 24) if is_bge else BERT_SWEEP_LAYERS
 
     tokenizer = (
         None
@@ -834,15 +935,27 @@ def run_train(args: argparse.Namespace) -> None:
         if device.type == "cuda":
             torch.cuda.manual_seed_all(seed)
 
-        head_params = [p for p in head.parameters() if p.requires_grad]
-        param_groups = [{"params": list(encoder.parameters())}]
+        wd_val = float(job.get("weight_decay", TRAIN_DEFAULTS["weight_decay"]))
+        head_decay, head_no_decay = [], []
+        for hname, hp_param in head.named_parameters():
+            if not hp_param.requires_grad:
+                continue
+            # Keep orthogonal parametrization generators free of weight decay so they are not
+            # pulled back toward their initial Haar base matrix.
+            if "parametrizations." in hname:
+                head_no_decay.append(hp_param)
+            else:
+                head_decay.append(hp_param)
+        head_params = head_decay + head_no_decay
+        param_groups: list[dict[str, Any]] = [{"params": list(encoder.parameters()), "weight_decay": wd_val}]
         lrs = [float(job.get("backbone_lr", TRAIN_DEFAULTS["backbone_lr"]))]
-        if head_params:
-            param_groups.append({"params": head_params})
+        if head_decay:
+            param_groups.append({"params": head_decay, "weight_decay": wd_val})
             lrs.append(float(job.get("head_lr", TRAIN_DEFAULTS["head_lr"])))
-        optimizer = torch.optim.AdamW(
-            param_groups, weight_decay=float(job.get("weight_decay", TRAIN_DEFAULTS["weight_decay"]))
-        )
+        if head_no_decay:
+            param_groups.append({"params": head_no_decay, "weight_decay": 0.0})
+            lrs.append(float(job.get("head_lr", TRAIN_DEFAULTS["head_lr"])))
+        optimizer = torch.optim.AdamW(param_groups)
 
         start_step = 0
         elapsed_prior = 0.0
@@ -872,7 +985,7 @@ def run_train(args: argparse.Namespace) -> None:
             print(f"[train] resumed {job_id} at step {start_step}", flush=True)
 
         warm = 1 if args.smoke else int(job.get("warmup_steps", TRAIN_DEFAULTS["warmup_steps"]))
-        chunk_size = 8 if args.smoke else (64 if args.suite == "stage4_ood_bge" else 128)
+        chunk_size = 8 if args.smoke else (64 if is_bge else 128)
         sched_den = max(total_steps - warm, 1)
         t0 = time.monotonic()
 
@@ -1081,7 +1194,12 @@ def run_eval(args: argparse.Namespace) -> None:
         score_hard_gallery_directional(tf_sim, tf_sim.T, fresh_foils, fresh_blocks.tolist())
     )
 
-    inner_ts_std = args.suite in ("stage4_ood_bge", "stage4_scratch_text384")
+    inner_ts_std = args.suite in (
+        "stage4_ood_bge",
+        "stage4_scratch_text384",
+        "p1b_bge",
+        "p1b_scr384",
+    )
     c22_fit, c22_meta = compute_catch22_fft_features(arrays["fit_signal"][:fit_n], require_pycatch22=not args.smoke)
     c22_val, _ = compute_catch22_fft_features(arrays["val_signal"][:val_n], require_pycatch22=not args.smoke)
     rnd_fit = compute_random_init_ts_features(arrays["fit_signal"][:fit_n])
@@ -1158,6 +1276,11 @@ def run_eval(args: argparse.Namespace) -> None:
             ),
             "linear_ridge_text": (_ridge_sims(fr_0, fr_1), _ridge_sims(val_0, val_1)),
         }
+        if "val_hp_0" in pt and "val_hp_1" in pt and "fresh_hp_0" in pt and "fresh_hp_1" in pt:
+            modes_sims["hp_raw_cosine"] = (
+                _cos_pair(pt["fresh_hp_0"].float().numpy(), pt["fresh_hp_1"].float().numpy()),
+                _cos_pair(pt["val_hp_0"].float().numpy(), pt["val_hp_1"].float().numpy()),
+            )
 
         text_eval: dict[str, Any] = {
             "zca_lw_shrinkage": zca_shrink,
@@ -1213,6 +1336,43 @@ def run_eval(args: argparse.Namespace) -> None:
             },
             "anchors": {},
         }
+        has_hp = "val_hp_0" in pt and "fit_hp_0" in pt
+        if has_hp:
+            fit_hp0 = pt["fit_hp_0"].float().numpy()
+            val_hp0 = pt["val_hp_0"].float().numpy()
+            xc_hp = val_hp0.astype(np.float64) - val_hp0.astype(np.float64).mean(axis=0, keepdims=True)
+            zc_hp = val_h0.astype(np.float64) - val_h0.astype(np.float64).mean(axis=0, keepdims=True)
+            fc_hp = zc_hp - xc_hp
+            energy_hp = max(float(np.sum(xc_hp * xc_hp)), 1e-12)
+            realized_rho = float(np.linalg.norm(fc_hp, "fro") / math.sqrt(energy_hp))
+            khp_raw = xc_hp @ xc_hp.T
+            kz_raw = zc_hp @ zc_hp.T
+            r_ret_energy = float(np.linalg.norm(kz_raw - khp_raw, "fro") / energy_hp)
+            hc_full = val_0.astype(np.float64) - val_0.astype(np.float64).mean(axis=0, keepdims=True)
+            kh_raw = hc_full @ hc_full.T
+            r_disc_over_kh = float(
+                np.linalg.norm(kh_raw - khp_raw, "fro") / max(float(np.linalg.norm(kh_raw, "fro")), 1e-12)
+            )
+            # Per-direction residual ratio along SVD basis of xc_hp
+            _, s_x, vt_x = np.linalg.svd(xc_hp, full_matrices=False)
+            f_proj_norms = np.linalg.norm(fc_hp @ vt_x.T, axis=0)
+            dir_ratios = f_proj_norms / np.maximum(s_x, 1e-8)
+            prh["hp_diagnostics"] = {
+                "hp_geometry_val": compute_rankme_and_pr(val_hp0),
+                "realized_rho_val": realized_rho,
+                "energy_bound_2rho_rho2": float(2.0 * realized_rho + realized_rho**2),
+                "r_retained_energy_norm": r_ret_energy,
+                "r_retained_over_khp": float(
+                    np.linalg.norm(kz_raw - khp_raw, "fro")
+                    / max(float(np.linalg.norm(khp_raw, "fro")), 1e-12)
+                ),
+                "r_discarded_over_kh": r_disc_over_kh,
+                "hp_vs_z_ucka": float(unbiased_cka(val_hp0, val_h0)),
+                "dir_residual_ratio_median": float(np.median(dir_ratios)),
+                "dir_residual_ratio_p90": float(np.percentile(dir_ratios, 90)),
+            }
+        fit_h_zca = apply_zca(fit_0, zca_mu, zca_w)
+        val_h_zca = apply_zca(val_0, zca_mu, zca_w)
         t2ts_std = "y" if inner_ts_std else "none"
         ts2t_std = "x" if inner_ts_std else "none"
         for aname, (y_fit, y_val) in anchors.items():
@@ -1238,6 +1398,23 @@ def run_eval(args: argparse.Namespace) -> None:
             ts2t_z = _evaluate_cross_modal_pair(
                 y_fit, y_val, fit_h0, val_h0, fit_groups, val_scopes, standardize_side=ts2t_std
             )
+            t2ts_hzca = _evaluate_cross_modal_pair(
+                fit_h_zca, val_h_zca, y_fit, y_val, fit_groups, val_scopes, standardize_side=t2ts_std
+            )
+            t2ts_hp = (
+                _evaluate_cross_modal_pair(
+                    fit_hp0, val_hp0, y_fit, y_val, fit_groups, val_scopes, standardize_side=t2ts_std
+                )
+                if has_hp
+                else None
+            )
+            ts2t_hp = (
+                _evaluate_cross_modal_pair(
+                    y_fit, y_val, fit_hp0, val_hp0, fit_groups, val_scopes, standardize_side=ts2t_std
+                )
+                if has_hp
+                else None
+            )
 
             if aname == "mantis":
                 row_store[name]["mantis_tech_ridge"] = t2ts_h["ridge"]["_csls_credit10"]
@@ -1245,10 +1422,15 @@ def run_eval(args: argparse.Namespace) -> None:
                 row_store[name]["mantis_ts2tech_ridge"] = ts2t_h["ridge"]["_csls_credit10"]
                 row_store[name]["mantis_tech_proc"] = t2ts_h["procrustes"]["_csls_credit10"]
                 row_store[name]["mantis_ts2tech_proc"] = ts2t_h["procrustes"]["_csls_credit10"]
+                row_store[name]["mantis_hzca_tech_proc"] = t2ts_hzca["procrustes"]["_csls_credit10"]
                 row_store[name]["mantis_head_tech_ridge"] = t2ts_z["ridge"]["_csls_credit10"]
                 row_store[name]["mantis_head_tech_proc"] = t2ts_z["procrustes"]["_csls_credit10"]
                 row_store[name]["mantis_head_ts2tech_ridge"] = ts2t_z["ridge"]["_csls_credit10"]
                 row_store[name]["mantis_head_ts2tech_proc"] = ts2t_z["procrustes"]["_csls_credit10"]
+                if t2ts_hp is not None and ts2t_hp is not None:
+                    row_store[name]["mantis_hp_tech_ridge"] = t2ts_hp["ridge"]["_csls_credit10"]
+                    row_store[name]["mantis_hp_tech_proc"] = t2ts_hp["procrustes"]["_csls_credit10"]
+                    row_store[name]["mantis_hp_ts2tech_proc"] = ts2t_hp["procrustes"]["_csls_credit10"]
 
             prh["anchors"][aname] = {
                 "intrinsic_encoder_ucka": unbiased_cka(val_0, y_val_std),
@@ -1261,9 +1443,11 @@ def run_eval(args: argparse.Namespace) -> None:
                 "encoder_plain_to_ts": _strip_private(p2ts_h),
                 "encoder_ts_to_tech": _strip_private(ts2t_h),
                 "encoder_ts_to_plain": _strip_private(ts2p_h),
+                "encoder_zca_tech_to_ts": _strip_private(t2ts_hzca),
                 "head_tech_to_ts": _strip_private(t2ts_z),
                 "head_plain_to_ts": _strip_private(p2ts_z),
                 "head_ts_to_tech": _strip_private(ts2t_z),
+                **({"hp_tech_to_ts": _strip_private(t2ts_hp), "hp_ts_to_tech": _strip_private(ts2t_hp)} if t2ts_hp is not None and ts2t_hp is not None else {}),
             }
 
         per_run[name] = {"status": "ok", "train_meta": train_meta, "text": text_eval, "prh": prh}
@@ -1326,6 +1510,8 @@ def main() -> None:
                 "stage2_sigreg_diag",
                 "stage4_ood_bge",
                 "stage4_scratch_text384",
+                "p1b_bge",
+                "p1b_scr384",
             ],
             required=True,
         )
