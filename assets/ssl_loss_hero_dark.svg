@@ -31,27 +31,27 @@
   <rect x="68.0" y="184.0" width="716.0" height="104.0" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
   <text x="94.0" y="213.0" font-size="19" font-weight="800" letter-spacing="-0.2" fill="#F0F6FC">1. Change domain<tspan dx="14" font-size="15.5" font-weight="600" fill="#9BA3AE">Images → Text</tspan></text>
   <text x="94.0" y="244.0" font-size="17" font-weight="700" fill="#F0F6FC">MMSE-LW</text>
-  <text x="309.0" y="244.0" font-size="20" font-weight="800" fill="#2DD4BF">89% → 99.6%</text>
-  <text x="499.0" y="243.5" font-size="15.5" font-weight="600" fill="#2DD4BF" fill-opacity="0.88">(stable)</text>
-  <text x="94.0" y="274.0" font-size="17" font-weight="600" fill="#9BA3AE">Fixed-λ SIGReg</text>
-  <text x="309.0" y="274.0" font-size="20" font-weight="800" fill="#F87171">91% → 52%</text>
-  <text x="499.0" y="273.5" font-size="15.5" font-weight="600" fill="#F87171" fill-opacity="0.88">(partial collapse)</text>
+  <text x="340.0" y="244.0" font-size="20" font-weight="800" fill="#2DD4BF">89% → 99.6%</text>
+  <text x="526.0" y="243.5" font-size="15.5" font-weight="600" fill="#2DD4BF" fill-opacity="0.88">(stable)</text>
+  <text x="94.0" y="274.0" font-size="17" font-weight="600" fill="#9BA3AE">Fixed-λ SIGReg (LeJEPA)</text>
+  <text x="340.0" y="274.0" font-size="20" font-weight="800" fill="#F87171">91% → 52%</text>
+  <text x="526.0" y="273.5" font-size="15.5" font-weight="600" fill="#F87171" fill-opacity="0.88">(partial collapse)</text>
   <rect x="68.0" y="300.0" width="716.0" height="104.0" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
   <text x="94.0" y="329.0" font-size="19" font-weight="800" letter-spacing="-0.2" fill="#F0F6FC">2. Change batch size<tspan dx="14" font-size="15.5" font-weight="600" fill="#9BA3AE">128 → 32</tspan></text>
   <text x="94.0" y="360.0" font-size="17" font-weight="700" fill="#F0F6FC">CC-PR (exact_b1)</text>
-  <text x="309.0" y="360.0" font-size="20" font-weight="800" fill="#2DD4BF">96% → 96%</text>
-  <text x="499.0" y="359.5" font-size="15.5" font-weight="600" fill="#2DD4BF" fill-opacity="0.88">(stable)</text>
+  <text x="340.0" y="360.0" font-size="20" font-weight="800" fill="#2DD4BF">96% → 96%</text>
+  <text x="526.0" y="359.5" font-size="15.5" font-weight="600" fill="#2DD4BF" fill-opacity="0.88">(stable)</text>
   <text x="94.0" y="390.0" font-size="17" font-weight="600" fill="#9BA3AE">CC-PR (1/D)</text>
-  <text x="309.0" y="390.0" font-size="20" font-weight="800" fill="#F87171">68% → 53%</text>
-  <text x="499.0" y="389.5" font-size="15.5" font-weight="600" fill="#F87171" fill-opacity="0.88">(rank collapse)</text>
+  <text x="340.0" y="390.0" font-size="20" font-weight="800" fill="#F87171">68% → 53%</text>
+  <text x="526.0" y="389.5" font-size="15.5" font-weight="600" fill="#F87171" fill-opacity="0.88">(rank collapse)</text>
   <rect x="68.0" y="416.0" width="716.0" height="104.0" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
   <text x="94.0" y="445.0" font-size="19" font-weight="800" letter-spacing="-0.2" fill="#F0F6FC">3. Change data mix<tspan dx="14" font-size="15.5" font-weight="600" fill="#9BA3AE">Real → Mixed</tspan></text>
   <text x="94.0" y="476.0" font-size="17" font-weight="700" fill="#F0F6FC">MMSE-LW</text>
-  <text x="309.0" y="476.0" font-size="20" font-weight="800" fill="#2DD4BF">+3.7 pp</text>
-  <text x="499.0" y="475.5" font-size="15.5" font-weight="600" fill="#2DD4BF" fill-opacity="0.88">(helps)</text>
+  <text x="340.0" y="476.0" font-size="20" font-weight="800" fill="#2DD4BF">+3.7 pp</text>
+  <text x="526.0" y="475.5" font-size="15.5" font-weight="600" fill="#2DD4BF" fill-opacity="0.88">(helps)</text>
   <text x="94.0" y="506.0" font-size="17" font-weight="600" fill="#9BA3AE">Angular Log-MMD</text>
-  <text x="309.0" y="506.0" font-size="20" font-weight="800" fill="#F87171">−2.1 pp</text>
-  <text x="499.0" y="505.5" font-size="15.5" font-weight="600" fill="#F87171" fill-opacity="0.88">(flipped conclusion)</text>
+  <text x="340.0" y="506.0" font-size="20" font-weight="800" fill="#F87171">−2.1 pp</text>
+  <text x="526.0" y="505.5" font-size="15.5" font-weight="600" fill="#F87171" fill-opacity="0.88">(flipped conclusion)</text>
 
   <!-- Left Action Strip -->
   <rect x="68.0" y="538.0" width="716.0" height="44.0" rx="10" fill="#115E59"/>
@@ -62,9 +62,9 @@
   <text x="852.0" y="136.0" font-size="26" font-weight="900" letter-spacing="-0.3" fill="#B1BAC4">SoTA Pretraining</text>
   <text x="852.0" y="164.0" font-size="16.5" font-weight="600" fill="#9BA3AE">Absolute scores are important</text>
 
-  <!-- Clean centered card: MMSE-LW 89% -> Tuned SIGReg 91% -->
+  <!-- Clean centered card: MMSE-LW 89% -> Tuned SIGReg (LeJEPA) 91% -->
   <rect x="844.0" y="184.0" width="368.0" height="336.0" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
-  <text x="1028.0" y="340.0" text-anchor="middle" font-size="17" font-weight="600" fill="#9BA3AE">MMSE-LW → Tuned SIGReg</text>
+  <text x="1028.0" y="340.0" text-anchor="middle" font-size="16" font-weight="600" fill="#9BA3AE">MMSE-LW → Tuned SIGReg (LeJEPA)</text>
   <text x="1028.0" y="374.0" text-anchor="middle" font-size="20" font-weight="800" fill="#F0F6FC">
     <tspan fill="#2DD4BF">89%</tspan>
     <tspan fill="#9BA3AE"> → </tspan>

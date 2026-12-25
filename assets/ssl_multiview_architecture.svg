@@ -26,7 +26,7 @@
   <rect width="1280" height="412" fill="#F8FAFC"/>
 
   <!-- Header -->
-  <text x="48" y="48" font-size="27" font-weight="700" letter-spacing="-0.4" fill="#0F172A">Symmetric Multi-View SSL</text>
+  <text x="48" y="48" font-size="27" font-weight="700" letter-spacing="-0.4" fill="#0F172A">Symmetric Multi-View JEPA / SSL (LeJEPA-style)</text>
   <text x="48" y="75" font-size="15" font-weight="400" fill="#475569">No EMA teacher · No stop-grad · No predictor · No decoder</text>
 
   <!-- Dashed harness enclosure (Projector + Complete Loss) -->

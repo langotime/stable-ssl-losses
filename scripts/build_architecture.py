@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a minimal classic SSL block diagram showing the Symmetric Multi-View SSL scope."""
+"""Generate a minimal classic block diagram showing the Symmetric Multi-View JEPA / SSL scope."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
 SVG_PATH = ASSETS_DIR / "ssl_multiview_architecture.svg"
 
-TITLE = "Symmetric Multi-View SSL"
+TITLE = "Symmetric Multi-View JEPA / SSL (LeJEPA-style)"
 SUBTITLE = "No EMA teacher · No stop-grad · No predictor · No decoder"
 
 

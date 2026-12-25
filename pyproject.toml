@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "stable-ssl-losses"
 version = "0.1.0"
-description = "Practical PyTorch reference implementations for multi-view SSL losses"
+description = "Zero-sweep PyTorch losses and paired projectors for multi-view JEPA and SSL"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
