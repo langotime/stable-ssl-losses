@@ -24,11 +24,23 @@ Swapping the training projector's hidden normalization changes the effective obj
 
 *Check:* Use the paired projector head from [`losses.design_projector`](../losses/projector_design.py); whenever you deviate from the paired head norm, log top-layer invariance descent $S_{\text{inv}}$ and re-validate.
 
-### Effective rank and early-layer plateaus
+### Effective rank, Gaussianity, and fine-tuning traps
 
-High effective rank (`RankMe`) and early-layer leads do not guarantee final-layer superiority. On 400-epoch `ImageNette`, `MMSE-LW` reached much higher backbone rank than `SIGReg` (`287` vs. `193` out of `384`) and led at `L3/L6`, yet plateaued late and finished `2.0 pp` behind `SIGReg`.
+High effective rank (`RankMe`), closer Gaussian match, and early-layer leads do not guarantee downstream superiority. On 400-epoch `ImageNette`, `MMSE-LW` reached much higher backbone rank than `SIGReg` (`287` vs. `193` out of `384`) and led at `L3/L6`, yet plateaued late and finished `2.0 pp` behind `SIGReg`.
 
-*Check:* Always log `random_init`, classical controls, and intermediate layers (`L3/L6/L9/L12` on ViT, `L4/L8/L12` on BERT).
+- **Do not retain anti-collapse regularizers (`SIGReg`) during supervised fine-tuning (`[Paper result]`):** In robot manipulation (`LeWorldModel` on 40 LIBERO tasks, [Tang et al., arXiv:2612.39328](https://arxiv.org/abs/2612.39328)), neither lower `SIGReg` discrepancy nor higher effective rank ordered policies by closed-loop success, and keeping `SIGReg` active during fine-tuning improved Gaussian matching (`2.448 → 1.121`) and offline progress `R²` (`0.961 → 0.968`) while lowering control success in all three training runs (`86.82% → 81.38%`, `−5.44 pp`). Treat anti-collapse losses as pretraining catalysts on the discarded projector head, not universal fine-tuning terms.
+- **Decodability ≠ usability / compositionality (`[Paper result]`):** Linear probes, k-NN, and Ridge evaluate whether information is linearly decodable or alignable, not whether a downstream module can compose it across steps or closed-loop actions ([Tao, arXiv:2612.37803](https://arxiv.org/abs/2612.37803): `98.2%` intermediate grid decodability vs. `43.5%` composed accuracy, lifted to `81.9%` by re-encoding the decoded state; [Tang et al., arXiv:2612.39328](https://arxiv.org/abs/2612.39328): `Progress R² = 0.970` on frozen features vs. `54.77%` control success).
+
+*Check:* Always log `random_init`, classical controls, intermediate layers (`L3/L6/L9/L12` on ViT, `L4/L8/L12` on BERT), and the actual downstream readout/task rather than optimizing `RankMe` or Gaussian discrepancy directly.
+
+### Sequential variance-allocation bias and positional shortcuts (`[Paper result]`)
+
+When extending anti-collapse or masked-prediction objectives to patch sequences, video, or 1D trajectories, two additional silent failure modes appear even when global rank and Gaussianity look healthy:
+
+- **Persistent-vs-residual variance bias under global `SIGReg`:** [TC-LeWM (Liu et al., arXiv:2607.26924)](https://arxiv.org/abs/2607.26924) shows that applying `SIGReg` to whole trajectory latents couples persistent (series/trajectory identity) and dynamic residual variance under one near-unit budget, letting predictable persistent variation absorb `75%–95%` of total variance while suppressing within-episode dynamics. Applying `SIGReg` to temporally centered residuals ($r_t = z_t - \bar{z}_t$) decouples the budget and lifted LIBERO closed-loop success from `63.6%` to `83.8%` (10-task avg).
+- **Positional shortcuts in masked patch prediction:** [CRISP (Arteaga et al., arXiv:2612.39544)](https://arxiv.org/abs/2612.39544) shows that absolute patch coordinates act as a pretraining shortcut in MIM/DINOv2/I-JEPA that shapes the learned representations and prototype vocabulary, and that post-hoc projection/whitening after training does not fully remove sensitivity to spatial shifts.
+
+*Check:* For sequential or patch-level SSL, log (i) the within-trajectory residual variance ratio $\mathrm{tr}\,\mathrm{Cov}(z_t - \bar{z}_{\text{traj}}) / \mathrm{tr}\,\mathrm{Cov}(z_t)$ and (ii) linear $R^2$ for predicting absolute patch/time index $t$ from token representations.
 
 ### Readout, centering, pooling, and regularization-grid traps
 
@@ -71,4 +83,4 @@ Treat these metrics as **investigation prompts**, not rigid cutoffs. Before trus
 2. **Layer choice:** Probe intermediate and final backbone layers (`L3/L6/L9/L12` on ViT, `L4/L8/L12` on BERT). If you saved the training head, include its hidden layers and output in the [comparison](https://arxiv.org/abs/2206.13378). Use the same readout and validation split to select the layer.
 3. **Effective rank (`RankMe` / centered `PR`) + projector norm `‖z‖`** separately for backbone and projector (treat sudden collapse OR near-`D` saturation as a prompt to inspect downstream metrics).
 4. **Train-fitted centering, standardization (`z-score`), mild Tikhonov ZCA (`η ≈ 0.5–0.7`), and $C_w$ whitening** alongside raw cosine retrieval, nearest-centroid, and k-NN.
-5. **Loss-specific health telemetry:** `alpha_lw` & Cholesky retries (for covariance losses), per-view EP zero-clamp rate (for `Spherical log-SIGReg`), radial gradient fraction (when testing Euclidean/hybrid losses), and pre-LN patch/token norm max-to-median ratios.
+5. **Loss-specific health telemetry:** `alpha_lw` & Cholesky retries (for covariance losses), per-view EP zero-clamp rate (for `Spherical log-SIGReg`), radial gradient fraction (when testing Euclidean/hybrid losses), pre-LN patch/token norm max-to-median ratios, and—for sequential/patch runs—within-trajectory residual variance share and linear $R^2$ of patch/time index $t$.

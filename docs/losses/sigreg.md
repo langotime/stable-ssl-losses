@@ -23,6 +23,7 @@
   - **LayerNorm projectors.** Check clipping and compare against a BN run under the same recipe.
   - **Varying batch sizes without retuning `λ`** (the `B` multiplier shifts effective `λ` linearly with batch size and triggers zero-norm collapse at small `B`).
   - **Fast zero-sweep iteration across domains** (start with [`MMSE-LW`](mmse-lw.md), [`CC-PR`](cc-pr.md), or [`Shared Gaussianization`](shared-gaussianization.md) first).
+  - **Downstream supervised fine-tuning or uncentered trajectory world models (`[Paper result]`):** retaining `SIGReg` during policy fine-tuning lowered manipulation success across all runs despite closer Gaussian matching ([Tang et al., arXiv:2612.39328](https://arxiv.org/abs/2612.39328)), and applying global `SIGReg` to full sequential latents can bias variance toward persistent identity over within-episode dynamics unless applied to temporally centered residuals ([TC-LeWM, arXiv:2607.26924](https://arxiv.org/abs/2607.26924)).
 
 ---
 

@@ -20,6 +20,8 @@ The projector acts as a **sacrificial shock absorber** between the encoder repre
 
 Both probes use the same checkpoint, but **training without a head requires a separate run**. Always evaluate the features you actually plan to deploy.
 
+> **Pretraining only (drop anti-collapse during supervised fine-tuning):** `[Paper result]` In robot manipulation with `LeWorldModel` ([Tang et al., arXiv:2612.39328](https://arxiv.org/abs/2612.39328)), retaining `SIGReg` during downstream fine-tuning improved Gaussian matching (`2.448 → 1.121`) yet lowered closed-loop task success in all three training runs (`86.82% → 81.38%`), while adapting only the projector vs. the full encoder governed distinct downstream phases (target contact vs. post-contact completion). Keep anti-collapse losses on the discarded pretraining head rather than carrying them into task fine-tuning.
+
 ---
 
 ## One starting default, and the only two switches you need
