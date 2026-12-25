@@ -259,8 +259,8 @@ def _change_card(
 ) -> str:
     pad = 26.0
     label_x = x + pad
-    val_x = x + pad + 215.0
-    note_x = x + pad + 405.0
+    val_x = x + pad + 246.0
+    note_x = x + pad + 432.0
 
     y1 = y + 60.0
     y2 = y + 90.0
@@ -304,7 +304,7 @@ def build_svg(theme: Theme, d: HeroData) -> str:
         tag="Images → Text",
         good_row=("MMSE-LW", f"{_fmt_pct(d.img_mmse_bn)} → {_fmt_pct(d.dom_mmse_after)}", "stable"),
         bad_row=(
-            "Fixed-λ SIGReg",
+            "Fixed-λ SIGReg (LeJEPA)",
             f"{_fmt_pct(d.img_sigreg_bn)} → {_fmt_pct(d.dom_sigreg_after)}",
             "partial collapse",
         ),
@@ -395,9 +395,9 @@ def build_svg(theme: Theme, d: HeroData) -> str:
   <text x="{abs_x + 28:.1f}" y="{abs_y + 44:.1f}" font-size="26" font-weight="900" letter-spacing="-0.3" fill="{theme.abs_accent}">SoTA Pretraining</text>
   <text x="{abs_x + 28:.1f}" y="{abs_y + 72:.1f}" font-size="16.5" font-weight="600" fill="{theme.muted}">Absolute scores are important</text>
 
-  <!-- Clean centered card: MMSE-LW 89% -> Tuned SIGReg 91% -->
+  <!-- Clean centered card: MMSE-LW 89% -> Tuned SIGReg (LeJEPA) 91% -->
   <rect x="{abs_card_x:.1f}" y="{abs_card_y:.1f}" width="{abs_card_w:.1f}" height="{abs_card_h:.1f}" rx="12" fill="{theme.card_bg}" stroke="{theme.card_border}" stroke-width="1.2"/>
-  <text x="{abs_card_x + abs_card_w / 2:.1f}" y="{abs_card_y + 156:.1f}" text-anchor="middle" font-size="17" font-weight="600" fill="{theme.muted}">MMSE-LW → Tuned SIGReg</text>
+  <text x="{abs_card_x + abs_card_w / 2:.1f}" y="{abs_card_y + 156:.1f}" text-anchor="middle" font-size="16" font-weight="600" fill="{theme.muted}">MMSE-LW → Tuned SIGReg (LeJEPA)</text>
   <text x="{abs_card_x + abs_card_w / 2:.1f}" y="{abs_card_y + 190:.1f}" text-anchor="middle" font-size="20" font-weight="800" fill="{theme.title}">
     <tspan fill="{theme.good}">{round(d.img_mmse_bn)}%</tspan>
     <tspan fill="{theme.muted}"> → </tspan>
