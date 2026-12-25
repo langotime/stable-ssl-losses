@@ -550,6 +550,4 @@ def run_vision_benchmark(
         ch_stats["w_out_row_norm_median"] = float(np.median(row_norms))
         ch_stats["w_out_row_norm_max"] = float(np.max(row_norms))
     out["forensics"]["proj_channel_stats"] = ch_stats
-    if resume_state_path is not None:
-        Path(resume_state_path).unlink(missing_ok=True)
     return out
