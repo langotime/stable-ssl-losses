@@ -71,7 +71,7 @@ EvidenceTier = Literal["tested", "extrapolated"]
 _VALID_CAPACITIES = frozenset({"standard", "compact"})
 _VALID_TARGETS = frozenset({"in_modality", "cross_modal_prh"})
 _VALID_ALIGNERS = frozenset({"cosine", "ridge", "procrustes"})
-_COVARIANCE_LOSSES = frozenset({"mmse_lw", "nested_mmse_lw", "logdet_snr"})
+_COVARIANCE_LOSSES = frozenset({"mmse_lw", "nested_mmse_lw", "randblock_mmse_lw", "logdet_snr"})
 _FIXED_GAUSSIAN_LOSSES = frozenset({"sigreg", "visreg"})
 _SPHERICAL_OR_NORM_LOSSES = frozenset(
     {

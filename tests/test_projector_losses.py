@@ -14,7 +14,7 @@ DIRECTIONAL = {
     "spherical_log_sigreg",
     "spherical_log_swd",
 }
-COVARIANCE = {"mmse_lw", "nested_mmse_lw", "logdet_snr"}
+COVARIANCE = {"mmse_lw", "nested_mmse_lw", "randblock_mmse_lw", "logdet_snr"}
 GAUSSIAN = {"sigreg", "visreg"}
 SLICED = GAUSSIAN | {"spherical_log_sigreg", "spherical_log_swd"}
 
@@ -33,6 +33,8 @@ def _value(name: str, z: torch.Tensor, n_global: int | None = None) -> torch.Ten
             radius_generator=torch.Generator().manual_seed(719),
             slice_generator=torch.Generator().manual_seed(831),
         )
+    if name == "randblock_mmse_lw":
+        return build_loss(name, block_dim=2)(z, generator=torch.Generator().manual_seed(317))
     return build_loss(name, **options)(z)
 
 

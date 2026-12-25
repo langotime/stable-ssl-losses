@@ -19,7 +19,7 @@
 ## 1. TL;DR — When to Use (and When to Avoid)
 
 - **Best for:** **Balanced from-scratch image pretraining (`ViT` / CNN, `BatchNorm`, large batch $B \ge 256$)** when you want **`SIGReg`-grade accuracy (`90.8%` L2, `89.3%` raw k-NN, zero pre-LN patch spikes) with zero `λ` tuning** and fast linear-$D$ scaling.
-- **Avoid when:** Using **`LayerNorm`** on vision or text — drops `19.2 pp` L2 on `ImageNette` (`B=256`), trails `MMSE-LW` by `26.5 pp` at Vision `LN B=32` (seed 42), and fails on scratch text `LN B=32` (see [text diagnostics](#what-the-text-runs-establish)). *(Nuance: it did not collapse on 1D time-series `LN`, though it still trailed `MMSE-LW` on UCR and in-range frequency regression.)*
+- **Avoid when:** Using **`LayerNorm`** or batch-free (`norm="none"`) projectors **without** `center_views=True` — default uncentered `SharedGaussianizationLoss(center_views=False)` drops `19.2 pp` L2 on 400-ep `ImageNette` (`B=256`), trails `MMSE-LW` by `26.5 pp` at Vision `LN B=32`, and collapses on scratch text `LN B=32`. Passing **`center_views=True`** rescues `LN` and `none` substantially (`+18.9/+19.2 pp` on 100-ep `ImageNette B=256`, `+31.8/+32.6 pp` collapse rescue on `B=32` scratch text), though `MMSE-LW` still leads in tested `LN` settings (`82.7%` vs. `75.5%` 100-ep vision; `95.9%` vs. `35.2%` scratch text). *(Nuance: it did not collapse on 1D time-series `LN`, though it still trailed `MMSE-LW` on UCR and in-range frequency regression.)*
 
 ---
 
@@ -90,6 +90,19 @@ Compute $Q=\frac1B\sum_b\|\bar u_b\|^2$ before drawing radii. The returned `cent
 > **Lean** · [`StableSSL.SIGReg.zero_slope`, `StableSSL.SIGReg.raw_second_deriv`](../../lean/StableSSL/Gradients.lean) · [Near-zero comparison](../glossary.md#near-zero-and-collapse-behavior).
 
 **Keep the U-statistic unclamped.** For fixed projection directions and independent, identically distributed observations, the raw estimator is unbiased for the discretized target. Clamping negative batches would bias it upward.
+
+### Loss-Side All-View Batch Centering (`center_views=True`)
+
+Default `center_views=False` preserves the published `arXiv:2610.10299` formulation and archived `BatchNorm` baselines. When pairing `SharedGaussianizationLoss` with a `LayerNorm` or batch-free (`norm="none"`) projector, setting **`center_views=True`** subtracts the shared all-view local batch mean before L2 normalization (after pre-shifting by a detached reference view $z_{0,0}$ for catastrophic-cancellation safety):
+
+$$\tilde{z}_{v,b} = (z_{v,b} - \mathrm{sg}(z_{0,0})) - \frac{1}{VB}\sum_{v'=1}^{V}\sum_{b'=1}^{B}(z_{v',b'} - \mathrm{sg}(z_{0,0})), \qquad u_{v,b} = \frac{\tilde{z}_{v,b}}{\max(\|\tilde{z}_{v,b}\|_2, 10^{-8})}.$$
+
+> **Lean** · [`StableSSL.Shared.centered_shift_invariant`, `StableSSL.Shared.centered_agreement`](../../lean/StableSSL/Shared.lean) prove exact shift invariance under any constant offset $z_{v,b} \mapsto z_{v,b} + c$ and preservation of the centroid agreement identity $\|\bar{u}_b\| \le 1$.
+
+- **Deconfounded `2×2` evidence (`#82`, fresh seeds `91, 92`, [`frontier-v2/summary.md`](../../benchmarks/experiments/frontier-v2/summary.md)):**
+  - **Vision (`ImageNette`, `B=256`, 100 ep):** `center_views=True` lifts `LN` from `56.59% → 75.50%` (`+18.92 pp` `last4` L2; raw k-NN `44.22% → 69.82%`, `+25.60 pp`) and `norm="none"` from `56.04% → 75.21%` (`+19.17 pp`; raw k-NN `+24.47 pp`), recovering `~80–81%` of the gap to `raw + BN` (`79.89%`) while exceeding `BN` in backbone `RankMe` (`84.4–86.5` vs. `70.1`) and cutting clipping to `0.01%` (`0` pre-LN spikes; archived `random-init` `50.25%`). `MMSE-LW LN` still leads at `82.66%`.
+  - **Text (scratch `384d`, `B=32, V=8`, `512` novel queries):** `center_views=True` prevents collapse on both `LN` (`3.44% → 35.21%`, `+31.76 pp [+28.42, +35.03]`) and `none` (`3.56% → 36.13%`, `+32.57 pp [+29.35, +35.69]`) with `0.00%` clipping and `EncRM 34.5–35.0` (vs. `BN` `30.4`). **Honest caveat:** on `B=32` scratch text, no `SharedGaussianizationLoss` arm (including `raw + BN` at `40.04%`) reliably beats untrained `initial` (`37.21%` raw / `68.55%` Ridge), whereas `MMSE-LW LN` reaches `95.85%`.
+- **Operational notes:** Centering uses the **local** batch mean (coupling samples within the local batch and not synchronized across DDP ranks); `center_views=True` + `BatchNorm` was not tested.
 
 ### What We Changed vs. Original Formulations (Hyperparameters Removed)
 - Extended Zhao et al. (`arXiv:2610.10299`) from `V = 2` to **arbitrary `V ≥ 2` views**.

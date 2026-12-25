@@ -91,6 +91,45 @@ theorem mmse_woodbury (he : 0 < ε) (hd : 0 < D) :
     ← Matrix.mul_assoc, hb, trace_sub, trace_one, Fintype.card_fin, trace_smul, smul_eq_mul]
   ring
 
+/-- Row-space trace and Frobenius norms match column-space Sigma_W = Xᵀ * X without forming D x D. -/
+theorem row_space_lw_stats :
+    trace (Xᵀ * X) = frobSq X ∧ frobSq (Xᵀ * X) = frobSq (X * Xᵀ) := by
+  refine ⟨?_, (gram_frobSq X).symm⟩
+  rw [frobSq_trace, trace_mul_comm]
+
+/-- Exact shrunk Woodbury identity used by _shrunk_mmse_woodbury for 0 <= alpha <= 1. -/
+theorem mmse_shrunk_woodbury {α : ℝ} (ha : α ≤ 1)
+    (hβ : 0 < α * ((Xᵀ * X).trace / D) + ε) (hd : 0 < D) :
+    let β := α * ((Xᵀ * X).trace / D) + ε
+    let R := fromRows (Real.sqrt (1 - α) • X) Y
+    let N := noise (Xᵀ * X) α ε
+    mmse N (N + Yᵀ * Y) = 1 - (b : ℝ) / D +
+      β / D * trace ((R * Rᵀ + β • 1)⁻¹).toBlocks₂₂ := by
+  intro β R N
+  have hN : N = (Real.sqrt (1 - α) • X)ᵀ * (Real.sqrt (1 - α) • X) + β • (1 : Mat D) := by
+    dsimp only [N, noise, β]
+    rw [transpose_smul, Matrix.smul_mul, Matrix.mul_smul, smul_smul,
+      Real.mul_self_sqrt (sub_nonneg.mpr ha), add_assoc, ← add_smul]
+  rw [hN]
+  exact mmse_woodbury (Real.sqrt (1 - α) • X) Y hβ hd
+
+/-- At full shrinkage (alpha = 1), R reduces to Y alone and only a (B - 1) x (B - 1) solve is needed. -/
+theorem mmse_shrunk_woodbury_full_shrink
+    (hβ : 0 < (Xᵀ * X).trace / D + ε) (hd : 0 < D) :
+    let β := (Xᵀ * X).trace / D + ε
+    let N := noise (Xᵀ * X) 1 ε
+    mmse N (N + Yᵀ * Y) = 1 - (b : ℝ) / D +
+      β / D * trace ((Y * Yᵀ + β • (1 : Matrix (Fin b) (Fin b) ℝ))⁻¹) := by
+  intro β N
+  have hN : N = β • (1 : Mat D) := by
+    simp [N, noise, β, add_smul]
+  have hT : N + Yᵀ * Y = Yᵀ * Y + β • (1 : Mat D) := by rw [hN, add_comm]
+  have ht := (isUnit_iff_isUnit_det _).mp (gram_posDef Y hβ).isUnit
+  have hw := woodbury Y hβ
+  rw [pillai _ _ (hT.symm ▸ ht) hd, hT, trace_mul_cycle', ← Matrix.mul_assoc, hw,
+    trace_sub, trace_one, Fintype.card_fin, trace_smul, smul_eq_mul]
+  ring
+
 /-- The last b columns of the inverse Cholesky factor are the solves against [0; I]. -/
 theorem block_solve (L : Matrix (Fin w ⊕ Fin b) (Fin w ⊕ Fin b) ℝ) :
     trace ((L * Lᵀ)⁻¹).toBlocks₂₂ = ∑ j : Fin b, ∑ i, (L⁻¹ i (Sum.inr j)) ^ 2 := by

@@ -50,10 +50,14 @@ def _dist_state(sync_dist: bool, process_group: Any | None) -> tuple[int, int, A
     return world_size, dist.get_rank(group=process_group), process_group
 
 
+_SOLVER_CODES: dict[str, int] = {"auto": 0, "dense": 1, "row": 2}
+
+
 def _gather_and_validate_dist_meta(
     views: torch.Tensor,
     *,
     shrink: bool,
+    solver: str = "auto",
     group: Any | None,
     world_size: int,
 ) -> tuple[int, list[int], int]:
@@ -68,14 +72,15 @@ def _gather_and_validate_dist_meta(
     else:
         n_views, bsz_loc, dim = 0, 0, 0
 
+    solver_code = _SOLVER_CODES.get(solver, -1)
     local_meta = torch.tensor(
-        [[ndim, n_views, bsz_loc, dim, int(shrink)]], device=views.device, dtype=torch.int64
+        [[ndim, n_views, bsz_loc, dim, int(shrink), solver_code]], device=views.device, dtype=torch.int64
     )
-    all_meta = torch.empty((world_size, 5), device=views.device, dtype=torch.int64)
+    all_meta = torch.empty((world_size, 6), device=views.device, dtype=torch.int64)
     dist.all_gather_into_tensor(all_meta, local_meta, group=group)
     rows = all_meta.tolist()
 
-    for r, (nd_r, v_r, b_r, d_r, _) in enumerate(rows):
+    for r, (nd_r, v_r, b_r, d_r, _, _) in enumerate(rows):
         if nd_r != 3:
             raise ValueError(f"Expected 3D tensor (V, B, D) on rank {r}, got ndim={nd_r}")
         if v_r < 2:
@@ -87,8 +92,8 @@ def _gather_and_validate_dist_meta(
         if d_r < 1:
             raise ValueError(f"Expected projector dim D >= 1, got D={d_r} on rank {r}")
 
-    ref_v, ref_d, ref_shrink = int(rows[0][1]), int(rows[0][3]), int(rows[0][4])
-    for r, (_, v_r, _, d_r, sh_r) in enumerate(rows):
+    ref_v, ref_d, ref_shrink, ref_solver = int(rows[0][1]), int(rows[0][3]), int(rows[0][4]), int(rows[0][5])
+    for r, (_, v_r, _, d_r, sh_r, slv_r) in enumerate(rows):
         if v_r != ref_v or d_r != ref_d:
             raise ValueError(
                 f"Distributed covariance sync requires matching (V, D) across ranks; "
@@ -98,6 +103,11 @@ def _gather_and_validate_dist_meta(
             raise ValueError(
                 f"Distributed covariance sync requires matching shrink across ranks; "
                 f"rank {r} has shrink={bool(sh_r)} vs rank 0 shrink={bool(ref_shrink)}"
+            )
+        if slv_r != ref_solver:
+            raise ValueError(
+                f"Distributed covariance sync requires matching solver across ranks; "
+                f"rank {r} has solver code {slv_r} vs rank 0 {ref_solver}"
             )
 
     b_sizes = [int(row[2]) for row in rows]
@@ -197,19 +207,34 @@ class _DistAllGatherCat(torch.autograd.Function):
         return grad_output[ctx.start : ctx.end] * float(ctx.world_size), None, None, None
 
 
+_HELMERT_CACHE: dict[tuple[int, str, torch.dtype], torch.Tensor] = {}
+
+
 def _build_helmert_matrix(n: int, *, device: torch.device, dtype: torch.dtype) -> torch.Tensor:
-    """Build the (n, n-1) Helmert basis Q for n >= 1.
+    """Build and cache the (n, n-1) Helmert basis Q for n >= 1 (vectorized).
 
     Column k-1 contrasts the first k rows with row k (zero-based). Over the
     reals, Q.T @ Q = I and Q @ Q.T projects away the mean. Thus Q.T @ Z
     has the same feature Gram as Z - Z.mean(0), up to numerical roundoff.
     """
-    q = torch.zeros((n, n - 1), device=device, dtype=dtype)
-    for j in range(n - 1):
-        k = j + 1
-        denom = math.sqrt(float(k * (k + 1)))
-        q[:k, j] = 1.0 / denom
-        q[k, j] = -float(k) / denom
+    key = (int(n), str(device), dtype)
+    cached = _HELMERT_CACHE.get(key)
+    if cached is not None:
+        return cached
+    with torch.inference_mode(False), torch.no_grad():
+        if n <= 1:
+            q = torch.zeros((n, 0), device=device, dtype=dtype)
+        else:
+            k = torch.arange(1, n, device=device, dtype=dtype)
+            inv_denom = torch.rsqrt(k * (k + 1.0))
+            rows = torch.arange(n, device=device).unsqueeze(1)
+            cols = torch.arange(n - 1, device=device).unsqueeze(0)
+            zero = torch.zeros((), device=device, dtype=dtype)
+            q = torch.where(rows <= cols, inv_denom.unsqueeze(0), zero)
+            q = torch.where(rows == (cols + 1), -(k * inv_denom).unsqueeze(0), q)
+    if len(_HELMERT_CACHE) >= 64:
+        _HELMERT_CACHE.clear()
+    _HELMERT_CACHE[key] = q
     return q
 
 
@@ -538,6 +563,131 @@ class _NoiseFraction(torch.autograd.Function):
         return grad * grad_n, grad * grad_c, None
 
 
+def _shrunk_mmse_woodbury(
+    views: torch.Tensor,
+    *,
+    shrink: bool = True,
+    chol_floor_rel: float = 1e-12,
+    chol_floor_abs: float = 1e-30,
+    max_chol_retries: int = 8,
+    max_alpha_lw: float | None = None,
+) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
+    """Row-space MMSE-LW in the Helmert contrast basis (zero D x D matrices).
+
+    Computes cluster Ledoit-Wolf shrinkage via ``||Sigma_W||_F^2 = ||X X^T||_F^2``
+    and solves the reduced Woodbury Gram system ``G = R R^T + beta I`` with
+    ``R = [sqrt(1 - alpha_lw) * X; Y]`` and ``beta = alpha_lw * mu_w + eps``.
+    When ``alpha_lw == 1`` (common late in training or on degenerate inputs),
+    ``R`` reduces to ``Y`` alone, requiring only a ``(B - 1) x (B - 1)`` Cholesky.
+    """
+    n_views, bsz, dim = views.shape
+    z64 = views.to(dtype=torch.float64)
+    z64 = z64 - z64[:1, :1].detach()
+
+    q_v = _build_helmert_matrix(n_views, device=z64.device, dtype=torch.float64)
+    q_b = _build_helmert_matrix(bsz, device=z64.device, dtype=torch.float64)
+
+    n_w = bsz * (n_views - 1)
+    n_b = bsz - 1
+    u_wb = torch.einsum("vk,vbd->bkd", q_v, z64) / math.sqrt(float(n_w))  # (B, V-1, D)
+    u_w = u_wb.reshape(n_w, dim)
+    z_bar = z64.mean(dim=0)
+    u_b = (q_b.T @ z_bar) / math.sqrt(float(bsz))  # (B-1, D)
+
+    mu_w = (u_w * u_w).sum() / float(dim)
+    mu_det = mu_w.detach()
+    eps_scale = torch.clamp(mu_w, min=float(chol_floor_abs))
+
+    g_ww: torch.Tensor | None = None
+    if shrink:
+        g_ww = u_w @ u_w.T  # computed once and reused in the non-full-shrink Gram block
+        w_frob_sq = g_ww.detach().square().sum()
+        u_wb_det = u_wb.detach()
+        gram_b = torch.bmm(u_wb_det, u_wb_det.transpose(1, 2))  # (B, V-1, V-1)
+        mean_wb_frob_sq = float(bsz) * gram_b.square().sum()
+
+        delta_sq = (w_frob_sq - float(dim) * mu_det.square()).clamp_min(0.0)
+        pi_cluster = (mean_wb_frob_sq - w_frob_sq).clamp_min(0.0) / float(bsz - 1)
+        delta_tol = (1e-24 * float(dim) * mu_det.square()).clamp_min(1e-60)
+        deg_mask = (delta_sq <= delta_tol) | (mu_det <= chol_floor_abs)
+        alpha_lw = torch.where(
+            deg_mask,
+            torch.ones((), device=z64.device, dtype=torch.float64),
+            (pi_cluster / delta_sq.clamp_min(1e-60)).clamp(0.0, 1.0),
+        )
+        if max_alpha_lw is not None:
+            alpha_lw = alpha_lw.clamp_max(float(max_alpha_lw))
+    else:
+        alpha_lw = torch.zeros((), device=z64.device, dtype=torch.float64)
+
+    full_shrink = bool((alpha_lw >= 1.0).item())
+    if full_shrink:
+        gram = u_b @ u_b.T
+        n_rows = n_b
+        sel_offset = 0
+    else:
+        if g_ww is None:
+            g_ww = u_w @ u_w.T
+        one_minus_a = (1.0 - alpha_lw).clamp_min(0.0)
+        w_scale = torch.sqrt(one_minus_a)
+        g_wb = w_scale * (u_w @ u_b.T)
+        g_bb = u_b @ u_b.T
+        gram = torch.cat(
+            [
+                torch.cat([one_minus_a * g_ww, g_wb], dim=1),
+                torch.cat([g_wb.T, g_bb], dim=1),
+            ],
+            dim=0,
+        )
+        n_rows = n_w + n_b
+        sel_offset = n_w
+    gram = 0.5 * (gram + gram.T)
+    eye_n = torch.eye(n_rows, device=z64.device, dtype=torch.float64)
+
+    jitter_rel = float(chol_floor_rel)
+    n_tries = int(max_chol_retries) + 1
+    beta = alpha_lw * mu_w + jitter_rel * eps_scale
+    gram_max_diag = float(torch.diagonal(gram.detach()).max().clamp_min(0.0).item())
+    # Guard against silent fp64 pivot absorption ONLY when beta is at/below fp64 roundoff
+    # of gram (e.g. exact zero noise mu_w = 0, beta = 1e-42 << 2.2e-16 * max_diag(Y Y^T));
+    # when beta > 1e-15 * gram_max_diag (e.g. 1e-7 view noise), Cholesky resolves beta cleanly.
+    if full_shrink and gram_max_diag > 0.0 and float(beta.detach().item()) <= 1e-15 * gram_max_diag:
+        eigs = torch.linalg.eigvalsh(gram)
+        eigs_clean = torch.where(eigs > 1e-14 * gram_max_diag, eigs, torch.zeros_like(eigs))
+        tr_term = (beta / (eigs_clean + beta)).sum()
+        loss64 = 1.0 - float(n_b) / float(dim) + tr_term / float(dim)
+        metrics = {
+            "mu_w": mu_det.to(dtype=torch.float32),
+            "alpha_lw": alpha_lw.detach().to(dtype=torch.float32),
+            "chol_retry_count": torch.zeros((), device=z64.device, dtype=torch.float32),
+        }
+        return loss64.to(dtype=torch.float32), metrics
+
+    l_g = eye_n
+    retry_count = 0
+    for attempt in range(n_tries + 1):
+        last = attempt == n_tries
+        eps = 1e-4 * eps_scale + 1e-6 if last else jitter_rel * eps_scale
+        beta = alpha_lw * mu_w + eps
+        l_g, info_g = torch.linalg.cholesky_ex(gram + beta * eye_n, check_errors=last)
+        if not bool((info_g != 0).item()):
+            retry_count = attempt
+            break
+        jitter_rel *= 10.0
+
+    e_b_sel = eye_n[:, sel_offset:]
+    sol_b = torch.linalg.solve_triangular(l_g, e_b_sel, upper=False)
+    tr_bb = (sol_b * sol_b).sum()
+    loss64 = 1.0 - float(n_b) / float(dim) + (beta / float(dim)) * tr_bb
+
+    metrics = {
+        "mu_w": mu_det.to(dtype=torch.float32),
+        "alpha_lw": alpha_lw.detach().to(dtype=torch.float32),
+        "chol_retry_count": torch.tensor(float(retry_count), device=z64.device, dtype=torch.float32),
+    }
+    return loss64.to(dtype=torch.float32), metrics
+
+
 def _unshrunk_mmse_woodbury(
     views: torch.Tensor,
     *,
@@ -545,61 +695,14 @@ def _unshrunk_mmse_woodbury(
     chol_floor_abs: float = 1e-30,
     max_chol_retries: int = 8,
 ) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
-    """Unshrunk MMSE in the Helmert contrast basis when ``B * V - 1 <= D``.
-
-    For positive jitter eps and b = B - 1 between-object rows, the correction
-    to 1 - b/D is eps/D times the trailing b-by-b trace of (R R^T + eps I)^-1.
-    This is positive before rounding at any rank. Full row rank of R makes it
-    vanish as eps tends to zero. Dependent rows can leave a nonzero correction.
-    """
-    n_views, bsz, dim = views.shape
-    z64 = views.to(dtype=torch.float64)
-    q_v = _build_helmert_matrix(n_views, device=z64.device, dtype=torch.float64)
-    q_b = _build_helmert_matrix(bsz, device=z64.device, dtype=torch.float64)
-
-    n_w = bsz * (n_views - 1)
-    n_b = bsz - 1
-    u_w = torch.einsum("vk,vbd->bkd", q_v, z64).reshape(n_w, dim) / math.sqrt(float(n_w))
-    z_bar = z64.mean(dim=0)
-    u_b = (q_b.T @ z_bar) / math.sqrt(float(bsz))
-
-    mu_w = (u_w * u_w).sum() / float(dim)
-    eps_scale = torch.clamp(mu_w, min=float(chol_floor_abs))
-    eps = float(chol_floor_rel) * eps_scale
-
-    r_mat = torch.cat([u_w, u_b], dim=0)  # (BV - 1, D)
-    n_rows = n_w + n_b
-    gram = r_mat @ r_mat.T
-    gram = 0.5 * (gram + gram.T)
-    eye_n = torch.eye(n_rows, device=z64.device, dtype=torch.float64)
-
-    l_g, info_g = torch.linalg.cholesky_ex(gram + eps * eye_n)
-    retry_count = 0
-    if int(info_g.item()) != 0:
-        jitter = float(chol_floor_rel) * 10.0
-        for attempt in range(1, int(max_chol_retries) + 1):
-            l_g, info_g = torch.linalg.cholesky_ex(gram + (jitter * eps_scale) * eye_n)
-            if int(info_g.item()) == 0:
-                retry_count = attempt
-                eps = jitter * eps_scale
-                break
-            jitter *= 10.0
-        if int(info_g.item()) != 0:
-            eps = 1e-4 * eps_scale + 1e-6
-            l_g = torch.linalg.cholesky(gram + eps * eye_n)
-            retry_count = int(max_chol_retries) + 1
-
-    e_b_sel = eye_n[:, n_w:]
-    sol_b = torch.linalg.solve_triangular(l_g, e_b_sel, upper=False)
-    tr_bb = (sol_b * sol_b).sum()
-    loss64 = 1.0 - float(n_b) / float(dim) + (eps / float(dim)) * tr_bb
-
-    metrics = {
-        "mu_w": mu_w.detach().to(dtype=torch.float32),
-        "alpha_lw": torch.zeros((), device=z64.device, dtype=torch.float32),
-        "chol_retry_count": torch.tensor(float(retry_count), device=z64.device, dtype=torch.float32),
-    }
-    return loss64.to(dtype=torch.float32), metrics
+    """Unshrunk MMSE in the Helmert contrast basis when ``B * V - 1 <= D``."""
+    return _shrunk_mmse_woodbury(
+        views,
+        shrink=False,
+        chol_floor_rel=chol_floor_rel,
+        chol_floor_abs=chol_floor_abs,
+        max_chol_retries=max_chol_retries,
+    )
 
 
 class MMSELWLoss(nn.Module):
@@ -636,9 +739,18 @@ class MMSELWLoss(nn.Module):
         statistical ridge penalty. Keep jitter since ``shrink=True`` still allows
         zero alpha_lw (identical anisotropic scatters) or zero mu_w (duplicate views).
 
+    Solver selection (``solver="auto" | "dense" | "row"``):
+      - ``"auto"`` (default): uses exact ``fp64`` Row-Space Shrunk Woodbury (zero ``D x D``
+        allocation) when ``ema_w_decay == 0`` and ``(V * B - 1) <= D // 2`` (or ``<= D``
+        for ``shrink=False``), falling back to dense ``fp64`` Cholesky otherwise. On H100
+        80GB, Woodbury wins from ``D >= 1024`` (up to ``13.7x–16.4x`` at ``D = 8192``)
+        and adds at most ``~0.3 ms`` at ``D = 256``; pass ``solver="dense"`` to force
+        dense Cholesky or ``solver="row"`` to force row-space solves.
+
     Recommended default for:
       - Pretrained / warm-start encoders, tokenized text, ``LayerNorm`` projectors,
-        and small batches (``B <= 32``) whenever projector width ``D <= 512``.
+        small batches (``B <= 32``), and wide projectors (``D = 1024..8192`` via
+        Row-Space Shrunk Woodbury).
     """
 
     def __init__(
@@ -652,6 +764,7 @@ class MMSELWLoss(nn.Module):
         process_group: Any | None = None,
         ema_w_decay: float = 0.0,
         max_alpha_lw: float | None = None,
+        solver: str = "auto",
     ) -> None:
         super().__init__()
         if not (0.0 <= float(ema_w_decay) < 1.0):
@@ -660,6 +773,13 @@ class MMSELWLoss(nn.Module):
             raise ValueError(f"max_alpha_lw must be in [0, 1], got {max_alpha_lw}")
         if float(ema_w_decay) > 0.0 and sync_dist:
             raise ValueError("ema_w_decay > 0 is not supported with sync_dist=True")
+        if max_alpha_lw is not None and sync_dist:
+            raise ValueError("max_alpha_lw is not supported with sync_dist=True")
+        solver_key = str(solver).strip().lower()
+        if solver_key not in ("auto", "dense", "row"):
+            raise ValueError(f"solver must be 'auto', 'dense', or 'row', got {solver!r}")
+        if solver_key == "row" and float(ema_w_decay) > 0.0:
+            raise ValueError("solver='row' is not supported with ema_w_decay > 0")
         self.shrink = bool(shrink)
         self.chol_floor_rel = float(chol_floor_rel)
         self.chol_floor_abs = float(chol_floor_abs)
@@ -668,6 +788,7 @@ class MMSELWLoss(nn.Module):
         self.process_group = process_group
         self.ema_w_decay = float(ema_w_decay)
         self.max_alpha_lw = None if max_alpha_lw is None else float(max_alpha_lw)
+        self.solver = solver_key
         self.register_buffer("ema_shape_w", torch.empty(0, 0, dtype=torch.float64))
         self.register_buffer("ema_steps", torch.zeros((), dtype=torch.long))
 
@@ -804,7 +925,9 @@ class MMSELWLoss(nn.Module):
         ``world_size > 1`` (and optional ``process_group``), synchronizes global
         within-view scatter, cluster dispersion, and object centroids across ranks
         so every rank evaluates the exact global single-Cholesky ``_NoiseFraction``
-        objective (or global Woodbury when ``shrink=False`` and ``V * B_glob - 1 <= D``).
+        objective (or global row-space Woodbury when ``solver='row'`` or under
+        ``solver='auto'`` when ``V * B_glob - 1 <= D`` unshrunk or
+        ``V * B_glob - 1 <= D // 2`` shrunk with lower gather bandwidth).
         Assumes all ``V`` views of each object reside on the same rank, standard DDP
         first-order training with identical per-rank loss weights (``create_graph=True``
         is unsupported when ``sync_dist=True``), and ``B_loc >= 1`` with ``B_glob >= 2``.
@@ -814,17 +937,29 @@ class MMSELWLoss(nn.Module):
         with torch.amp.autocast(device_type=dev_type, enabled=False):
             if world_size > 1:
                 n_views, b_sizes, dim = _gather_and_validate_dist_meta(
-                    views, shrink=self.shrink, group=group, world_size=world_size
+                    views, shrink=self.shrink, solver=self.solver, group=group, world_size=world_size
                 )
                 b_glob = sum(b_sizes)
-                if (not self.shrink) and (n_views * b_glob - 1) <= dim:
+                use_row_dist = (
+                    (self.solver == "row")
+                    or (self.solver == "auto" and (not self.shrink) and (n_views * b_glob - 1) <= dim)
+                    or (
+                        self.solver == "auto"
+                        and self.shrink
+                        and (n_views * b_glob - 1) <= (dim // 2)
+                        and (n_views - 1) * (world_size * max(b_sizes)) < (dim + 1) // 2
+                    )
+                )
+                if use_row_dist:
                     views64_bvd = views.to(dtype=torch.float64).transpose(0, 1)
                     gathered_bvd = _DistAllGatherCat.apply(views64_bvd, tuple(b_sizes), rank, group)
-                    loss, metrics = _unshrunk_mmse_woodbury(
+                    loss, metrics = _shrunk_mmse_woodbury(
                         gathered_bvd.transpose(0, 1),
+                        shrink=self.shrink,
                         chol_floor_rel=self.chol_floor_rel,
                         chol_floor_abs=self.chol_floor_abs,
                         max_chol_retries=self.max_chol_retries,
+                        max_alpha_lw=self.max_alpha_lw,
                     )
                     return (loss, metrics) if return_metrics else loss
 
@@ -851,12 +986,19 @@ class MMSELWLoss(nn.Module):
                 return (loss, metrics) if return_metrics else loss
 
             n_views, bsz, dim = validate_views(views)
-            if (not self.shrink) and (n_views * bsz - 1) <= dim:
-                loss, metrics = _unshrunk_mmse_woodbury(
+            use_row_single = self.ema_w_decay == 0.0 and (
+                (self.solver == "row")
+                or (self.solver == "auto" and (not self.shrink) and (n_views * bsz - 1) <= dim)
+                or (self.solver == "auto" and self.shrink and (n_views * bsz - 1) <= (dim // 2))
+            )
+            if use_row_single:
+                loss, metrics = _shrunk_mmse_woodbury(
                     views,
+                    shrink=self.shrink,
                     chol_floor_rel=self.chol_floor_rel,
                     chol_floor_abs=self.chol_floor_abs,
                     max_chol_retries=self.max_chol_retries,
+                    max_alpha_lw=self.max_alpha_lw,
                 )
                 return (loss, metrics) if return_metrics else loss
 
@@ -1212,3 +1354,248 @@ class LogDetSNRLoss(nn.Module):
             loss = (log_det_w - log_det_t).to(dtype=torch.float32)
 
         return (loss, metrics) if return_metrics else loss
+
+
+def _fwht_ortho(x: torch.Tensor) -> torch.Tensor:
+    """Normalized orthogonal Walsh-Hadamard transform along the last dimension (power-of-2 D)."""
+    dim = int(x.shape[-1])
+    if dim < 1 or (dim & (dim - 1)) != 0:
+        raise ValueError(f"Walsh-Hadamard transform requires power-of-2 dim, got {dim}")
+    y = x
+    prefix = x.shape[:-1]
+    h = 1
+    while h < dim:
+        y = y.reshape(*prefix, dim // (2 * h), 2, h)
+        a = y[..., 0, :]
+        b = y[..., 1, :]
+        y = torch.stack((a + b, a - b), dim=-2).reshape(*prefix, dim)
+        h *= 2
+    return y / math.sqrt(float(dim))
+
+
+def _random_ortho_mix(
+    z64: torch.Tensor,
+    *,
+    mix: str,
+    generator: torch.Generator | None,
+) -> torch.Tensor:
+    """Apply an exact orthogonal per-step mixing matrix along the last dimension."""
+    dim = int(z64.shape[-1])
+    is_pow2 = dim > 0 and (dim & (dim - 1)) == 0
+    use_hadamard = (mix == "hadamard") or (mix == "auto" and is_pow2)
+    if use_hadamard:
+        if not is_pow2:
+            raise ValueError(f"mix='hadamard' requires power-of-2 dim, got {dim}")
+        signs = (
+            torch.randint(0, 2, (dim,), device=z64.device, generator=generator, dtype=torch.int64) * 2 - 1
+        ).to(dtype=torch.float64)
+        perm = torch.randperm(dim, device=z64.device, generator=generator)
+        return _fwht_ortho(z64 * signs)[..., perm]
+    # QR fallback for non-power-of-2 widths (O(D^3) per rotation; documented non-accelerated path).
+    mat = torch.randn((dim, dim), device=z64.device, dtype=torch.float64, generator=generator)
+    q, r = torch.linalg.qr(mat)
+    diag = torch.diagonal(r)
+    q = q * torch.where(diag >= 0.0, torch.ones_like(diag), -torch.ones_like(diag))
+    return z64 @ q
+
+
+class RandBlockMMSELWLoss(nn.Module):
+    """Random-Orthogonal Disjoint-Block MMSE-LW (``fp64`` batched Cholesky core).
+
+    Provenance: ``[Our formulation] [Experimental]`` applying per-step random orthogonal
+    mixing (random Rademacher signs -> normalized Walsh-Hadamard -> random permutation,
+    ``O(V B D log D)`` for power-of-2 ``D``, or QR fallback) and averaging exact
+    cluster-shrunk ``MMSE-LW`` across ``G = D / block_dim`` disjoint blocks.
+
+    Empirical status (``#81``):
+      - **Text (``B = 32``, ``D in {256, 1024}``):** substantially worse than exact
+        full-width ``MMSELWLoss`` (``-6.5`` to ``-33.0 pp`` novel R@1) with lower
+        backbone and projector ``RankMe``.
+      - **Vision (``ImageNette``, ``B = 32, D = 256, LN, 100 ep``):** small 2-seed
+        linear-probe gain at ``block_dim = 32`` (``+1.08 pp`` ``last4`` / ``+1.32 pp``
+        ``L12``) accompanied by lower ``BB/Proj RankMe``, higher early clipping, and
+        slower steps.
+      - **Recommendation:** for wide-``D`` efficiency, prefer exact
+        ``MMSELWLoss(solver="auto")`` (Row-Space Shrunk Woodbury), which is both faster
+        and exact up to ``D = 8192`` on H100. Single-process only (raises if
+        ``sync_dist=True``).
+    """
+
+    def __init__(
+        self,
+        *,
+        block_dim: int = 32,
+        n_rotations: int = 1,
+        mix: str = "auto",
+        shrink: bool = True,
+        chol_floor_rel: float = 1e-12,
+        chol_floor_abs: float = 1e-30,
+        max_chol_retries: int = 8,
+    ) -> None:
+        super().__init__()
+        if int(block_dim) < 1:
+            raise ValueError(f"block_dim must be >= 1, got {block_dim}")
+        if int(n_rotations) < 1:
+            raise ValueError(f"n_rotations must be >= 1, got {n_rotations}")
+        mix_key = str(mix).strip().lower()
+        if mix_key not in ("auto", "hadamard", "qr"):
+            raise ValueError(f"mix must be 'auto', 'hadamard', or 'qr', got {mix!r}")
+        self.block_dim = int(block_dim)
+        self.n_rotations = int(n_rotations)
+        self.mix = mix_key
+        self.shrink = bool(shrink)
+        self.chol_floor_rel = float(chol_floor_rel)
+        self.chol_floor_abs = float(chol_floor_abs)
+        self.max_chol_retries = int(max_chol_retries)
+
+    def _batched_block_mmse(
+        self, z_vbgd: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Evaluate exact cluster-shrunk MMSE-LW in parallel over G blocks ``(V, B, G, d_g)``."""
+        n_views, bsz, n_blocks, d_g = z_vbgd.shape
+        # Shift per block by a detached reference view so constant inputs cancel identically.
+        z_g = z_vbgd.permute(2, 0, 1, 3).contiguous()  # (G, V, B, d_g)
+        z_g = z_g - z_g[:, :1, :1, :].detach()
+
+        z_bar = z_g.mean(dim=1)  # (G, B, d_g)
+        z_grand = z_bar.mean(dim=1, keepdim=True)  # (G, 1, d_g)
+        c_g = z_bar - z_grand  # (G, B, d_g)
+        s_b = torch.matmul(c_g.transpose(-1, -2), c_g) / float(bsz)  # (G, d_g, d_g)
+        s_b = 0.5 * (s_b + s_b.transpose(-1, -2))
+
+        e_g = z_g - z_bar.unsqueeze(1)  # (G, V, B, d_g)
+        e_gbvd = e_g.permute(0, 2, 1, 3).contiguous()  # (G, B, V, d_g)
+        e_flat = e_gbvd.reshape(n_blocks, bsz * n_views, d_g)
+        sigma_w = torch.matmul(e_flat.transpose(-1, -2), e_flat) / float(bsz * (n_views - 1))
+        sigma_w = 0.5 * (sigma_w + sigma_w.transpose(-1, -2))
+
+        mu_w = torch.diagonal(sigma_w, dim1=-2, dim2=-1).mean(dim=-1)  # (G,)
+        mu_det = mu_w.detach()
+        if self.shrink:
+            e_det = e_gbvd.detach()
+            gram_b = torch.matmul(e_det, e_det.transpose(-1, -2))  # (G, B, V, V)
+            mean_wb_frob_sq = gram_b.square().sum(dim=(-2, -1)).mean(dim=-1) / float((n_views - 1) ** 2)
+            w_frob_sq = sigma_w.detach().square().sum(dim=(-2, -1))
+            delta_sq = (w_frob_sq - float(d_g) * mu_det.square()).clamp_min(0.0)
+            pi_cluster = (mean_wb_frob_sq - w_frob_sq).clamp_min(0.0) / float(bsz - 1)
+            delta_tol = (1e-24 * float(d_g) * mu_det.square()).clamp_min(1e-60)
+            deg_mask = (delta_sq <= delta_tol) | (mu_det <= self.chol_floor_abs)
+            alpha_lw = torch.where(
+                deg_mask,
+                torch.ones_like(mu_det),
+                (pi_cluster / delta_sq.clamp_min(1e-60)).clamp(0.0, 1.0),
+            )
+        else:
+            alpha_lw = torch.zeros_like(mu_det)
+
+        eye_g = torch.eye(d_g, device=z_g.device, dtype=torch.float64).unsqueeze(0)  # (1, d_g, d_g)
+        alpha_v = alpha_lw.view(n_blocks, 1, 1)
+        mu_v = mu_w.view(n_blocks, 1, 1)
+        sigma_w_base = (1.0 - alpha_v) * sigma_w + (alpha_v * mu_v) * eye_g
+        eps_scale = torch.clamp(mu_w, min=float(self.chol_floor_abs)).view(n_blocks, 1, 1)
+
+        # Fast path attempt 0 differentiably; if any block fails, escalate per-block jitter
+        # under no_grad() and factor ONCE cleanly with gradients (never torch.where over failed Cholesky).
+        jitter_vec = torch.full((n_blocks, 1, 1), float(self.chol_floor_rel), device=z_g.device, dtype=torch.float64)
+        noise = sigma_w_base + (jitter_vec * eps_scale) * eye_g
+        l_try, info = torch.linalg.cholesky_ex(noise + s_b, check_errors=False)
+        retry_counts = torch.zeros((n_blocks,), device=z_g.device, dtype=torch.float64)
+        if bool((info == 0).all().item()):
+            l_t = l_try
+        else:
+            n_tries = int(self.max_chol_retries) + 1
+            fallback_mask = torch.zeros((n_blocks, 1, 1), device=z_g.device, dtype=torch.bool)
+            active_fail = info != 0
+            with torch.no_grad():
+                sw_det = sigma_w_base.detach()
+                sb_det = s_b.detach()
+                es_det = eps_scale.detach()
+                for attempt in range(1, n_tries + 1):
+                    last = attempt == n_tries
+                    if last:
+                        fallback_mask = fallback_mask | active_fail.view(n_blocks, 1, 1)
+                    else:
+                        jitter_vec = torch.where(active_fail.view(n_blocks, 1, 1), jitter_vec * 10.0, jitter_vec)
+                    eps_det = torch.where(fallback_mask, 1e-4 * es_det + 1e-6, jitter_vec * es_det)
+                    _, info_det = torch.linalg.cholesky_ex(sw_det + eps_det * eye_g + sb_det, check_errors=last)
+                    ok = info_det == 0
+                    newly_ok = active_fail & ok
+                    if bool(newly_ok.any().item()):
+                        retry_counts = torch.where(
+                            newly_ok, torch.full_like(retry_counts, float(attempt)), retry_counts
+                        )
+                        active_fail = active_fail & (~ok)
+                    if not bool(active_fail.any().item()):
+                        break
+            eps_final = torch.where(fallback_mask, 1e-4 * eps_scale + 1e-6, jitter_vec * eps_scale)
+            noise = sigma_w_base + eps_final * eye_g
+            l_t = torch.linalg.cholesky(noise + s_b)
+
+        y_gdb = torch.linalg.solve_triangular(l_t, c_g.transpose(-1, -2), upper=False)
+        pillai = 1.0 - y_gdb.square().sum(dim=(-2, -1)) / float(bsz * d_g)  # (G,)
+
+        can_be_tiny = (bsz > d_g) or (float(d_g - (bsz - 1)) < 2e-3 * float(d_g))
+        if can_be_tiny and bool((pillai.detach() < 1e-3).any().item()):
+            half = torch.linalg.solve_triangular(l_t, noise, upper=False)
+            cong = torch.linalg.solve_triangular(l_t, half.transpose(-1, -2), upper=False)
+            psd_trace = torch.diagonal(cong, dim1=-2, dim2=-1).sum(dim=-1) / float(d_g)
+            block_losses = torch.where(pillai.detach() < 1e-3, psd_trace, pillai)
+        else:
+            block_losses = pillai
+
+        return block_losses.mean(), mu_det.mean(), alpha_lw.detach().mean(), retry_counts.max()
+
+    @compiler_disable
+    def forward(
+        self,
+        views: torch.Tensor,
+        *,
+        generator: torch.Generator | None = None,
+        return_metrics: bool = False,
+    ) -> torch.Tensor | tuple[torch.Tensor, dict[str, torch.Tensor]]:
+        """Compute RandBlock-MMSE-LW loss on projected views ``(V, B, D)``."""
+        n_views, bsz, dim = validate_views(views)
+        if dim <= self.block_dim:
+            eff_block_dim = dim
+            n_blocks = 1
+        else:
+            if dim % self.block_dim != 0:
+                raise ValueError(
+                    f"RandBlockMMSELWLoss requires D divisible by block_dim={self.block_dim} "
+                    f"(or D <= block_dim), got D={dim}"
+                )
+            eff_block_dim = self.block_dim
+            n_blocks = dim // eff_block_dim
+
+        dev_type = autocast_device_type(views)
+        with torch.amp.autocast(device_type=dev_type, enabled=False):
+            z64 = views.to(dtype=torch.float64)
+            loss_acc = z64.new_zeros(())
+            mu_acc = z64.new_zeros(())
+            alpha_acc = z64.new_zeros(())
+            retry_max = z64.new_zeros(())
+            for _ in range(self.n_rotations):
+                z_rot = (
+                    _random_ortho_mix(z64, mix=self.mix, generator=generator)
+                    if n_blocks > 1
+                    else z64
+                )
+                z_blk = z_rot.reshape(n_views, bsz, n_blocks, eff_block_dim)
+                l_r, mu_r, alpha_r, ret_r = self._batched_block_mmse(z_blk)
+                loss_acc = loss_acc + l_r
+                mu_acc = mu_acc + mu_r
+                alpha_acc = alpha_acc + alpha_r
+                retry_max = torch.maximum(retry_max, ret_r)
+
+            inv_r = 1.0 / float(self.n_rotations)
+            loss = (loss_acc * inv_r).to(dtype=torch.float32)
+
+        if return_metrics:
+            return loss, {
+                "mu_w": (mu_acc * inv_r).detach().to(dtype=torch.float32),
+                "alpha_lw": (alpha_acc * inv_r).detach().to(dtype=torch.float32),
+                "chol_retry_count": retry_max.detach().to(dtype=torch.float32),
+                "n_blocks": torch.tensor(float(n_blocks), device=views.device, dtype=torch.float32),
+                "block_dim": torch.tensor(float(eff_block_dim), device=views.device, dtype=torch.float32),
+            }
+        return loss

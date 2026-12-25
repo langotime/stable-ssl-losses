@@ -50,11 +50,24 @@ class SharedGaussianizationLoss(nn.Module):
         frequency-sampling tuning and match
         tuned ``SIGReg`` (``lambda = 0.02``) on balanced from-scratch images untuned.
 
+    Optional loss-side batch centering (``center_views: bool = False``):
+      - Default ``False`` preserves the published ``arXiv:2610.10299`` formulation and
+        archived ``BatchNorm`` runs.
+      - Setting ``center_views=True`` subtracts the shared all-view local batch mean
+        (after pre-shifting by a detached reference view for numerical cancellation
+        safety) before L2 normalization. Use ``center_views=True`` whenever pairing
+        this loss with a ``LayerNorm`` or batch-free (``norm="none"``) projector
+        (``+18.9/+19.2 pp`` on 100-ep ``ImageNette B = 256`` and prevents collapse on
+        ``B = 32`` scratch text). Note: centering uses the local batch mean (coupling
+        samples within the local batch and not synchronized across DDP ranks),
+        ``center_views=True`` + ``BatchNorm`` was not tested, and ``MMSELWLoss``
+        remains stronger in the tested ``LayerNorm`` settings.
+
     Recommended for:
       - Balanced images from scratch (``BatchNorm``, large batch ``B >= 256``) where you
         want ``SIGReg``-grade performance without tuning ``lambda``.
-      - For text, start with MMSE-LW. Under ``LayerNorm`` on warm-start and
-        small-batch from-scratch text, projector rank drops sharply behind the backbone.
+      - For ``LayerNorm`` or batch-free projectors, pass ``center_views=True`` (or use
+        ``MMSELWLoss``, which leads on both ``LN`` text and 100-ep ``LN`` images).
     """
 
     def __init__(
@@ -64,12 +77,14 @@ class SharedGaussianizationLoss(nn.Module):
         num_knots: int = 17,
         t_max: float = 3.0,
         slice_chunk_size: int = 256,
+        center_views: bool = False,
     ) -> None:
         super().__init__()
         self.num_slices = int(num_slices)
         self.num_knots = int(num_knots)
         self.t_max = float(t_max)
         self.slice_chunk_size = int(slice_chunk_size)
+        self.center_views = bool(center_views)
         t, phi, weights = self._build_quadrature(device=None)
         self.register_buffer("_t", t, persistent=False)
         self.register_buffer("_phi", phi, persistent=False)
@@ -109,6 +124,10 @@ class SharedGaussianizationLoss(nn.Module):
 
         with torch.amp.autocast(device_type=dev_type, enabled=False):
             z64 = views.to(dtype=torch.float64)
+            if self.center_views:
+                # Pre-shift by a detached reference view so large constant inputs cancel identically.
+                z64 = z64 - z64[:1, :1].detach()
+                z64 = z64 - z64.mean(dim=(0, 1), keepdim=True)
             u_hat = z64 / z64.norm(dim=-1, keepdim=True).clamp_min(1e-8)
             u_bar = u_hat.mean(dim=0)  # (B, D)
 

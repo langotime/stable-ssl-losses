@@ -213,5 +213,37 @@ theorem pairs (hv : 0 < V) :
   simp only [← sum_inner, ← inner_sum, real_inner_self_eq_norm_sq, total u hv,
     norm_smul, Real.norm_eq_abs, Nat.abs_cast, mul_pow]
 
+/-- Shared all-view batch mean subtracted by SharedGaussianizationLoss(center_views=True). -/
+def allViewMean {B : ℕ} (z : Fin V → Fin B → F) : F :=
+  ((V : ℝ) * (B : ℝ))⁻¹ • ∑ v, ∑ b, z v b
+
+def centerAllViews {B : ℕ} (z : Fin V → Fin B → F) (v : Fin V) (b : Fin B) : F :=
+  z v b - allViewMean z
+
+/-- Adding any constant offset c to all views and objects cancels identically under center_views=True. -/
+theorem centered_shift_invariant {B : ℕ} (z : Fin V → Fin B → F) (c : F)
+    (hv : 0 < V) (hb : 0 < B) (v : Fin V) (b : Fin B) :
+    centerAllViews (fun v' b' => z v' b' + c) v b = centerAllViews z v b := by
+  have hvb : (V : ℝ) * (B : ℝ) ≠ 0 := by positivity
+  have hm : allViewMean (fun v' b' => z v' b' + c) = allViewMean z + c := by
+    unfold allViewMean
+    simp only [sum_add_distrib, sum_const, card_univ, Fintype.card_fin,
+      ← Nat.cast_smul_eq_nsmul ℝ, smul_add, smul_smul]
+    rw [inv_mul_cancel₀ hvb, one_smul]
+  simp only [centerAllViews, hm, add_sub_add_right_eq_sub]
+
+/-- A constant collapse z(v, b) = c centers identically to zero, eliminating nonzero constant fixed points. -/
+theorem centered_constant_zero {B : ℕ} (c : F)
+    (hv : 0 < V) (hb : 0 < B) (v : Fin V) (b : Fin B) :
+    centerAllViews (fun (_ : Fin V) (_ : Fin B) => c) v b = 0 := by
+  have h := centered_shift_invariant (fun (_ : Fin V) (_ : Fin B) => (0 : F)) c hv hb v b
+  simpa [centerAllViews, allViewMean] using h
+
+/-- Shared all-view centering preserves view agreement: identical views of object b stay identical. -/
+theorem centered_preserves_agreement {B : ℕ} (z : Fin V → Fin B → F) (b : Fin B) (x : F)
+    (h : ∀ v, z v b = x) (v : Fin V) :
+    centerAllViews z v b = x - allViewMean z := by
+  simp [centerAllViews, h v]
+
 end Centroids
 end StableSSL.Shared
