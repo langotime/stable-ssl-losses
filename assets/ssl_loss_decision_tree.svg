@@ -26,7 +26,7 @@
   <rect width="1440" height="862" fill="#F8FAFC"/>
 
   <!-- Header -->
-  <text x="56" y="62" font-size="31" font-weight="700" letter-spacing="-0.4" fill="#0F172A">Multi-View JEPA / SSL Loss Decision Tree</text>
+  <text x="56" y="62" font-size="31" font-weight="700" letter-spacing="-0.4" fill="#0F172A">SSL Loss Decision Tree</text>
   <text x="56" y="92" font-size="16.5" font-weight="400" fill="#475569">Start with MMSE-LW + its paired training projector (design_projector) — specialize only when needed</text>
 
   <!-- Step 0 Root Node -->
@@ -44,8 +44,8 @@
   <!-- Connector: Root -> Right (YES) -->
   <path d="M 720 180 L 720 198 Q 720 208 730 208 L 948 208 Q 958 208 958 218 L 958 292"
         fill="none" stroke="#0D9488" stroke-width="2.2" marker-end="url(#arrow-teal)"/>
-  <rect x="846.0" y="232.0" width="224.0" height="28.0" rx="7" fill="#0F766E"/>
-<text x="958.0" y="250.6" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">YES (Multi-View JEPA / SSL)</text>
+  <rect x="866.0" y="232.0" width="184.0" height="28.0" rx="7" fill="#0F766E"/>
+<text x="958.0" y="250.6" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">YES (Multi-View SSL)</text>
 
   <!-- Left Amber Card: Skip Multi-View Invariance -->
   <g filter="url(#shadow)">
@@ -106,9 +106,9 @@
   <line x1="1092.0" y1="593.8" x2="1114.0" y2="593.8" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round"/><polyline points="1108.0,589.2 1114.0,593.8 1108.0,598.2" fill="none" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
   <line x1="756" y1="619.5" x2="1360" y2="619.5" stroke="#E2E8F0" stroke-width="1"/>
   <text x="756" y="650.2" font-size="14.5" font-weight="500" fill="#1E293B">Peak balanced images (large B, tune λ)</text>
-  <rect x="1124.0" y="630.2" width="236.0" height="30.0" rx="8" fill="#4F46E5"/>
-<text x="1242.0" y="650.0" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">SIGReg (LeJEPA, λ=0.02) + BN</text>
-  <line x1="1092.0" y1="645.2" x2="1114.0" y2="645.2" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round"/><polyline points="1108.0,640.8 1114.0,645.2 1108.0,649.8" fill="none" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="1144.0" y="630.2" width="216.0" height="30.0" rx="8" fill="#4F46E5"/>
+<text x="1252.0" y="650.0" text-anchor="middle" font-size="13.5" font-weight="600" fill="#FFFFFF">SIGReg (λ=0.02) + BN head</text>
+  <line x1="1112.0" y1="645.2" x2="1134.0" y2="645.2" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round"/><polyline points="1128.0,640.8 1134.0,645.2 1128.0,649.8" fill="none" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
   <line x1="756" y1="671.0" x2="1360" y2="671.0" stroke="#E2E8F0" stroke-width="1"/>
   <text x="756" y="701.8" font-size="14.5" font-weight="500" fill="#1E293B">Clean known negatives (instance retrieval)</text>
   <rect x="1192.0" y="681.8" width="168.0" height="30.0" rx="8" fill="#4F46E5"/>
