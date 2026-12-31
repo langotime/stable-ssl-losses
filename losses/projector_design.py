@@ -85,7 +85,21 @@ _SPHERICAL_OR_NORM_LOSSES = frozenset(
         "infonce",
     }
 )
-_KNOWN_LOSSES = _COVARIANCE_LOSSES | _FIXED_GAUSSIAN_LOSSES | _SPHERICAL_OR_NORM_LOSSES
+_PROJECTOR_FREE_LOSSES = frozenset(
+    {
+        "split_camr",
+        "split_soft_nsr",
+        "dual_spectral_camr",
+        "xfit_reliability",
+        "split_ai_camr",
+    }
+)
+_KNOWN_LOSSES = (
+    _COVARIANCE_LOSSES
+    | _FIXED_GAUSSIAN_LOSSES
+    | _SPHERICAL_OR_NORM_LOSSES
+    | _PROJECTOR_FREE_LOSSES
+)
 
 # Exact 3-seed warm-start BERT-base factorial cells (d=768, B=128, V=8, H=2048, D=256, deploy=H).
 _TESTED_CELLS = frozenset(
@@ -296,10 +310,10 @@ def design_projector(
     # ------------------------------------------------------------------
     # Step 1: Output width d_out (uniform d // 2 cap)
     # ------------------------------------------------------------------
-    use_projector = d_encoder >= 16
+    use_projector = (d_encoder >= 16) and (loss_key not in _PROJECTOR_FREE_LOSSES)
     max_safe_d = max(1, d_encoder // 2)
     min_safe_d = min(64, max(1, d_encoder // 4))
-    if encoder_has_final_ln and not use_projector:
+    if encoder_has_final_ln and d_encoder < 16:
         warnings.append(
             "Tiny d_encoder < 16 with final LayerNorm leaves minimal room for a bottleneck head."
         )
@@ -350,10 +364,19 @@ def design_projector(
                 "'mmse_lw' (advisory: re-call design_projector('mmse_lw', ...) after switching)."
             )
         if n_hidden is not None or hidden_dim is not None:
-            warnings.append("n_hidden/hidden_dim ignored for identity head (d_encoder < 16).")
-        rationale.append(
-            f"d_encoder={d_encoder} < 16: keeping identity head and deploying encoder_H."
-        )
+            warnings.append(
+                "n_hidden/hidden_dim ignored for identity head "
+                f"({'projector-free loss' if loss_key in _PROJECTOR_FREE_LOSSES else 'd_encoder < 16'})."
+            )
+        if loss_key in _PROJECTOR_FREE_LOSSES:
+            rationale.append(
+                f"{loss_key} is a projector-free objective designed to operate directly on "
+                "encoder_H via an identity head (no trainable projection MLP required)."
+            )
+        else:
+            rationale.append(
+                f"d_encoder={d_encoder} < 16: keeping identity head and deploying encoder_H."
+            )
     elif loss_key in _FIXED_GAUSSIAN_LOSSES and not allow_batch_mixing:
         head_class, out_n_hidden, norm, activation = "rand_orth", 0, "none", "none"
         h_width = None

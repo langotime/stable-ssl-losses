@@ -30,3 +30,4 @@ public import StableSSL.Projectors.ConstructorLaws
 public import StableSSL.NestedMMSE
 public import StableSSL.RandBlock
 public import StableSSL.Proxies
+public import StableSSL.ProjectorFree

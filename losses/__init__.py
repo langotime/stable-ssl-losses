@@ -27,6 +27,13 @@ from .projector_design import (
     build_projector,
     design_projector,
 )
+from .projector_free import (
+    CrossFitReliabilityLoss,
+    DualSpectralCAMRLoss,
+    SplitAICAMRLoss,
+    SplitCAMRLoss,
+    SplitSoftNSRLoss,
+)
 from .spherical import (
     AngularLogMMDLoss,
     CCPRLoss,
@@ -48,6 +55,11 @@ LOSS_REGISTRY: dict[str, type[nn.Module]] = {
     "sigreg": SIGRegLoss,
     "visreg": VISRegLoss,
     "infonce": InfoNCELoss,
+    "split_camr": SplitCAMRLoss,
+    "split_soft_nsr": SplitSoftNSRLoss,
+    "dual_spectral_camr": DualSpectralCAMRLoss,
+    "xfit_reliability": CrossFitReliabilityLoss,
+    "split_ai_camr": SplitAICAMRLoss,
 }
 
 
@@ -65,6 +77,8 @@ __all__ = [
     "AngularLogMMDLoss",
     "BlockTriangularMLP",
     "CCPRLoss",
+    "CrossFitReliabilityLoss",
+    "DualSpectralCAMRLoss",
     "InfoNCELoss",
     "LogDetSNRLoss",
     "MMSELWLoss",
@@ -78,6 +92,9 @@ __all__ = [
     "ShieldedResidualIsometricHead",
     "SphericalLogSIGRegLoss",
     "SphericalLogSWDLoss",
+    "SplitAICAMRLoss",
+    "SplitCAMRLoss",
+    "SplitSoftNSRLoss",
     "VISRegLoss",
     "build_loss",
     "build_projector",

@@ -110,7 +110,10 @@ def test_design_projector_all_registered_losses_and_3d_views() -> None:
     for loss_name in sorted(LOSS_REGISTRY):
         spec = design_projector(loss_name, d_encoder=768, batch_size=128, n_views=8)
         assert spec.loss == loss_name
-        assert 1 <= spec.d_out < 768
+        if spec.use_projector:
+            assert 1 <= spec.d_out < 768
+        else:
+            assert spec.d_out == 768 and spec.head_class == "identity"
         assert spec.evidence_tier == ("tested" if loss_name in ("mmse_lw", "sigreg") else "extrapolated")
         head = build_projector(spec, seed=42)
         # Verify 3D (V, B, D) passes safely through BatchNorm1d without axis confusion
