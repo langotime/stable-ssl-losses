@@ -21,6 +21,9 @@ PROJECTOR_FREE = {
     "dual_spectral_camr",
     "xfit_reliability",
     "split_ai_camr",
+    "kb_lmi",
+    "kb_ifr",
+    "kb_erhd",
 }
 GAUSSIAN = {"sigreg", "visreg"}
 SLICED = GAUSSIAN | {"spherical_log_sigreg", "spherical_log_swd"}

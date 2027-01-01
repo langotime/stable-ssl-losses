@@ -26,10 +26,14 @@ ARM_DEFS: dict[str, tuple[str, dict[str, Any], str]] = {
     "mmse_lw_direct": ("mmse_lw", {"shrink": True}, "identity"),
     "split_camr_half": ("split_camr", {"split_ratio": 0.5, "diversity": "jamr"}, "identity"),
     "split_camr_quarter": ("split_camr", {"split_ratio": 0.25, "diversity": "jamr"}, "identity"),
+    "split_camr_unsplit": ("split_camr", {"split_ratio": 1.0, "diversity": "jamr"}, "identity"),
     "split_camr_xview": ("split_camr", {"split_ratio": 0.5, "diversity": "xview_cos"}, "identity"),
     "dual_spectral_camr": ("dual_spectral_camr", {}, "identity"),
     "xfit_rel_sg": ("xfit_reliability", {"weighting": "sg"}, "identity"),
     "xfit_rel_rank": ("xfit_reliability", {"weighting": "rank"}, "identity"),
+    "kb_lmi": ("kb_lmi", {}, "identity"),
+    "kb_ifr": ("kb_ifr", {}, "identity"),
+    "kb_erhd": ("kb_erhd", {}, "identity"),
 }
 
 
@@ -66,7 +70,7 @@ def build_jobs(
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--arms", nargs="*", default=None, help="Subset of arm names (default: all 7)")
+    parser.add_argument("--arms", nargs="*", default=None, help="Subset of arm names (default: all registered arms)")
     parser.add_argument("--seeds", type=int, nargs="+", default=[42, 43])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--cache-dir", type=Path, default=None)

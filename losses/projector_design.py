@@ -92,6 +92,9 @@ _PROJECTOR_FREE_LOSSES = frozenset(
         "dual_spectral_camr",
         "xfit_reliability",
         "split_ai_camr",
+        "kb_lmi",
+        "kb_ifr",
+        "kb_erhd",
     }
 )
 _KNOWN_LOSSES = (

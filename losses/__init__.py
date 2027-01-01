@@ -30,6 +30,9 @@ from .projector_design import (
 from .projector_free import (
     CrossFitReliabilityLoss,
     DualSpectralCAMRLoss,
+    KBERHDLoss,
+    KBIFRLoss,
+    KBLMILoss,
     SplitAICAMRLoss,
     SplitCAMRLoss,
     SplitSoftNSRLoss,
@@ -60,6 +63,9 @@ LOSS_REGISTRY: dict[str, type[nn.Module]] = {
     "dual_spectral_camr": DualSpectralCAMRLoss,
     "xfit_reliability": CrossFitReliabilityLoss,
     "split_ai_camr": SplitAICAMRLoss,
+    "kb_lmi": KBLMILoss,
+    "kb_ifr": KBIFRLoss,
+    "kb_erhd": KBERHDLoss,
 }
 
 
@@ -80,6 +86,9 @@ __all__ = [
     "CrossFitReliabilityLoss",
     "DualSpectralCAMRLoss",
     "InfoNCELoss",
+    "KBERHDLoss",
+    "KBIFRLoss",
+    "KBLMILoss",
     "LogDetSNRLoss",
     "MMSELWLoss",
     "NestedMMSELWLoss",

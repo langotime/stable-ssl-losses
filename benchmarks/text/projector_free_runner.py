@@ -27,12 +27,16 @@ ARM_DEFS: dict[str, tuple[str, dict[str, Any], bool, str]] = {
     "mmse_lw_direct": ("mmse_lw", {"shrink": True}, False, "layer"),
     "split_camr_half": ("split_camr", {"split_ratio": 0.5, "diversity": "jamr"}, False, "layer"),
     "split_camr_quarter": ("split_camr", {"split_ratio": 0.25, "diversity": "jamr"}, False, "layer"),
+    "split_camr_unsplit": ("split_camr", {"split_ratio": 1.0, "diversity": "jamr"}, False, "layer"),
     "split_camr_xview": ("split_camr", {"split_ratio": 0.5, "diversity": "xview_cos"}, False, "layer"),
     "split_soft_nsr_half": ("split_soft_nsr", {"split_ratio": 0.5, "rank_normalize": True}, False, "layer"),
     "split_soft_nsr_quarter": ("split_soft_nsr", {"split_ratio": 0.25, "rank_normalize": True}, False, "layer"),
     "dual_spectral_camr": ("dual_spectral_camr", {}, False, "layer"),
     "xfit_rel_sg": ("xfit_reliability", {"weighting": "sg"}, False, "layer"),
     "xfit_rel_rank": ("xfit_reliability", {"weighting": "rank"}, False, "layer"),
+    "kb_lmi": ("kb_lmi", {}, False, "layer"),
+    "kb_ifr": ("kb_ifr", {}, False, "layer"),
+    "kb_erhd": ("kb_erhd", {}, False, "layer"),
 }
 
 

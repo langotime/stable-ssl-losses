@@ -1,6 +1,6 @@
 # Projector-Free & `d_1`-Free 3-Modality SSL Tournament
 
-This experiment evaluates the five projector-free multi-view SSL objectives in [`losses/projector_free.py`](../../../losses/projector_free.py) directly on encoder backbones (`proj = nn.Identity()`) across **Vision**, **Text**, and **1D Time Series (Time-Series P0 parity)** with Lean 4 formal proofs in [`lean/StableSSL/ProjectorFree.lean`](../../../lean/StableSSL/ProjectorFree.lean).
+This experiment evaluates the **eight** projector-free multi-view SSL objectives in [`losses/projector_free.py`](../../../losses/projector_free.py) (Round 1: `split_camr`, `split_soft_nsr`, `dual_spectral_camr`, `xfit_reliability`, `split_ai_camr`; Round 2 unified `d_1`-free follow-up: `kb_lmi`, `kb_ifr`, `kb_erhd`) directly on encoder backbones (`proj = nn.Identity()`) across **Vision**, **Text**, and **Time Series (`1D P0` + `12-lead ECG PTB-XL`)** — `153` GPU training runs total (`112` Round 1 + `41` Round 2) — with Lean 4 formal proofs in [`lean/StableSSL/ProjectorFree.lean`](../../../lean/StableSSL/ProjectorFree.lean) and [`lean/StableSSL/Unified.lean`](../../../lean/StableSSL/Unified.lean) (see [`summary.md`](summary.md) for complete results, paired 95% CIs, and adaptive-reuse disclosures).
 
 ## Scope & Protocol Parity
 

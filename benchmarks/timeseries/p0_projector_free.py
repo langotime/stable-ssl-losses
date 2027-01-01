@@ -47,6 +47,9 @@ STEP1_ARMS: dict[str, tuple[str, dict[str, Any]]] = {
     "dual_spectral_camr": ("dual_spectral_camr", {}),
     "xfit_rel_sg": ("xfit_reliability", {"weighting": "sg"}),
     "xfit_rel_rank": ("xfit_reliability", {"weighting": "rank"}),
+    "kb_lmi": ("kb_lmi", {}),
+    "kb_ifr": ("kb_ifr", {}),
+    "kb_erhd": ("kb_erhd", {}),
 }
 
 REGIME_COUNTS: dict[str, list[int]] = {

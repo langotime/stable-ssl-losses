@@ -68,6 +68,12 @@ ARM_DEFS: dict[str, dict[str, Any]] = {
         "loss_kwargs": {"split_ratio": 0.25, "diversity": "jamr"},
         "projector": "identity",
     },
+    "split_camr_unsplit": {
+        "recipe": "lejepa",
+        "loss_name": "split_camr",
+        "loss_kwargs": {"split_ratio": 1.0, "diversity": "jamr"},
+        "projector": "identity",
+    },
     "xfit_rel_sg": {
         "recipe": "lejepa",
         "loss_name": "xfit_reliability",
@@ -83,6 +89,24 @@ ARM_DEFS: dict[str, dict[str, Any]] = {
     "dual_spectral_camr": {
         "recipe": "lejepa",
         "loss_name": "dual_spectral_camr",
+        "loss_kwargs": {},
+        "projector": "identity",
+    },
+    "kb_lmi": {
+        "recipe": "lejepa",
+        "loss_name": "kb_lmi",
+        "loss_kwargs": {},
+        "projector": "identity",
+    },
+    "kb_ifr": {
+        "recipe": "lejepa",
+        "loss_name": "kb_ifr",
+        "loss_kwargs": {},
+        "projector": "identity",
+    },
+    "kb_erhd": {
+        "recipe": "lejepa",
+        "loss_name": "kb_erhd",
         "loss_kwargs": {},
         "projector": "identity",
     },

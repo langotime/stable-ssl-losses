@@ -327,7 +327,7 @@ def run_vision_benchmark(
             encoder.train()
             for ep_idx in range(start_epoch, epochs):
                 ep = ep_idx + 1
-                for vs, _ in train_loader:
+                for b_idx, (vs, _) in enumerate(train_loader):
                     step += 1
                     t0 = time.perf_counter()
                     if step <= warmup_steps:
@@ -355,7 +355,17 @@ def run_vision_benchmark(
                         l_gen = torch.Generator(device=proj.device).manual_seed(seed * 1000003 + step)
                         loss = criterion(proj, generator=l_gen)
                     else:
-                        loss = criterion(proj)
+                        if step == 1 or (ep in ckpt_epochs_set and b_idx == 0) or (ep == epochs and b_idx == 0):
+                            try:
+                                loss, l_metrics = criterion(proj, return_metrics=True)
+                                rec = {"epoch": float(ep), "step": float(step)}
+                                for mk, mv in l_metrics.items():
+                                    rec[mk] = float(mv.detach().cpu().item()) if isinstance(mv, torch.Tensor) else float(mv)
+                                out.setdefault("loss_metrics_history", []).append(rec)
+                            except TypeError:
+                                loss = criterion(proj)
+                        else:
+                            loss = criterion(proj)
                     if not bool(torch.isfinite(loss).item()):
                         diverged_reason = f"non-finite loss at ep={ep} step={step}"
                         break

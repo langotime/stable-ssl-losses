@@ -612,18 +612,19 @@ class CrossFitReliabilityLoss(nn.Module):
         cb = xb.mean(dim=0)
         cb = cb - cb.mean(dim=0, keepdim=True)
 
+        u_a: torch.Tensor | None = None
         with torch.no_grad():
             fa = ca.detach() / math.sqrt(float(bsz))
             ga = fa @ fa.T
             ga = 0.5 * (ga + ga.T)
             ev, vec = torch.linalg.eigh(ga)
             max_ev = float(ev.max().item())
-            if max_ev <= 1e-24:
-                return x_all.sum() * 0.0 + 1.0, 0.0
-            keep = ev > (1e-10 * max_ev)
-            if not bool(keep.any()):
-                return x_all.sum() * 0.0 + 1.0, 0.0
-            u_a = (fa.T @ vec[:, keep]) * ev[keep].rsqrt().unsqueeze(0)
+            if max_ev > 1e-24:
+                keep = ev > (1e-10 * max_ev)
+                if bool(keep.any()):
+                    u_a = (fa.T @ vec[:, keep]) * ev[keep].rsqrt().unsqueeze(0)
+        if u_a is None:
+            return x_all.sum() * 0.0 + 1.0, 0.0
 
         ca_u = ca @ u_a
         cb_u = cb @ u_a
@@ -800,9 +801,325 @@ class SplitAICAMRLoss(nn.Module):
         return loss, _tensor_metrics(metrics, views.device)
 
 
+class KBLMILoss(nn.Module):
+    """[Our formulation] Diff-KB Log-Det Mutual Information (parameter-free, ``d_1``-free).
+
+    Maps views ``(V, B, D)`` into outlier-bounded, scale/shift-invariant Diff-KB
+    coordinates ``X`` obeying the exact Weiszfeld conservation law ``mean(||X||^2) = 1/2``
+    (Lean-verified: ``diffkb_trace_budget``), setting the parameter-free macroscopic ridge
+    ``nu = 1 / (2 * m)`` with ``m = min(D, B - 1)``. Computes the exact rate-reduction
+    mutual information:
+
+        ``L = 1 - (logdet(I + T / nu) - logdet(I + W / nu)) / (m * log 2)``
+
+    via automatic primal (``D <= V * B``) or exact Sylvester dual (``V * B < D``, zero
+    ``D×D`` allocation, Lean-verified: ``kb_lmi_sylvester_dual``). Exact for all ``V >= 2``
+    with uniform noise-derivative bound ``<= 2 / log 2`` (zero ``1/s_k`` blowup) and exact
+    population nuisance bypass at ``s_k = 0``.
+    """
+
+    def __init__(self, *, solver: str = "auto") -> None:
+        super().__init__()
+        key = str(solver).strip().lower()
+        if key not in ("auto", "primal", "dual"):
+            raise ValueError(f"solver must be 'auto', 'primal', or 'dual', got {solver!r}")
+        self.solver = key
+
+    @compiler_disable
+    def forward(
+        self, views: torch.Tensor, *, return_metrics: bool = False
+    ) -> torch.Tensor | tuple[torch.Tensor, dict[str, torch.Tensor]]:
+        n_views, bsz, dim = validate_views(views, min_dim=4)
+        with torch.amp.autocast(device_type=autocast_device_type(views), enabled=False):
+            x64 = views.to(torch.float64)
+            x_kb, st = _diff_kb_coords(x64)
+            m = float(min(dim, bsz - 1))
+            nu = 1.0 / (2.0 * m)
+            used_dual = 0.0
+            if st["breakdown"] > 0.5:
+                loss64 = x_kb.sum() * 0.0 + 1.0
+            else:
+                _, _, e_bvd = _exact_view_residuals(x_kb)
+                zc = x_kb - x_kb.mean(dim=(0, 1), keepdim=True)
+                z_mat = zc.reshape(n_views * bsz, dim) / math.sqrt(float(n_views * bsz))
+                q_v = _get_helmert(n_views, device=x_kb.device, dtype=torch.float64)
+                e_rot = torch.einsum("vk,bvd->bkd", q_v, e_bvd).reshape(
+                    bsz * (n_views - 1), dim
+                ) / math.sqrt(float(bsz * (n_views - 1)))
+                use_dual = (
+                    (n_views * bsz < dim) if self.solver == "auto" else (self.solver == "dual")
+                )
+                if use_dual:
+                    used_dual = 1.0
+                    g_tot = (z_mat @ z_mat.T) / nu + torch.eye(
+                        n_views * bsz, device=x_kb.device, dtype=torch.float64
+                    )
+                    g_w = (e_rot @ e_rot.T) / nu + torch.eye(
+                        bsz * (n_views - 1), device=x_kb.device, dtype=torch.float64
+                    )
+                else:
+                    eye_d = torch.eye(dim, device=x_kb.device, dtype=torch.float64)
+                    g_tot = (z_mat.T @ z_mat) / nu + eye_d
+                    g_w = (e_rot.T @ e_rot) / nu + eye_d
+                l_tot, _ = _safe_cholesky(g_tot)
+                l_w, _ = _safe_cholesky(g_w)
+                logdet_tot = 2.0 * torch.log(torch.diagonal(l_tot)).sum()
+                logdet_w = 2.0 * torch.log(torch.diagonal(l_w)).sum()
+                loss64 = 1.0 - (logdet_tot - logdet_w) / (m * math.log(2.0))
+            loss = loss64.to(dtype=torch.float32)
+
+        if not return_metrics:
+            return loss
+        metrics = _block_telemetry(views, dim)
+        metrics.update(
+            {
+                "l_inv": float(loss64.detach().item()),
+                "l_div": 0.0,
+                "nu": nu,
+                "used_dual": used_dual,
+                "nonconverged_flag": st["nonconv"],
+                "breakdown_flag": st["breakdown"],
+            }
+        )
+        return loss, _tensor_metrics(metrics, views.device)
+
+
+class KBIFRLoss(nn.Module):
+    """[Our formulation] Diff-KB Isotropic-Floor Resolvent (parameter-free, ``d_1``-free).
+
+    Single-term unified objective combining Diff-KB outlier-bounded coordinates with the
+    all-views symmetric debiased resolvent operator at the global energy floor
+    ``nu = tr(T) / m`` (``m = min(D, B - 1)``):
+
+        ``S_deb = A - W / V = (1 / (B V (V - 1))) sum_{u != v} Z_{c,u}^T Z_{c,v}``
+        ``K = (T + nu I_D)^{-1/2} S_deb (T + nu I_D)^{-1/2}``
+        ``L = 1 - (4 / m) * sum_k lambda_k(K) * |lambda_k(K)|``
+
+    Using the ``C^1``-smooth signed-squared spectral map ``lambda * |lambda|`` on the
+    exact all-views symmetric ``S_deb`` simultaneously:
+      - penalizes anti-correlated views (``lambda_k < 0`` increases ``L`` above ``1``),
+      - stays exact and symmetric for all ``V >= 2`` (including ``V = 3``, with exact
+        zero view-discrepancy gradient at view invariance),
+      - switches automatically between primal (``D <= V * B``) and exact zero-``D×D``
+        dual ``K_dual = M_G^{1/2} K_V M_G^{1/2}`` (``V * B < D``),
+      - preserves the commuting-spectrum Lean guarantees (``0 <= L`` on nonnegative
+        modes, ``0 <= dL/dw_k <= 64 / (27 * T)``, and clean-tail separatrix).
+    """
+
+    def __init__(self, *, solver: str = "auto") -> None:
+        super().__init__()
+        key = str(solver).strip().lower()
+        if key not in ("auto", "primal", "dual"):
+            raise ValueError(f"solver must be 'auto', 'primal', or 'dual', got {solver!r}")
+        self.solver = key
+
+    @compiler_disable
+    def forward(
+        self, views: torch.Tensor, *, return_metrics: bool = False
+    ) -> torch.Tensor | tuple[torch.Tensor, dict[str, torch.Tensor]]:
+        n_views, bsz, dim = validate_views(views, min_dim=4)
+        with torch.amp.autocast(device_type=autocast_device_type(views), enabled=False):
+            x64 = views.to(torch.float64)
+            x_kb, st = _diff_kb_coords(x64)
+            m = float(min(dim, bsz - 1))
+            used_dual = 0.0
+            nu_val = 0.0
+            lam_pos_cnt = 0.0
+            lam_neg_cnt = 0.0
+            if st["breakdown"] > 0.5:
+                loss64 = x_kb.sum() * 0.0 + 1.0
+            else:
+                _, c_b, e_bvd = _exact_view_residuals(x_kb)
+                zc = x_kb - x_kb.mean(dim=(0, 1), keepdim=True)
+                # Order as (B, V, D) so intra-sample off-diagonal operator K_V is block-diagonal.
+                z_mat = zc.transpose(0, 1).reshape(bsz * n_views, dim) / math.sqrt(
+                    float(n_views * bsz)
+                )
+                t_tot = z_mat.square().sum()
+                if float(t_tot.detach().item()) <= 1e-24:
+                    loss64 = x_kb.sum() * 0.0 + 1.0
+                else:
+                    nu = t_tot / m
+                    nu_val = float(nu.detach().item())
+                    use_dual = (
+                        (n_views * bsz < dim) if self.solver == "auto" else (self.solver == "dual")
+                    )
+                    if use_dual:
+                        used_dual = 1.0
+                        eye_bv = torch.eye(
+                            bsz * n_views, device=x_kb.device, dtype=torch.float64
+                        )
+                        g_reg = z_mat @ z_mat.T + nu * eye_bv
+                        l_g, _ = _safe_cholesky(g_reg)
+                        m_g = eye_bv - nu * torch.cholesky_inverse(l_g)
+                        m_g = 0.5 * (m_g + m_g.T)
+                        ev_m, u_m = torch.linalg.eigh(m_g)
+                        m_sqrt = (u_m * torch.sqrt(ev_m.clamp_min(0.0)).unsqueeze(0)) @ u_m.T
+                        ms_3 = m_sqrt.reshape(bsz, n_views, bsz * n_views)
+                        kv_ms = (
+                            (ms_3.sum(dim=1, keepdim=True) - ms_3) / float(n_views - 1)
+                        ).reshape(bsz * n_views, bsz * n_views)
+                        k_mat = m_sqrt @ kv_ms
+                        k_mat = 0.5 * (k_mat + k_mat.T)
+                    else:
+                        t_reg = z_mat.T @ z_mat + nu * torch.eye(
+                            dim, device=x_kb.device, dtype=torch.float64
+                        )
+                        l_t, _ = _safe_cholesky(t_reg)
+                        a_m = (c_b.T @ c_b) / float(bsz)
+                        q_v = _get_helmert(n_views, device=x_kb.device, dtype=torch.float64)
+                        e_rot = torch.einsum("vk,bvd->bkd", q_v, e_bvd).reshape(
+                            bsz * (n_views - 1), dim
+                        )
+                        w_m = (e_rot.T @ e_rot) / float(bsz * (n_views - 1))
+                        s_deb = a_m - w_m / float(n_views)
+                        s_deb = 0.5 * (s_deb + s_deb.T)
+                        y_mat = torch.linalg.solve_triangular(l_t, s_deb, upper=False)
+                        k_mat = torch.linalg.solve_triangular(l_t, y_mat.T, upper=False).T
+                        k_mat = 0.5 * (k_mat + k_mat.T)
+                    lam = torch.linalg.eigvalsh(k_mat)
+                    lam_pos_cnt = float((lam.detach() > 1e-9).sum().item())
+                    lam_neg_cnt = float((lam.detach() < -1e-9).sum().item())
+                    loss64 = 1.0 - (4.0 / m) * (lam * lam.abs()).sum()
+            loss = loss64.to(dtype=torch.float32)
+
+        if not return_metrics:
+            return loss
+        metrics = _block_telemetry(views, dim)
+        metrics.update(
+            {
+                "l_inv": float(loss64.detach().item()),
+                "l_div": 0.0,
+                "nu": nu_val,
+                "used_dual": used_dual,
+                "lam_pos_cnt": lam_pos_cnt,
+                "lam_neg_cnt": lam_neg_cnt,
+                "nonconverged_flag": st["nonconv"],
+                "breakdown_flag": st["breakdown"],
+            }
+        )
+        return loss, _tensor_metrics(metrics, views.device)
+
+
+class KBERHDLoss(nn.Module):
+    """[Our formulation] Diff-KB Evidence-Restricted Harmonic Diversity (parameter-free, ``d_1``-free).
+
+    Single-term unified objective operating in zero-``D×D`` row space via interleaved
+    cross-fitted orthonormal bases ``U_A`` (symmetrized ``A <-> B``) on Diff-KB bounded
+    coordinates. Detects statistically credible persistent modes above the one-null-RMS
+    correspondence-permutation floor ``max(E, sqrt(A_k B_k)) / sqrt(B - 1)``, pools
+    active energy ``h = mean_{k in A}(s_k + w_k)``, and minimizes:
+
+        ``L = 1 - (2 / |A|) * sum_{k in A} s_k / (s_k + h)``
+
+    with Energy-Gated Reliability (``EGR``) fallback when ``|A| < 2`` (including ``B = 2``),
+    and a smooth linear ``s_raw`` alignment fallback when all clamped ``s_k == 0``.
+    Lean-verified in ``StableSSL.Unified`` on a fixed active set ``|A| = n >= 1``:
+    ``0 <= L <= 1`` (``erhd_bounds``), ``L = 0`` iff ``w_k = 0`` and all active ``s_k = h``
+    (``erhd_zero_iff``), strict weak-mode descent for ``0 <= s_k < h``
+    (``erhd_weak_signal_descent``), and uniform noise bound ``<= 1 / (2 * n * h)``
+    (``erhd_noise_bound``). Because normalizing by ``|A|`` makes any clean rank ``>= 2``
+    attain ``L = 0``, monitor ``RankMe`` / ``PR_c`` and ``n_active`` rather than loss alone.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+
+    @staticmethod
+    def _one_way(
+        xa: torch.Tensor, xb: torch.Tensor, x_all: torch.Tensor
+    ) -> tuple[torch.Tensor, float, float]:
+        n_views, bsz, dim = x_all.shape
+        ca = xa.mean(dim=0)
+        ca = ca - ca.mean(dim=0, keepdim=True)
+        cb = xb.mean(dim=0)
+        cb = cb - cb.mean(dim=0, keepdim=True)
+        u_a: torch.Tensor | None = None
+        with torch.no_grad():
+            fa = ca.detach() / math.sqrt(float(bsz))
+            ga = fa @ fa.T
+            ga = 0.5 * (ga + ga.T)
+            ev, vec = torch.linalg.eigh(ga)
+            max_ev = float(ev.max().item())
+            if max_ev > 1e-24:
+                keep = ev > (1e-10 * max_ev)
+                if bool(keep.any()):
+                    u_a = (fa.T @ vec[:, keep]) * ev[keep].rsqrt().unsqueeze(0)
+        if u_a is None:
+            return x_all.sum() * 0.0 + 1.0, 0.0, 1.0
+
+        a_proj = ca @ u_a
+        b_proj = cb @ u_a
+        s_raw = (a_proj * b_proj).sum(dim=0) / float(bsz)
+        s_k = s_raw.clamp_min(0.0)
+        x_u = torch.einsum("vbd,dr->vbr", x_all, u_a)
+        e_u = x_u - x_u.mean(dim=0, keepdim=True)
+        w_k = e_u.square().sum(dim=(0, 1)) / float(bsz * (n_views - 1))
+
+        m = float(min(dim, bsz - 1))
+        xc = x_all - x_all.mean(dim=(0, 1), keepdim=True)
+        e_ref = (xc.square().sum() / float(n_views * bsz * m)).detach().clamp_min(1e-24)
+        a_k = (a_proj.square().sum(dim=0) / float(bsz)).detach()
+        b_k = (b_proj.square().sum(dim=0) / float(bsz)).detach()
+        thresh = torch.maximum(e_ref, torch.sqrt((a_k * b_k).clamp_min(0.0))) / math.sqrt(
+            float(bsz - 1)
+        )
+        mask = s_k.detach() > thresh
+        n_active = int(mask.sum().item())
+        if n_active < 2:
+            if float(s_k.detach().sum().item()) <= 1e-24:
+                return 1.0 - s_raw.sum() / (m * e_ref + 1e-24), 0.0, 1.0
+            g_gate = s_k.detach().square() / (s_k.detach().square() + e_ref.square())
+            r_k = s_k / (s_k + w_k + 1e-12 * e_ref)
+            return 1.0 - (g_gate * r_k.square()).sum() / m, float(n_active), 1.0
+        sa = s_k[mask]
+        wa = w_k[mask]
+        h = (sa + wa).mean().clamp_min(1e-24)
+        return 1.0 - 2.0 * (sa / (sa + h)).mean(), float(n_active), 0.0
+
+    @compiler_disable
+    def forward(
+        self, views: torch.Tensor, *, return_metrics: bool = False
+    ) -> torch.Tensor | tuple[torch.Tensor, dict[str, torch.Tensor]]:
+        _, _, dim = validate_views(views, min_dim=4)
+        with torch.amp.autocast(device_type=autocast_device_type(views), enabled=False):
+            x64 = views.to(torch.float64)
+            x_kb, st = _diff_kb_coords(x64)
+            if st["breakdown"] > 0.5:
+                loss64 = x_kb.sum() * 0.0 + 1.0
+                n_act = 0.0
+                fb_flag = 1.0
+            else:
+                xa, xb = _interleaved_view_halves(x_kb)
+                la, na, fba = self._one_way(xa, xb, x_kb)
+                lb, nb, fbb = self._one_way(xb, xa, x_kb)
+                loss64 = 0.5 * (la + lb)
+                n_act = 0.5 * (na + nb)
+                fb_flag = 0.5 * (fba + fbb)
+            loss = loss64.to(dtype=torch.float32)
+
+        if not return_metrics:
+            return loss
+        metrics = _block_telemetry(views, dim)
+        metrics.update(
+            {
+                "l_inv": float(loss64.detach().item()),
+                "l_div": 0.0,
+                "n_active": n_act,
+                "fallback_flag": fb_flag,
+                "nonconverged_flag": st["nonconv"],
+                "breakdown_flag": st["breakdown"],
+            }
+        )
+        return loss, _tensor_metrics(metrics, views.device)
+
+
 __all__ = [
     "CrossFitReliabilityLoss",
     "DualSpectralCAMRLoss",
+    "KBERHDLoss",
+    "KBIFRLoss",
+    "KBLMILoss",
     "SplitAICAMRLoss",
     "SplitCAMRLoss",
     "SplitSoftNSRLoss",

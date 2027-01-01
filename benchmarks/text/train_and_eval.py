@@ -427,7 +427,17 @@ def run_text_benchmark(
                 _, proj = encoder(input_ids, attn_mask)
         out_dim = encoder.embed_dim if encoder.projector is None else cfg.proj_out_dim
         views = proj.view(n_views, batch_size, out_dim)
-        loss = criterion(views)
+        if step == 1 or step == steps or (step % 100 == 0):
+            try:
+                loss, l_metrics = criterion(views, return_metrics=True)
+                rec = {"step": float(step)}
+                for mk, mv in l_metrics.items():
+                    rec[mk] = float(mv.detach().cpu().item()) if isinstance(mv, torch.Tensor) else float(mv)
+                out.setdefault("loss_metrics_history", []).append(rec)
+            except TypeError:
+                loss = criterion(views)
+        else:
+            loss = criterion(views)
         if not torch.isfinite(loss):
             raise FloatingPointError(f"Non-finite loss at step {step} for {loss_name}: {loss.item()}")
         loss.backward()
