@@ -98,6 +98,171 @@ ARM_DEFS: dict[str, dict[str, Any]] = {
         "loss_kwargs": {},
         "projector": "identity",
     },
+    "kb_lmi_k64": {
+        "recipe": "lejepa",
+        "loss_name": "kb_lmi",
+        "loss_kwargs": {"max_modes": 64},
+        "projector": "identity",
+    },
+    # 2x2 + random-orthogonal factorial holding pre_center=True & norm_modes=255 fixed
+    "kb_lmi_f_full_nufull": {
+        "recipe": "lejepa",
+        "loss_name": "kb_lmi",
+        "loss_kwargs": {"pre_center": True, "ridge_modes": 255, "norm_modes": 255},
+        "projector": "identity",
+    },
+    "kb_lmi_f_full_nu64": {
+        "recipe": "lejepa",
+        "loss_name": "kb_lmi",
+        "loss_kwargs": {"pre_center": True, "ridge_modes": 64, "norm_modes": 255},
+        "projector": "identity",
+    },
+    "kb_lmi_f_top64_nufull": {
+        "recipe": "lejepa",
+        "loss_name": "kb_lmi",
+        "loss_kwargs": {"pre_center": True, "max_modes": 64, "ridge_modes": 255, "norm_modes": 255},
+        "projector": "identity",
+    },
+    "kb_lmi_f_top64_nu64": {
+        "recipe": "lejepa",
+        "loss_name": "kb_lmi",
+        "loss_kwargs": {"pre_center": True, "max_modes": 64, "ridge_modes": 64, "norm_modes": 255},
+        "projector": "identity",
+    },
+    "kb_lmi_f_rand64_nu64": {
+        "recipe": "lejepa",
+        "loss_name": "kb_lmi",
+        "loss_kwargs": {
+            "pre_center": True,
+            "max_modes": 64,
+            "subspace_mode": "fixed_rand_orth",
+            "ridge_modes": 64,
+            "norm_modes": 255,
+        },
+        "projector": "identity",
+    },
+    "kb_lmi_f_batch_rand64_nu64": {
+        "recipe": "lejepa",
+        "loss_name": "kb_lmi",
+        "loss_kwargs": {
+            "pre_center": True,
+            "max_modes": 64,
+            "subspace_mode": "batch_rand_orth",
+            "ridge_modes": 64,
+            "norm_modes": 255,
+        },
+        "projector": "identity",
+    },
+    # True pre-DiffKB bypass vs MMSE-LW on identical per-seed Q_64 + PL-LMI
+    "pre_kb_lmi_q64": {
+        "recipe": "lejepa",
+        "loss_name": "frozen_orth",
+        "loss_kwargs": {
+            "base_loss": "kb_lmi",
+            "out_dim": 64,
+            "basis_seed": "per_seed",
+            "base_kwargs": {"pre_center": True},
+        },
+        "projector": "identity",
+    },
+    "post_kb_lmi_q64": {
+        "recipe": "lejepa",
+        "loss_name": "kb_lmi",
+        "loss_kwargs": {
+            "pre_center": True,
+            "max_modes": 64,
+            "subspace_mode": "fixed_rand_orth",
+            "ridge_modes": 64,
+            "norm_modes": 64,
+            "basis_seed": "per_seed",
+        },
+        "projector": "identity",
+    },
+    "mmse_lw_q64": {
+        "recipe": "lejepa",
+        "loss_name": "frozen_orth",
+        "loss_kwargs": {
+            "base_loss": "mmse_lw",
+            "out_dim": 64,
+            "basis_seed": "per_seed",
+            "base_kwargs": {"shrink": True},
+        },
+        "projector": "identity",
+    },
+    # Analytical zero-sweep Matryoshka (Nested-MMSE-LW on nested Q_{k_max}, prefixes (64,128,192))
+    "mmse_lw_q64_nb": {
+        "recipe": "lejepa",
+        "loss_name": "frozen_orth",
+        "loss_kwargs": {
+            "base_loss": "mmse_lw",
+            "out_dim": 64,
+            "nested_basis": True,
+            "basis_seed": "per_seed",
+            "base_kwargs": {"shrink": True},
+        },
+        "projector": "identity",
+    },
+    "nested_mmse_q_auto": {
+        "recipe": "lejepa",
+        "loss_name": "frozen_orth",
+        "loss_kwargs": {
+            "base_loss": "nested_mmse_lw",
+            "out_dim": "auto",
+            "num_heads": 6,
+            "nested_basis": True,
+            "basis_seed": "per_seed",
+            "base_kwargs": {
+                "shrink": True,
+                "prefix_weighting": "trace",
+                "shared_shrinkage": True,
+                "per_block_target": True,
+            },
+        },
+        "projector": "identity",
+    },
+    "nested_mmse_q_auto_qswap": {
+        "recipe": "lejepa",
+        "loss_name": "frozen_orth",
+        "loss_kwargs": {
+            "base_loss": "nested_mmse_lw",
+            "out_dim": "auto",
+            "num_heads": 6,
+            "nested_basis": True,
+            "basis_seed": "swap_seed",
+            "base_kwargs": {
+                "shrink": True,
+                "prefix_weighting": "trace",
+                "shared_shrinkage": True,
+                "per_block_target": True,
+            },
+        },
+        "projector": "identity",
+    },
+    "mmse_lw_q_auto": {
+        "recipe": "lejepa",
+        "loss_name": "frozen_orth",
+        "loss_kwargs": {
+            "base_loss": "mmse_lw",
+            "out_dim": "auto",
+            "num_heads": 6,
+            "nested_basis": True,
+            "basis_seed": "per_seed",
+            "base_kwargs": {"shrink": True},
+        },
+        "projector": "identity",
+    },
+    "pl_lmi_p05": {
+        "recipe": "lejepa",
+        "loss_name": "pl_lmi",
+        "loss_kwargs": {"power": 0.5, "pre_center": True},
+        "projector": "identity",
+    },
+    "pl_lmi_p10": {
+        "recipe": "lejepa",
+        "loss_name": "pl_lmi",
+        "loss_kwargs": {"power": 1.0, "pre_center": True},
+        "projector": "identity",
+    },
     "kb_ifr": {
         "recipe": "lejepa",
         "loss_name": "kb_ifr",
@@ -108,6 +273,18 @@ ARM_DEFS: dict[str, dict[str, Any]] = {
         "recipe": "lejepa",
         "loss_name": "kb_erhd",
         "loss_kwargs": {},
+        "projector": "identity",
+    },
+    "kb_erhd_no_mask": {
+        "recipe": "lejepa",
+        "loss_name": "kb_erhd",
+        "loss_kwargs": {"use_support_mask": False},
+        "projector": "identity",
+    },
+    "kb_erhd_mode_w": {
+        "recipe": "lejepa",
+        "loss_name": "kb_erhd",
+        "loss_kwargs": {"mode_noise_weight": True},
         "projector": "identity",
     },
     # Direct projector-free baseline + classic projected anchors
@@ -499,7 +676,7 @@ def evaluate_features_leak_free(
     eval_mask: np.ndarray,
     tasks: dict[str, tuple[np.ndarray, tuple[str, ...]]],
     device: torch.device,
-    c_grid: tuple[float, ...] = (1e-4, 1e-3, 1e-2, 1e-1, 1.0, 10.0),
+    c_grid: tuple[float, ...] = (1e-4, 1e-3, 1e-2, 1e-1, 1.0, 10.0, 1e2, 1e3, 1e4),
     knn_k_grid: tuple[int, ...] = (10, 20, 50),
     knn_tau_grid: tuple[float, ...] = (0.05, 0.1, 0.2),
     smoke: bool = False,
@@ -741,6 +918,12 @@ def train_one_arm(
     if device.type == "cuda":
         torch.cuda.manual_seed_all(seed)
 
+    resolved_lkw = dict(spec["loss_kwargs"])
+    if resolved_lkw.get("basis_seed") == "per_seed":
+        resolved_lkw["basis_seed"] = 10000 + int(seed)
+    elif resolved_lkw.get("basis_seed") == "swap_seed":
+        resolved_lkw["basis_seed"] = 10000 + (43 if int(seed) == 42 else 42)
+
     model = build_ecg_model(
         spec["recipe"],
         spec["loss_name"],
@@ -758,7 +941,7 @@ def train_one_arm(
         proj_hidden_dim=dim * 2,
         learning_rate=lr,
         weight_decay=weight_decay,
-        loss_kwargs=dict(spec["loss_kwargs"]),
+        loss_kwargs=resolved_lkw,
     ).to(device)
 
     optimizer = model.get_optimizer(fused=(device.type == "cuda"))
@@ -1079,6 +1262,7 @@ def run_ecg_benchmark(
         "depth": int(depth),
         "num_heads": int(num_heads),
         "norm_mode": norm_mode,
+        "linear_c_grid": [1e-4, 1e-3, 1e-2, 1e-1, 1.0, 10.0, 1e2, 1e3, 1e4],
     }
 
     results: dict[str, Any] = {
@@ -1186,10 +1370,17 @@ def run_ecg_benchmark(
 
     # 2. Train & evaluate each requested arm (strict fingerprint check + atomic persistence)
     for arm in arms:
+        spec_for_fp = dict(ARM_DEFS[arm])
+        lkw_fp = dict(spec_for_fp["loss_kwargs"])
+        if lkw_fp.get("basis_seed") == "per_seed":
+            lkw_fp["basis_seed"] = 10000 + int(seed)
+        elif lkw_fp.get("basis_seed") == "swap_seed":
+            lkw_fp["basis_seed"] = 10000 + (43 if int(seed) == 42 else 42)
+        spec_for_fp["loss_kwargs"] = lkw_fp
         arm_fp = {
             **base_fp,
             "arm": arm,
-            "spec": ARM_DEFS[arm],
+            "spec": spec_for_fp,
             "steps": int(steps),
             "batch_size": int(batch_size),
             "proj_dim": int(proj_dim),
@@ -1258,7 +1449,7 @@ def run_ecg_benchmark(
         arm_payload = {
             "_fp": arm_fp,
             "arm": arm,
-            "spec": ARM_DEFS[arm],
+            "spec": spec_for_fp,
             "seed": int(seed),
             "eval_split": eval_split,
             "training": train_summary,

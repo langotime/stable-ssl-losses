@@ -30,9 +30,11 @@ from .projector_design import (
 from .projector_free import (
     CrossFitReliabilityLoss,
     DualSpectralCAMRLoss,
+    FrozenOrthogonalHeadLoss,
     KBERHDLoss,
     KBIFRLoss,
     KBLMILoss,
+    PowerLawKBLMILoss,
     SplitAICAMRLoss,
     SplitCAMRLoss,
     SplitSoftNSRLoss,
@@ -66,6 +68,8 @@ LOSS_REGISTRY: dict[str, type[nn.Module]] = {
     "kb_lmi": KBLMILoss,
     "kb_ifr": KBIFRLoss,
     "kb_erhd": KBERHDLoss,
+    "frozen_orth": FrozenOrthogonalHeadLoss,
+    "pl_lmi": PowerLawKBLMILoss,
 }
 
 
@@ -85,6 +89,7 @@ __all__ = [
     "CCPRLoss",
     "CrossFitReliabilityLoss",
     "DualSpectralCAMRLoss",
+    "FrozenOrthogonalHeadLoss",
     "InfoNCELoss",
     "KBERHDLoss",
     "KBIFRLoss",
@@ -93,6 +98,7 @@ __all__ = [
     "MMSELWLoss",
     "NestedMMSELWLoss",
     "OrthonormalProjection",
+    "PowerLawKBLMILoss",
     "ProjectorSpec",
     "RandBlockMMSELWLoss",
     "SIGRegLoss",

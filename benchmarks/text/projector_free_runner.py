@@ -35,8 +35,112 @@ ARM_DEFS: dict[str, tuple[str, dict[str, Any], bool, str]] = {
     "xfit_rel_sg": ("xfit_reliability", {"weighting": "sg"}, False, "layer"),
     "xfit_rel_rank": ("xfit_reliability", {"weighting": "rank"}, False, "layer"),
     "kb_lmi": ("kb_lmi", {}, False, "layer"),
+    "kb_lmi_blue": ("kb_lmi", {"n_global_views": 2, "global_weight": 3.8}, False, "layer"),
+    "kb_lmi_precenter": ("kb_lmi", {"pre_center": True}, False, "layer"),
+    "kb_lmi_k64": ("kb_lmi", {"max_modes": 64}, False, "layer"),
+    # True pre-DiffKB bypass vs post-DiffKB vs MMSE-LW on identical per-seed Q_64 + PL-LMI
+    "pre_kb_lmi_q64": (
+        "frozen_orth",
+        {
+            "base_loss": "kb_lmi",
+            "out_dim": 64,
+            "basis_seed": "per_seed",
+            "base_kwargs": {"pre_center": True},
+        },
+        False,
+        "layer",
+    ),
+    "post_kb_lmi_q64": (
+        "kb_lmi",
+        {
+            "pre_center": True,
+            "max_modes": 64,
+            "subspace_mode": "fixed_rand_orth",
+            "ridge_modes": 64,
+            "norm_modes": 64,
+            "basis_seed": "per_seed",
+        },
+        False,
+        "layer",
+    ),
+    "mmse_lw_q64": (
+        "frozen_orth",
+        {
+            "base_loss": "mmse_lw",
+            "out_dim": 64,
+            "basis_seed": "per_seed",
+            "base_kwargs": {"shrink": True},
+        },
+        False,
+        "layer",
+    ),
+    # Analytical zero-sweep Matryoshka (Nested-MMSE-LW on nested Q_{k_max}, prefixes (64,96,127))
+    "mmse_lw_q64_nb": (
+        "frozen_orth",
+        {
+            "base_loss": "mmse_lw",
+            "out_dim": 64,
+            "nested_basis": True,
+            "basis_seed": "per_seed",
+            "base_kwargs": {"shrink": True},
+        },
+        False,
+        "layer",
+    ),
+    "nested_mmse_q_auto": (
+        "frozen_orth",
+        {
+            "base_loss": "nested_mmse_lw",
+            "out_dim": "auto",
+            "num_heads": 12,
+            "nested_basis": True,
+            "basis_seed": "per_seed",
+            "base_kwargs": {
+                "shrink": True,
+                "prefix_weighting": "trace",
+                "shared_shrinkage": True,
+                "per_block_target": True,
+            },
+        },
+        False,
+        "layer",
+    ),
+    "nested_mmse_q_auto_qswap": (
+        "frozen_orth",
+        {
+            "base_loss": "nested_mmse_lw",
+            "out_dim": "auto",
+            "num_heads": 12,
+            "nested_basis": True,
+            "basis_seed": "swap_seed",
+            "base_kwargs": {
+                "shrink": True,
+                "prefix_weighting": "trace",
+                "shared_shrinkage": True,
+                "per_block_target": True,
+            },
+        },
+        False,
+        "layer",
+    ),
+    "mmse_lw_q_auto": (
+        "frozen_orth",
+        {
+            "base_loss": "mmse_lw",
+            "out_dim": "auto",
+            "num_heads": 12,
+            "nested_basis": True,
+            "basis_seed": "per_seed",
+            "base_kwargs": {"shrink": True},
+        },
+        False,
+        "layer",
+    ),
+    "pl_lmi_p05": ("pl_lmi", {"power": 0.5, "pre_center": True}, False, "layer"),
+    "pl_lmi_p10": ("pl_lmi", {"power": 1.0, "pre_center": True}, False, "layer"),
     "kb_ifr": ("kb_ifr", {}, False, "layer"),
     "kb_erhd": ("kb_erhd", {}, False, "layer"),
+    "kb_erhd_mode_w": ("kb_erhd", {"mode_noise_weight": True}, False, "layer"),
 }
 
 
@@ -51,7 +155,12 @@ def build_jobs(
     jobs: list[dict[str, Any]] = []
     for seed in seeds:
         for arm in chosen:
-            loss_name, lkw, has_proj, pnorm = ARM_DEFS[arm]
+            loss_name, raw_lkw, has_proj, pnorm = ARM_DEFS[arm]
+            lkw = dict(raw_lkw)
+            if lkw.get("basis_seed") == "per_seed":
+                lkw["basis_seed"] = 10000 + int(seed)
+            elif lkw.get("basis_seed") == "swap_seed":
+                lkw["basis_seed"] = 10000 + (43 if int(seed) == 42 else 42)
             jobs.append(
                 {
                     "id": f"s{seed}_st{steps}_{arm}",

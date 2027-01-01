@@ -1238,12 +1238,26 @@ class NestedMMSELWLoss(nn.Module):
         views: torch.Tensor,
         *,
         return_metrics: bool = False,
+        prefixes_override: tuple[int, ...] | None = None,
     ) -> torch.Tensor | tuple[torch.Tensor, dict[str, torch.Tensor]]:
         """Compute nested prefix MMSE-LW on ``views`` of shape ``(V, B, D)``."""
         dev_type = autocast_device_type(views)
         with torch.amp.autocast(device_type=dev_type, enabled=False):
             n_views, bsz, dim = validate_views(views)
-            prefixes = self._resolve_prefixes(dim)
+            if prefixes_override is not None:
+                clean_ov = tuple(int(k) for k in prefixes_override)
+                if (
+                    not clean_ov
+                    or any(k < 1 for k in clean_ov)
+                    or any(a >= b for a, b in zip(clean_ov, clean_ov[1:], strict=False))
+                    or clean_ov[-1] > dim
+                ):
+                    raise ValueError(
+                        f"Invalid prefixes_override={prefixes_override} for dim={dim}"
+                    )
+                prefixes = clean_ov
+            else:
+                prefixes = self._resolve_prefixes(dim)
             weights = self._prefix_weights(prefixes)
             metrics: dict[str, torch.Tensor] = {}
 

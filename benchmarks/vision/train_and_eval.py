@@ -305,6 +305,8 @@ def run_vision_benchmark(
                 win_clipped = int(state.get("win_clipped", 0))
                 online_telemetry = list(state.get("online_telemetry", []))
                 saved_checkpoints = list(state.get("saved_checkpoints", []))
+                if "loss_metrics_history" in state:
+                    out["loss_metrics_history"] = list(state["loss_metrics_history"])
                 if "torch_rng" in state:
                     torch.set_rng_state(state["torch_rng"].cpu())
                 if device.type == "cuda" and state.get("cuda_rng") is not None:
@@ -462,6 +464,7 @@ def run_vision_benchmark(
                             "win_clipped": win_clipped,
                             "online_telemetry": online_telemetry,
                             "saved_checkpoints": saved_checkpoints,
+                            "loss_metrics_history": list(out.get("loss_metrics_history", [])),
                             "encoder": {k: v.detach().cpu() for k, v in encoder.state_dict().items()},
                             "optimizer": optimizer.state_dict(),
                             "torch_rng": torch.get_rng_state().cpu(),

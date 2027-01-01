@@ -48,8 +48,50 @@ STEP1_ARMS: dict[str, tuple[str, dict[str, Any]]] = {
     "xfit_rel_sg": ("xfit_reliability", {"weighting": "sg"}),
     "xfit_rel_rank": ("xfit_reliability", {"weighting": "rank"}),
     "kb_lmi": ("kb_lmi", {}),
+    "kb_lmi_precenter": ("kb_lmi", {"pre_center": True}),
+    "kb_lmi_k64": ("kb_lmi", {"pre_center": True, "max_modes": 64}),
     "kb_ifr": ("kb_ifr", {}),
     "kb_erhd": ("kb_erhd", {}),
+    "infonce_direct": ("infonce", {"temperature": 0.1}),
+    "split_soft_nsr_unsplit": ("split_soft_nsr", {"split_ratio": 1.0, "rank_normalize": True}),
+    # Analytical zero-sweep Matryoshka (Nested-MMSE-LW on nested Q_{128}, prefixes (64,96,128)) + Q_64 control
+    "mmse_lw_q64": (
+        "frozen_orth",
+        {
+            "base_loss": "mmse_lw",
+            "out_dim": 64,
+            "nested_basis": True,
+            "basis_seed": "per_seed",
+            "base_kwargs": {"shrink": True},
+        },
+    ),
+    "nested_mmse_q_auto": (
+        "frozen_orth",
+        {
+            "base_loss": "nested_mmse_lw",
+            "out_dim": "auto",
+            "num_heads": 4,
+            "nested_basis": True,
+            "basis_seed": "per_seed",
+            "base_kwargs": {
+                "shrink": True,
+                "prefix_weighting": "trace",
+                "shared_shrinkage": True,
+                "per_block_target": True,
+            },
+        },
+    ),
+    "mmse_lw_q_auto": (
+        "frozen_orth",
+        {
+            "base_loss": "mmse_lw",
+            "out_dim": "auto",
+            "num_heads": 4,
+            "nested_basis": True,
+            "basis_seed": "per_seed",
+            "base_kwargs": {"shrink": True},
+        },
+    ),
 }
 
 REGIME_COUNTS: dict[str, list[int]] = {
@@ -77,7 +119,12 @@ def build_p0_pf_configs(
         for arm in arms:
             if arm not in STEP1_ARMS:
                 raise ValueError(f"Unknown arm={arm!r}; valid={sorted(STEP1_ARMS)}")
-            loss_name, kwargs = STEP1_ARMS[arm]
+            loss_name, raw_kwargs = STEP1_ARMS[arm]
+            kwargs = dict(raw_kwargs)
+            if kwargs.get("basis_seed") == "per_seed":
+                kwargs["basis_seed"] = 10000 + int(seed)
+            elif kwargs.get("basis_seed") == "swap_seed":
+                kwargs["basis_seed"] = 10000 + (43 if int(seed) == 42 else 42)
             for regime in regimes:
                 if regime not in REGIME_COUNTS:
                     raise ValueError(f"Unknown regime={regime!r}")
@@ -139,6 +186,8 @@ def run_smoke() -> None:
 
     for arm in STEP1_ARMS:
         cfg = build_p0_pf_configs(arms=[arm], regimes=["mixed"], seeds=[42], steps=4, snapshots=[4])[0]
+        if isinstance(cfg["kwargs"].get("out_dim"), int) and cfg["kwargs"]["out_dim"] > 32:
+            cfg["kwargs"]["out_dim"] = 16
         model = create_projector_free_lejepa(cfg, "cpu", small=True)
         opt = model.get_optimizer(fused=False)
         x = torch.randn(16, 1, 512)
@@ -232,6 +281,8 @@ def paired_compare_projector_free(
                 f"pub/{seed_prefix}-sigreg-mixed",
                 f"pub/{seed_prefix}-shared_gaussianization-mixed",
                 f"{seed_prefix}-mmse_lw_direct-mixed",
+                f"{seed_prefix}-mmse_lw_q64-mixed",
+                f"{seed_prefix}-mmse_lw_q_auto-mixed",
             )
             if r in arm_dirs and r != pf_name
         ]
@@ -457,6 +508,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--results-dir", type=Path, default=None)
     parser.add_argument("--eval-split", choices=("dev", "final"), default="dev")
+    parser.add_argument("--extract-split", choices=("dev", "final"), default=None)
     parser.add_argument("--arms", nargs="*", default=None)
     parser.add_argument("--seeds", type=int, nargs="+", default=[42, 43])
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cuda")
@@ -494,7 +546,8 @@ def main(argv: list[str] | None = None) -> None:
 
     pools = p0_proto.load_train(args.train, args.device)
     dev = p0_train.get_dev(args.tasks, args.device)
-    data = p0_train.arrays(args.tasks, "final" if args.mode in ("step1", "step3") else "dev")
+    extract_split = args.extract_split or ("final" if args.mode in ("step1", "step3") else "dev")
+    data = p0_train.arrays(args.tasks, extract_split)
     data_ids = [p0_train.sha(args.train / "train.json"), p0_train.sha(args.tasks / "tasks.json")]
 
     if args.mode == "profile":
@@ -515,6 +568,7 @@ def main(argv: list[str] | None = None) -> None:
     for cfg in cfgs:
         cfg["data"] = list(data_ids)
         cfg["code"] = code_sha
+        cfg["extract_split"] = extract_split
         arm_dir = matrix_root / cfg["id"]
         arm_dir.mkdir(parents=True, exist_ok=True)
         done_path = arm_dir / "done.json"

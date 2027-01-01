@@ -27,6 +27,7 @@ kernels) and returns a differentiable ``float32`` scalar.
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import torch
 from torch import nn
@@ -180,15 +181,20 @@ def _solve_weiszfeld_gm_and_scale(
 
 
 def _diff_kb_coords(
-    views: torch.Tensor, *, rel_disp_tol: float | None = None
+    views: torch.Tensor, *, rel_disp_tol: float | None = None, pre_center: bool = False
 ) -> tuple[torch.Tensor, dict[str, float]]:
     """Differentiable Klein–Beltrami bounded coordinates ``x = (z - m*) / sqrt(s*^2 + ||z - m*||^2)``.
 
     Uses exact 1-step implicit differentiation for ``s*`` and detached ``m*`` for the
     Weiszfeld geometric median (exact scale invariance and bounded influence).
+    When ``pre_center=True``, subtracts the differentiable batch mean before applying the
+    detached median transform: this leaves forward values identical while projecting the
+    backward pass onto the exact zero-sum (zero DC-drift) subspace.
     """
     n_views, bsz, dim = views.shape
     z64 = views.to(torch.float64)
+    if pre_center:
+        z64 = z64 - z64.mean(dim=(0, 1), keepdim=True)
     z_nd = z64.reshape(n_views * bsz, dim)
     m_star, s_star, st = _solve_weiszfeld_gm_and_scale(z_nd.detach(), rel_disp_tol=rel_disp_tol)
     if st["breakdown"] > 0.5:
@@ -818,12 +824,75 @@ class KBLMILoss(nn.Module):
     population nuisance bypass at ``s_k = 0``.
     """
 
-    def __init__(self, *, solver: str = "auto") -> None:
+    def __init__(
+        self,
+        *,
+        solver: str = "auto",
+        pre_center: bool = False,
+        max_modes: int | None = None,
+        subspace_mode: str = "top_k",
+        ridge_modes: int | None = None,
+        norm_modes: int | None = None,
+        basis_seed: int | None = None,
+        n_global_views: int | None = None,
+        global_weight: float = 1.0,
+    ) -> None:
         super().__init__()
         key = str(solver).strip().lower()
         if key not in ("auto", "primal", "dual"):
             raise ValueError(f"solver must be 'auto', 'primal', or 'dual', got {solver!r}")
+        sub_key = str(subspace_mode).strip().lower()
+        if sub_key not in ("top_k", "fixed_rand_orth", "batch_rand_orth"):
+            raise ValueError(
+                f"subspace_mode must be 'top_k', 'fixed_rand_orth', or 'batch_rand_orth', got {subspace_mode!r}"
+            )
+        if max_modes is not None and int(max_modes) < 1:
+            raise ValueError(f"max_modes must be >= 1 or None, got {max_modes}")
+        if ridge_modes is not None and int(ridge_modes) < 1:
+            raise ValueError(f"ridge_modes must be >= 1 or None, got {ridge_modes}")
+        if norm_modes is not None and int(norm_modes) < 1:
+            raise ValueError(f"norm_modes must be >= 1 or None, got {norm_modes}")
+        if n_global_views is not None and int(n_global_views) < 1:
+            raise ValueError(f"n_global_views must be >= 1 or None, got {n_global_views}")
+        if float(global_weight) <= 0.0:
+            raise ValueError(f"global_weight must be > 0, got {global_weight}")
         self.solver = key
+        self.pre_center = bool(pre_center)
+        self.max_modes = None if max_modes is None else int(max_modes)
+        self.subspace_mode = sub_key
+        self.ridge_modes = None if ridge_modes is None else int(ridge_modes)
+        self.norm_modes = None if norm_modes is None else int(norm_modes)
+        self.basis_seed = None if basis_seed is None else int(basis_seed)
+        self.n_global_views = None if n_global_views is None else int(n_global_views)
+        self.global_weight = float(global_weight)
+        self._fixed_orth_cache: dict[tuple[int, int, str], torch.Tensor] = {}
+
+    @staticmethod
+    def _sample_haar_orth(
+        dim: int, k: int, *, device: torch.device, generator: torch.Generator | None = None
+    ) -> torch.Tensor:
+        """Sample a Haar-uniform orthonormal ``(dim, k)`` matrix in float64 via sign-fixed QR."""
+        g = torch.randn((dim, k), device=device, dtype=torch.float64, generator=generator)
+        q, r = torch.linalg.qr(g, mode="reduced")
+        diag = torch.diagonal(r)
+        signs = torch.where(diag >= 0.0, torch.ones_like(diag), -torch.ones_like(diag))
+        return q * signs.unsqueeze(0)
+
+    def _get_fixed_rand_orth(self, dim: int, k: int, *, device: torch.device) -> torch.Tensor:
+        key = (int(dim), int(k), str(device))
+        cached = self._fixed_orth_cache.get(key)
+        if cached is not None:
+            return cached
+        with torch.inference_mode(False), torch.no_grad():
+            seed_val = (
+                12345 + 997 * int(dim) + int(k)
+                if self.basis_seed is None
+                else int(self.basis_seed) * 1000003 + 997 * int(dim) + int(k)
+            )
+            gen = torch.Generator(device="cpu").manual_seed(seed_val)
+            q = self._sample_haar_orth(dim, k, device=torch.device("cpu"), generator=gen).to(device)
+        self._fixed_orth_cache[key] = q
+        return q
 
     @compiler_disable
     def forward(
@@ -832,40 +901,127 @@ class KBLMILoss(nn.Module):
         n_views, bsz, dim = validate_views(views, min_dim=4)
         with torch.amp.autocast(device_type=autocast_device_type(views), enabled=False):
             x64 = views.to(torch.float64)
-            x_kb, st = _diff_kb_coords(x64)
-            m = float(min(dim, bsz - 1))
-            nu = 1.0 / (2.0 * m)
+            x_kb, st = _diff_kb_coords(x64, pre_center=self.pre_center)
+            m_full = min(dim, bsz - 1)
+            k_int = m_full if self.max_modes is None else min(self.max_modes, m_full)
+            r_int = k_int if self.ridge_modes is None else min(self.ridge_modes, m_full)
+            n_int = k_int if self.norm_modes is None else min(self.norm_modes, m_full)
+            k_eff = float(k_int)
+            nu = 1.0 / (2.0 * float(r_int))
             used_dual = 0.0
             if st["breakdown"] > 0.5:
                 loss64 = x_kb.sum() * 0.0 + 1.0
+                subspace_energy_frac = 0.0
             else:
-                _, _, e_bvd = _exact_view_residuals(x_kb)
-                zc = x_kb - x_kb.mean(dim=(0, 1), keepdim=True)
-                z_mat = zc.reshape(n_views * bsz, dim) / math.sqrt(float(n_views * bsz))
-                q_v = _get_helmert(n_views, device=x_kb.device, dtype=torch.float64)
-                e_rot = torch.einsum("vk,bvd->bkd", q_v, e_bvd).reshape(
-                    bsz * (n_views - 1), dim
-                ) / math.sqrt(float(bsz * (n_views - 1)))
+                use_weighted = (
+                    self.n_global_views is not None
+                    and self.n_global_views < n_views
+                    and abs(self.global_weight - 1.0) > 1e-12
+                )
+                if use_weighted:
+                    n_g = self.n_global_views
+                    assert n_g is not None
+                    n_l = n_views - n_g
+                    w_raw = torch.ones(n_views, device=x_kb.device, dtype=torch.float64)
+                    w_raw[:n_g] = self.global_weight
+                    a_v = w_raw / w_raw.sum()
+                    sqrt_a = torch.sqrt(a_v).view(n_views, 1, 1)
+                    x_bar_b = torch.einsum("v,vbd->bd", a_v, x_kb)
+                    mu_a = x_bar_b.mean(dim=0)
+                    z_mat = (
+                        (x_kb - mu_a.view(1, 1, dim)) * sqrt_a
+                    ).reshape(n_views * bsz, dim) / math.sqrt(float(bsz))
+                    if n_g >= 2 and n_l >= 2:
+                        # Exact heteroscedastic within-group noise + between-group mean discrepancy
+                        # so W never omits (x_bar_g - x_bar_l) and never rewards group separation.
+                        w_g_tot = float(a_v[:n_g].sum().item())
+                        w_l_tot = float(a_v[n_g:].sum().item())
+                        qg = _get_helmert(n_g, device=x_kb.device, dtype=torch.float64)
+                        ql = _get_helmert(n_l, device=x_kb.device, dtype=torch.float64)
+                        xg_bv = x_kb[:n_g].transpose(0, 1)
+                        xl_bv = x_kb[n_g:].transpose(0, 1)
+                        xbar_g = xg_bv.mean(dim=1)
+                        xbar_l = xl_bv.mean(dim=1)
+                        eg_bvd = xg_bv - xbar_g.unsqueeze(1)
+                        el_bvd = xl_bv - xbar_l.unsqueeze(1)
+                        eg_rot = torch.einsum("vk,bvd->bkd", qg, eg_bvd).reshape(
+                            bsz * (n_g - 1), dim
+                        ) * math.sqrt(w_g_tot * (1.0 - w_l_tot / float(n_g)) / float(bsz * (n_g - 1)))
+                        el_rot = torch.einsum("vk,bvd->bkd", ql, el_bvd).reshape(
+                            bsz * (n_l - 1), dim
+                        ) * math.sqrt(w_l_tot * (1.0 - w_g_tot / float(n_l)) / float(bsz * (n_l - 1)))
+                        between_gl = (xbar_g - xbar_l) * math.sqrt(
+                            (w_g_tot * w_l_tot) / float(bsz)
+                        )
+                        e_rot = torch.cat([eg_rot, el_rot, between_gl], dim=0)
+                    else:
+                        bessel = float((1.0 - (a_v * a_v).sum()).clamp_min(1e-12).item())
+                        e_rot = (
+                            (x_kb - x_bar_b.unsqueeze(0)) * sqrt_a
+                        ).reshape(n_views * bsz, dim) / math.sqrt(float(bsz) * bessel)
+                else:
+                    _, _, e_bvd = _exact_view_residuals(x_kb)
+                    zc = x_kb - x_kb.mean(dim=(0, 1), keepdim=True)
+                    z_mat = zc.reshape(n_views * bsz, dim) / math.sqrt(float(n_views * bsz))
+                    q_v = _get_helmert(n_views, device=x_kb.device, dtype=torch.float64)
+                    e_rot = torch.einsum("vk,bvd->bkd", q_v, e_bvd).reshape(
+                        bsz * (n_views - 1), dim
+                    ) / math.sqrt(float(bsz * (n_views - 1)))
+
                 use_dual = (
                     (n_views * bsz < dim) if self.solver == "auto" else (self.solver == "dual")
                 )
-                if use_dual:
+                subspace_energy_frac = 1.0
+                if self.max_modes is not None and k_int < m_full:
+                    # Symmetric k-dim subspace projection: project BOTH T and W onto U_k.
+                    with torch.no_grad():
+                        if self.subspace_mode == "fixed_rand_orth":
+                            u_k = self._get_fixed_rand_orth(dim, k_int, device=x_kb.device)
+                        elif self.subspace_mode == "batch_rand_orth":
+                            u_k = self._sample_haar_orth(dim, k_int, device=x_kb.device)
+                        else:
+                            z_det = z_mat.detach()
+                            if use_dual:
+                                used_dual = 1.0
+                                g_det = z_det @ z_det.T
+                                g_det = 0.5 * (g_det + g_det.T)
+                                ev_d, vec_d = torch.linalg.eigh(g_det)
+                                top_ev = ev_d[-k_int:].clamp_min(1e-24)
+                                u_k = (z_det.T @ vec_d[:, -k_int:]) * top_ev.rsqrt().unsqueeze(0)
+                            else:
+                                t_det = z_det.T @ z_det
+                                t_det = 0.5 * (t_det + t_det.T)
+                                _, vec_d = torch.linalg.eigh(t_det)
+                                u_k = vec_d[:, -k_int:]
+                    z_proj = z_mat @ u_k  # (VB, k)
+                    e_proj = e_rot @ u_k  # (M_w, k)
+                    subspace_energy_frac = float(
+                        (
+                            z_proj.detach().square().sum()
+                            / z_mat.detach().square().sum().clamp_min(1e-30)
+                        ).item()
+                    )
+                    eye_k = torch.eye(k_int, device=x_kb.device, dtype=torch.float64)
+                    g_tot = (z_proj.T @ z_proj) / nu + eye_k
+                    g_w = (e_proj.T @ e_proj) / nu + eye_k
+                elif use_dual:
                     used_dual = 1.0
                     g_tot = (z_mat @ z_mat.T) / nu + torch.eye(
-                        n_views * bsz, device=x_kb.device, dtype=torch.float64
+                        z_mat.shape[0], device=x_kb.device, dtype=torch.float64
                     )
                     g_w = (e_rot @ e_rot.T) / nu + torch.eye(
-                        bsz * (n_views - 1), device=x_kb.device, dtype=torch.float64
+                        e_rot.shape[0], device=x_kb.device, dtype=torch.float64
                     )
                 else:
                     eye_d = torch.eye(dim, device=x_kb.device, dtype=torch.float64)
                     g_tot = (z_mat.T @ z_mat) / nu + eye_d
                     g_w = (e_rot.T @ e_rot) / nu + eye_d
+
                 l_tot, _ = _safe_cholesky(g_tot)
                 l_w, _ = _safe_cholesky(g_w)
                 logdet_tot = 2.0 * torch.log(torch.diagonal(l_tot)).sum()
                 logdet_w = 2.0 * torch.log(torch.diagonal(l_w)).sum()
-                loss64 = 1.0 - (logdet_tot - logdet_w) / (m * math.log(2.0))
+                loss64 = 1.0 - (logdet_tot - logdet_w) / (float(n_int) * math.log(2.0))
             loss = loss64.to(dtype=torch.float32)
 
         if not return_metrics:
@@ -876,6 +1032,10 @@ class KBLMILoss(nn.Module):
                 "l_inv": float(loss64.detach().item()),
                 "l_div": 0.0,
                 "nu": nu,
+                "k_eff": k_eff,
+                "ridge_modes": float(r_int),
+                "norm_modes": float(n_int),
+                "subspace_energy_frac": subspace_energy_frac,
                 "used_dual": used_dual,
                 "nonconverged_flag": st["nonconv"],
                 "breakdown_flag": st["breakdown"],
@@ -1022,12 +1182,20 @@ class KBERHDLoss(nn.Module):
     attain ``L = 0``, monitor ``RankMe`` / ``PR_c`` and ``n_active`` rather than loss alone.
     """
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        pre_center: bool = False,
+        use_support_mask: bool = True,
+        mode_noise_weight: bool = False,
+    ) -> None:
         super().__init__()
+        self.pre_center = bool(pre_center)
+        self.use_support_mask = bool(use_support_mask)
+        self.mode_noise_weight = bool(mode_noise_weight)
 
-    @staticmethod
     def _one_way(
-        xa: torch.Tensor, xb: torch.Tensor, x_all: torch.Tensor
+        self, xa: torch.Tensor, xb: torch.Tensor, x_all: torch.Tensor
     ) -> tuple[torch.Tensor, float, float]:
         n_views, bsz, dim = x_all.shape
         ca = xa.mean(dim=0)
@@ -1059,22 +1227,27 @@ class KBERHDLoss(nn.Module):
         m = float(min(dim, bsz - 1))
         xc = x_all - x_all.mean(dim=(0, 1), keepdim=True)
         e_ref = (xc.square().sum() / float(n_views * bsz * m)).detach().clamp_min(1e-24)
-        a_k = (a_proj.square().sum(dim=0) / float(bsz)).detach()
-        b_k = (b_proj.square().sum(dim=0) / float(bsz)).detach()
-        thresh = torch.maximum(e_ref, torch.sqrt((a_k * b_k).clamp_min(0.0))) / math.sqrt(
-            float(bsz - 1)
-        )
-        mask = s_k.detach() > thresh
+        if self.use_support_mask:
+            a_k = (a_proj.square().sum(dim=0) / float(bsz)).detach()
+            b_k = (b_proj.square().sum(dim=0) / float(bsz)).detach()
+            thresh = torch.maximum(e_ref, torch.sqrt((a_k * b_k).clamp_min(0.0))) / math.sqrt(
+                float(bsz - 1)
+            )
+            mask = s_k.detach() > thresh
+        else:
+            mask = torch.ones_like(s_k, dtype=torch.bool)
+        if float(s_k.detach().sum().item()) <= 1e-24:
+            return 1.0 - s_raw.sum() / (m * e_ref + 1e-24), 0.0, 1.0
         n_active = int(mask.sum().item())
         if n_active < 2:
-            if float(s_k.detach().sum().item()) <= 1e-24:
-                return 1.0 - s_raw.sum() / (m * e_ref + 1e-24), 0.0, 1.0
             g_gate = s_k.detach().square() / (s_k.detach().square() + e_ref.square())
             r_k = s_k / (s_k + w_k + 1e-12 * e_ref)
             return 1.0 - (g_gate * r_k.square()).sum() / m, float(n_active), 1.0
         sa = s_k[mask]
         wa = w_k[mask]
         h = (sa + wa).mean().clamp_min(1e-24)
+        if self.mode_noise_weight:
+            return 1.0 - (2.0 * sa / (sa + wa + h)).mean(), float(n_active), 0.0
         return 1.0 - 2.0 * (sa / (sa + h)).mean(), float(n_active), 0.0
 
     @compiler_disable
@@ -1084,7 +1257,7 @@ class KBERHDLoss(nn.Module):
         _, _, dim = validate_views(views, min_dim=4)
         with torch.amp.autocast(device_type=autocast_device_type(views), enabled=False):
             x64 = views.to(torch.float64)
-            x_kb, st = _diff_kb_coords(x64)
+            x_kb, st = _diff_kb_coords(x64, pre_center=self.pre_center)
             if st["breakdown"] > 0.5:
                 loss64 = x_kb.sum() * 0.0 + 1.0
                 n_act = 0.0
@@ -1114,12 +1287,315 @@ class KBERHDLoss(nn.Module):
         return loss, _tensor_metrics(metrics, views.device)
 
 
+def _waterfill_max(m: int, nu: float, power: float) -> float:
+    """Exact KKT maximum of ``sum_{j=1}^m j^{-p} log(1 + s_j / nu)`` over ``s >= 0, sum s = 1/2``.
+
+    At ``power == 0.0`` this equals ``m * log(1 + 1/(2 * m * nu))`` (i.e. ``m * log 2`` for
+    ``nu = 1 / (2 * m)``), ensuring exact equivalence with ``KBLMILoss``.
+    """
+    if m < 1:
+        raise ValueError(f"m must be >= 1, got {m}")
+    if power == 0.0:
+        return float(m) * math.log1p(0.5 / (float(m) * nu))
+    alpha = [float(j) ** (-power) for j in range(1, m + 1)]
+    prefix = 0.0
+    s_opt = [0.0] * m
+    # Active set is 1..k_act because alpha_j is strictly decreasing for power > 0.
+    prefix_sums = [0.0] * (m + 1)
+    for idx in range(m):
+        prefix += alpha[idx]
+        prefix_sums[idx + 1] = prefix
+    k_act = 1
+    c_opt = prefix_sums[1] / (0.5 + nu)
+    for k in range(m, 0, -1):
+        c_try = prefix_sums[k] / (0.5 + float(k) * nu)
+        if alpha[k - 1] / c_try - nu > 0.0 and (k == m or alpha[k] / c_try - nu <= 1e-15):
+            k_act = k
+            c_opt = c_try
+            break
+    for j in range(k_act):
+        s_opt[j] = max(0.0, alpha[j] / c_opt - nu)
+    return float(sum(a * math.log1p(s / nu) for a, s in zip(alpha, s_opt, strict=True)))
+
+
+class FrozenOrthogonalHeadLoss(nn.Module):
+    """Frozen Haar-orthonormal pre-projection wrapper (true loss-level nullspace bypass).
+
+    Computes ``Y = H @ Q`` strictly in ``float64`` (outside ``bf16`` autocast) *before*
+    normalization and covariance estimation inside ``base_loss`` (``"kb_lmi"``,
+    ``"mmse_lw"``, or ``"nested_mmse_lw"``). Because ``Y`` depends only on ``H @ Q``,
+    the orthogonal complement receives identically zero direct loss gradient in ``fp64``:
+
+        ``nabla_H L @ (I - Q Q^T) = 0``.
+
+    Supports two width modes:
+      - Explicit integer ``out_dim >= 4`` (e.g. ``out_dim=64``).
+      - Analytical zero-sweep mode ``out_dim="auto"`` with declared ``num_heads = H_a``:
+        sets ``k_max = min(D // 2, B - 1)``, ``k_min = min(max(1, D // H_a), k_max)``,
+        and 3-step Matryoshka prefixes ``sorted({k_min, (k_min + k_max + 1) // 2, k_max})``.
+
+    When ``nested_basis=True``, draws one full ``(D, D)`` Haar-orthonormal matrix seeded
+    solely on ``(basis_seed, D)`` and slices ``Q[:, :k]`` so all widths share strictly
+    nested subspaces. Keeps ``state_dict()`` free of extra projection parameters.
+    """
+
+    def __init__(
+        self,
+        *,
+        base_loss: str = "kb_lmi",
+        out_dim: int | str = 64,
+        num_heads: int | None = None,
+        basis_seed: int = 10042,
+        nested_basis: bool = False,
+        base_kwargs: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__()
+        if isinstance(out_dim, str):
+            if out_dim.strip().lower() != "auto":
+                raise ValueError(f"out_dim must be int >= 4 or 'auto', got {out_dim!r}")
+            if num_heads is None or int(num_heads) < 1:
+                raise ValueError(f"num_heads >= 1 is required when out_dim='auto', got {num_heads}")
+            self.out_dim_auto = True
+            self.out_dim: int | None = None
+            self.num_heads: int | None = int(num_heads)
+        else:
+            if int(out_dim) < 4:
+                raise ValueError(f"out_dim must be >= 4, got {out_dim}")
+            self.out_dim_auto = False
+            self.out_dim = int(out_dim)
+            self.num_heads = None if num_heads is None else int(num_heads)
+        bkey = str(base_loss).strip().lower()
+        kw = dict(base_kwargs or {})
+        if bkey == "kb_lmi":
+            self.base: nn.Module = KBLMILoss(**kw)
+        elif bkey == "mmse_lw":
+            from .covariance_snr import MMSELWLoss
+
+            self.base = MMSELWLoss(**kw)
+        elif bkey == "nested_mmse_lw":
+            from .covariance_snr import NestedMMSELWLoss
+
+            self.base = NestedMMSELWLoss(**kw)
+        else:
+            raise ValueError(
+                f"base_loss must be 'kb_lmi', 'mmse_lw', or 'nested_mmse_lw', got {base_loss!r}"
+            )
+        self.base_loss = bkey
+        self.basis_seed = int(basis_seed)
+        self.nested_basis = bool(nested_basis)
+        self._orth_cache: dict[tuple[int, int, str], torch.Tensor] = {}
+        self._full_orth_cache: dict[tuple[int, str], torch.Tensor] = {}
+
+    @staticmethod
+    def resolve_auto_prefixes(dim: int, bsz: int, num_heads: int) -> tuple[int, ...]:
+        """Analytical Matryoshka prefixes between ``D // H_a`` and ``min(D // 2, B - 1)``."""
+        k_max = max(1, min(int(dim) // 2, int(bsz) - 1))
+        k_min = min(max(1, int(dim) // int(num_heads)), k_max)
+        k_mid = (k_min + k_max + 1) // 2
+        return tuple(sorted({k_min, k_mid, k_max}))
+
+    def _get_orth(self, dim: int, k: int, *, device: torch.device) -> torch.Tensor:
+        if self.nested_basis:
+            fkey = (int(dim), str(device))
+            q_full = self._full_orth_cache.get(fkey)
+            if q_full is None:
+                with torch.inference_mode(False), torch.no_grad():
+                    seed_val = int(self.basis_seed) * 1000003 + 997 * int(dim)
+                    gen = torch.Generator(device="cpu").manual_seed(seed_val)
+                    q_full = KBLMILoss._sample_haar_orth(
+                        dim, dim, device=torch.device("cpu"), generator=gen
+                    ).to(device)
+                self._full_orth_cache[fkey] = q_full
+            return q_full[:, : int(k)]
+        key = (int(dim), int(k), str(device))
+        cached = self._orth_cache.get(key)
+        if cached is not None:
+            return cached
+        with torch.inference_mode(False), torch.no_grad():
+            seed_val = int(self.basis_seed) * 1000003 + 997 * int(dim) + int(k)
+            gen = torch.Generator(device="cpu").manual_seed(seed_val)
+            q = KBLMILoss._sample_haar_orth(
+                dim, k, device=torch.device("cpu"), generator=gen
+            ).to(device)
+        self._orth_cache[key] = q
+        return q
+
+    @compiler_disable
+    def forward(
+        self, views: torch.Tensor, *, return_metrics: bool = False
+    ) -> torch.Tensor | tuple[torch.Tensor, dict[str, torch.Tensor]]:
+        _, bsz, dim = validate_views(views, min_dim=4)
+        prefixes: tuple[int, ...] | None = None
+        if self.out_dim_auto:
+            assert self.num_heads is not None
+            prefixes = self.resolve_auto_prefixes(dim, bsz, self.num_heads)
+            k = prefixes[-1]
+            k_min = prefixes[0]
+        else:
+            assert self.out_dim is not None
+            k = min(self.out_dim, dim)
+            k_min = k
+        with torch.amp.autocast(device_type=autocast_device_type(views), enabled=False):
+            h64 = views.to(torch.float64)
+            q = self._get_orth(dim, k, device=h64.device)
+            y64 = h64 @ q
+            if self.base_loss == "nested_mmse_lw" and prefixes is not None:
+                out = self.base(y64, return_metrics=return_metrics, prefixes_override=prefixes)
+            else:
+                out = self.base(y64, return_metrics=return_metrics)
+
+        if not return_metrics:
+            return out
+        loss, base_metrics = out
+        with torch.no_grad():
+            h_det = h64.detach()
+            y_det = h_det @ q
+            hc = h_det - h_det.mean(dim=(0, 1), keepdim=True)
+            yc = hc @ q
+            hc_sq = hc.square().sum().clamp_min(1e-30)
+            c_ef = float((yc.square().sum() / hc_sq).item())
+            core_ef = float((yc[..., :k_min].square().sum() / hc_sq).item())
+            r_ef = float((y_det.square().sum() / h_det.square().sum().clamp_min(1e-30)).item())
+        merged = dict(base_metrics)
+        extra = _tensor_metrics(
+            {
+                "subspace_energy_frac": c_ef,
+                "core_energy_frac": core_ef,
+                "raw_subspace_energy_frac": r_ef,
+                "complement_energy_frac": 1.0 - c_ef,
+                "out_dim": float(k),
+                "k_min": float(k_min),
+                "k_max": float(k),
+                "n_prefixes": float(
+                    len(prefixes)
+                    if (self.base_loss == "nested_mmse_lw" and prefixes is not None)
+                    else 1
+                ),
+                "basis_seed": float(self.basis_seed),
+            },
+            views.device,
+        )
+        merged.update(extra)
+        return loss, merged
+
+
+class PowerLawKBLMILoss(nn.Module):
+    """Power-Law Generalized-SNR KB-LMI (``PL-LMI`` / ``Zipf-LMI``).
+
+    ``k``-free, ``O(D)``-invariant, zero-detached-eigenvector generalization of ``KBLMILoss``
+    that breaks uniform full-rank whitening via power-law weights ``alpha_j = j^{-p}`` on the
+    descending eigenvalues of the symmetric generalized-SNR operator:
+
+        ``M = L_W^{-1} (T / nu + I_D) L_W^{-T}``,   ``L_W L_W^T = W / nu + I_D``,
+
+    with canonical ridge ``nu = 1 / (2 * m)``, ``m = min(D, B - 1)``, and exact KKT
+    water-filling normalizer ``Z_max(m, nu, p)`` so that:
+      - ``L = 1 - (sum_{j=1}^D j^{-p} log lambda_j(M)) / Z_max(m, nu, p) >= 0`` unconditionally,
+      - ``L = 0`` is uniquely attained at the noiseless power-law water-filling spectrum
+        ``s_j^* = max(0, j^{-p}/c - nu)``, keeping a heavy-tailed spectrum without a hard ``k`` cliff,
+      - at ``power = 0.0``, ``L`` is mathematically equivalent to ``KBLMILoss``.
+    """
+
+    def __init__(self, *, power: float = 0.5, pre_center: bool = True) -> None:
+        super().__init__()
+        if float(power) < 0.0:
+            raise ValueError(f"power must be >= 0, got {power}")
+        self.power = float(power)
+        self.pre_center = bool(pre_center)
+        self._zmax_cache: dict[tuple[int, float, float], float] = {}
+
+    def _get_zmax(self, m: int, nu: float) -> float:
+        key = (int(m), float(nu), self.power)
+        cached = self._zmax_cache.get(key)
+        if cached is not None:
+            return cached
+        val = _waterfill_max(m, nu, self.power)
+        self._zmax_cache[key] = val
+        return val
+
+    def _spectral_loss_fp64(self, x_kb: torch.Tensor) -> tuple[torch.Tensor, float, float, float, int, float]:
+        n_views, bsz, dim = x_kb.shape
+        m = min(dim, bsz - 1)
+        nu = 1.0 / (2.0 * float(m))
+        z_max = self._get_zmax(m, nu)
+        _, _, e_bvd = _exact_view_residuals(x_kb)
+        zc = x_kb - x_kb.mean(dim=(0, 1), keepdim=True)
+        z_mat = zc.reshape(n_views * bsz, dim) / math.sqrt(float(n_views * bsz))
+        q_v = _get_helmert(n_views, device=x_kb.device, dtype=torch.float64)
+        e_rot = torch.einsum("vk,bvd->bkd", q_v, e_bvd).reshape(
+            bsz * (n_views - 1), dim
+        ) / math.sqrt(float(bsz * (n_views - 1)))
+
+        eye_d = torch.eye(dim, device=x_kb.device, dtype=torch.float64)
+        g_tot = (z_mat.T @ z_mat) / nu + eye_d
+        g_w = (e_rot.T @ e_rot) / nu + eye_d
+        l_w, _ = _safe_cholesky(g_w)
+        u = torch.linalg.solve_triangular(l_w, g_tot, upper=False)
+        m_mat = torch.linalg.solve_triangular(l_w, u.T, upper=False)
+        m_sym = 0.5 * (m_mat + m_mat.T)
+        ev = torch.linalg.eigvalsh(m_sym).flip(0).clamp_min(1e-12)
+        alpha = torch.arange(1, dim + 1, device=ev.device, dtype=torch.float64).pow(-self.power)
+        loss64 = 1.0 - (alpha * torch.log(ev)).sum() / z_max
+        return (
+            loss64,
+            float(ev[0].detach().item()),
+            float(ev[-1].detach().item()),
+            nu,
+            m,
+            z_max,
+        )
+
+    def _forward_fp64(self, views: torch.Tensor) -> tuple[torch.Tensor, dict[str, float]]:
+        _, bsz, dim = validate_views(views, min_dim=4)
+        x64 = views.to(torch.float64)
+        x_kb, st = _diff_kb_coords(x64, pre_center=self.pre_center)
+        m = min(dim, bsz - 1)
+        nu = 1.0 / (2.0 * float(m))
+        z_max = self._get_zmax(m, nu)
+        if st["breakdown"] > 0.5:
+            loss64 = x_kb.sum() * 0.0 + 1.0
+            ev_top1 = 1.0
+            ev_min = 1.0
+        else:
+            loss64, ev_top1, ev_min, nu, m, z_max = self._spectral_loss_fp64(x_kb)
+        info = {
+            "l_inv": float(loss64.detach().item()),
+            "l_div": 0.0,
+            "power": self.power,
+            "nu": nu,
+            "m_eff": float(m),
+            "z_max": z_max,
+            "ev_top1": ev_top1,
+            "ev_min": ev_min,
+            "nonconverged_flag": st["nonconv"],
+            "breakdown_flag": st["breakdown"],
+        }
+        return loss64, info
+
+    @compiler_disable
+    def forward(
+        self, views: torch.Tensor, *, return_metrics: bool = False
+    ) -> torch.Tensor | tuple[torch.Tensor, dict[str, torch.Tensor]]:
+        _, _, dim = validate_views(views, min_dim=4)
+        with torch.amp.autocast(device_type=autocast_device_type(views), enabled=False):
+            loss64, info = self._forward_fp64(views)
+            loss = loss64.to(dtype=torch.float32)
+
+        if not return_metrics:
+            return loss
+        metrics = _block_telemetry(views, dim)
+        metrics.update(info)
+        return loss, _tensor_metrics(metrics, views.device)
+
+
 __all__ = [
     "CrossFitReliabilityLoss",
     "DualSpectralCAMRLoss",
+    "FrozenOrthogonalHeadLoss",
     "KBERHDLoss",
     "KBIFRLoss",
     "KBLMILoss",
+    "PowerLawKBLMILoss",
     "SplitAICAMRLoss",
     "SplitCAMRLoss",
     "SplitSoftNSRLoss",
