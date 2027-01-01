@@ -29,3 +29,4 @@ public import StableSSL.Projectors.Losses
 public import StableSSL.Projectors.ConstructorLaws
 public import StableSSL.NestedMMSE
 public import StableSSL.RandBlock
+public import StableSSL.Proxies

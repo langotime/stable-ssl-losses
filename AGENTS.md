@@ -12,6 +12,7 @@ Practical multi-view self-supervised learning (SSL) losses — a human practitio
 - `CITATION.cff` — Machine-readable citation metadata for GitHub's "Cite this repository" button.
 - `docs/choosing-a-loss.md` — Full decision tree, capability matrices, loss-family geometry, and regime trade-offs.
 - `docs/diagnostics.md` — Silent failure modes and diagnostic checklist.
+- `docs/proxies.md` — Extensible catalog of zero-label/zero-pair representation and alignment proxies, Lean 4 bounds (`lean/StableSSL/Proxies.lean`), and practical pre-screening playbook.
 - `docs/alternatives.md` — Tested alternatives, negative results, and unbenchmarked objectives.
 - `docs/glossary.md` — Shared metric, probe, and notation definitions.
 - `docs/projectors.md` & `docs/projector-theory.md` — Projector engineering defaults and formal transfer theory.
