@@ -24,6 +24,9 @@ PROJECTOR_FREE = {
     "kb_lmi",
     "kb_ifr",
     "kb_erhd",
+    "frozen_orth",
+    "pl_lmi",
+    "clpr",
 }
 GAUSSIAN = {"sigreg", "visreg"}
 SLICED = GAUSSIAN | {"spherical_log_sigreg", "spherical_log_swd"}

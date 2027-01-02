@@ -108,6 +108,31 @@ ARM_DEFS: dict[str, tuple[str, dict[str, Any], str]] = {
         },
         "identity",
     ),
+    # Zero-hack principled candidates: GL(k)-invariant unshrunk MMSE on Q_64 + single-ratio CLPR
+    "mmse_q64_unshrunk": (
+        "frozen_orth",
+        {
+            "base_loss": "mmse_lw",
+            "out_dim": 64,
+            "nested_basis": True,
+            "basis_seed": "per_seed",
+            "base_kwargs": {"shrink": False},
+        },
+        "identity",
+    ),
+    "clpr_full": ("clpr", {}, "identity"),
+    "clpr_q_auto": (
+        "frozen_orth",
+        {
+            "base_loss": "clpr",
+            "out_dim": "auto",
+            "num_heads": 6,
+            "nested_basis": True,
+            "basis_seed": "per_seed",
+            "base_kwargs": {},
+        },
+        "identity",
+    ),
     "pl_lmi_p05": ("pl_lmi", {"power": 0.5, "pre_center": True}, "identity"),
     "pl_lmi_p10": ("pl_lmi", {"power": 1.0, "pre_center": True}, "identity"),
     "kb_ifr": ("kb_ifr", {}, "identity"),

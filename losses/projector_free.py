@@ -1376,9 +1376,11 @@ class FrozenOrthogonalHeadLoss(nn.Module):
             from .covariance_snr import NestedMMSELWLoss
 
             self.base = NestedMMSELWLoss(**kw)
+        elif bkey == "clpr":
+            self.base = CLPRLoss(**kw)
         else:
             raise ValueError(
-                f"base_loss must be 'kb_lmi', 'mmse_lw', or 'nested_mmse_lw', got {base_loss!r}"
+                f"base_loss must be 'kb_lmi', 'mmse_lw', 'nested_mmse_lw', or 'clpr', got {base_loss!r}"
             )
         self.base_loss = bkey
         self.basis_seed = int(basis_seed)
@@ -1588,7 +1590,105 @@ class PowerLawKBLMILoss(nn.Module):
         return loss, _tensor_metrics(metrics, views.device)
 
 
+class CLPRLoss(nn.Module):
+    """Centroid Log-PR Debiased Signal Ratio (``CLPR``).
+
+    Single-principle, zero-hyperparameter, zero-Cholesky multi-view SSL objective:
+
+        ``L_CLPR(Z) = 1 - (tr(S_deb) / tr(T)) * (1 + log PR(S_B)) / (1 + log m)``,
+
+    where ``S_B = C^T C / B`` is the centered centroid covariance, ``Sigma_W`` is the
+    within-view covariance (divisor ``B (V - 1)``), ``T = S_B + ((V - 1) / V) Sigma_W`` is
+    total centered covariance, ``S_deb = T - Sigma_W = S_B - (1 / V) Sigma_W`` is the
+    exact algebraic cross-view trace difference for all ``V >= 2``, ``PR(S_B) = (tr S_B)^2 / ||S_B||_F^2``,
+    and ``m = min(D, B - 1)``.
+
+    Mathematical properties (scalar & derivative theorems verified in ``lean/StableSSL/CLPR.lean``):
+      - Exact shift, global-scale (above the ``1e-30`` zero-variance guard), and ``O(D)``
+        invariance; ``O(min(B, D)^2 max(B, D) + B V D)``.
+      - Global lower bound ``L_CLPR >= 0`` for ``R_deb <= 1, 1 <= PR <= m``, attained iff
+        ``R_deb = 1`` and ``PR = m``.
+      - Rank-1 loss floor ``L_CLPR >= 1 - 1 / (1 + log m)`` and strictly negative
+        ``dL / dR_deb <= -1 / (1 + log m) < 0`` at fixed ``PR`` (note: when ``R_deb < 0``,
+        ``dL / dPR > 0`` temporarily favors lower ``PR`` while ``R_deb`` is pushed upward).
+      - White-noise penalty: from a clean rank-1 base (``R_deb = 1, V = 2``), any orthogonal
+        white-noise variance ``eps > 0`` strictly increases ``L_CLPR``; more generally, local
+        white-noise addition cannot lower ``L_CLPR`` whenever ``PR >= e`` (``1 + log PR >= 2``).
+      - Infinitesimal mode-entry derivative ``d/da [R(a) (1 + log PR(a))]|_{a=0}`` yields a
+        logarithmic entry cutoff strictly gentler than ``AMR``'s ``1 - 2 / PR`` for ``PR >= 4``.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+
+    @compiler_disable
+    def forward(
+        self, views: torch.Tensor, *, return_metrics: bool = False
+    ) -> torch.Tensor | tuple[torch.Tensor, dict[str, torch.Tensor]]:
+        n_views, bsz, dim = validate_views(views, min_dim=1)
+        m_eff = max(1, min(int(dim), int(bsz) - 1))
+        log_norm = 1.0 + math.log(float(m_eff))
+
+        with torch.amp.autocast(device_type=autocast_device_type(views), enabled=False):
+            z64 = views.to(torch.float64)
+            # Shift by detached reference element so constant nonzero tensors cancel identically.
+            z64 = z64 - z64[:1, :1].detach()
+            z_bar = z64.mean(dim=0)  # (B, D)
+            c_b = z_bar - z_bar.mean(dim=0, keepdim=True)  # (B, D)
+            e_vbd = z64 - z_bar.unsqueeze(0)  # (V, B, D)
+
+            tr_sb = c_b.square().sum() / float(bsz)
+            tr_w = e_vbd.square().sum() / float(bsz * (n_views - 1))
+            tr_t = tr_sb + (float(n_views - 1) / float(n_views)) * tr_w
+            tr_s_deb = tr_t - tr_w
+
+            tr_t_val = float(tr_t.detach().item())
+            if tr_t_val <= 1e-30:
+                loss64 = z64.sum() * 0.0 + 1.0
+                r_deb_val = 0.0
+                pr_sb_val = 1.0
+                log_fac_val = 1.0 / log_norm
+            else:
+                if bsz <= dim:
+                    gram = c_b @ c_b.T
+                    frob_sb_sq = gram.square().sum() / float(bsz * bsz)
+                else:
+                    sb = c_b.T @ c_b
+                    frob_sb_sq = sb.square().sum() / float(bsz * bsz)
+                # Differentiably scale-homogeneous floor (1e-24 * tr_t^2) preserves exact
+                # scale invariance in both forward and backward passes while preventing 0/0 at c_b=0.
+                eps_sq = 1e-24 * tr_t.square()
+                pr_sb = (tr_sb.square() + eps_sq) / (frob_sb_sq + eps_sq)
+                pr_sb = pr_sb.clamp(min=1.0, max=float(m_eff))
+                r_deb = tr_s_deb / tr_t
+                log_factor = (1.0 + torch.log(pr_sb)) / log_norm
+                loss64 = 1.0 - r_deb * log_factor
+                r_deb_val = float(r_deb.detach().item())
+                pr_sb_val = float(pr_sb.detach().item())
+                log_fac_val = float(log_factor.detach().item())
+            loss = loss64.to(dtype=torch.float32)
+
+        if not return_metrics:
+            return loss
+        metrics = _block_telemetry(views, dim)
+        metrics.update(
+            {
+                "l_inv": float(loss64.detach().item()),
+                "l_div": 0.0,
+                "r_deb": r_deb_val,
+                "pr_sb": pr_sb_val,
+                "log_factor": log_fac_val,
+                "tr_sb": float(tr_sb.detach().item()),
+                "tr_w": float(tr_w.detach().item()),
+                "tr_t": tr_t_val,
+                "m_eff": float(m_eff),
+            }
+        )
+        return loss, _tensor_metrics(metrics, views.device)
+
+
 __all__ = [
+    "CLPRLoss",
     "CrossFitReliabilityLoss",
     "DualSpectralCAMRLoss",
     "FrozenOrthogonalHeadLoss",

@@ -28,6 +28,7 @@ from .projector_design import (
     design_projector,
 )
 from .projector_free import (
+    CLPRLoss,
     CrossFitReliabilityLoss,
     DualSpectralCAMRLoss,
     FrozenOrthogonalHeadLoss,
@@ -70,6 +71,7 @@ LOSS_REGISTRY: dict[str, type[nn.Module]] = {
     "kb_erhd": KBERHDLoss,
     "frozen_orth": FrozenOrthogonalHeadLoss,
     "pl_lmi": PowerLawKBLMILoss,
+    "clpr": CLPRLoss,
 }
 
 
@@ -87,6 +89,7 @@ __all__ = [
     "AngularLogMMDLoss",
     "BlockTriangularMLP",
     "CCPRLoss",
+    "CLPRLoss",
     "CrossFitReliabilityLoss",
     "DualSpectralCAMRLoss",
     "FrozenOrthogonalHeadLoss",

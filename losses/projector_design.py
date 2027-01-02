@@ -95,6 +95,9 @@ _PROJECTOR_FREE_LOSSES = frozenset(
         "kb_lmi",
         "kb_ifr",
         "kb_erhd",
+        "frozen_orth",
+        "pl_lmi",
+        "clpr",
     }
 )
 _KNOWN_LOSSES = (

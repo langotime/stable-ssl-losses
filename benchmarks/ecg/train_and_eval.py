@@ -251,6 +251,37 @@ ARM_DEFS: dict[str, dict[str, Any]] = {
         },
         "projector": "identity",
     },
+    "mmse_q64_unshrunk": {
+        "recipe": "lejepa",
+        "loss_name": "frozen_orth",
+        "loss_kwargs": {
+            "base_loss": "mmse_lw",
+            "out_dim": 64,
+            "nested_basis": True,
+            "basis_seed": "per_seed",
+            "base_kwargs": {"shrink": False},
+        },
+        "projector": "identity",
+    },
+    "clpr_full": {
+        "recipe": "lejepa",
+        "loss_name": "clpr",
+        "loss_kwargs": {},
+        "projector": "identity",
+    },
+    "clpr_q_auto": {
+        "recipe": "lejepa",
+        "loss_name": "frozen_orth",
+        "loss_kwargs": {
+            "base_loss": "clpr",
+            "out_dim": "auto",
+            "num_heads": 6,
+            "nested_basis": True,
+            "basis_seed": "per_seed",
+            "base_kwargs": {},
+        },
+        "projector": "identity",
+    },
     "pl_lmi_p05": {
         "recipe": "lejepa",
         "loss_name": "pl_lmi",

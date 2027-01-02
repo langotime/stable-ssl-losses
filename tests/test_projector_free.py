@@ -555,3 +555,55 @@ def test_frozen_orthogonal_matryoshka_auto_prefixes_and_nested_basis() -> None:
     num_dd = (float(crit(z + eps * direction).item()) - float(crit(z - eps * direction).item())) / (2.0 * eps)
     ana_dd = float((z_in.grad * direction).sum().item())
     assert abs(num_dd - ana_dd) <= 1e-3 + 1e-2 * abs(ana_dd), f"FD mismatch: {num_dd} vs {ana_dd}"
+
+
+def test_clpr_invariances_bounds_and_wrapper() -> None:
+    import math
+
+    torch.manual_seed(7)
+    crit = build_loss("clpr")
+    for shape in ((4, 12, 24), (4, 24, 12)):
+        z = torch.randn(*shape, dtype=torch.float32, requires_grad=True)
+        loss, m = crit(z, return_metrics=True)
+        assert torch.isfinite(loss) and float(loss.item()) >= -1e-6
+        assert all(torch.isfinite(v) for v in m.values())
+        loss.backward()
+        assert z.grad is not None and torch.isfinite(z.grad).all()
+        base = float(loss.item())
+        with torch.no_grad():
+            shift = torch.randn(1, 1, shape[2]) * 1e2
+            assert abs(float(crit(z + shift).item()) - base) < 1e-4
+            assert abs(float(crit(z * 1e3).item()) - base) < 1e-4
+            q, _ = torch.linalg.qr(torch.randn(shape[2], shape[2]))
+            assert abs(float(crit(z @ q).item()) - base) < 1e-4
+
+    # Rank-1 clean lower bound: >= 1 - 1 / (1 + log m)
+    r1 = torch.randn(1, 16, 1).expand(4, 16, 32).clone()
+    assert float(crit(r1).item()) >= 1.0 - 1.0 / (1.0 + math.log(15.0)) - 1e-5
+
+    # Degenerate constant & collapsed centroids remain finite with finite gradients
+    for deg in (
+        torch.full((4, 16, 32), 3.0),
+        (x := torch.randn(4, 16, 32)) - x.mean(dim=0, keepdim=True),
+    ):
+        t = deg.detach().clone().requires_grad_(True)
+        l_deg = crit(t)
+        l_deg.backward()
+        assert torch.isfinite(l_deg) and t.grad is not None and torch.isfinite(t.grad).all()
+
+    # FrozenOrthogonalHeadLoss wrapper with base_loss="clpr" and exact zero complement gradient
+    wrap = build_loss(
+        "frozen_orth",
+        base_loss="clpr",
+        out_dim="auto",
+        num_heads=4,
+        nested_basis=True,
+        basis_seed=10042,
+    )
+    h = torch.randn(4, 32, 64, dtype=torch.float32, requires_grad=True)
+    lw, mw = wrap(h, return_metrics=True)
+    lw.backward()
+    assert torch.isfinite(lw) and h.grad is not None and torch.isfinite(h.grad).all()
+    q_full = wrap._get_orth(64, 64, device=torch.device("cpu")).float()
+    q_perp = q_full[:, int(mw["out_dim"].item()) :]
+    assert float((h.grad @ q_perp).abs().max().item()) < 1e-6
