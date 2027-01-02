@@ -11,17 +11,22 @@ import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
 
-/-! Formal Lean 4 verification for the zero-hack single-principle candidates and no-go theorems:
+/-! Formal Lean 4 verification for the single-principle candidates and no-go theorems:
 1. Exact `GL(k)` congruence invariance of unshrunk `MMSE(shrink=False)` vs isotropic-shrinkage
-   equalization (explaining why `alpha_lw ≈ 0.99` breaks `GL(k)` invariance and flattens `PR -> k`).
+   equalization (showing why an isotropic target `μ • I` favors equal signal allocation under
+   fixed signal trace, though empirical `PR` also depends on data spectrum and partial shrinkage).
 2. Adaptive-`k` no-go theorems: mean-normalized top-`k` rewards rank-1 collapse, while
    fixed-denominator top-`k` always selects `k_max`.
 3. `CLPR` (`Centroid Log-PR Debiased Signal Ratio`, `losses/projector_free.py`):
-   - Exact global lower bound `0 ≤ clprLoss` and exact zero characterization (`R_deb = 1 ∧ PR = m`).
-   - Exact rank-1 repulsion `1 - 1 / (1 + log m) ≤ clprLoss` and strictly negative `∂L/∂R_deb < 0`.
-   - Exact global white-noise impossibility: `(1 + 2 * log (1 + ε / 2)) / (1 + ε) < 1` for all `ε > 0`.
-   - Exact KKT threshold separation: `CLPR`'s threshold `(log P - 1) / (log P + 1)` is strictly
-     gentler than `AMR`'s `1 - 2 / P` for every `P > 1` (by `log P < P - 1`).
+   - Exact global lower bound `0 ≤ clprLoss` (for `R_deb ≤ 1, 1 ≤ PR ≤ m`) and exact zero
+     characterization (`R_deb = 1 ∧ PR = m`).
+   - Exact rank-1 repulsion `1 - 1 / (1 + log m) ≤ clprLoss` (for `R_deb ≤ 1`) and strictly
+     negative `∂L/∂R_deb < 0` at fixed `PR`.
+   - White-noise penalty: from a clean rank-1 base (`R_deb = 1, V = 2`), any orthogonal
+     white-noise variance `ε > 0` strictly increases `clprLoss`; more generally, local
+     white-noise addition cannot lower `clprLoss` whenever `PR ≥ e` (`1 + log PR ≥ 2`).
+   - Infinitesimal mode-entry cutoff `log P / (log P + 2)` (proved via `HasDerivAt`), which is
+     strictly below `AMR`'s `1 - 2 / P` whenever `log P + 2 < P` (e.g., `P ≥ 4`).
 -/
 
 open Finset Matrix StableSSL.Covariance

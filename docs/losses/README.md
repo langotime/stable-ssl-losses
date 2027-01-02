@@ -23,6 +23,17 @@ For projector design rules and the label-free [`losses.design_projector`](../../
 | **`VISReg`** (`visreg`) | [Full analysis →](visreg.md) | [`losses/gaussian.py`](../../losses/gaussian.py) · `VISRegLoss` | `[Paper]` | `fp32` | Official: [altoslabs/visreg](https://github.com/altoslabs/visreg) |
 | **`InfoNCE` / `SimCLR`** (`infonce`) | [Full analysis](infonce.md) · [`excess_loss`](infonce.md#interpreting-excess-loss) | [`losses/contrastive.py`](../../losses/contrastive.py) · `InfoNCELoss` | `[Paper]` (`V=2`) / `[Adapted]` (`V>2`) | `fp32` | Official: [google-research/simclr](https://github.com/google-research/simclr) |
 
+### Experimental Projector-Free & Frozen-Subspace Losses (`losses/projector_free.py`)
+
+All 11 experimental objectives below are `[Our formulation]` *(Experimental)*, run internally in `fp64` with `@torch.compiler.disable`, and are evaluated across Vision, Text, 1D Time Series, and ECG in the [projector-free study](../../benchmarks/experiments/projector-free-tournament/summary.md) (see also [`docs/alternatives.md`](../alternatives.md)). Keep `MMSE-LW` + `design_projector` as the general default.
+
+| Family (`build_loss` keys) | Classes (`losses/projector_free.py`) | Practical Status |
+| :--- | :--- | :--- |
+| **Frozen orthogonal wrapper** (`frozen_orth`) | `FrozenOrthogonalHeadLoss` | Strongest experimental fallback when trainable projectors are disallowed (`base_loss="mmse_lw", base_kwargs={"shrink": True}`); subspace width `k` remains per-modality. |
+| **Coordinate-split & angular** (`split_camr`, `split_soft_nsr`, `split_ai_camr`) | `SplitCAMRLoss`, `SplitSoftNSRLoss`, `SplitAICAMRLoss` | `SplitCAMRLoss(split_ratio=0.5)` is a Vision specialist (`89.25%` exploratory on `ImageNette`), but collapses warm-start BERT and degrades ECG `L8`. |
+| **Cross-fitted spectral** (`dual_spectral_camr`, `xfit_reliability`) | `DualSpectralCAMRLoss`, `CrossFitReliabilityLoss` | `CrossFitReliabilityLoss(weighting="rank")` performs well on Text and ECG k-NN, but trails `MMSE-LW` on Vision and ECG `L8` linear probes. |
+| **Unified Diff-KB & single-ratio** (`kb_lmi`, `kb_ifr`, `kb_erhd`, `pl_lmi`, `clpr`) | `KBLMILoss`, `KBIFRLoss`, `KBERHDLoss`, `PowerLawKBLMILoss`, `CLPRLoss` | Negative/ablation results cross-modally (`CLPR` collapses Text and over-flattens ECG `L8`; `KB-LMI/IFR/ERHD` trail `MMSE-LW` on Vision, P0 `Rare`, and ECG `L8`). |
+
 ---
 
 ## What We Changed vs. Original Formulations
@@ -49,6 +60,7 @@ Mathematical properties of the objectives and projector constructor are machine-
 - **Losses & estimators:** [CC-PR and coherence](cc-pr.md#2-exact-mathematics--symmetry) · [Angular Log-MMD](angular-log-mmd.md#uniform-reference) · [InfoNCE](infonce.md#2-exact-mathematics--asymptotic-geometry) · [SIGReg and quadrature](sigreg.md#what-the-implementation-computes) · [U-statistics, centered & standardized Shared Gaussianization](shared-gaussianization.md#loss-side-all-view-batch-centering-center_viewstrue--experimental-standardization-standardize_viewstrue) · [SWD](spherical-log-swd.md#why-sorting-works) · [MMSE-LW shared spectrum](mmse-lw.md#shared-spectrum), [Row-Space Shrunk Woodbury](mmse-lw.md#row-space-shrunk-woodbury-solverauto--dense--row), & [`RandBlock.lean`](../../lean/StableSSL/RandBlock.lean) · [Log-Det SNR](logdet-snr.md#2-exact-mathematics--symmetry) · [Spherical log coupling](../glossary.md#spherical-log-coupling).
 - **Projectors:** [`ConstructorLaws.lean`](../../lean/StableSSL/Projectors/ConstructorLaws.lean), [`NestedMMSE.lean`](../../lean/StableSSL/NestedMMSE.lean) (single-Cholesky prefix Pillai trace, block-orthogonal invariance, and conditional residual-isometric Gram bound), and the full formal chapters in [`docs/projector-theory.md`](../projector-theory.md).
 - **Representation & alignment proxies:** [`Proxies.lean`](../../lean/StableSSL/Proxies.lean) (RBF centered kernel scale ceiling $\sigma_X < 1/2$ and antipodal sharpness, Hermite spherical moment bounds for `CC-PR` and `Angular Log-MMD`, view-mismatch triangle bound, Theorem 1 infeasibility root, `GL(D)` MMSE vs. linear CKA separation, and mean-offset cosine collapse) and [`docs/proxies.md`](../proxies.md).
+- **Experimental projector-free & frozen-subspace objectives (`57` theorems):** [`ProjectorFree.lean`](../../lean/StableSSL/ProjectorFree.lean) (`18` theorems), [`Unified.lean`](../../lean/StableSSL/Unified.lean) (`26` theorems), and [`CLPR.lean`](../../lean/StableSSL/CLPR.lean) (`13` theorems: unshrunk `MMSE` `GL(k)` invariance, isotropic shrinkage allocation, adaptive-`k` no-go bounds, and `CLPR` bounds/white-noise/mode-entry derivatives); summarized in the [projector-free study](../../benchmarks/experiments/projector-free-tournament/summary.md#4-formal-verification-scope-leanstablessl).
 
 Python users can skip Lean completely. To verify the proofs locally with [Elan](https://lean-lang.org/install/):
 

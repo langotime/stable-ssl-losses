@@ -1,8 +1,8 @@
 """Frozen-checkpoint zero-retraining diagnostics for the 3-modality projector-free SSL tournament.
 
-Runs targeted causal disambiguation probes directly on saved Round-1 / Round-2 checkpoints and
-extracted P0 features (zero backbone retraining). Each suite saves its JSON incrementally after
-every target so Spot preemption preserves completed diagnostics:
+Runs targeted diagnostic probes directly on saved tournament checkpoints and extracted
+P0 features (zero backbone retraining). Each suite writes its JSON incrementally after
+every target so interrupted runs preserve completed diagnostics:
 
   - ``--suite ecg``: Decouples ECG L8 linear burnout into (pre-LN vs post-LN), (Z-score vs
     scaled L2-row-norm vs raw vs mild Tikhonov ZCA), and (linear vs RBF-Nyström vs 1-hidden-layer
@@ -17,7 +17,7 @@ every target so Spot preemption preserves completed diagnostics:
     400) for full L12/Last-4 L2, raw/Z k-NN, singular-value centered vs uncentered RankMe, DC
     share, pre-LN spikes, and ep400 un-standardized top-k PCA truncation (k in {16..384}).
   - ``--suite p0``: Measures uniform-sampled training-pool transient spike prevalence vs Rare test
-    positives/negatives, summarizes Rare layerwise + event-pooling F1/AP across Round-1/Round-2
+    positives/negatives, summarizes Rare layerwise + event-pooling F1/AP across benchmarked
     arms, and audits group-balanced BOOM MAE tails (mean, median, trimmed, leave-worst-1-group-out)
     across both seeds and random controls.
 """

@@ -18,6 +18,13 @@ a separate trainable MLP projection head:
   dynamics also depend on the paired Diff-KB diversity term and ``V=3`` fallback).
 - ``SplitAICAMRLoss`` (``split_ai_camr``): Coordinate-split (or ``SO(2)`` pair-radii)
   SSR Angular-Interference CCI loss.
+- ``KBLMILoss`` (``kb_lmi``), ``KBIFRLoss`` (``kb_ifr``), ``KBERHDLoss`` (``kb_erhd``):
+  Unified Diff-KB global-floor spectral objectives (log-mutual-information, information-
+  filtered Rayleigh, and effective-rank harmonic divergence).
+- ``PowerLawKBLMILoss`` (``pl_lmi``): Power-law generalized-SNR ``KB-LMI`` weighting.
+- ``FrozenOrthogonalHeadLoss`` (``frozen_orth``): Frozen Haar-orthonormal subspace wrapper
+  (``Y = H @ Q`` in ``float64``) around ``mmse_lw``, ``nested_mmse_lw``, ``kb_lmi``, or ``clpr``.
+- ``CLPRLoss`` (``clpr``): Single-ratio Centroid Log-PR Debiased Signal Ratio objective.
 
 Precision policy: runs in ``float64`` with AMP autocast and ``torch.compile``
 disabled (following ``SKILL.md`` rules for Cholesky / implicit geometric-median
@@ -1319,11 +1326,11 @@ def _waterfill_max(m: int, nu: float, power: float) -> float:
 
 
 class FrozenOrthogonalHeadLoss(nn.Module):
-    """Frozen Haar-orthonormal pre-projection wrapper (true loss-level nullspace bypass).
+    """``[Our formulation]`` Frozen Haar-orthonormal pre-projection wrapper (loss-level bypass).
 
     Computes ``Y = H @ Q`` strictly in ``float64`` (outside ``bf16`` autocast) *before*
     normalization and covariance estimation inside ``base_loss`` (``"kb_lmi"``,
-    ``"mmse_lw"``, or ``"nested_mmse_lw"``). Because ``Y`` depends only on ``H @ Q``,
+    ``"mmse_lw"``, ``"nested_mmse_lw"``, or ``"clpr"``). Because ``Y`` depends only on ``H @ Q``,
     the orthogonal complement receives identically zero direct loss gradient in ``fp64``:
 
         ``nabla_H L @ (I - Q Q^T) = 0``.
@@ -1482,7 +1489,7 @@ class FrozenOrthogonalHeadLoss(nn.Module):
 
 
 class PowerLawKBLMILoss(nn.Module):
-    """Power-Law Generalized-SNR KB-LMI (``PL-LMI`` / ``Zipf-LMI``).
+    """``[Our formulation]`` Power-Law Generalized-SNR KB-LMI (``PL-LMI`` / ``Zipf-LMI``).
 
     ``k``-free, ``O(D)``-invariant, zero-detached-eigenvector generalization of ``KBLMILoss``
     that breaks uniform full-rank whitening via power-law weights ``alpha_j = j^{-p}`` on the
@@ -1591,7 +1598,7 @@ class PowerLawKBLMILoss(nn.Module):
 
 
 class CLPRLoss(nn.Module):
-    """Centroid Log-PR Debiased Signal Ratio (``CLPR``).
+    """``[Our formulation]`` Centroid Log-PR Debiased Signal Ratio (``CLPR``).
 
     Single-principle, zero-hyperparameter, zero-Cholesky multi-view SSL objective:
 
@@ -1614,8 +1621,9 @@ class CLPRLoss(nn.Module):
       - White-noise penalty: from a clean rank-1 base (``R_deb = 1, V = 2``), any orthogonal
         white-noise variance ``eps > 0`` strictly increases ``L_CLPR``; more generally, local
         white-noise addition cannot lower ``L_CLPR`` whenever ``PR >= e`` (``1 + log PR >= 2``).
-      - Infinitesimal mode-entry derivative ``d/da [R(a) (1 + log PR(a))]|_{a=0}`` yields a
-        logarithmic entry cutoff strictly gentler than ``AMR``'s ``1 - 2 / PR`` for ``PR >= 4``.
+      - Infinitesimal mode-entry derivative ``d/da [R(a) (1 + log PR(a))]|_{a=0}`` yields the
+        cutoff ``log PR / (log PR + 2)``, strictly below ``AMR``'s ``1 - 2 / PR`` whenever
+        ``log PR + 2 < PR`` (e.g., ``PR >= 4``).
     """
 
     def __init__(self) -> None:

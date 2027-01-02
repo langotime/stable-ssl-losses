@@ -108,7 +108,7 @@ ARM_DEFS: dict[str, tuple[str, dict[str, Any], str]] = {
         },
         "identity",
     ),
-    # Zero-hack principled candidates: GL(k)-invariant unshrunk MMSE on Q_64 + single-ratio CLPR
+    # Unshrunk MMSE on frozen Q_64 + single-ratio CLPR arms
     "mmse_q64_unshrunk": (
         "frozen_orth",
         {
