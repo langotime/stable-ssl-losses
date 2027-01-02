@@ -35,11 +35,11 @@ class VisionJEPAEncoder(nn.Module):
             norm_layer: type[nn.Module] | None = nn.BatchNorm1d
         elif norm_key == "layer":
             norm_layer = nn.LayerNorm
-        elif norm_key == "none":
+        elif norm_key in ("none", "identity"):
             norm_layer = None
         else:
             raise ValueError(
-                f"Unsupported proj_norm={proj_norm!r}; expected 'batch', 'layer', or 'none'"
+                f"Unsupported proj_norm={proj_norm!r}; expected 'batch', 'layer', 'none', or 'identity'"
             )
 
         self.arch = arch
@@ -73,14 +73,19 @@ class VisionJEPAEncoder(nn.Module):
             self.backbone.set_grad_checkpointing(True)
 
         self.embed_dim = int(self.backbone.embed_dim)
-        self.proj_dim = int(proj_dim)
         self.depth = int(len(self.backbone.blocks))
         self._has_custom_proj = proj_module is not None
         if proj_module is not None:
             self.proj: nn.Module = proj_module
+            self.proj_dim = int(proj_dim)
             self.proj_hidden_dim = 0
             self.proj_norm = "custom"
+        elif norm_key == "identity":
+            self.proj = nn.Identity()
+            self.proj_dim = self.embed_dim
+            self.proj_hidden_dim = 0
         else:
+            self.proj_dim = int(proj_dim)
             self.proj_hidden_dim = hidden
             self.proj = MLP(
                 self.embed_dim,

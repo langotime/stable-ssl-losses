@@ -155,6 +155,8 @@ Every loss in [`losses/`](losses/) is a **complete multi-view JEPA / SSL objecti
 | **`VISReg`** (`visreg`) | `[Paper]` | Official: [altoslabs/visreg](https://github.com/altoslabs/visreg) | [Guide →](docs/losses/visreg.md) |
 | **`InfoNCE` / `SimCLR`** (`infonce`) | `[Paper]` (`V=2`) / `[Adapted]` (`V>2`) | Official: [google-research/simclr](https://github.com/google-research/simclr) | [Guide →](docs/losses/infonce.md) |
 
+*Experimental projector-free and frozen-subspace objectives (`losses/projector_free.py`) are cataloged separately in [`docs/losses/README.md`](docs/losses/README.md#experimental-projector-free--frozen-subspace-losses-lossesprojector_freepy) and [`docs/alternatives.md`](docs/alternatives.md).*
+
 ```bash
 pip install git+https://github.com/langotime/stable-ssl-losses.git
 ```

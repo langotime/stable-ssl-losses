@@ -305,6 +305,8 @@ def run_vision_benchmark(
                 win_clipped = int(state.get("win_clipped", 0))
                 online_telemetry = list(state.get("online_telemetry", []))
                 saved_checkpoints = list(state.get("saved_checkpoints", []))
+                if "loss_metrics_history" in state:
+                    out["loss_metrics_history"] = list(state["loss_metrics_history"])
                 if "torch_rng" in state:
                     torch.set_rng_state(state["torch_rng"].cpu())
                 if device.type == "cuda" and state.get("cuda_rng") is not None:
@@ -327,7 +329,7 @@ def run_vision_benchmark(
             encoder.train()
             for ep_idx in range(start_epoch, epochs):
                 ep = ep_idx + 1
-                for vs, _ in train_loader:
+                for b_idx, (vs, _) in enumerate(train_loader):
                     step += 1
                     t0 = time.perf_counter()
                     if step <= warmup_steps:
@@ -355,7 +357,17 @@ def run_vision_benchmark(
                         l_gen = torch.Generator(device=proj.device).manual_seed(seed * 1000003 + step)
                         loss = criterion(proj, generator=l_gen)
                     else:
-                        loss = criterion(proj)
+                        if step == 1 or (ep in ckpt_epochs_set and b_idx == 0) or (ep == epochs and b_idx == 0):
+                            try:
+                                loss, l_metrics = criterion(proj, return_metrics=True)
+                                rec = {"epoch": float(ep), "step": float(step)}
+                                for mk, mv in l_metrics.items():
+                                    rec[mk] = float(mv.detach().cpu().item()) if isinstance(mv, torch.Tensor) else float(mv)
+                                out.setdefault("loss_metrics_history", []).append(rec)
+                            except TypeError:
+                                loss = criterion(proj)
+                        else:
+                            loss = criterion(proj)
                     if not bool(torch.isfinite(loss).item()):
                         diverged_reason = f"non-finite loss at ep={ep} step={step}"
                         break
@@ -452,6 +464,7 @@ def run_vision_benchmark(
                             "win_clipped": win_clipped,
                             "online_telemetry": online_telemetry,
                             "saved_checkpoints": saved_checkpoints,
+                            "loss_metrics_history": list(out.get("loss_metrics_history", [])),
                             "encoder": {k: v.detach().cpu() for k, v in encoder.state_dict().items()},
                             "optimizer": optimizer.state_dict(),
                             "torch_rng": torch.get_rng_state().cpu(),

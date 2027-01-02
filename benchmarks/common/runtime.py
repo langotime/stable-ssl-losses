@@ -96,6 +96,13 @@ def compute_rankme_and_pr(features: np.ndarray) -> dict[str, float]:
 
     xc = x - x.mean(axis=0, keepdims=True)
     sc = np.linalg.svd(xc, full_matrices=False, compute_uv=False)
+    sc_sum = float(sc.sum())
+    if sc_sum <= 1e-12:
+        rankme_c = 0.0
+    else:
+        pc = sc / sc_sum
+        pc = pc[pc > 1e-12]
+        rankme_c = float(math.exp(-float(np.sum(pc * np.log(pc)))))
     eig = sc**2
     e_sum = float(eig.sum())
     e_sq = float(np.sum(eig**2))
@@ -103,6 +110,7 @@ def compute_rankme_and_pr(features: np.ndarray) -> dict[str, float]:
     anisotropy = float(eig[0] / e_sum) if e_sum > 1e-24 else 1.0
     return {
         "rankme": rankme,
+        "rankme_c": rankme_c,
         "pr_c": pr_c,
         "top_eig_anisotropy": anisotropy,
     }

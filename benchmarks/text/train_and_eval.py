@@ -174,6 +174,7 @@ def run_text_benchmark(
     proj_hidden_dim: int = 2048,
     proj_out_dim: int = 256,
     proj_layers: int = 3,
+    has_projector: bool = True,
     pooling: str = "cls",
     steps: int = 1000,
     batch_size: int = 128,
@@ -231,6 +232,7 @@ def run_text_benchmark(
             vocab_size=256,
             max_length=32,
             activation_checkpointing=activation_checkpointing,
+            has_projector=has_projector,
         )
         rows = _make_synthetic_smoke_corpus(n_items=64, n_views=n_views, seed=seed)
         eval_rows = _make_synthetic_smoke_corpus(n_items=32, n_views=2, seed=seed + 99)
@@ -252,6 +254,7 @@ def run_text_benchmark(
             proj_norm=proj_norm,
             pooling=pooling,
             activation_checkpointing=activation_checkpointing,
+            has_projector=has_projector,
         )
         tokenizer = AutoTokenizer.from_pretrained(
             cfg.init_from, revision=cfg.init_revision, local_files_only=offline,
@@ -295,10 +298,11 @@ def run_text_benchmark(
         "loss_name": loss_name,
         "loss_kwargs": dict(loss_kwargs or {}),
         "model_mode": cfg.mode,
-        "proj_norm": proj_norm,
-        "proj_hidden_dim": int(cfg.proj_hidden_dim),
-        "proj_out_dim": int(proj_out_dim),
-        "proj_layers": int(proj_layers),
+        "proj_norm": proj_norm if has_projector else "identity",
+        "proj_hidden_dim": int(cfg.proj_hidden_dim) if has_projector else 0,
+        "proj_out_dim": int(proj_out_dim) if has_projector else int(encoder.embed_dim),
+        "proj_layers": int(proj_layers) if has_projector else 0,
+        "has_projector": bool(has_projector),
         "pooling": pooling,
         "batch_size": int(batch_size),
         "n_views": int(n_views),
@@ -363,12 +367,10 @@ def run_text_benchmark(
         "weight_decay": eff_wd,
         "warmup_frac": eff_warmup_frac,
     }
-    optimizer = torch.optim.AdamW(
-        [
-            {"params": encoder.backbone.parameters(), "lr": bb_lr, "weight_decay": eff_wd},
-            {"params": encoder.projector.parameters(), "lr": eff_lr, "weight_decay": eff_wd},
-        ]
-    )
+    opt_groups = [{"params": encoder.backbone.parameters(), "lr": bb_lr, "weight_decay": eff_wd}]
+    if encoder.projector is not None:
+        opt_groups.append({"params": encoder.projector.parameters(), "lr": eff_lr, "weight_decay": eff_wd})
+    optimizer = torch.optim.AdamW(opt_groups)
 
     rng = np.random.default_rng(seed + 1000)
     n_train = len(rows)
@@ -384,7 +386,8 @@ def run_text_benchmark(
             else 0.05 + 0.95 * 0.5 * (1.0 + math.cos(math.pi * (step - warmup) / max(1, steps - warmup)))
         )
         optimizer.param_groups[0]["lr"] = bb_lr * scale
-        optimizer.param_groups[1]["lr"] = eff_lr * scale
+        if len(optimizer.param_groups) > 1:
+            optimizer.param_groups[1]["lr"] = eff_lr * scale
 
         idx = rng.integers(0, n_train, size=batch_size)
         if tokenizer is None or tokenized_train is None:
@@ -418,11 +421,29 @@ def run_text_benchmark(
 
         optimizer.zero_grad(set_to_none=True)
         with torch.amp.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=amp_enabled):
-            _, proj = encoder(input_ids, attn_mask)
-        views = proj.view(n_views, batch_size, cfg.proj_out_dim)
-        loss = criterion(views)
+            if encoder.projector is None:
+                proj = encoder.encode_backbone(input_ids, attn_mask)
+            else:
+                _, proj = encoder(input_ids, attn_mask)
+        out_dim = encoder.embed_dim if encoder.projector is None else cfg.proj_out_dim
+        views = proj.view(n_views, batch_size, out_dim)
+        if step == 1 or step == steps or (step % 100 == 0):
+            try:
+                loss, l_metrics = criterion(views, return_metrics=True)
+                rec = {"step": float(step)}
+                for mk, mv in l_metrics.items():
+                    rec[mk] = float(mv.detach().cpu().item()) if isinstance(mv, torch.Tensor) else float(mv)
+                out.setdefault("loss_metrics_history", []).append(rec)
+            except TypeError:
+                loss = criterion(views)
+        else:
+            loss = criterion(views)
+        if not torch.isfinite(loss):
+            raise FloatingPointError(f"Non-finite loss at step {step} for {loss_name}: {loss.item()}")
         loss.backward()
-        gn = float(torch.nn.utils.clip_grad_norm_(encoder.parameters(), 1.0))
+        gn = float(torch.nn.utils.clip_grad_norm_(encoder.parameters(), 1.0, error_if_nonfinite=True))
+        if not math.isfinite(gn):
+            raise FloatingPointError(f"Non-finite grad norm at step {step} for {loss_name}")
         if gn > 1.0:
             clipped += 1
         optimizer.step()

@@ -15,6 +15,19 @@ DIRECTIONAL = {
     "spherical_log_swd",
 }
 COVARIANCE = {"mmse_lw", "nested_mmse_lw", "randblock_mmse_lw", "logdet_snr"}
+PROJECTOR_FREE = {
+    "split_camr",
+    "split_soft_nsr",
+    "dual_spectral_camr",
+    "xfit_reliability",
+    "split_ai_camr",
+    "kb_lmi",
+    "kb_ifr",
+    "kb_erhd",
+    "frozen_orth",
+    "pl_lmi",
+    "clpr",
+}
 GAUSSIAN = {"sigreg", "visreg"}
 SLICED = GAUSSIAN | {"spherical_log_sigreg", "spherical_log_swd"}
 
@@ -80,6 +93,11 @@ def test_head_pullback(name: str, axis: str) -> None:
         assert relative > 1e-6
         assert radial.sum().abs() < 1e-9 * z.norm() * gz.norm()
         torch.testing.assert_close(loss, _value(name, 2 * z))
+    elif name in PROJECTOR_FREE:
+        # Global scale invariance holds exactly; m* in Diff-KB is detached, so
+        # sum(z * gz) reflects the small detached-center offset rather than 0.
+        torch.testing.assert_close(loss, _value(name, 2 * z), rtol=1e-4, atol=1e-5)
+        torch.testing.assert_close(loss, _value(name, 0.5 * z), rtol=1e-4, atol=1e-5)
     else:
         assert name in GAUSSIAN
         assert radial.sum().abs() > 1e-6 * z.norm() * gz.norm()

@@ -94,6 +94,10 @@ The 72-run 1D time-series benchmark trains `ViT-XS` (`LN` projector `D = 64`, `B
 - **Open Hugging Face embeddings & replay (pinned commit `20bd39e5c348ad0ed4b12d83fe6d174bb127480d`):** [`timeseries-p0/` (`16,948` files, `30.22 GiB`)](https://huggingface.co/datasets/langotime/stable-ssl-losses-embeddings/tree/20bd39e5c348ad0ed4b12d83fe6d174bb127480d/timeseries-p0) · [SHA-256 `manifest.json`](https://huggingface.co/datasets/langotime/stable-ssl-losses-embeddings/blob/20bd39e5c348ad0ed4b12d83fe6d174bb127480d/timeseries-p0/manifest.json) (full extracted `float32` feature banks for all 112 trained checkpoints + `random-42/43` controls, fitted probe weights, per-row predictions, `summary.json`, and `trajectories.json`; stored under `timeseries-p0/` without altering existing vision folders).
 - **All published repositories in one view:** [Hugging Face Collection (`langotime/stable-ssl-losses`)](https://huggingface.co/collections/langotime/stable-ssl-losses-6b2d12bc52236fbb1e51b77d).
 
+### Projector-Free & Frozen-Subspace Study (`projector-free-tournament`)
+
+Evaluates projector-free (`proj = nn.Identity()`) and frozen-orthogonal subspace objectives across Vision (`ImageNette` 400 ep), warm-start Text (`BERT-base`), 1D Time-Series `P0`, and 12-Lead Clinical ECG (`PTB-XL`). Results support keeping `MMSE-LW (shrink=True) + design_projector` as the general default, with `FrozenOrthogonalHeadLoss(base_loss="mmse_lw", base_kwargs={"shrink": True})` as the strongest experimental fallback when trainable projectors are disallowed: [Summary & verified tables](experiments/projector-free-tournament/summary.md) · [Protocol & commands](experiments/projector-free-tournament/README.md).
+
 ---
 
 ### Crop generation and loss anchors
